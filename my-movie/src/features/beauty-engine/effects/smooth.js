@@ -11,14 +11,16 @@ uniform vec2 uTexel;
 varying vec2 vUv;
 
 float protect() {
-  return texture2D(uMask, vUv).r * (1.0 - texture2D(uHair, vUv).r);
+  float skin = smoothstep(0.2, 0.72, texture2D(uMask, vUv).r);
+  float hair = smoothstep(0.35, 0.9, texture2D(uHair, vUv).r);
+  return skin * (1.0 - hair);
 }
 
 void main() {
   vec3 center = texture2D(uSource, vUv).rgb;
   vec3 sum = vec3(0.0);
   float weight = 0.0;
-  float radius = 1.0 + uAmount * 16.0;
+  float radius = 1.0 + uAmount * 6.5;
   for (int y = -3; y <= 3; y++) {
     for (int x = -3; x <= 3; x++) {
       vec2 offset = vec2(float(x), float(y)) * uTexel * radius;
@@ -33,6 +35,6 @@ void main() {
   }
   vec3 smoothed = sum / max(weight, 0.0001);
   vec3 current = texture2D(uTex, vUv).rgb;
-  gl_FragColor = vec4(mix(current, smoothed, protect() * uAmount), 1.0);
+  gl_FragColor = vec4(mix(current, smoothed, protect() * uAmount * 0.72), 1.0);
 }
 `;

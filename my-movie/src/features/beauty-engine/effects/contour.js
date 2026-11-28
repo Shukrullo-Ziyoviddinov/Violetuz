@@ -10,7 +10,9 @@ uniform vec2 uNose;
 varying vec2 vUv;
 
 float protect() {
-  return texture2D(uMask, vUv).r * (1.0 - texture2D(uHair, vUv).r);
+  float skin = smoothstep(0.2, 0.72, texture2D(uMask, vUv).r);
+  float hair = smoothstep(0.35, 0.9, texture2D(uHair, vUv).r);
+  return skin * (1.0 - hair);
 }
 
 void main() {

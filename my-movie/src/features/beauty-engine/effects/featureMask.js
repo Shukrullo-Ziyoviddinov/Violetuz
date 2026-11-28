@@ -16,11 +16,28 @@ const pointsOf = (face, indices) => {
   return points.length >= 3 ? points : null;
 };
 
-const trace = (ctx, points, width, height) => {
+const pullIn = (point, face) => {
+  const left = face[234];
+  const right = face[454];
+  const brow = face[10];
+  const chin = face[152];
+  const cx = left && right ? (left.x + right.x) * 0.5 : point.x;
+  const top = brow ? brow.y : point.y;
+  const bottom = chin ? chin.y : point.y;
+  const cy = top + (bottom - top) * 0.46;
+  const dy = point.y - cy;
+  return {
+    x: cx + (point.x - cx) * 0.9,
+    y: cy + dy * (dy > 0 ? 0.58 : 0.86),
+  };
+};
+
+const trace = (ctx, points, width, height, face) => {
   ctx.beginPath();
   points.forEach((point, index) => {
-    const x = point.x * width;
-    const y = (1 - point.y) * height;
+    const placed = face ? pullIn(point, face) : point;
+    const x = placed.x * width;
+    const y = placed.y * height;
     if (index === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
@@ -30,15 +47,17 @@ const trace = (ctx, points, width, height) => {
 export function createFeatureMask() {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
+  const hard = document.createElement('canvas');
+  const hardCtx = hard.getContext('2d');
+  if (!ctx || !hardCtx) return null;
 
   const cut = (face, indices, width, height, thickness) => {
     const points = pointsOf(face, indices);
     if (!points) return;
-    trace(ctx, points, width, height);
-    ctx.lineWidth = thickness;
-    ctx.stroke();
-    ctx.fill();
+    trace(hardCtx, points, width, height, null);
+    hardCtx.lineWidth = thickness;
+    hardCtx.stroke();
+    hardCtx.fill();
   };
 
   return {
@@ -49,34 +68,48 @@ export function createFeatureMask() {
         canvas.width = width;
         canvas.height = height;
       }
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, width, height);
+      if (hard.width !== width || hard.height !== height) {
+        hard.width = width;
+        hard.height = height;
+      }
+      hardCtx.setTransform(1, 0, 0, 1, 0, 0);
+      hardCtx.globalCompositeOperation = 'source-over';
+      hardCtx.clearRect(0, 0, width, height);
       const face = landmarks;
       const oval = face ? pointsOf(face, FACE_OVAL) : null;
-      if (!oval) return null;
-      ctx.fillStyle = '#fff';
-      ctx.strokeStyle = '#fff';
-      trace(ctx, oval, width, height);
-      ctx.fill();
+      if (!oval) {
+        ctx.clearRect(0, 0, width, height);
+        return null;
+      }
+      hardCtx.fillStyle = '#fff';
+      hardCtx.strokeStyle = '#fff';
+      trace(hardCtx, oval, width, height, face);
+      hardCtx.fill();
 
       const left = face[234];
       const right = face[454];
       const span = left && right
         ? Math.hypot((right.x - left.x) * width, (right.y - left.y) * height)
         : width * 0.35;
-      const thick = Math.max(6, span * 0.09);
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = '#000';
-      ctx.strokeStyle = '#000';
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
+      const thick = Math.max(8, span * 0.11);
+      hardCtx.globalCompositeOperation = 'destination-out';
+      hardCtx.fillStyle = '#000';
+      hardCtx.strokeStyle = '#000';
+      hardCtx.lineJoin = 'round';
+      hardCtx.lineCap = 'round';
       cut(face, LEFT_EYE, width, height, thick);
       cut(face, RIGHT_EYE, width, height, thick);
-      cut(face, LEFT_BROW, width, height, thick * 0.85);
-      cut(face, RIGHT_BROW, width, height, thick * 0.85);
-      cut(face, LIPS, width, height, thick * 0.7);
+      cut(face, LEFT_BROW, width, height, thick * 0.7);
+      cut(face, RIGHT_BROW, width, height, thick * 0.7);
+      cut(face, LIPS, width, height, thick * 0.45);
+      hardCtx.globalCompositeOperation = 'source-over';
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
+      ctx.clearRect(0, 0, width, height);
+      ctx.filter = `blur(${Math.max(12, span * 0.07)}px)`;
+      ctx.drawImage(hard, 0, 0);
+      ctx.filter = 'none';
 
       const nose = face[1] || face[4];
       return nose ? { x: nose.x, y: nose.y } : { x: 0.5, y: 0.45 };
@@ -85,6 +118,8 @@ export function createFeatureMask() {
     destroy() {
       canvas.width = 0;
       canvas.height = 0;
+      hard.width = 0;
+      hard.height = 0;
     },
   };
 }

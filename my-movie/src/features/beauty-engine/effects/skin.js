@@ -13,7 +13,9 @@ uniform vec2 uTexel;
 varying vec2 vUv;
 
 float protect() {
-  return texture2D(uMask, vUv).r * (1.0 - texture2D(uHair, vUv).r);
+  float skin = smoothstep(0.2, 0.72, texture2D(uMask, vUv).r);
+  float hair = smoothstep(0.35, 0.9, texture2D(uHair, vUv).r);
+  return skin * (1.0 - hair);
 }
 
 void main() {
@@ -22,16 +24,16 @@ void main() {
   float weight = 0.0;
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
-      vec3 sampleColor = texture2D(uTex, vUv + vec2(float(x), float(y)) * uTexel * (3.0 + uRetouch * 14.0)).rgb;
+      vec3 sampleColor = texture2D(uTex, vUv + vec2(float(x), float(y)) * uTexel * (2.0 + uRetouch * 5.0)).rgb;
       float sampleWeight = exp(-float(x * x + y * y) * 0.55);
       sum += sampleColor * sampleWeight;
       weight += sampleWeight;
     }
   }
-  vec3 even = mix(center, sum / max(weight, 0.0001), uRetouch);
+  vec3 even = mix(center, sum / max(weight, 0.0001), uRetouch * 0.55);
   float luma = dot(even, vec3(0.299, 0.587, 0.114));
-  vec3 warm = vec3(luma * 1.04, luma * 0.9, luma * 0.8);
-  vec3 toned = mix(even, warm, uTone * 0.9);
+  vec3 warm = vec3(luma * 1.03, luma * 0.94, luma * 0.86);
+  vec3 toned = mix(even, warm, uTone * 0.35);
   gl_FragColor = vec4(mix(center, toned, protect()), 1.0);
 }
 `;

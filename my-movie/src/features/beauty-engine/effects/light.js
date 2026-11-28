@@ -9,13 +9,14 @@ uniform float uAmount;
 varying vec2 vUv;
 
 float protect() {
-  return texture2D(uMask, vUv).r * (1.0 - texture2D(uHair, vUv).r);
+  float skin = smoothstep(0.2, 0.72, texture2D(uMask, vUv).r);
+  float hair = smoothstep(0.35, 0.9, texture2D(uHair, vUv).r);
+  return skin * (1.0 - hair);
 }
 
 void main() {
   vec3 current = texture2D(uTex, vUv).rgb;
-  vec3 lifted = current + vec3(0.55, 0.46, 0.32) * uAmount;
-  lifted = lifted / (vec3(1.0) + lifted * 0.18);
-  gl_FragColor = vec4(mix(current, lifted, protect()), 1.0);
+  vec3 lifted = current + vec3(0.22, 0.16, 0.1) * uAmount;
+  gl_FragColor = vec4(mix(current, lifted, protect() * 0.85), 1.0);
 }
 `;
