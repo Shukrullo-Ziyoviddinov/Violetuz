@@ -14,7 +14,7 @@ import {
 } from '../config/beautyConfig.js';
 import { backgroundActive, personBuffer } from '../effects/background.js';
 import { followFace } from '../effects/faceShape.js';
-import { effectsActive, frameNeedsModel, createEffectPipeline, hairBuffer } from '../effects/pipeline.js';
+import { effectsActive, frameNeedsModel, createEffectPipeline, splitSkin } from '../effects/pipeline.js';
 import { beautySupport } from './capabilities.js';
 import { closeVisionTask } from './closeVisionTask.js';
 import { createFrameOutput } from './frameOutput.js';
@@ -243,14 +243,18 @@ export function createBeautyEngine() {
         }
         stableFace = needsFace ? followFace(stableFace, landmarks) : null;
         let hair = null;
+        let skin = null;
         if (effectsActive(beauty) && segmenter) {
           try {
             hairStamp = bumpStamp(hairStamp);
             const result = segmenter.segmentForVideo(video, hairStamp);
-            hair = hairBuffer(result?.categoryMask);
+            const parts = splitSkin(result?.categoryMask);
+            hair = parts?.hair || null;
+            skin = parts?.skin || null;
             result?.categoryMask?.close?.();
           } catch {
             hair = null;
+            skin = null;
             segmenterFailed = true;
             closeVisionTask(segmenter);
             segmenter = null;
@@ -276,7 +280,7 @@ export function createBeautyEngine() {
           const size = output.size();
           effects.resize(size.width, size.height);
           const started = performance.now();
-          if (effects.draw(video, beauty, stableFace, hair, { background, person, grade })) output.noteFrame(started);
+          if (effects.draw(video, beauty, stableFace, hair, { background, person, grade, skin })) output.noteFrame(started);
           else output.draw(video);
         } catch {
           stableFace = null;

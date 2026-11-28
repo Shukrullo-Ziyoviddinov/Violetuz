@@ -1,4 +1,5 @@
-const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+const BODY_SKIN = 2;
+const FACE_SKIN = 3;
 const LEFT_EYE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
 const RIGHT_EYE = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466];
 const LEFT_BROW = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46];
@@ -16,28 +17,11 @@ const pointsOf = (face, indices) => {
   return points.length >= 3 ? points : null;
 };
 
-const pullIn = (point, face) => {
-  const left = face[234];
-  const right = face[454];
-  const brow = face[10];
-  const chin = face[152];
-  const cx = left && right ? (left.x + right.x) * 0.5 : point.x;
-  const top = brow ? brow.y : point.y;
-  const bottom = chin ? chin.y : point.y;
-  const cy = top + (bottom - top) * 0.46;
-  const dy = point.y - cy;
-  return {
-    x: cx + (point.x - cx) * 0.9,
-    y: cy + dy * (dy > 0 ? 0.58 : 0.86),
-  };
-};
-
-const trace = (ctx, points, width, height, face) => {
+const trace = (ctx, points, width, height) => {
   ctx.beginPath();
   points.forEach((point, index) => {
-    const placed = face ? pullIn(point, face) : point;
-    const x = placed.x * width;
-    const y = placed.y * height;
+    const x = point.x * width;
+    const y = point.y * height;
     if (index === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
@@ -49,21 +33,47 @@ export function createFeatureMask() {
   const ctx = canvas.getContext('2d');
   const hard = document.createElement('canvas');
   const hardCtx = hard.getContext('2d');
-  if (!ctx || !hardCtx) return null;
+  const skinCanvas = document.createElement('canvas');
+  const skinCtx = skinCanvas.getContext('2d');
+  let skinImage = null;
+  if (!ctx || !hardCtx || !skinCtx) return null;
 
   const cut = (face, indices, width, height, thickness) => {
     const points = pointsOf(face, indices);
     if (!points) return;
-    trace(hardCtx, points, width, height, null);
+    trace(hardCtx, points, width, height);
     hardCtx.lineWidth = thickness;
     hardCtx.stroke();
     hardCtx.fill();
   };
 
+  const stampSkin = (pack) => {
+    const sw = pack.width;
+    const sh = pack.height;
+    if (skinCanvas.width !== sw || skinCanvas.height !== sh) {
+      skinCanvas.width = sw;
+      skinCanvas.height = sh;
+      skinImage = null;
+    }
+    if (!skinImage) skinImage = skinCtx.createImageData(sw, sh);
+    const pixels = skinImage.data;
+    const source = pack.data;
+    const limit = Math.min(source.length, sw * sh);
+    for (let index = 0; index < limit; index += 1) {
+      const value = source[index];
+      const offset = index * 4;
+      pixels[offset] = value;
+      pixels[offset + 1] = value;
+      pixels[offset + 2] = value;
+      pixels[offset + 3] = value;
+    }
+    skinCtx.putImageData(skinImage, 0, 0);
+  };
+
   return {
     canvas,
 
-    paint(width, height, landmarks) {
+    paint(width, height, landmarks, skinPack) {
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -72,46 +82,44 @@ export function createFeatureMask() {
         hard.width = width;
         hard.height = height;
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const face = landmarks;
+      if (!skinPack?.data?.length || !skinPack.width || !skinPack.height) return null;
+
+      stampSkin(skinPack);
       hardCtx.setTransform(1, 0, 0, 1, 0, 0);
       hardCtx.globalCompositeOperation = 'source-over';
       hardCtx.clearRect(0, 0, width, height);
-      const face = landmarks;
-      const oval = face ? pointsOf(face, FACE_OVAL) : null;
-      if (!oval) {
-        ctx.clearRect(0, 0, width, height);
-        return null;
+      hardCtx.imageSmoothingEnabled = true;
+      hardCtx.drawImage(skinCanvas, 0, 0, width, height);
+
+      if (face) {
+        const left = face[234];
+        const right = face[454];
+        const span = left && right
+          ? Math.hypot((right.x - left.x) * width, (right.y - left.y) * height)
+          : width * 0.35;
+        const thick = Math.max(6, span * 0.07);
+        hardCtx.globalCompositeOperation = 'destination-out';
+        hardCtx.fillStyle = '#000';
+        hardCtx.strokeStyle = '#000';
+        hardCtx.lineJoin = 'round';
+        hardCtx.lineCap = 'round';
+        cut(face, LEFT_EYE, width, height, thick);
+        cut(face, RIGHT_EYE, width, height, thick);
+        cut(face, LEFT_BROW, width, height, thick * 0.55);
+        cut(face, RIGHT_BROW, width, height, thick * 0.55);
+        cut(face, LIPS, width, height, thick * 0.32);
+        hardCtx.globalCompositeOperation = 'source-over';
       }
-      hardCtx.fillStyle = '#fff';
-      hardCtx.strokeStyle = '#fff';
-      trace(hardCtx, oval, width, height, face);
-      hardCtx.fill();
 
-      const left = face[234];
-      const right = face[454];
-      const span = left && right
-        ? Math.hypot((right.x - left.x) * width, (right.y - left.y) * height)
-        : width * 0.35;
-      const thick = Math.max(8, span * 0.11);
-      hardCtx.globalCompositeOperation = 'destination-out';
-      hardCtx.fillStyle = '#000';
-      hardCtx.strokeStyle = '#000';
-      hardCtx.lineJoin = 'round';
-      hardCtx.lineCap = 'round';
-      cut(face, LEFT_EYE, width, height, thick);
-      cut(face, RIGHT_EYE, width, height, thick);
-      cut(face, LEFT_BROW, width, height, thick * 0.7);
-      cut(face, RIGHT_BROW, width, height, thick * 0.7);
-      cut(face, LIPS, width, height, thick * 0.45);
-      hardCtx.globalCompositeOperation = 'source-over';
-
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, width, height);
-      ctx.filter = `blur(${Math.max(12, span * 0.07)}px)`;
+      const feather = Math.max(4, Math.round(Math.min(width, height) * 0.012));
+      ctx.filter = `blur(${feather}px)`;
       ctx.drawImage(hard, 0, 0);
       ctx.filter = 'none';
 
-      const nose = face[1] || face[4];
+      const nose = face?.[1] || face?.[4];
       return nose ? { x: nose.x, y: nose.y } : { x: 0.5, y: 0.45 };
     },
 
@@ -120,7 +128,36 @@ export function createFeatureMask() {
       canvas.height = 0;
       hard.width = 0;
       hard.height = 0;
+      skinCanvas.width = 0;
+      skinCanvas.height = 0;
+      skinImage = null;
     },
+  };
+}
+
+export function splitSkin(categoryMask) {
+  if (!categoryMask || typeof categoryMask.getAsUint8Array !== 'function') return null;
+  const source = categoryMask.getAsUint8Array();
+  if (!source?.length || !categoryMask.width || !categoryMask.height) return null;
+  const skin = new Uint8Array(source.length);
+  const hair = new Uint8Array(source.length);
+  let skinPixels = 0;
+  let hairPixels = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const value = source[index];
+    if (value === FACE_SKIN || value === BODY_SKIN) {
+      skin[index] = 255;
+      skinPixels += 1;
+    } else if (value === HAIR_CLASS) {
+      hair[index] = 255;
+      hairPixels += 1;
+    }
+  }
+  return {
+    skin: skinPixels ? { data: skin, width: categoryMask.width, height: categoryMask.height } : null,
+    hair: hairPixels && hairPixels < source.length * 0.7
+      ? { data: hair, width: categoryMask.width, height: categoryMask.height }
+      : null,
   };
 }
 
