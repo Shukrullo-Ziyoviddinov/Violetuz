@@ -74,7 +74,7 @@ export function createFaceWarp(gl) {
         vertices[cursor++] = u * 2 - 1;
         vertices[cursor++] = 1 - v * 2;
         vertices[cursor++] = Math.min(1, Math.max(0, u + delta[0]));
-        vertices[cursor++] = Math.min(1, Math.max(0, v + delta[1]));
+        vertices[cursor++] = Math.min(1, Math.max(0, 1 - (v + delta[1])));
       }
     }
   };

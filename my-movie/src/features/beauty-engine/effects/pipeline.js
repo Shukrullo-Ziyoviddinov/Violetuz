@@ -110,10 +110,10 @@ export function createEffectPipeline(gl) {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-    -1, -1, 0, 1,
-    1, -1, 1, 1,
-    -1, 1, 0, 0,
-    1, 1, 1, 0,
+    -1, -1, 0, 0,
+    1, -1, 1, 0,
+    -1, 1, 0, 1,
+    1, 1, 1, 1,
   ]), gl.STATIC_DRAW);
 
   const source = makeTexture(gl);
@@ -192,7 +192,10 @@ export function createEffectPipeline(gl) {
     const texel = gl.getUniformLocation(program, 'uTexel');
     if (texel) gl.uniform2f(texel, 1 / width, 1 / height);
     const nose = gl.getUniformLocation(program, 'uNose');
-    if (nose) gl.uniform2f(nose, uniforms.nose?.x ?? 0.5, uniforms.nose?.y ?? 0.45);
+    if (nose) {
+      const noseY = uniforms.nose?.y;
+      gl.uniform2f(nose, uniforms.nose?.x ?? 0.5, noseY == null ? 0.55 : 1 - noseY);
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 

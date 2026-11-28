@@ -54,6 +54,15 @@ export function createBeautyEngine() {
   let faceCount = 0;
   let faceCpu = false;
   let faceMisses = 0;
+  let detectCanvas = null;
+  let detectCtx = null;
+  let lastVision = 0;
+  let lastDraw = 0;
+  let cachedHair = null;
+  let cachedSkin = null;
+  let cachedPerson = null;
+  const VISION_GAP = 120;
+  const DRAW_GAP = 33;
   let mode = 'passthrough';
   let destroyed = false;
   let initToken = 0;
@@ -203,6 +212,25 @@ export function createBeautyEngine() {
     return playback;
   };
 
+  const detectionFrame = (video) => {
+    if (typeof document === 'undefined') return video;
+    const long = Math.max(video.videoWidth, video.videoHeight);
+    const scale = long > 320 ? 320 / long : 1;
+    const frameWidth = Math.max(2, Math.round(video.videoWidth * scale));
+    const frameHeight = Math.max(2, Math.round(video.videoHeight * scale));
+    if (!detectCanvas) {
+      detectCanvas = document.createElement('canvas');
+      detectCtx = detectCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!detectCtx) return video;
+    if (detectCanvas.width !== frameWidth || detectCanvas.height !== frameHeight) {
+      detectCanvas.width = frameWidth;
+      detectCanvas.height = frameHeight;
+    }
+    detectCtx.drawImage(video, 0, 0, frameWidth, frameHeight);
+    return detectCanvas;
+  };
+
   const tick = () => {
     loopHandle = 0;
     loopKind = '';
@@ -212,6 +240,12 @@ export function createBeautyEngine() {
       schedule();
       return;
     }
+    const now = performance.now();
+    if (now - lastDraw < DRAW_GAP) {
+      schedule();
+      return;
+    }
+    lastDraw = now;
     if (output.resize(video.videoWidth, video.videoHeight, settings.quality)) {
       const beauty = settings.enabled ? settings.beauty : null;
       const background = settings.enabled ? settings.background : null;
@@ -222,59 +256,76 @@ export function createBeautyEngine() {
       if (effects && (needsFace || needsBackground || needsGrade)) {
         if (effectsActive(beauty)) ensureSegmenter();
         if (needsBackground) ensurePerson();
-        let landmarks = null;
-        if (needsFace && landmarker) {
+        const runVision = now - lastVision >= VISION_GAP;
+        if (runVision) lastVision = now;
+        const frame = runVision ? detectionFrame(video) : null;
+        if (needsFace && landmarker && runVision) {
           try {
             faceStamp = bumpStamp(faceStamp);
-            landmarks = landmarker.detectForVideo(video, faceStamp)?.faceLandmarks?.[0] || null;
+            const landmarks = landmarker.detectForVideo(frame, faceStamp)?.faceLandmarks?.[0] || null;
             faceCount = landmarks?.length || 0;
+            stableFace = followFace(stableFace, landmarks);
             if (faceCount) faceMisses = 0;
             else {
               faceMisses += 1;
-              if (!faceCpu && faceMisses >= 12) switchFaceToCpu();
+              if (!faceCpu && faceMisses >= 4) switchFaceToCpu();
             }
           } catch {
             faceCount = 0;
-            landmarks = null;
+            stableFace = null;
             switchFaceToCpu();
           }
-        } else {
+        } else if (!needsFace) {
           faceCount = 0;
+          stableFace = null;
         }
-        stableFace = needsFace ? followFace(stableFace, landmarks) : null;
-        let hair = null;
-        let skin = null;
-        if (effectsActive(beauty) && segmenter) {
+        let hair = cachedHair;
+        let skin = cachedSkin;
+        if (effectsActive(beauty) && segmenter && runVision) {
           try {
             hairStamp = bumpStamp(hairStamp);
-            const result = segmenter.segmentForVideo(video, hairStamp);
+            const result = segmenter.segmentForVideo(frame, hairStamp);
             const parts = splitSkin(result?.categoryMask);
             hair = parts?.hair || null;
             skin = parts?.skin || null;
+            cachedHair = hair;
+            cachedSkin = skin;
             result?.categoryMask?.close?.();
           } catch {
             hair = null;
             skin = null;
+            cachedHair = null;
+            cachedSkin = null;
             segmenterFailed = true;
             closeVisionTask(segmenter);
             segmenter = null;
             segmenterPromise = null;
           }
+        } else if (!effectsActive(beauty)) {
+          hair = null;
+          skin = null;
+          cachedHair = null;
+          cachedSkin = null;
         }
-        let person = null;
-        if (needsBackground && personSegmenter) {
+        let person = cachedPerson;
+        if (needsBackground && personSegmenter && runVision) {
           try {
             personStamp = bumpStamp(personStamp);
-            const result = personSegmenter.segmentForVideo(video, personStamp);
+            const result = personSegmenter.segmentForVideo(frame, personStamp);
             person = personBuffer(result?.categoryMask);
+            cachedPerson = person;
             result?.categoryMask?.close?.();
           } catch {
             person = null;
+            cachedPerson = null;
             personFailed = true;
             closeVisionTask(personSegmenter);
             personSegmenter = null;
             personPromise = null;
           }
+        } else if (!needsBackground) {
+          person = null;
+          cachedPerson = null;
         }
         try {
           const size = output.size();
