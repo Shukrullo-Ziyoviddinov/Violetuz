@@ -66,6 +66,7 @@ test('presets do not turn shape effects on', () => {
     shapeIds.forEach((shapeId) => {
       expect(next.beauty[shapeId]).toBe(0);
     });
+    expect(gradeActive(resolveGrade(next.filter, next.adjust))).toBeFalsy();
   });
 });
 

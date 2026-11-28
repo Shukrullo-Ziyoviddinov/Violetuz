@@ -5,7 +5,7 @@ import { contourAmount, contourFragment } from './contour.js';
 import { filterFragment } from './filter.js';
 import { createFaceWarp } from './faceWarp.js';
 import { faceShapeActive } from './faceShape.js';
-import { createFeatureMask, hairBuffer, splitSkin } from './featureMask.js';
+import { createFeatureMask, fitSkinToFace, hairBuffer, splitSkin } from './featureMask.js';
 import { lightAmount, lightFragment } from './light.js';
 import { skinActive, skinFragment, skinRetouch, skinTone } from './skin.js';
 import { smoothAmount, smoothFragment } from './smooth.js';
@@ -92,7 +92,7 @@ export function frameNeedsModel(beauty) {
   return effectsActive(beauty) || faceShapeActive(beauty);
 }
 
-export { hairBuffer, splitSkin };
+export { fitSkinToFace, hairBuffer, splitSkin };
 
 export function createEffectPipeline(gl) {
   const blit = link(gl, BLIT);

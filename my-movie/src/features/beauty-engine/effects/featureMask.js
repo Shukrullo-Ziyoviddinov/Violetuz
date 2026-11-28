@@ -114,7 +114,7 @@ export function createFeatureMask() {
         hardCtx.globalCompositeOperation = 'source-over';
       }
 
-      const feather = Math.max(4, Math.round(Math.min(width, height) * 0.012));
+      const feather = Math.max(2, Math.round(Math.min(width, height) * 0.006));
       ctx.filter = `blur(${feather}px)`;
       ctx.drawImage(hard, 0, 0);
       ctx.filter = 'none';
@@ -154,11 +154,56 @@ export function splitSkin(categoryMask) {
     }
   }
   return {
-    skin: skinPixels ? { data: skin, width: categoryMask.width, height: categoryMask.height } : null,
+    skin: skinPixels ? {
+      data: skin,
+      width: categoryMask.width,
+      height: categoryMask.height,
+      skinRatio: skinPixels / source.length,
+    } : null,
     hair: hairPixels && hairPixels < source.length * 0.7
       ? { data: hair, width: categoryMask.width, height: categoryMask.height }
       : null,
   };
+}
+
+const FACE_PROBES = [1, 4, 10, 50, 280, 152, 234, 454];
+
+const sampleMask = (pack, x, y) => {
+  const px = Math.min(pack.width - 1, Math.max(0, Math.round(x * (pack.width - 1))));
+  const py = Math.min(pack.height - 1, Math.max(0, Math.round(y * (pack.height - 1))));
+  return pack.data[py * pack.width + px] || 0;
+};
+
+const faceScore = (pack, face) => {
+  let hit = 0;
+  let seen = 0;
+  FACE_PROBES.forEach((index) => {
+    const point = face[index];
+    if (!point) return;
+    seen += 1;
+    if (sampleMask(pack, point.x, point.y) > 128) hit += 1;
+  });
+  return seen ? hit / seen : 0;
+};
+
+const flipMaskRows = (pack) => {
+  const data = new Uint8Array(pack.data.length);
+  const { width, height } = pack;
+  for (let y = 0; y < height; y += 1) {
+    const from = y * width;
+    data.set(pack.data.subarray(from, from + width), (height - 1 - y) * width);
+  }
+  return { data, width, height, skinRatio: pack.skinRatio };
+};
+
+export function fitSkinToFace(pack, face) {
+  if (!face || !pack?.data?.length || !pack.width || !pack.height) return null;
+  const ratio = pack.skinRatio || 0;
+  if (ratio <= 0 || ratio > 0.8) return null;
+  if (faceScore(pack, face) >= 0.5) return pack;
+  const flipped = flipMaskRows(pack);
+  if (faceScore(flipped, face) >= 0.5) return flipped;
+  return null;
 }
 
 export function hairBuffer(categoryMask) {

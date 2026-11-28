@@ -1,4 +1,5 @@
-import { BEAUTY_MODELS, BEAUTY_WASM_PATH } from '../config/localAssets.js';
+import { BEAUTY_MODELS } from '../config/localAssets.js';
+import { settleDelegate, visionRuntime } from './visionRuntime.js';
 
 const faceOptions = (delegate) => ({
   baseOptions: {
@@ -12,15 +13,12 @@ const faceOptions = (delegate) => ({
   minTrackingConfidence: 0.35,
 });
 
-export async function loadFaceLandmarker(delegate = 'GPU') {
-  const vision = await import('@mediapipe/tasks-vision');
-  const fileset = await vision.FilesetResolver.forVisionTasks(BEAUTY_WASM_PATH);
-  if (delegate === 'CPU') {
-    return vision.FaceLandmarker.createFromOptions(fileset, faceOptions('CPU'));
-  }
-  try {
-    return await vision.FaceLandmarker.createFromOptions(fileset, faceOptions('GPU'));
-  } catch {
-    return vision.FaceLandmarker.createFromOptions(fileset, faceOptions('CPU'));
-  }
+const createFace = (delegate) => visionRuntime().then(({ vision, fileset }) => (
+  vision.FaceLandmarker.createFromOptions(fileset, faceOptions(delegate))
+));
+
+export function loadFaceLandmarker(delegate) {
+  if (delegate === 'CPU') return createFace('CPU');
+  const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  return settleDelegate(createFace, agent);
 }

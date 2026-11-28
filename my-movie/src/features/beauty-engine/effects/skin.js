@@ -20,9 +20,14 @@ float protect() {
 
 void main() {
   vec3 current = texture2D(uTex, vUv).rgb;
+  float cover = protect();
+  if (cover < 0.04) {
+    gl_FragColor = vec4(current, 1.0);
+    return;
+  }
   float luma = dot(current, vec3(0.299, 0.587, 0.114));
-  vec3 even = mix(current, vec3(luma), uRetouch * 0.08);
-  vec3 warm = even + vec3(0.03, 0.01, -0.015) * uTone;
-  gl_FragColor = vec4(mix(current, warm, protect()), 1.0);
+  vec3 even = mix(current, vec3(luma), uRetouch * 0.1);
+  vec3 warm = even + vec3(0.09, 0.03, -0.035) * uTone;
+  gl_FragColor = vec4(mix(current, warm, cover), 1.0);
 }
 `;

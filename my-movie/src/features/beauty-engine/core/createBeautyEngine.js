@@ -14,13 +14,20 @@ import {
 } from '../config/beautyConfig.js';
 import { backgroundActive, personBuffer } from '../effects/background.js';
 import { followFace } from '../effects/faceShape.js';
-import { effectsActive, frameNeedsModel, createEffectPipeline, splitSkin } from '../effects/pipeline.js';
+import { effectsActive, frameNeedsModel, createEffectPipeline, fitSkinToFace, splitSkin } from '../effects/pipeline.js';
 import { beautySupport } from './capabilities.js';
 import { closeVisionTask } from './closeVisionTask.js';
 import { createFrameOutput } from './frameOutput.js';
 import { revokeTemporaryUrls } from './temporaryUrls.js';
 import { loadFaceLandmarker } from './loadLandmarker.js';
 import { loadHairSegmenter, loadPersonSegmenter } from './loadSegmenter.js';
+
+const sessionSettings = () => {
+  const next = createDefaultSettings();
+  const saved = readBeautySettings();
+  if (saved && isQuality(saved.quality)) next.quality = saved.quality;
+  return next;
+};
 
 const cloneSettings = (settings) => ({
   enabled: settings.enabled,
@@ -56,19 +63,23 @@ export function createBeautyEngine() {
   let faceMisses = 0;
   let detectCanvas = null;
   let detectCtx = null;
-  let lastVision = 0;
+  let lastFaceAt = 0;
+  let lastSkinAt = 0;
+  let lastPersonAt = 0;
   let lastDraw = 0;
   let cachedHair = null;
   let cachedSkin = null;
   let cachedPerson = null;
-  const VISION_GAP = 120;
-  const DRAW_GAP = 33;
+  const FACE_GAP = 100;
+  const SKIN_GAP = 320;
+  const DRAW_GAP = 16;
   let mode = 'passthrough';
   let destroyed = false;
   let initToken = 0;
   let loopHandle = 0;
   let loopKind = '';
-  let settings = readBeautySettings() || createDefaultSettings();
+  let settings = sessionSettings();
+  writeBeautySettings(settings);
   const listeners = new Set();
 
   const notify = () => {
@@ -256,10 +267,18 @@ export function createBeautyEngine() {
       if (effects && (needsFace || needsBackground || needsGrade)) {
         if (effectsActive(beauty)) ensureSegmenter();
         if (needsBackground) ensurePerson();
-        const runVision = now - lastVision >= VISION_GAP;
-        if (runVision) lastVision = now;
-        const frame = runVision ? detectionFrame(video) : null;
-        if (needsFace && landmarker && runVision) {
+        const faceDue = needsFace && landmarker && now - lastFaceAt >= FACE_GAP;
+        const skinDue = effectsActive(beauty) && segmenter && now - lastSkinAt >= SKIN_GAP;
+        const personDue = needsBackground && personSegmenter && now - lastPersonAt >= SKIN_GAP;
+        const skinLate = skinDue ? now - lastSkinAt : 0;
+        const faceLate = faceDue ? now - lastFaceAt : 0;
+        const personLate = personDue ? now - lastPersonAt : 0;
+        const runSkin = skinDue && skinLate >= faceLate && skinLate >= personLate;
+        const runPerson = !runSkin && personDue && personLate >= faceLate;
+        const runFace = !runSkin && !runPerson && faceDue;
+        const frame = runSkin || runPerson || runFace ? detectionFrame(video) : null;
+        if (runFace) {
+          lastFaceAt = now;
           try {
             faceStamp = bumpStamp(faceStamp);
             const landmarks = landmarker.detectForVideo(frame, faceStamp)?.faceLandmarks?.[0] || null;
@@ -281,13 +300,20 @@ export function createBeautyEngine() {
         }
         let hair = cachedHair;
         let skin = cachedSkin;
-        if (effectsActive(beauty) && segmenter && runVision) {
+        if (!stableFace) {
+          hair = null;
+          skin = null;
+          cachedHair = null;
+          cachedSkin = null;
+        }
+        if (runSkin) {
+          lastSkinAt = now;
           try {
             hairStamp = bumpStamp(hairStamp);
             const result = segmenter.segmentForVideo(frame, hairStamp);
             const parts = splitSkin(result?.categoryMask);
             hair = parts?.hair || null;
-            skin = parts?.skin || null;
+            skin = fitSkinToFace(parts?.skin || null, stableFace);
             cachedHair = hair;
             cachedSkin = skin;
             result?.categoryMask?.close?.();
@@ -308,7 +334,8 @@ export function createBeautyEngine() {
           cachedSkin = null;
         }
         let person = cachedPerson;
-        if (needsBackground && personSegmenter && runVision) {
+        if (runPerson) {
+          lastPersonAt = now;
           try {
             personStamp = bumpStamp(personStamp);
             const result = personSegmenter.segmentForVideo(frame, personStamp);
@@ -390,15 +417,16 @@ export function createBeautyEngine() {
       faceMisses = 0;
       faceCount = 0;
       faceStamp = 0;
-      const saved = readBeautySettings();
-      if (saved) settings = saved;
+      settings = sessionSettings();
+      writeBeautySettings(settings);
       dropOutput();
       closeModel();
+      notify();
       if (!beautySupport().ok) {
         mode = 'passthrough';
-        notify();
         return Promise.resolve(api);
       }
+      ensureSegmenter();
       return loadFaceLandmarker().then((model) => {
         if (token !== initToken || destroyed) {
           closeVisionTask(model);

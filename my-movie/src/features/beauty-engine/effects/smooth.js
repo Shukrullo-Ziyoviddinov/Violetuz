@@ -18,31 +18,34 @@ float protect() {
 
 void main() {
   vec3 center = texture2D(uSource, vUv).rgb;
+  float cover = protect();
+  if (cover < 0.04) {
+    gl_FragColor = vec4(center, 1.0);
+    return;
+  }
   vec3 sum = vec3(0.0);
   float weight = 0.0;
-  float radius = 2.0 + uAmount * 16.0;
-  for (int y = -2; y <= 2; y++) {
-    for (int x = -2; x <= 2; x++) {
+  float radius = 2.0 + uAmount * 8.0;
+  vec3 weightLuma = vec3(0.299, 0.587, 0.114);
+  float centerLuma = dot(center, weightLuma);
+  float edge = 0.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
       vec2 offset = vec2(float(x), float(y)) * uTexel * radius;
       vec3 sampleColor = texture2D(uSource, vUv + offset).rgb;
-      float spatial = exp(-float(x * x + y * y) * 0.45);
+      float spatial = exp(-float(x * x + y * y) * 0.65);
       vec3 delta = sampleColor - center;
-      float range = exp(-dot(delta, delta) * 3.5);
+      float range = exp(-dot(delta, delta) * 8.0);
       float sampleWeight = spatial * range;
       sum += sampleColor * sampleWeight;
       weight += sampleWeight;
+      edge = max(edge, abs(dot(sampleColor, weightLuma) - centerLuma));
     }
   }
   vec3 base = sum / max(weight, 0.0001);
-  vec3 weightLuma = vec3(0.299, 0.587, 0.114);
-  float span = 4.0;
-  float rightLuma = dot(texture2D(uSource, vUv + vec2(uTexel.x * span, 0.0)).rgb, weightLuma);
-  float leftLuma = dot(texture2D(uSource, vUv - vec2(uTexel.x * span, 0.0)).rgb, weightLuma);
-  float upLuma = dot(texture2D(uSource, vUv + vec2(0.0, uTexel.y * span)).rgb, weightLuma);
-  float downLuma = dot(texture2D(uSource, vUv - vec2(0.0, uTexel.y * span)).rgb, weightLuma);
-  float edge = smoothstep(0.035, 0.16, length(vec2(rightLuma - leftLuma, upLuma - downLuma)));
-  float keep = mix(clamp(1.0 - uAmount * 1.35, 0.0, 1.0), 1.0, edge);
+  float sharp = smoothstep(0.02, 0.12, edge);
+  float keep = mix(clamp(1.0 - uAmount * 0.9, 0.18, 1.0), 1.0, sharp);
   vec3 made = base + (center - base) * keep;
-  gl_FragColor = vec4(mix(center, made, protect()), 1.0);
+  gl_FragColor = vec4(mix(center, made, cover), 1.0);
 }
 `;

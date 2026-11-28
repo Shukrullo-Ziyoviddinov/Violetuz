@@ -1,19 +1,14 @@
-import { BEAUTY_MODELS, BEAUTY_WASM_PATH } from '../config/localAssets.js';
+import { BEAUTY_MODELS } from '../config/localAssets.js';
+import { settleDelegate, visionRuntime } from './visionRuntime.js';
 
-async function loadSegmenter(modelPath, options) {
-  const vision = await import('@mediapipe/tasks-vision');
-  const fileset = await vision.FilesetResolver.forVisionTasks(BEAUTY_WASM_PATH);
-  try {
-    return await vision.ImageSegmenter.createFromOptions(fileset, {
+function loadSegmenter(modelPath, options) {
+  const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  return settleDelegate((delegate) => visionRuntime().then(({ vision, fileset }) => (
+    vision.ImageSegmenter.createFromOptions(fileset, {
       ...options,
-      baseOptions: { modelAssetPath: modelPath, delegate: 'GPU' },
-    });
-  } catch {
-    return vision.ImageSegmenter.createFromOptions(fileset, {
-      ...options,
-      baseOptions: { modelAssetPath: modelPath, delegate: 'CPU' },
-    });
-  }
+      baseOptions: { modelAssetPath: modelPath, delegate },
+    })
+  )), agent);
 }
 
 export function loadPersonSegmenter() {
