@@ -16,7 +16,7 @@ float protect() {
 
 void main() {
   vec3 current = texture2D(uTex, vUv).rgb;
-  vec3 lifted = current + vec3(0.22, 0.16, 0.1) * uAmount;
-  gl_FragColor = vec4(mix(current, lifted, protect() * 0.85), 1.0);
+  vec3 lifted = current * (1.0 + 0.05 * uAmount) + vec3(0.015, 0.01, 0.006) * uAmount;
+  gl_FragColor = vec4(mix(current, lifted, protect()), 1.0);
 }
 `;

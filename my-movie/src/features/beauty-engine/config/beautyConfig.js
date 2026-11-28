@@ -58,7 +58,7 @@ const grade = (partial = {}) => ({
 const filters = [
   { id: 'original', label: { uz: 'Asl', ru: 'Оригинал' }, swatch: '#2a2438', grade: grade() },
   { id: 'natural', label: { uz: 'Tabiiy', ru: 'Естественный' }, swatch: 'linear-gradient(135deg, #e6c7a8, #8d6b58)', grade: grade({ temperature: 8, contrast: 6, vibrance: 8 }) },
-  { id: 'soft', label: { uz: 'Yumshoq', ru: 'Мягкий' }, swatch: 'linear-gradient(135deg, #f6d7e6, #c9a4d4)', grade: grade({ contrast: -12, brightness: 6, saturation: -6, highlights: 8 }) },
+  { id: 'soft', label: { uz: 'Yumshoq', ru: 'Мягкий' }, swatch: 'linear-gradient(135deg, #f6d7e6, #c9a4d4)', grade: grade({ contrast: 6, brightness: 6, temperature: 8, sharpness: 16, saturation: 2 }) },
   { id: 'clear', label: { uz: 'Tiniq', ru: 'Чёткий' }, swatch: 'linear-gradient(135deg, #d9ecff, #8eb6e8)', grade: grade({ contrast: 10, sharpness: 18, vibrance: 6 }) },
   { id: 'portrait', label: { uz: 'Portret', ru: 'Портрет' }, swatch: 'linear-gradient(135deg, #f0c7b0, #c48b9a)', grade: grade({ brightness: 4, contrast: 8, temperature: 10, saturation: 4, sharpness: 8 }) },
   { id: 'cinematic', label: { uz: 'Kino', ru: 'Кино' }, swatch: 'linear-gradient(135deg, #1b2438, #c6a15b)', grade: grade({ contrast: 16, saturation: -8, temperature: -6, shadows: -12, highlights: -8, gamma: -6 }) },

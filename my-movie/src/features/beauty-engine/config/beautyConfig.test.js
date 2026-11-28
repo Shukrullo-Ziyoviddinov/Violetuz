@@ -48,7 +48,7 @@ test('reads filters and adjustments from the config list', () => {
   const original = resolveGrade('original', {});
   expect(gradeActive(original)).toBeFalsy();
   expect(resolveGrade('natural', {}).temperature).toBe(8);
-  expect(resolveGrade('soft', {}).contrast).toBe(-12);
+  expect(resolveGrade('soft', {}).contrast).toBe(6);
 
   const adjust = { brightness: 10, saturation: 30 };
   const mixed = resolveGrade('soft', adjust);
