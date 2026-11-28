@@ -92,13 +92,13 @@ const MovieDetailForYouCard = ({ movie, contentLang }) => {
           variant="text"
           className="view-count-text movie-detail-for-you-views"
         />
-        {genres ? <p className="movie-detail-for-you-genres">{genres}</p> : null}
         {showImdb ? (
           <div className="movie-detail-for-you-imdb">
             <img src="/img/imdbnew.png" alt="IMDb" className="movie-detail-for-you-imdb-logo" />
             <span className="movie-detail-for-you-imdb-value">{movie.ratingImdb}</span>
           </div>
         ) : null}
+        {genres ? <p className="movie-detail-for-you-genres">{genres}</p> : null}
         <div className="movie-detail-for-you-votes">
           <span className="movie-detail-for-you-vote">
             <LikeIcon />

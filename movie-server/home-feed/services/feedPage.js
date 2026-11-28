@@ -51,6 +51,7 @@ const toFeedPageCard = (row) => {
     homeImg: localized(row.homeImg),
     category: row.category != null ? String(row.category) : '',
     rating: row.rating ?? null,
+    ratingImdb: row.ratingImdb ?? null,
     ageRestriction: row.ageRestriction ?? null,
     specs: {
       year: row.specs?.year ?? null,

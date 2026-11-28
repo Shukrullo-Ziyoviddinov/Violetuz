@@ -75,6 +75,7 @@ const FEED_PAGE_CARD_SELECT = Object.freeze({
   homeImg: 1,
   category: 1,
   rating: 1,
+  ratingImdb: 1,
   ageRestriction: 1,
   filterGenre: 1,
   'specs.year': 1,
