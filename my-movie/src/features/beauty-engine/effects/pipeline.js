@@ -1,14 +1,14 @@
 import { gradeActive } from '../config/beautyConfig.js';
 import { backgroundActive, backgroundFragment, blurFragment, hexToRgb } from './background.js';
 import { createBackgroundPlate } from './backgroundPlate.js';
-import { contourAmount, contourFragment } from './contour.js';
+import { contourAmount } from './contour.js';
 import { filterFragment } from './filter.js';
 import { createFaceWarp } from './faceWarp.js';
 import { faceShapeActive } from './faceShape.js';
 import { createFeatureMask, fitSkinToFace, hairBuffer, splitSkin } from './featureMask.js';
-import { lightAmount, lightFragment } from './light.js';
-import { skinActive, skinFragment, skinRetouch, skinTone } from './skin.js';
-import { smoothAmount, smoothFragment } from './smooth.js';
+import { lightAmount } from './light.js';
+import { skinActive, skinRetouch, skinTone } from './skin.js';
+import { beautyCompositeFragment, bilateralPassFragment, clearAmount, denoiseAmount, smoothAmount } from './smooth.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -69,23 +69,39 @@ const makeTexture = (gl) => {
   return texture;
 };
 
-const makeTarget = (gl) => {
-  const texture = makeTexture(gl);
-  const framebuffer = gl.createFramebuffer();
-  return { texture, framebuffer };
-};
+const makeTarget = (gl) => ({
+  texture: makeTexture(gl),
+  framebuffer: gl.createFramebuffer(),
+  width: 0,
+  height: 0,
+  ok: false,
+});
 
 const bindTarget = (gl, target, width, height) => {
+  if (target.width === width && target.height === height && target.ok) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    return true;
+  }
+  target.width = width;
+  target.height = height;
   gl.bindTexture(gl.TEXTURE_2D, target.texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.texture, 0);
-  return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  target.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  return target.ok;
 };
 
 export function effectsActive(beauty) {
   if (!beauty) return false;
-  return smoothAmount(beauty) > 0 || skinActive(beauty) || lightAmount(beauty) > 0 || contourAmount(beauty) > 0;
+  return (
+    smoothAmount(beauty) > 0
+    || skinActive(beauty)
+    || lightAmount(beauty) > 0
+    || contourAmount(beauty) > 0
+    || clearAmount(beauty) > 0
+    || denoiseAmount(beauty) > 0
+  );
 }
 
 export function frameNeedsModel(beauty) {
@@ -96,16 +112,25 @@ export { fitSkinToFace, hairBuffer, splitSkin };
 
 export function createEffectPipeline(gl) {
   const blit = link(gl, BLIT);
+  const bilateralProgram = link(gl, bilateralPassFragment);
+  const beautyProgram = link(gl, beautyCompositeFragment);
   const blurProgram = link(gl, blurFragment);
   const backgroundProgram = link(gl, backgroundFragment);
   const filterProgram = link(gl, filterFragment);
-  const programs = {
-    smooth: link(gl, smoothFragment),
-    skin: link(gl, skinFragment),
-    light: link(gl, lightFragment),
-    contour: link(gl, contourFragment),
-  };
   if (!blit) return null;
+
+  const uniformCache = new WeakMap();
+  const loc = (program, name) => {
+    let map = uniformCache.get(program);
+    if (!map) {
+      map = new Map();
+      uniformCache.set(program, map);
+    }
+    if (map.has(name)) return map.get(name);
+    const location = gl.getUniformLocation(program, name);
+    map.set(name, location);
+    return location;
+  };
 
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -116,21 +141,35 @@ export function createEffectPipeline(gl) {
     1, 1, 1, 1,
   ]), gl.STATIC_DRAW);
 
+  const zeroByte = new Uint8Array([0]);
+  const seedZeroMask = (texture) => {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, zeroByte);
+  };
+
   const source = makeTexture(gl);
   const mask = makeTexture(gl);
   const hair = makeTexture(gl);
-  const targets = [makeTarget(gl), makeTarget(gl)];
-  const featureMask = createFeatureMask();
-  const faceWarp = createFaceWarp(gl);
-  const plate = createBackgroundPlate();
-  const plateTexture = makeTexture(gl);
+  seedZeroMask(hair);
   const personTexture = makeTexture(gl);
+  seedZeroMask(personTexture);
+  const plateTexture = makeTexture(gl);
+
+  const halfA = makeTarget(gl);
+  const halfB = makeTarget(gl);
+  const beautyTarget = makeTarget(gl);
   const blurTarget = makeTarget(gl);
   const hold = makeTarget(gl);
   const stage = makeTarget(gl);
+  const featureMask = createFeatureMask();
+  const faceWarp = createFaceWarp(gl);
+  const plate = createBackgroundPlate();
+
   let width = 0;
   let height = 0;
-  let maskBytes = new Uint8Array(4);
+  let lastHairPack = null;
+  let lastPersonPack = null;
 
   const bindQuad = () => {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -146,61 +185,118 @@ export function createEffectPipeline(gl) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
   };
 
-  const uploadMask = (texture, packed) => {
-    const maskWidth = Math.max(1, packed?.width || 1);
-    const maskHeight = Math.max(1, packed?.height || 1);
-    const count = maskWidth * maskHeight;
-    if (maskBytes.length !== count * 4) maskBytes = new Uint8Array(count * 4);
-    else maskBytes.fill(0);
-    const data = packed?.data;
-    if (data) {
-      const limit = Math.min(data.length, count);
-      for (let index = 0; index < limit; index += 1) {
-        const offset = index * 4;
-        maskBytes[offset] = data[index];
-        maskBytes[offset + 3] = 255;
-      }
+  const uploadSingleMask = (texture, packed) => {
+    if (!packed?.data?.length || !packed.width || !packed.height) {
+      seedZeroMask(texture);
+      return;
     }
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, maskWidth, maskHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, maskBytes);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.LUMINANCE,
+      packed.width,
+      packed.height,
+      0,
+      gl.LUMINANCE,
+      gl.UNSIGNED_BYTE,
+      packed.data,
+    );
   };
 
-  const drawPass = (program, input, uniforms) => {
-    gl.useProgram(program);
+  const bindUnit = (program, name, texture, unit) => {
+    const location = loc(program, name);
+    if (!location) return;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.uniform1i(location, unit);
+  };
+
+  const drawBlit = (input) => {
+    gl.useProgram(blit);
     bindQuad();
-    const pairs = [
-      ['uTex', input, 0],
-      ['uSource', source, 1],
-      ['uMask', mask, 2],
-      ['uHair', hair, 3],
-    ];
-    pairs.forEach(([name, texture, unit]) => {
-      const location = gl.getUniformLocation(program, name);
-      if (!location) return;
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.uniform1i(location, unit);
-    });
-    const amount = gl.getUniformLocation(program, 'uAmount');
-    if (amount) gl.uniform1f(amount, uniforms.amount || 0);
-    const retouch = gl.getUniformLocation(program, 'uRetouch');
-    if (retouch) gl.uniform1f(retouch, uniforms.retouch || 0);
-    const tone = gl.getUniformLocation(program, 'uTone');
-    if (tone) gl.uniform1f(tone, uniforms.tone || 0);
-    const texel = gl.getUniformLocation(program, 'uTexel');
-    if (texel) gl.uniform2f(texel, 1 / width, 1 / height);
-    const nose = gl.getUniformLocation(program, 'uNose');
-    if (nose) {
-      const noseY = uniforms.nose?.y;
-      gl.uniform2f(nose, uniforms.nose?.x ?? 0.5, noseY == null ? 0.55 : 1 - noseY);
-    }
+    bindUnit(blit, 'uTex', input, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
-  const uploadPerson = (packed) => {
-    uploadMask(personTexture, packed);
+  const drawBeauty = (beauty, meta, toScreen) => {
+    if (!beautyProgram) return source;
+    const s = smoothAmount(beauty);
+    const r = skinRetouch(beauty);
+    const t = skinTone(beauty);
+    const b = lightAmount(beauty);
+    const c = contourAmount(beauty);
+    const cl = clearAmount(beauty);
+    const dn = denoiseAmount(beauty);
+    if (s + r + t + b + c + cl + dn <= 0) return source;
+
+    let lowpassTex = source;
+    const needsLowpass = s > 0 || r > 0 || cl > 0 || dn > 0;
+    if (needsLowpass && bilateralProgram) {
+      const halfW = Math.max(2, width >> 1);
+      const halfH = Math.max(2, height >> 1);
+      if (bindTarget(gl, halfA, halfW, halfH)) {
+        gl.viewport(0, 0, halfW, halfH);
+        gl.useProgram(bilateralProgram);
+        bindQuad();
+        bindUnit(bilateralProgram, 'uTex', source, 0);
+        gl.uniform2f(loc(bilateralProgram, 'uStep'), 1.5 / halfW, 0);
+        gl.uniform1f(loc(bilateralProgram, 'uRange'), 22.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        if (bindTarget(gl, halfB, halfW, halfH)) {
+          gl.viewport(0, 0, halfW, halfH);
+          bindUnit(bilateralProgram, 'uTex', halfA.texture, 0);
+          gl.uniform2f(loc(bilateralProgram, 'uStep'), 0, 1.5 / halfH);
+          gl.uniform1f(loc(bilateralProgram, 'uRange'), 22.0);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          lowpassTex = halfB.texture;
+        }
+      }
+    }
+
+    if (toScreen) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    } else if (!bindTarget(gl, beautyTarget, width, height)) {
+      return source;
+    }
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(beautyProgram);
+    bindQuad();
+    bindUnit(beautyProgram, 'uSource', source, 0);
+    bindUnit(beautyProgram, 'uLowpass', lowpassTex, 1);
+    bindUnit(beautyProgram, 'uMask', mask, 2);
+    bindUnit(beautyProgram, 'uHair', hair, 3);
+
+    const mw = featureMask?.canvas?.width || 1;
+    const mh = featureMask?.canvas?.height || 1;
+    gl.uniform2f(loc(beautyProgram, 'uMaskTexel'), 1 / mw, 1 / mh);
+    gl.uniform1f(loc(beautyProgram, 'uHasFace'), meta ? 1 : 0);
+    gl.uniform1f(loc(beautyProgram, 'uSmooth'), s);
+    gl.uniform1f(loc(beautyProgram, 'uRetouch'), r);
+    gl.uniform1f(loc(beautyProgram, 'uTone'), t);
+    gl.uniform1f(loc(beautyProgram, 'uBrighten'), b);
+    gl.uniform1f(loc(beautyProgram, 'uContour'), c);
+    gl.uniform1f(loc(beautyProgram, 'uClear'), cl);
+    gl.uniform1f(loc(beautyProgram, 'uDenoise'), dn);
+    gl.uniform1f(loc(beautyProgram, 'uAspect'), width / Math.max(1, height));
+
+    const center = meta?.faceCenter || { x: 0.5, y: 0.5 };
+    const size = meta?.faceSize || { w: 0.35, h: 0.45 };
+    const axis = meta?.faceAxis || { cosA: 1, sinA: 0 };
+    const samples = meta?.skinSamples || [center, center, center, center];
+    gl.uniform2f(loc(beautyProgram, 'uFaceCenter'), center.x, center.y);
+    gl.uniform2f(loc(beautyProgram, 'uFaceSize'), size.w, size.h);
+    gl.uniform2f(loc(beautyProgram, 'uFaceAxis'), axis.cosA, axis.sinA);
+    gl.uniform2f(loc(beautyProgram, 'uSkin0'), samples[0].x, samples[0].y);
+    gl.uniform2f(loc(beautyProgram, 'uSkin1'), samples[1].x, samples[1].y);
+    gl.uniform2f(loc(beautyProgram, 'uSkin2'), samples[2].x, samples[2].y);
+    gl.uniform2f(loc(beautyProgram, 'uSkin3'), samples[3].x, samples[3].y);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return toScreen ? null : beautyTarget.texture;
   };
 
   const drawFilter = (input, grade) => {
@@ -209,22 +305,20 @@ export function createEffectPipeline(gl) {
     gl.viewport(0, 0, width, height);
     gl.useProgram(filterProgram);
     bindQuad();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, input);
-    gl.uniform1i(gl.getUniformLocation(filterProgram, 'uTex'), 0);
-    gl.uniform2f(gl.getUniformLocation(filterProgram, 'uTexel'), 1 / width, 1 / height);
+    bindUnit(filterProgram, 'uTex', input, 0);
+    gl.uniform2f(loc(filterProgram, 'uTexel'), 1 / width, 1 / height);
     const unit = (name) => (grade[name] || 0) / 100;
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uBrightness'), unit('brightness'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uContrast'), unit('contrast'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uSaturation'), unit('saturation'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uExposure'), unit('exposure'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uTemperature'), unit('temperature'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uTint'), unit('tint'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uHighlights'), unit('highlights'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uShadows'), unit('shadows'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uGamma'), unit('gamma'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uVibrance'), unit('vibrance'));
-    gl.uniform1f(gl.getUniformLocation(filterProgram, 'uSharpness'), unit('sharpness'));
+    gl.uniform1f(loc(filterProgram, 'uBrightness'), unit('brightness'));
+    gl.uniform1f(loc(filterProgram, 'uContrast'), unit('contrast'));
+    gl.uniform1f(loc(filterProgram, 'uSaturation'), unit('saturation'));
+    gl.uniform1f(loc(filterProgram, 'uExposure'), unit('exposure'));
+    gl.uniform1f(loc(filterProgram, 'uTemperature'), unit('temperature'));
+    gl.uniform1f(loc(filterProgram, 'uTint'), unit('tint'));
+    gl.uniform1f(loc(filterProgram, 'uHighlights'), unit('highlights'));
+    gl.uniform1f(loc(filterProgram, 'uShadows'), unit('shadows'));
+    gl.uniform1f(loc(filterProgram, 'uGamma'), unit('gamma'));
+    gl.uniform1f(loc(filterProgram, 'uVibrance'), unit('vibrance'));
+    gl.uniform1f(loc(filterProgram, 'uSharpness'), unit('sharpness'));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
   };
@@ -236,13 +330,12 @@ export function createEffectPipeline(gl) {
     const kind = mode === 'solid' ? 0 : (mode === 'gradient' ? 1 : 2);
     if (kind === 2 && mode === 'blur') {
       if (!blurProgram || !bindTarget(gl, blurTarget, width, height)) return false;
+      gl.viewport(0, 0, width, height);
       gl.useProgram(blurProgram);
       bindQuad();
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, source);
-      gl.uniform1i(gl.getUniformLocation(blurProgram, 'uTex'), 0);
-      gl.uniform1f(gl.getUniformLocation(blurProgram, 'uAmount'), (background.amount || 0) / 100);
-      gl.uniform2f(gl.getUniformLocation(blurProgram, 'uTexel'), 1 / width, 1 / height);
+      bindUnit(blurProgram, 'uTex', source, 0);
+      gl.uniform1f(loc(blurProgram, 'uAmount'), (background.amount || 0) / 100);
+      gl.uniform2f(loc(blurProgram, 'uTexel'), 1 / width, 1 / height);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else if (kind === 2) {
       const media = plate.source();
@@ -264,25 +357,23 @@ export function createEffectPipeline(gl) {
     gl.viewport(0, 0, width, height);
     gl.useProgram(backgroundProgram);
     bindQuad();
-    uploadPerson(personPack);
-    const bind = (name, texture, unit) => {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.uniform1i(gl.getUniformLocation(backgroundProgram, name), unit);
-    };
-    bind('uPerson', person, 0);
-    bind('uPlate', mode === 'blur' ? blurTarget.texture : plateTexture, 1);
-    bind('uMask', personTexture, 2);
+    if (personPack !== lastPersonPack) {
+      lastPersonPack = personPack;
+      uploadSingleMask(personTexture, personPack);
+    }
+    bindUnit(backgroundProgram, 'uPerson', person, 0);
+    bindUnit(backgroundProgram, 'uPlate', mode === 'blur' ? blurTarget.texture : plateTexture, 1);
+    bindUnit(backgroundProgram, 'uMask', personTexture, 2);
     const colorA = hexToRgb(mode === 'gradient' ? background.from : background.color);
     const colorB = hexToRgb(background.to);
-    gl.uniform3f(gl.getUniformLocation(backgroundProgram, 'uColorA'), colorA[0], colorA[1], colorA[2]);
-    gl.uniform3f(gl.getUniformLocation(backgroundProgram, 'uColorB'), colorB[0], colorB[1], colorB[2]);
-    gl.uniform1f(gl.getUniformLocation(backgroundProgram, 'uKind'), kind);
-    gl.uniform2f(gl.getUniformLocation(backgroundProgram, 'uFrame'), width, height);
+    gl.uniform3f(loc(backgroundProgram, 'uColorA'), colorA[0], colorA[1], colorA[2]);
+    gl.uniform3f(loc(backgroundProgram, 'uColorB'), colorB[0], colorB[1], colorB[2]);
+    gl.uniform1f(loc(backgroundProgram, 'uKind'), kind);
+    gl.uniform2f(loc(backgroundProgram, 'uFrame'), width, height);
     const media = plate.source();
     const mediaWidth = media?.videoWidth || media?.naturalWidth || 0;
     const mediaHeight = media?.videoHeight || media?.naturalHeight || 0;
-    gl.uniform2f(gl.getUniformLocation(backgroundProgram, 'uMedia'), mediaWidth, mediaHeight);
+    gl.uniform2f(loc(backgroundProgram, 'uMedia'), mediaWidth, mediaHeight);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
   };
@@ -290,44 +381,42 @@ export function createEffectPipeline(gl) {
   return {
     draw(video, beauty, landmarks, hairPack, scene = {}) {
       if (!width || !height) return false;
-      const nose = featureMask?.paint(width, height, landmarks, scene.skin) || null;
+      const activeBeauty = effectsActive(beauty);
+      const meta = activeBeauty && featureMask ? featureMask.paint(width, height, landmarks, scene.skin) : null;
       uploadImage(source, video);
-      if (featureMask) uploadImage(mask, featureMask.canvas);
-      try {
-        uploadMask(hair, hairPack);
-      } catch {
-        uploadMask(hair, null);
+      if (activeBeauty && featureMask) uploadImage(mask, featureMask.canvas);
+      if (hairPack !== lastHairPack) {
+        lastHairPack = hairPack || null;
+        try {
+          uploadSingleMask(hair, lastHairPack);
+        } catch {
+          seedZeroMask(hair);
+        }
       }
-
-      const passes = [
-        programs.smooth && smoothAmount(beauty) > 0 ? { program: programs.smooth, amount: smoothAmount(beauty) } : null,
-        programs.skin && skinActive(beauty) ? { program: programs.skin, retouch: skinRetouch(beauty), tone: skinTone(beauty) } : null,
-        programs.light && lightAmount(beauty) > 0 ? { program: programs.light, amount: lightAmount(beauty) } : null,
-        programs.contour && contourAmount(beauty) > 0 ? { program: programs.contour, amount: contourAmount(beauty), nose } : null,
-      ].filter(Boolean);
-
-      let current = source;
-      passes.forEach((pass, index) => {
-        const target = targets[index % 2];
-        if (!bindTarget(gl, target, width, height)) return;
-        gl.viewport(0, 0, width, height);
-        drawPass(pass.program, current, pass);
-        current = target.texture;
-      });
 
       const background = scene.background;
       const personPack = scene.person;
       const grade = scene.grade;
       const needsGrade = gradeActive(grade);
       const replace = backgroundActive(background) && personPack && !plate.failed();
+      const willWarp = Boolean(landmarks && faceWarp && faceShapeActive(beauty));
+      const directBeauty = activeBeauty && !willWarp && !replace && !needsGrade;
+
+      let current = source;
+      if (activeBeauty) {
+        const rendered = drawBeauty(beauty, meta, directBeauty);
+        if (directBeauty && rendered === null) return true;
+        if (rendered) current = rendered;
+      }
+
       let picture = current;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, width, height);
-      if (landmarks && faceWarp && faceShapeActive(beauty) && (replace || needsGrade)) {
+      if (willWarp && (replace || needsGrade)) {
         if (bindTarget(gl, hold, width, height) && faceWarp.draw(current, landmarks, beauty)) {
           picture = hold.texture;
         }
-      } else if (landmarks && faceWarp?.draw(current, landmarks, beauty)) {
+      } else if (willWarp && faceWarp.draw(current, landmarks, beauty)) {
         return true;
       }
       if (replace && drawBackground(picture, background, personPack, needsGrade ? stage : null)) {
@@ -337,7 +426,7 @@ export function createEffectPipeline(gl) {
       if (needsGrade && drawFilter(picture, grade)) return true;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, width, height);
-      drawPass(blit, picture, {});
+      drawBlit(picture);
       return true;
     },
 
@@ -350,13 +439,26 @@ export function createEffectPipeline(gl) {
       faceWarp?.destroy();
       featureMask?.destroy();
       plate.destroy();
-      [blit, blurProgram, backgroundProgram, filterProgram, programs.smooth, programs.skin, programs.light, programs.contour]
+      [blit, bilateralProgram, beautyProgram, blurProgram, backgroundProgram, filterProgram]
         .forEach((program) => {
           if (program) gl.deleteProgram(program);
         });
       gl.deleteBuffer(buffer);
-      [source, mask, hair, plateTexture, personTexture, targets[0].texture, targets[1].texture, blurTarget.texture, hold.texture, stage.texture].forEach((texture) => gl.deleteTexture(texture));
-      [targets[0], targets[1], blurTarget, hold, stage].forEach((target) => gl.deleteFramebuffer(target.framebuffer));
+      [
+        source,
+        mask,
+        hair,
+        plateTexture,
+        personTexture,
+        halfA.texture,
+        halfB.texture,
+        beautyTarget.texture,
+        blurTarget.texture,
+        hold.texture,
+        stage.texture,
+      ].forEach((texture) => gl.deleteTexture(texture));
+      [halfA, halfB, beautyTarget, blurTarget, hold, stage]
+        .forEach((target) => gl.deleteFramebuffer(target.framebuffer));
     },
   };
 }

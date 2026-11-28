@@ -1,6 +1,6 @@
-import { faceDelta, faceShapeActive } from './faceShape.js';
+import { faceShapeActive, prepareFaceWarp } from './faceShape.js';
 
-const COLS = 33;
+const COLS = 29;
 
 const VERT = `
 attribute vec2 aPos;
@@ -65,12 +65,13 @@ export function createFaceWarp(gl) {
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
   const fill = (face, beauty) => {
+    const solver = prepareFaceWarp(face, beauty);
     let cursor = 0;
     for (let y = 0; y < COLS; y += 1) {
       const v = y / (COLS - 1);
       for (let x = 0; x < COLS; x += 1) {
         const u = x / (COLS - 1);
-        const delta = faceDelta(u, v, face, beauty) || [0, 0];
+        const delta = solver ? solver(u, v) : [0, 0];
         vertices[cursor++] = u * 2 - 1;
         vertices[cursor++] = 1 - v * 2;
         vertices[cursor++] = Math.min(1, Math.max(0, u + delta[0]));

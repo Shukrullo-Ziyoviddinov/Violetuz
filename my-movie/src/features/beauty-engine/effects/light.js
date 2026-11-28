@@ -21,7 +21,7 @@ void main() {
     gl_FragColor = vec4(current, 1.0);
     return;
   }
-  vec3 lifted = current * (1.0 + 0.04 * uAmount);
-  gl_FragColor = vec4(mix(current, lifted, cover), 1.0);
+  vec3 lifted = 1.0 - (1.0 - current) * (1.0 - vec3(0.18 * uAmount));
+  gl_FragColor = vec4(mix(current, lifted, cover * 0.85), 1.0);
 }
 `;

@@ -26,8 +26,9 @@ void main() {
     return;
   }
   float luma = dot(current, vec3(0.299, 0.587, 0.114));
-  vec3 even = mix(current, vec3(luma), uRetouch * 0.1);
-  vec3 warm = even + vec3(0.09, 0.03, -0.035) * uTone;
+  float mid = sin(clamp(luma, 0.0, 1.0) * 3.14159265);
+  vec3 even = mix(current, vec3(luma), uRetouch * 0.08);
+  vec3 warm = clamp(even + vec3(0.068, 0.022, -0.026) * (uTone * mid), 0.0, 1.0);
   gl_FragColor = vec4(mix(current, warm, cover), 1.0);
 }
 `;
