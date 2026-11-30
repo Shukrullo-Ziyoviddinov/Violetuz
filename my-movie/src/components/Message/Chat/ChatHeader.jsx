@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
+import ChatHeaderMenu from './ChatHeaderMenu';
 
 const initialsOf = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -9,13 +10,20 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const ChatHeader = ({ peer, onBack, lang, online = false }) => {
+const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuSelect }) => {
   const name = peer?.name || '';
   const username = normalizeUsername(peer?.username);
   const usernameLabel = username ? `@${username}` : '';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const peerKey = peer?.id || peer?.username || '';
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [peerKey]);
 
   return (
-    <header className="chat-header">
+    <header className={`chat-header${menuOpen ? ' is-menu-open' : ''}`}>
       <button type="button" className="chat-back" onClick={onBack} aria-label={lang === 'ru' ? 'Назад' : 'Orqaga'}>
         ‹
       </button>
@@ -47,10 +55,27 @@ const ChatHeader = ({ peer, onBack, lang, online = false }) => {
               <path d="M20 8c.5 0 .9.4.8 1l-2.6 12c-.1.5-.7 1-1.2 1H7c-.6 0-1.1-.4-1.2-1L3.2 9c-.1-.6.3-1 .8-1Z" />
             </svg>
           </span>
-          <span className="chat-header-more" aria-hidden="true">
-            <i className="fa-solid fa-ellipsis-vertical" />
-          </span>
+          <button
+            type="button"
+            className={`chat-header-more${menuOpen ? ' is-open' : ''}`}
+            aria-label={lang === 'ru' ? 'Ещё' : 'Yana'}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+          </button>
         </span>
+      ) : null}
+      {name ? (
+        <ChatHeaderMenu
+          id={menuId}
+          open={menuOpen}
+          lang={lang}
+          filmCount={filmCount}
+          onClose={() => setMenuOpen(false)}
+          onSelect={onMenuSelect}
+        />
       ) : null}
     </header>
   );

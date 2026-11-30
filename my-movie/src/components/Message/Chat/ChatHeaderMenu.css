@@ -1,0 +1,123 @@
+.chat-header > .chat-header-menu-clip {
+  position: absolute;
+  top: 100%;
+  left: 0.7rem;
+  right: 0.7rem;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: 0fr;
+  padding-top: 8px;
+  pointer-events: none;
+  transition: grid-template-rows 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.chat-header > .chat-header-menu-clip.is-open {
+  grid-template-rows: 1fr;
+  pointer-events: auto;
+}
+
+.chat-header-menu {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #342654;
+  box-shadow: 0 16px 40px rgba(8, 4, 22, 0.46);
+}
+
+.chat-header > .chat-header-menu-clip:not(.is-open) .chat-header-menu {
+  box-shadow: none;
+}
+
+.chat-header-menu-body {
+  max-height: calc(100dvh - var(--chat-overlay-top, 80px) - var(--chat-overlay-bottom, 96px) - 16px);
+  overflow: auto;
+  padding: 0.35rem 0;
+}
+
+.chat-header-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0.72rem 1rem;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-header-menu-item:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@media (hover: hover) {
+  .chat-header-menu-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.chat-header-menu-icon {
+  flex: 0 0 auto;
+  color: #cbbcf3;
+}
+
+.chat-header-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-header-menu-badge {
+  margin-left: auto;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #6d4dff;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.chat-header-menu-hint {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: rgba(226, 220, 245, 0.55);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.chat-header-menu-rule {
+  height: 1px;
+  margin: 4px 14px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.chat-header-menu-item.is-danger,
+.chat-header-menu-item.is-danger .chat-header-menu-icon {
+  color: #ff7388;
+}
+
+@media (min-width: 769px) {
+  .chat-header > .chat-header-menu-clip {
+    left: auto;
+    width: min(380px, calc(100% - 1.4rem));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-header > .chat-header-menu-clip {
+    transition: none;
+  }
+}

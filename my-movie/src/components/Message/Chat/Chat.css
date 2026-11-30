@@ -26,6 +26,10 @@
   background: rgba(var(--chat-header-rgb, 20, 16, 31), 0.52);
 }
 
+.chat-header.is-menu-open {
+  z-index: 5;
+}
+
 .chat-header::before {
   content: '';
   position: absolute;
@@ -145,8 +149,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  border: none;
+  background: none;
+  padding: 0;
   color: #d4ceea;
   font-size: 20px;
+  cursor: pointer;
+}
+
+.chat-header-more.is-open {
+  color: #fff;
 }
 
 .chat-header-text {
