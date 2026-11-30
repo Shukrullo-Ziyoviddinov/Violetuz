@@ -93,7 +93,7 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
         aria-label={progress != null ? `${progress}%` : localUrl ? (playing ? 'Pauza' : 'Ovozli xabarni eshitish') : 'Yuklab olish'}
         disabled={progress != null || (file ? !localUrl : cached?.id !== id)}
         onPointerDown={(event) => event.stopPropagation()} onClick={localUrl ? toggle : download}>
-        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={localUrl ? (playing ? 'pause' : 'play') : 'download'} />}
+        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={localUrl ? (playing ? 'pause' : 'play') : 'download'} size={25} />}
       </button>
       <strong>№ {ticketNumber}</strong>
       <small>1 KISHILIK</small>
@@ -105,7 +105,7 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
         {Array.from({ length: 20 }, (_, index) => <i key={index} className={position / duration > index / 20 ? 'is-played' : ''} />)}
       </div>
       <div className="voice-ticket-meta">
-        <span>{error || (position ? voiceTime(position) + ' / ' : '') + voiceTime(duration)}</span>
+        <span>{error || voiceTime(playing || position > 0 ? position : duration)}</span>
         {status}
       </div>
     </div>

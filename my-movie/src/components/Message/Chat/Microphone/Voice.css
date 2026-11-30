@@ -174,6 +174,9 @@
 .voice-ticket-stub::after { bottom: -11px; }
 .voice-ticket-play { background: #7838e9; width: 49px; height: 49px; }
 .is-mine .voice-ticket-play { background: #fff; color: #5622ba; }
+.voice-ticket-play svg { stroke-width: 2.3; }
+.voice-ticket-play svg path[fill="currentColor"] { stroke: currentColor; stroke-width: .6; }
+.voice-ticket-play svg path[stroke-width="3.5"] { stroke-width: 4; }
 .voice-ticket-download-progress { font-size: .92rem; font-weight: 760; }
 .voice-ticket small { letter-spacing: .09em; opacity: .8; font-weight: 700; }
 .voice-ticket-info {

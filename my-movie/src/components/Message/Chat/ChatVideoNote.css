@@ -134,13 +134,23 @@
 }
 
 .chat-video-note-fetch svg {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2.3;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.chat-video-note-circle svg {
+  width: 25px;
+  height: 25px;
+}
+
+.chat-video-note-circle svg path {
+  stroke: currentColor;
+  stroke-width: 0.6;
 }
 
 .chat-video-note-fetch strong {

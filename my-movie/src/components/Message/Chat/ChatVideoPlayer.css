@@ -141,9 +141,12 @@
 }
 
 .chat-video-player-play svg {
-  width: 40px;
-  height: 40px;
+  width: 43px;
+  height: 43px;
   fill: #fff;
+  stroke: #fff;
+  stroke-width: 0.55;
+  stroke-linejoin: round;
 }
 
 .chat-video-player-float {
