@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import VoiceIcon from './Microphone/VoiceIcons';
 import './ChatVideoNote.css';
 
 const clockOf = (seconds) => {
@@ -85,13 +86,7 @@ const ChatVideoNote = ({ url, poster = '', preview = '', duration = 0, start = 0
               if (downloadProgress == null) onDownload?.();
             }}
           >
-            {downloadProgress != null ? <strong>{Math.round(downloadProgress)}%</strong> : (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 4v10" />
-                <path d="m8 10 4 4 4-4" />
-                <path d="M6 19h12" />
-              </svg>
-            )}
+            {downloadProgress != null ? <strong>{Math.round(downloadProgress)}%</strong> : <VoiceIcon name="download" />}
           </button>
         ) : null}
         {!uploading && !failed && !fetching && onOpen ? (
@@ -103,7 +98,9 @@ const ChatVideoNote = ({ url, poster = '', preview = '', duration = 0, start = 0
               event.stopPropagation();
               onOpen();
             }}
-          />
+          >
+            <span className="chat-video-note-circle" aria-hidden="true"><VoiceIcon name="play" /></span>
+          </button>
         ) : null}
       </span>
       <Holes />

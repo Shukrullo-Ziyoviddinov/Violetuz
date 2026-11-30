@@ -119,6 +119,10 @@ export const dropChatVideoFile = (id) => {
   }).catch(() => {});
 };
 
+export const saveChatVoiceFile = (id, blob) => saveChatVideoFile(`voice:${id}`, blob);
+export const readChatVoiceFile = (id) => readChatVideoFile(`voice:${id}`);
+export const dropChatVoiceFile = (id) => dropChatVideoFile(`voice:${id}`);
+
 export const stillWasMissed = (id) => {
   try {
     const list = JSON.parse(localStorage.getItem(MISS_KEY) || '[]');

@@ -105,7 +105,8 @@
   cursor: pointer;
 }
 
-.chat-video-note-fetch {
+.chat-video-note-fetch,
+.chat-video-note-circle {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -122,6 +123,10 @@
   color: #fff;
   transform: translate(-50%, -50%);
   cursor: pointer;
+}
+
+.chat-video-note-circle {
+  pointer-events: none;
 }
 
 .chat-video-note-fetch:disabled {

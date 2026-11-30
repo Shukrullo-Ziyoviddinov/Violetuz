@@ -1,4 +1,5 @@
 const paths = {
+  download: <path d="M12 4v10m-4-4 4 4 4-4M6 19h12" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6" /></>,
   lock: <><rect x="6" y="11" width="12" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   up: <path d="m7 14 5-5 5 5" />,

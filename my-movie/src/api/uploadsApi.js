@@ -77,10 +77,11 @@ export const putFileToR2 = async (uploadUrl, file, headers = {}, { onProgress, s
 });
 
 /** GET a remote file and report real download progress. */
-export const downloadRemoteFile = (url, { onProgress, signal } = {}) => new Promise((resolve, reject) => {
+export const downloadRemoteFile = (url, { onProgress, signal, withCredentials = false } = {}) => new Promise((resolve, reject) => {
   const xhr = new XMLHttpRequest();
   const fail = () => reject(new Error('Yuklab bo‘lmadi'));
   xhr.open('GET', url);
+  xhr.withCredentials = withCredentials;
   xhr.responseType = 'blob';
   xhr.onprogress = (event) => {
     if (!event.lengthComputable || !event.total) return;

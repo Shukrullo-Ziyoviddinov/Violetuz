@@ -1,23 +1,74 @@
 import { useEffect, useRef, useState } from 'react';
 import { resolveApiBaseUrl } from '../../../../api/apiBase';
+import { downloadRemoteFile } from '../../../../api/uploadsApi';
+import { readChatVoiceFile, saveChatVoiceFile } from '../chatVideoFile';
 import VoiceIcon from './VoiceIcons';
 import { voiceTime } from './voiceWav';
 import './Voice.css';
 
 export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
   const player = useRef(null);
+  const downloadRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [heard, setHeard] = useState(false);
   const ticketNumber = String(parseInt(id.slice(-4), 16) % 10000).padStart(4, '0');
   const [position, setPosition] = useState(0);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const [cached, setCached] = useState(null);
   const [localUrl, setLocalUrl] = useState('');
+  const [progress, setProgress] = useState(null);
+  const file = blob || (cached?.id === id ? cached.file : null);
+
   useEffect(() => {
-    if (!blob) return undefined;
-    const url = URL.createObjectURL(blob);
+    if (blob) return undefined;
+    let active = true;
+    void readChatVoiceFile(id).then((file) => {
+      if (active) setCached({ id, file });
+    });
+    return () => {
+      active = false;
+      downloadRef.current?.abort();
+      downloadRef.current = null;
+    };
+  }, [blob, id]);
+
+  useEffect(() => {
+    if (!file) return undefined;
+    const url = URL.createObjectURL(file);
     setLocalUrl(url);
+    setProgress(null);
     return () => URL.revokeObjectURL(url);
-  }, [blob]);
+  }, [file]);
+
+  const remoteUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
+  const download = async () => {
+    if (downloadRef.current) return;
+    const controller = new AbortController();
+    downloadRef.current = controller;
+    setError('');
+    setProgress(0);
+    try {
+      const file = await downloadRemoteFile(remoteUrl, {
+        signal: controller.signal,
+        withCredentials: true,
+        onProgress: (ratio) => setProgress(Math.min(99, Math.round(ratio * 100))),
+      });
+      if (!(file instanceof Blob) || !file.size) throw new Error('Empty voice file');
+      if (controller.signal.aborted) return;
+      await saveChatVoiceFile(id, file);
+      if (!controller.signal.aborted) setCached({ id, file });
+    } catch {
+      if (!controller.signal.aborted) {
+        setError('Yuklab bo‘lmadi');
+        setProgress(null);
+      }
+    } finally {
+      if (downloadRef.current === controller) {
+        downloadRef.current = null;
+      }
+    }
+  };
+
   const toggle = () => {
     const audio = player.current;
     if (!audio.paused) {
@@ -25,24 +76,24 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
       return;
     }
     if (audio.error) audio.load();
-    setError(false);
-    audio.play().catch(() => setError(true));
+    setError('');
+    audio.play().catch(() => setError('Ijro ochilmadi'));
   };
 
   return <div className="voice-ticket">
-    <audio ref={player} crossOrigin={blob ? undefined : 'use-credentials'} preload="none"
-      src={blob ? localUrl || undefined : resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice'}
+    <audio ref={player} preload="auto" src={localUrl || undefined}
       onPlay={() => { setPlaying(true); setHeard(true); }}
       onPause={() => setPlaying(false)}
-      onError={() => { setPlaying(false); setError(true); }}
+      onError={() => { setPlaying(false); setError('Ijro ochilmadi'); }}
       onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
       onEnded={() => { setPlaying(false); setPosition(0); }}
     />
     <div className="voice-ticket-stub">
-      <button type="button" className="voice-button voice-ticket-play" aria-label={playing ? 'Pauza' : 'Ovozli xabarni eshitish'}
-        disabled={Boolean(blob && !localUrl)}
-        onPointerDown={(event) => event.stopPropagation()} onClick={toggle}>
-        <VoiceIcon name={playing ? 'pause' : 'play'} />
+      <button type="button" className="voice-button voice-ticket-play"
+        aria-label={progress != null ? `${progress}%` : localUrl ? (playing ? 'Pauza' : 'Ovozli xabarni eshitish') : 'Yuklab olish'}
+        disabled={progress != null || (file ? !localUrl : cached?.id !== id)}
+        onPointerDown={(event) => event.stopPropagation()} onClick={localUrl ? toggle : download}>
+        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={localUrl ? (playing ? 'pause' : 'play') : 'download'} />}
       </button>
       <strong>№ {ticketNumber}</strong>
       <small>1 KISHILIK</small>
@@ -54,7 +105,7 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
         {Array.from({ length: 20 }, (_, index) => <i key={index} className={position / duration > index / 20 ? 'is-played' : ''} />)}
       </div>
       <div className="voice-ticket-meta">
-        <span>{error ? 'Ijro ochilmadi' : (position ? voiceTime(position) + ' / ' : '') + voiceTime(duration)}</span>
+        <span>{error || (position ? voiceTime(position) + ' / ' : '') + voiceTime(duration)}</span>
         {status}
       </div>
     </div>

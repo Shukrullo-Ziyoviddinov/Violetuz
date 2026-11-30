@@ -23,7 +23,7 @@ import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
-import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill } from './chatVideoFile';
+import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile } from './chatVideoFile';
 import './Chat.css';
 
 const DEFAULT_CHAT_BG = '/img/chat-backgrounds/chat-bg-1.jpg';
@@ -38,6 +38,10 @@ const replyOf = (item) => (item?.replyTo?.text ? item.replyTo : null);
 
 const withKeptReply = (item, fallback) => (
   replyOf(item) ? item : { ...item, replyTo: replyOf(fallback) }
+);
+
+const withLocalVoice = (item, blob) => (
+  item.voice?.duration && blob ? { ...item, voice: { ...item.voice, blob } } : item
 );
 
 const upsertMessage = (current, item) => {
@@ -60,7 +64,7 @@ const upsertMessage = (current, item) => {
   const next = current.slice();
   next[index] = {
     ...current[index],
-    ...item,
+    ...withLocalVoice(item, item.voice?.blob || current[index].voice?.blob),
     ...(current[index].readAt && !item.readAt ? { readAt: current[index].readAt } : {}),
     ...(video ? { video } : {}),
     replyTo,
@@ -124,6 +128,7 @@ const Chat = ({ userId }) => {
   const messagesRef = useRef(messages);
   const videoUploadsRef = useRef(new Map());
   const voiceUploadsRef = useRef(new Map());
+  const voiceFilesRef = useRef(new Map());
   const videoFetchesRef = useRef(new Set());
   const videoHydrateRef = useRef(new Set());
   const repliesRef = useRef(new Map());
@@ -333,7 +338,8 @@ const Chat = ({ userId }) => {
                 },
               }
               : withGif;
-            return keepReply(withVideo, local);
+            const blob = voiceFilesRef.current.get(item.id) || previous?.voice?.blob;
+            return keepReply(withLocalVoice(withVideo, blob), local);
           });
           setMessages(kept);
           kept.forEach((item) => {
@@ -389,9 +395,11 @@ const Chat = ({ userId }) => {
 
   useEffect(() => {
     const uploads = voiceUploadsRef.current;
+    const files = voiceFilesRef.current;
     return () => {
       for (const controller of uploads.values()) controller.abort();
       uploads.clear();
+      files.clear();
     };
   }, [userId, isLoggedIn]);
 
@@ -567,7 +575,9 @@ const Chat = ({ userId }) => {
           setPending((current) => current.filter((row) => row.id !== videoLocal.id));
         }
         const local = videoLocal || pendingRef.current.find((row) => pendingMatch(row, item));
-        const shown = keepReply(item, local);
+        const voiceBlob = voiceFilesRef.current.get(item.id);
+        if (voiceBlob) void saveChatVoiceFile(item.id, voiceBlob);
+        const shown = keepReply(withLocalVoice(item, voiceBlob), local);
         setPending((current) => dropMatchedPending(current, [shown]));
         setMessages((current) => upsertMessage(current, shown));
         if (shown.video?.url && !shown.video.playback) attachSavedVideo(shown.id);
@@ -619,6 +629,8 @@ const Chat = ({ userId }) => {
         if (String(kept?.video?.playback || '').startsWith('blob:')) URL.revokeObjectURL(kept.video.playback);
         if (String(kept?.video?.still || '').startsWith('blob:')) URL.revokeObjectURL(kept.video.still);
         dropChatVideoFile(item.id);
+        voiceFilesRef.current.delete(item.id);
+        void dropChatVoiceFile(item.id);
         const id = item.id;
         const held = holdRef.current?.id === id;
         flyQuotesAwayRef.current(id);
@@ -922,6 +934,8 @@ const Chat = ({ userId }) => {
       request.then(() => {
         if (!failed) {
           dropChatVideoFile(id);
+          voiceFilesRef.current.delete(id);
+          void dropChatVoiceFile(id);
           return;
         }
         if (!kept) return;
@@ -1188,18 +1202,21 @@ const Chat = ({ userId }) => {
     if (uploads.has(id)) return;
     const controller = new AbortController();
     uploads.set(id, controller);
+    let voiceMessageId;
     setPending((current) => current.map((item) => item.id === id ? { ...item, status: 'sending', sendError: undefined } : item));
     try {
       const draftId = id.slice('local-voice-'.length);
       // Match the server's idempotency key so a live event can replace the pending card.
       const bytes = new Blob([String(row.senderId).toLowerCase() + ':' + String(userId).toLowerCase() + ':' + draftId + ':', voice.blob]);
       const digest = await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer());
-      const voiceMessageId = Array.from(new Uint8Array(digest, 0, 12), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      voiceMessageId = Array.from(new Uint8Array(digest, 0, 12), (byte) => byte.toString(16).padStart(2, '0')).join('');
       if (controller.signal.aborted) return;
+      voiceFilesRef.current.set(voiceMessageId, voice.blob);
       setPending((current) => current.map((item) => item.id === id ? { ...item, voiceMessageId } : item));
       const saved = await sendVoiceMessage(userId, voice.blob, draftId, replyTo?.id, controller.signal);
-      if (controller.signal.aborted) return;
-      setMessages((current) => upsertMessage(current, keepReply(saved, row)));
+      if (controller.signal.aborted || !voiceFilesRef.current.has(voiceMessageId)) return;
+      void saveChatVoiceFile(saved.id, voice.blob);
+      setMessages((current) => upsertMessage(current, keepReply(withLocalVoice(saved, voice.blob), row)));
       setPending((current) => current.filter((item) => item.id !== id));
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -1208,7 +1225,10 @@ const Chat = ({ userId }) => {
         )));
       }
     } finally {
-      if (uploads.get(id) === controller) uploads.delete(id);
+      if (uploads.get(id) === controller) {
+        uploads.delete(id);
+        voiceFilesRef.current.delete(voiceMessageId);
+      }
     }
   };
 
