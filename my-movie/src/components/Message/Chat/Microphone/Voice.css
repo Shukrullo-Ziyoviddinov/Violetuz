@@ -178,7 +178,6 @@
 .voice-ticket-play svg path[fill="currentColor"] { stroke: currentColor; stroke-width: .6; }
 .voice-ticket-play svg path[stroke-width="3.5"] { stroke-width: 4; }
 .voice-ticket-download-progress { font-size: .92rem; font-weight: 760; }
-.voice-ticket small { letter-spacing: .09em; opacity: .8; font-weight: 700; }
 .voice-ticket-info {
   display: grid;
   gap: 7px;

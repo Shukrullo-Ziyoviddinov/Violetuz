@@ -100,7 +100,6 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status, sen
         {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={localUrl ? (playing ? 'pause' : 'play') : 'download'} size={25} />}
       </button>
       <strong>№ {ticketNumber}</strong>
-      <small>1 KISHILIK</small>
     </div>
     <div className="voice-ticket-info">
       <strong>
