@@ -20,6 +20,7 @@ import ChatDeleteMessageModal from './ChatDeleteMessageModal';
 import ChatPinMessageModal from './ChatPinMessageModal';
 import ChatPinnedBar from './ChatPinnedBar';
 import ChatSettingsModal from './ChatSettingsModal';
+import ChatMuteModal from './ChatMuteModal';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
@@ -119,6 +120,7 @@ const Chat = ({ userId }) => {
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
   const [pinBusy, setPinBusy] = useState(false);
+  const [showMute, setShowMute] = useState(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -202,6 +204,12 @@ const Chat = ({ userId }) => {
     },
   });
 
+  const { releaseAll: releaseMute } = useModalHardwareBack({
+    historyKey: 'violetChatMute',
+    isOpen: showMute,
+    onCloseFromHardware: () => setShowMute(false),
+  });
+
   const rememberReply = (messageId, replyTo) => {
     if (messageId && replyTo?.text) repliesRef.current.set(messageId, replyTo);
   };
@@ -264,8 +272,9 @@ const Chat = ({ userId }) => {
         const pinSpace = pin ? pin.offsetHeight + 5 : 0;
         const top = (header?.offsetHeight || 0) + pinSpace;
         const bottom = (composer?.offsetHeight || 0) + (typing ? typing.offsetHeight + 12 : 0);
-      root.style.setProperty('--chat-overlay-top', `${top}px`);
-      root.style.setProperty('--chat-overlay-bottom', `${bottom}px`);
+        root.style.setProperty('--chat-header-height', `${header?.offsetHeight || 0}px`);
+        root.style.setProperty('--chat-overlay-top', `${top}px`);
+        root.style.setProperty('--chat-overlay-bottom', `${bottom}px`);
     };
     apply();
     if (typeof ResizeObserver !== 'function') return undefined;
@@ -1347,7 +1356,13 @@ const Chat = ({ userId }) => {
       <ChatHeader
         lang={lang}
         peer={peer}
-        onBack={() => navigate(-1)}
+        onBack={() => {
+          if (showMute) {
+            releaseMute();
+            return;
+          }
+          navigate(-1);
+        }}
         online={peerOnline}
         onMenuSelect={(action) => {
           if (action === 'profile') {
@@ -1357,8 +1372,16 @@ const Chat = ({ userId }) => {
             return;
           }
           if (action === 'background') setShowChatSettings(true);
+          if (action === 'mute') setShowMute(true);
         }}
       />
+      {showMute ? (
+        <ChatMuteModal
+          lang={lang}
+          peerName={peer?.name || ''}
+          onClose={releaseMute}
+        />
+      ) : null}
       <ChatPinnedBar
         pins={pins}
         lang={lang}
