@@ -29,6 +29,7 @@ const toLiveMessage = (row) => ({
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
+  ...(row.voice?.duration ? { voice: { duration: Number(row.voice.duration) } } : {}),
   ...(row.video?.url ? {
     video: {
       url: String(row.video.url),

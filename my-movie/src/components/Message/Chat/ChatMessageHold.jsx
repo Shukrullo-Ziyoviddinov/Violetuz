@@ -241,6 +241,8 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, onClose, onReply, o
             animationId={message.animationId || ''}
             gif={message.gif || ''}
             video={message.video?.url ? message.video : null}
+            voice={message.voice}
+            voiceId={message.id}
             downloadProgress={message.downloadProgress}
             onDownload={!mine && message.video?.url && !message.video.playback && !String(message.video.url).startsWith('blob:') && message.downloadProgress == null
               ? () => onDownloadVideo?.(message)

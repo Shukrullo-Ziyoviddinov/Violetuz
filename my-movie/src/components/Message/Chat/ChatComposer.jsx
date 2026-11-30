@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AnimationEmojModal from './AnimationEmojModal';
 import { ChatReplyVideo } from './ChatMessageBlock';
+import VoiceRecorderPanel from './Microphone/VoiceRecorderPanel';
+import VoiceIcon from './Microphone/VoiceIcons';
+import useVoiceRecorder from './Microphone/useVoiceRecorder';
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo }) => {
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice }) => {
+  const recorder = useVoiceRecorder(onSendVoice);
+  const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
   const emojiRef = useRef(null);
   const [text, setText] = useState('');
@@ -115,7 +120,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
   };
 
   return (
-    <div className="chat-composer-wrap">
+    <div className={`chat-composer-wrap${recording ? ' is-voice' : ''}`}>
       {edit?.id ? (
         <div className="chat-reply-draft is-edit">
           <svg className="chat-reply-draft-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -172,7 +177,9 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
           </button>
         </div>
       ) : null}
-      <form className={`chat-composer${open ? ' is-open' : ''}`} onSubmit={submit}>
+      {recorder.error ? <p role="status" className="chat-composer-error">{recorder.error}</p> : null}
+      <VoiceRecorderPanel recorder={recorder} />
+      <form aria-hidden={recording || undefined} className={`chat-composer${open ? ' is-open' : ''}`} onSubmit={submit}>
         <div className={`chat-composer-field${canSend ? ' has-text' : ''}`} onPointerDown={openComposer}>
           <input
             ref={inputRef}
@@ -275,12 +282,12 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
                 <path d="M14 11.2l6.2-3.2v8.2L14 13" strokeLinejoin="round" />
               </svg>
             </button>
-            <span className="chat-composer-mic">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M7 11a5 5 0 0 0 10 0M12 16v4M9 20h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </span>
+            <button type="button" className="chat-composer-mic"
+              aria-label="Ovozli xabar yozish" title="Ovoz yozish uchun bosib turing"
+              disabled={disabled || Boolean(edit?.id)} tabIndex={open || recording ? -1 : 0}
+              {...recorder.micProps}>
+              <VoiceIcon name="mic" />
+            </button>
           </div>
         </div>
       </form>

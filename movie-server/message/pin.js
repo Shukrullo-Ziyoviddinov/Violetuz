@@ -16,7 +16,7 @@ const pinPayload = (row, at, pinned) => ({
   id: String(row._id),
   pinned,
   at: at ? new Date(at).toISOString() : null,
-  text: String(row.text || ''),
+  text: String(row.text || (row.voice?.duration ? 'Ovozli xabar' : '')),
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),

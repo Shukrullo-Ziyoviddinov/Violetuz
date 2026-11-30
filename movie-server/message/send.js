@@ -17,8 +17,8 @@ const loadReply = async (conversationId, rawReply) => {
   const source = await ChatMessage.findOne({
     _id: replyId,
     conversationId,
-  }).select('senderId text animated animationId gif video').lean();
-  const sourceText = clip(source?.text, 2000) || (source?.video?.url ? 'Video' : '');
+  }).select('senderId text animated animationId gif video voice').lean();
+  const sourceText = clip(source?.text, 2000) || (source?.voice?.duration ? 'Ovozli xabar' : source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);
@@ -130,4 +130,5 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
 
 module.exports = {
   sendChatMessage,
+  loadReply,
 };

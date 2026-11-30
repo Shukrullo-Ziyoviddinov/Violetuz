@@ -3,6 +3,7 @@ import { emojiMotion, emojiMotionId, emojiOnlyCount } from './chatEmojis';
 import ChatLottie from './ChatLottie';
 import ChatGif from './ChatGif';
 import ChatVideoNote from './ChatVideoNote';
+import VoiceMessageCard from './Microphone/VoiceMessageCard';
 
 const PLAY_MS = 1800;
 
@@ -114,6 +115,8 @@ const ChatMessageBlock = ({
   animationId = '',
   gif = '',
   video = null,
+  voice = null,
+  voiceId = '',
   uploading = false,
   failed = false,
   progress = 0,
@@ -134,7 +137,7 @@ const ChatMessageBlock = ({
   const quoteAnim = Boolean(quoteAnimationId);
   const emojiCount = mineGif ? 0 : (mineAnim || animated ? 1 : emojiOnlyCount(text));
   const quoteEmoji = quoteGifOn || quoteVideoOn ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
-  const emojiClass = `${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && (mineAnim || animated) ? ' is-anim' : ''}`;
+  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && (mineAnim || animated) ? ' is-anim' : ''}`;
   const quoteClass = `${quoteVideoOn ? ' is-video' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
   return (
     <div className={`chat-block${mine ? ' is-mine' : ''}${status ? ' has-status' : ''}${quote ? ' has-quote' : ''}${emojiClass}`}>
@@ -151,7 +154,7 @@ const ChatMessageBlock = ({
         </button>
       ) : null}
       <div className="chat-block-main">
-        {mineVideo ? (
+        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} mine={mine} status={status} /> : mineVideo ? (
           <ChatVideoNote
             url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
             poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || '')}
@@ -168,7 +171,7 @@ const ChatMessageBlock = ({
             onOpen={onOpen}
           />
         ) : mineGif ? <ChatGif file={gif} fit label={text} /> : mineAnim ? <ChatLottie id={animationId} className="chat-anim" label={text} /> : animated ? <LoopEmoji text={text} /> : emojiCount === 1 ? <SoloEmoji text={text} held={held} /> : <span className="chat-block-text">{text}</span>}
-        {status}
+        {voice?.duration ? null : status}
       </div>
     </div>
   );

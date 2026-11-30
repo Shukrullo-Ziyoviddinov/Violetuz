@@ -1,0 +1,93 @@
+'use strict';
+
+const { Router, raw } = require('express');
+const { rateLimit } = require('express-rate-limit');
+const { createHash } = require('node:crypto');
+const { pipeline } = require('node:stream/promises');
+const asyncHandler = require('../../middleware/asyncHandler');
+const { sendSuccess } = require('../../utils/response');
+const { badRequest, notFound } = require('../../utils/errors');
+const { ChatMessage } = require('../models');
+const { ensureConversation, isUserId, loadPeer, toClientMessage } = require('../thread');
+const { loadReply } = require('../send');
+const { publishChatMessage, toLiveMessage } = require('../live');
+const { MAX_BYTES, inspectVoice, encodeVoice } = require('./voiceAudio');
+const { saveVoice, readVoice } = require('./voiceStorage');
+
+const router = Router();
+const limitVoiceUploads = rateLimit({
+  windowMs: 60_000,
+  limit: 15,
+  keyGenerator: (req) => String(req.authUser._id),
+  message: { success: false, message: 'Juda ko‘p so‘rov. Bir daqiqadan keyin urinib ko‘ring.' },
+});
+
+router.post('/with/:userId/voice/:draftId', limitVoiceUploads, raw({ type: 'audio/wav', limit: MAX_BYTES, inflate: false }), asyncHandler(async (req, res) => {
+  const me = String(req.authUser._id);
+  const peer = req.params.userId.toLowerCase();
+  const draft = req.params.draftId;
+  if (!isUserId(peer) || me === peer || !/^[a-f0-9-]{36}$/i.test(draft)) throw badRequest('Xabar manzili xato');
+  const duration = inspectVoice(req.body);
+  const id = createHash('sha256').update(`${me}:${peer}:${draft}:`).update(req.body).digest('hex').slice(0, 24);
+  const existing = await ChatMessage.findById(id).lean();
+  if (existing) return sendSuccess(res, { data: toLiveMessage(toClientMessage(existing)) });
+
+  await loadPeer(peer);
+  const conversation = await ensureConversation(me, peer);
+  const replyTo = await loadReply(conversation._id, { id: req.query.replyTo });
+  const audio = await encodeVoice(req.body);
+  await saveVoice(id, audio);
+  let row;
+  try {
+    row = await ChatMessage.create({
+      _id: id, conversationId: conversation._id, senderId: me, recipientId: peer,
+      voice: { duration }, ...(replyTo ? { replyTo } : {}),
+    });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    row = await ChatMessage.findById(id).lean();
+    if (!row) throw error;
+    return sendSuccess(res, { data: toLiveMessage(toClientMessage(row)) });
+  }
+  const item = toClientMessage(row);
+  publishChatMessage(peer, item);
+  publishChatMessage(me, item);
+  return sendSuccess(res, { data: toLiveMessage(item) }, 201);
+}));
+
+router.get('/:messageId/voice', asyncHandler(async (req, res) => {
+  const me = req.authUser._id;
+  const id = req.params.messageId.toLowerCase();
+  if (!isUserId(id) || !await ChatMessage.exists({
+    _id: id,
+    $or: [{ senderId: me }, { recipientId: me }],
+    hiddenFor: { $nin: [me] },
+    'voice.duration': { $gt: 0 },
+  })) throw notFound('Ovozli xabar topilmadi');
+
+  const range = req.get('Range');
+  if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) return res.sendStatus(416);
+  let audio;
+  try {
+    audio = await readVoice(id, range);
+  } catch (error) {
+    if (error.$metadata?.httpStatusCode === 416) return res.sendStatus(416);
+    if (error.name === 'NoSuchKey') throw notFound('Ovozli xabar topilmadi');
+    throw error;
+  }
+  res.status(audio.ContentRange ? 206 : 200);
+  res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes' });
+  if (audio.ContentLength != null) res.set('Content-Length', String(audio.ContentLength));
+  if (audio.ContentRange) res.set('Content-Range', audio.ContentRange);
+  if (req.method === 'HEAD') {
+    audio.Body.destroy();
+    return res.end();
+  }
+  try {
+    await pipeline(audio.Body, res);
+  } catch (error) {
+    if (!res.destroyed) throw error;
+  }
+}));
+
+module.exports = router;

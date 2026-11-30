@@ -13,6 +13,7 @@ import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import ChatHeader from './ChatHeader';
 import ChatThread, { revealRepliedMessage } from './ChatThread';
 import ChatComposer from './ChatComposer';
+import { sendVoiceMessage } from './Microphone/voiceApi';
 import ChatMessageHold from './ChatMessageHold';
 import ChatReactionModal from './ChatReactionModal';
 import ChatDeleteMessageModal from './ChatDeleteMessageModal';
@@ -70,6 +71,7 @@ const upsertMessage = (current, item) => {
 
 const pendingMatch = (row, item) => (
   row.status === 'sending'
+  && !item.voice?.duration
   && row.text === item.text
   && sameId(row.senderId, item.senderId)
 );
@@ -79,6 +81,7 @@ const dropMatchedPending = (rows, incoming) => {
   incoming.forEach((item) => {
     const index = left.findIndex((row) => (
       row.status === 'sending'
+      && !item.voice?.duration
       && row.text === item.text
       && sameId(row.senderId, item.senderId)
     ));
@@ -681,7 +684,7 @@ const Chat = ({ userId }) => {
       start: Number(sourceVideo.start) || 0,
       duration: Number(sourceVideo.duration) || 0,
     } : null;
-    const text = String(item.text || '').trim() || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
@@ -773,6 +776,8 @@ const Chat = ({ userId }) => {
       animationId: item.animationId || '',
       gif: item.gif || '',
       video: item.video?.url ? item.video : null,
+      voice: item.voice,
+      voiceId: item.id,
       quoteAnimated: item.replyTo?.animated === true,
       quoteAnimationId: item.replyTo?.animationId || '',
       quoteGif: item.replyTo?.gif || '',
@@ -1297,10 +1302,18 @@ const Chat = ({ userId }) => {
         </div>
       ) : null}
       <ChatComposer
+        key={userId}
         lang={lang}
         disabled={!isLoggedIn || !peer}
         onTyping={reportTyping}
         onSend={sendNow}
+        onSendVoice={async (blob, draftId, signal) => {
+          const reply = replyTarget;
+          const saved = await sendVoiceMessage(userId, blob, draftId, reply?.id, signal);
+          if (signal.aborted) return;
+          setMessages((current) => upsertMessage(current, saved));
+          setReplyTarget((current) => current?.id === reply?.id ? null : current);
+        }}
         onSendAnimation={sendAnimation}
         onSendGif={sendGif}
         reply={editTarget ? null : replyTarget}

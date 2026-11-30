@@ -27,6 +27,7 @@ const chatMessageSchema = new mongoose.Schema(
       maxlength: 2000,
       default: '',
     },
+    voice: { duration: Number },
     video: {
       url: {
         type: String,

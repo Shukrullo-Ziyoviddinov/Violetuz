@@ -23,6 +23,7 @@ const { listBackgrounds, getMyBackground, saveMyBackground } = require('./backgr
 const router = Router();
 
 router.use(requireAuth);
+router.use(require('./microphone/routes'));
 
 router.get('/me', asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: toMessageSelf(req.authUser) });

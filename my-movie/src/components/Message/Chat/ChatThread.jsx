@@ -96,6 +96,11 @@ const ChatSendStatus = ({ item, lang, onRetry, peer, pinned = false }) => {
     );
   }
   const clock = formatClock(item.createdAt);
+  if (item.voice?.duration) {
+    return <p className="chat-send-status" aria-label={item.readAt ? copy.read : copy.delivered}>
+      {mark}{clock}{item.readAt ? readIcon : checkIcon}
+    </p>;
+  }
   if (item.readAt) {
     return (
       <p className="chat-send-status is-read">
@@ -333,6 +338,8 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 animationId={item.animationId || ''}
                 gif={item.gif || ''}
                 video={item.video?.url ? item.video : null}
+                voice={item.voice}
+                voiceId={item.id}
                 uploading={item.uploading === true}
                 failed={item.failed === true}
                 progress={item.progress || 0}

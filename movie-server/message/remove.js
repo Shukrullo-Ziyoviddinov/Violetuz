@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { ChatMessage } = require('./models');
 const { isUserId } = require('./thread');
 const { publishDelete } = require('./live');
+const { dropVoice } = require('./microphone/voiceStorage');
 const { dropStoredVideo } = require('./view');
 const { badRequest, notFound } = require('../utils/errors');
 
@@ -14,7 +15,7 @@ const removeChatMessage = async (meId, messageId, forPeer) => {
   const id = normalizeId(messageId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (!isUserId(id)) throw notFound('Xabar topilmadi');
-  const row = await ChatMessage.findById(id).select('conversationId senderId recipientId video').lean();
+  const row = await ChatMessage.findById(id).select('conversationId senderId recipientId video voice').lean();
   if (!row) throw notFound('Xabar topilmadi');
   const sender = normalizeId(row.senderId);
   const recipient = normalizeId(row.recipientId);
@@ -32,6 +33,7 @@ const removeChatMessage = async (meId, messageId, forPeer) => {
     publishDelete(other, { id: goneId });
     await dropStoredVideo(row.video);
     await ChatMessage.deleteOne({ _id: row._id });
+    if (row.voice?.duration) await dropVoice(goneId);
     return { id: goneId, forPeer: true };
   }
   await ChatMessage.updateOne(
