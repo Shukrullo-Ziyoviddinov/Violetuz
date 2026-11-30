@@ -1401,6 +1401,7 @@ const Chat = ({ userId }) => {
           lang={lang}
           peerName={peer?.name || ''}
           peerUsername={peer?.username || ''}
+          selfId={profile?.id || ''}
           messages={shownMessages}
           closing={mediaClosing}
           onClose={releaseMedia}

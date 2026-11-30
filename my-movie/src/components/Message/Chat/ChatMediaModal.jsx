@@ -38,7 +38,14 @@ const kindOf = (item) => {
   return urls.some((url) => isPicture(cleanUrl(url))) ? 'image' : 'link';
 };
 
-const collectMedia = (messages) => {
+const sentByMe = (item, selfId) => {
+  const me = String(selfId || '').trim().toLowerCase();
+  const sender = String(item?.senderId || '').trim().toLowerCase();
+  if (me && sender) return me === sender;
+  return item?.mine === true;
+};
+
+const collectMedia = (messages, selfId) => {
   const rows = [];
   (Array.isArray(messages) ? messages : []).forEach((item) => {
     const kind = kindOf(item);
@@ -48,7 +55,7 @@ const collectMedia = (messages) => {
     const base = {
       kind,
       createdAt: time,
-      mine: item.mine === true,
+      mine: sentByMe(item, selfId),
     };
     if (kind === 'voice') {
       rows.push({ ...base, id: `voice:${item.id}`, duration: item.voice.duration });
@@ -235,7 +242,7 @@ const VoiceTicket = ({ item, ru, username }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', messages = [], closing = false, onClose, onExited }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -249,7 +256,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', messages = [],
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
 
-  const items = useMemo(() => collectMedia(messages), [messages]);
+  const items = useMemo(() => collectMedia(messages, selfId), [messages, selfId]);
   const counts = useMemo(() => ({
     image: items.filter((item) => item.kind === 'image').length,
     video: items.filter((item) => item.kind === 'video').length,
