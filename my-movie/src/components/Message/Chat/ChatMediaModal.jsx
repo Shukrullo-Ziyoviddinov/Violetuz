@@ -208,15 +208,14 @@ const MediaFace = ({ item }) => {
   );
 };
 
-const VoiceTicket = ({ item, ru, name }) => {
-  const title = item.mine
-    ? (ru ? 'Голосовое от вас' : 'Sizdan ovozli xabar')
-    : (ru ? `Голосовое от ${name}` : `${name}dan ovozli xabar`);
+const VoiceTicket = ({ item, selfName, name }) => {
+  const who = String(item.mine ? selfName : name || '').trim();
+  const title = who ? `${who}dan` : '';
   const sent = hourOf(item.createdAt);
   return (
     <article className="chat-media-ticket">
       <span className="chat-media-ticket-play" aria-hidden="true">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
           <path d="M8.2 5.4v13.2L19.4 12 8.2 5.4z" />
         </svg>
       </span>
@@ -234,7 +233,7 @@ const VoiceTicket = ({ item, ru, name }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', messages = [], closing = false, onClose, onExited }) => {
+const ChatMediaModal = ({ lang, peerName = '', selfName = '', messages = [], closing = false, onClose, onExited }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
@@ -404,7 +403,7 @@ const ChatMediaModal = ({ lang, peerName = '', messages = [], closing = false, o
               ) : filter === 'voice' ? (
                 <div className="chat-media-voices">
                   {group.items.map((item) => (
-                    <VoiceTicket key={item.id} item={item} ru={ru} name={name} />
+                    <VoiceTicket key={item.id} item={item} selfName={selfName} name={name} />
                   ))}
                 </div>
               ) : (
