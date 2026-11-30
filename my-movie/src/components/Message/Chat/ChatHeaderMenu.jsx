@@ -83,6 +83,7 @@ const menuRows = (ru, filmCount) => {
     { id: 'media', label: ru ? 'Медиа, ссылки и файлы' : 'Media, havola va fayllar', icon: 'image' },
     { id: 'mute', label: ru ? 'Отключить звук' : 'Ovozsiz qilish', icon: 'bell', hint: ru ? '8 ч' : '8 soat' },
     { id: 'background', label: ru ? 'Изменить фон чата' : 'Chat fonini o‘zgartirish', icon: 'wallpaper' },
+    { id: 'rule-report', rule: true },
     { id: 'report', label: ru ? 'Пожаловаться' : 'Shikoyat qilish', icon: 'flag' },
     { id: 'block', label: ru ? 'Заблокировать' : 'Bloklash', icon: 'ban', danger: true },
     { id: 'clear', label: ru ? 'Очистить чат' : 'Chatni tozalash', icon: 'trash', danger: true },

@@ -20,7 +20,7 @@
   min-height: 0;
   overflow: hidden;
   border-radius: 20px;
-  background: #342654;
+  background: #161616;
   box-shadow: 0 16px 40px rgba(8, 4, 22, 0.46);
 }
 
@@ -65,7 +65,7 @@
 
 .chat-header-menu-icon {
   flex: 0 0 auto;
-  color: #cbbcf3;
+  color: #0313ea;
 }
 
 .chat-header-menu-label {
