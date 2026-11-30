@@ -11,6 +11,11 @@ const clockOf = (seconds) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
+const hourOf = (date) => {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+};
+
 const monthKey = (date) => `${date.getFullYear()}-${date.getMonth()}`;
 
 const monthLabel = (date, ru) => date
@@ -20,6 +25,8 @@ const monthLabel = (date, ru) => date
 const cleanUrl = (value) => String(value || '').replace(/[),.;!?]+$/g, '');
 
 const isPicture = (url) => /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(url);
+
+const inMemory = (value) => String(value || '').startsWith('blob:');
 
 const kindOf = (item) => {
   if (item?.voice?.duration) return 'voice';
@@ -48,17 +55,31 @@ const collectMedia = (messages) => {
       return;
     }
     if (kind === 'video') {
+      const still = item.video.still || '';
+      const poster = item.video.poster || '';
+      const remote = String(item.video.url || '');
+      const playback = item.video.playback || (inMemory(remote) ? remote : '');
+      const shot = still || poster;
       rows.push({
         ...base,
         id: `video:${item.id}`,
         duration: item.video.duration,
-        still: item.video.still || item.video.poster || '',
-        playback: item.video.playback || (String(item.video.url || '').startsWith('blob:') ? item.video.url : ''),
+        start: item.video.start,
+        poster: playback ? '' : shot,
+        preview: playback ? '' : shot,
+        videoSrc: playback || (shot ? '' : remote),
+        local: Boolean(playback) || inMemory(shot),
       });
       return;
     }
     if (kind === 'image' && item.gif) {
-      rows.push({ ...base, id: `gif:${item.id}`, file: item.gif });
+      rows.push({
+        ...base,
+        id: `gif:${item.id}`,
+        file: item.gif,
+        videoSrc: `/Gif/${encodeURIComponent(item.gif)}`,
+        local: false,
+      });
       return;
     }
     const urls = String(item.text || '').match(LINK_RE) || [];
@@ -72,11 +93,145 @@ const collectMedia = (messages) => {
         ...base,
         id: `${kind}:${item.id}:${index}`,
         url,
-        still: picture ? url : '',
+        preview: picture ? url : '',
+        local: inMemory(url),
       });
     });
   });
   return rows.sort((left, right) => right.createdAt - left.createdAt);
+};
+
+const frameSource = (src, start) => {
+  if (!src || src.startsWith('blob:') || src.includes('#')) return src;
+  return `${src}#t=${Math.max(0.25, Number(start) || 0).toFixed(1)}`;
+};
+
+const VideoFrame = ({ src, poster = '', start = 0, local = false }) => {
+  const videoRef = useRef(null);
+  const [ready, setReady] = useState(local);
+  useEffect(() => {
+    const node = videoRef.current;
+    if (!node || !src) return undefined;
+    let gone = false;
+    let armed = false;
+    node.muted = true;
+    node.defaultMuted = true;
+    const stop = () => {
+      if (!gone) node.pause();
+    };
+    const afterFrame = () => {
+      if (gone || armed) return;
+      armed = true;
+      setReady(true);
+      if (typeof node.requestVideoFrameCallback === 'function') node.requestVideoFrameCallback(() => stop());
+      else window.setTimeout(stop, 240);
+    };
+    const kick = () => {
+      if (gone) return;
+      const pending = node.play();
+      if (pending && typeof pending.then === 'function') pending.then(afterFrame).catch(() => {});
+      else afterFrame();
+    };
+    node.addEventListener('loadeddata', kick);
+    if (node.readyState >= 2) kick();
+    return () => {
+      gone = true;
+      node.removeEventListener('loadeddata', kick);
+    };
+  }, [src]);
+  return (
+    <video
+      ref={videoRef}
+      src={frameSource(src, start)}
+      poster={local ? undefined : poster || undefined}
+      className={ready ? 'is-ready' : 'is-soft'}
+      muted
+      playsInline
+      preload={local ? 'metadata' : 'auto'}
+    />
+  );
+};
+
+const MediaFace = ({ item }) => {
+  const [ready, setReady] = useState(item.local === true);
+  const soft = !ready;
+  if (item.kind === 'video' && item.videoSrc) {
+    return (
+      <VideoFrame
+        src={item.videoSrc}
+        poster={item.poster}
+        start={item.start}
+        local={item.local}
+      />
+    );
+  }
+  if (item.kind === 'voice') {
+    return (
+      <span className="chat-media-voice" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M6 11a6 6 0 0 0 12 0M12 17v3" />
+        </svg>
+      </span>
+    );
+  }
+  if (item.preview) {
+    return (
+      <img
+        src={item.preview}
+        alt=""
+        className={soft ? 'is-soft' : 'is-ready'}
+        onLoad={() => setReady(true)}
+      />
+    );
+  }
+  if (item.videoSrc) {
+    return (
+      <video
+        src={item.videoSrc}
+        className={soft ? 'is-soft' : 'is-ready'}
+        muted
+        playsInline
+        preload="auto"
+        onLoadedData={() => setReady(true)}
+      />
+    );
+  }
+  return (
+    <span className="chat-media-placeholder" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <rect x="3.5" y="5" width="17" height="14" rx="2" />
+        <circle cx="9" cy="10" r="1.4" />
+        <path d="m3.5 16 4.5-4 3 3 2.2-2 6.3 5" />
+      </svg>
+    </span>
+  );
+};
+
+const VoiceTicket = ({ item, ru, name }) => {
+  const title = item.mine
+    ? (ru ? 'Голосовое от вас' : 'Sizdan ovozli xabar')
+    : (ru ? `Голосовое от ${name}` : `${name}dan ovozli xabar`);
+  const sent = hourOf(item.createdAt);
+  return (
+    <article className="chat-media-ticket">
+      <span className="chat-media-ticket-play" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M8.2 5.4v13.2L19.4 12 8.2 5.4z" />
+        </svg>
+      </span>
+      <span className="chat-media-ticket-body">
+        <strong>{title}</strong>
+        <span className="chat-media-ticket-dots" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, index) => <i key={index} />)}
+        </span>
+        <span className="chat-media-ticket-meta">
+          <span>{clockOf(item.duration)}</span>
+          {sent ? <span>{sent}</span> : null}
+        </span>
+      </span>
+    </article>
+  );
 };
 
 const ChatMediaModal = ({ lang, peerName = '', messages = [], closing = false, onClose, onExited }) => {
@@ -246,35 +401,17 @@ const ChatMediaModal = ({ lang, peerName = '', messages = [], closing = false, o
                     </a>
                   ))}
                 </div>
+              ) : filter === 'voice' ? (
+                <div className="chat-media-voices">
+                  {group.items.map((item) => (
+                    <VoiceTicket key={item.id} item={item} ru={ru} name={name} />
+                  ))}
+                </div>
               ) : (
                 <div className="chat-media-grid">
                   {group.items.map((item) => (
                     <div key={item.id} className={`chat-media-tile is-${item.kind}`}>
-                      {item.kind === 'image' && item.file ? (
-                        <video src={`/Gif/${encodeURIComponent(item.file)}`} muted playsInline preload="metadata" />
-                      ) : null}
-                      {item.kind === 'image' && item.still ? <img src={item.still} alt="" /> : null}
-                      {item.kind === 'video' && item.still ? <img src={item.still} alt="" /> : null}
-                      {item.kind === 'video' && !item.still && item.playback ? (
-                        <video src={item.playback} muted playsInline preload="metadata" />
-                      ) : null}
-                      {item.kind === 'voice' ? (
-                        <span className="chat-media-voice" aria-hidden="true">
-                          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                            <rect x="9" y="3" width="6" height="11" rx="3" />
-                            <path d="M6 11a6 6 0 0 0 12 0M12 17v3" />
-                          </svg>
-                        </span>
-                      ) : null}
-                      {(item.kind === 'image' && !item.file && !item.still) || (item.kind === 'video' && !item.still && !item.playback) ? (
-                        <span className="chat-media-placeholder" aria-hidden="true">
-                          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                            <rect x="3.5" y="5" width="17" height="14" rx="2" />
-                            <circle cx="9" cy="10" r="1.4" />
-                            <path d="m3.5 16 4.5-4 3 3 2.2-2 6.3 5" />
-                          </svg>
-                        </span>
-                      ) : null}
+                      <MediaFace item={item} />
                       {item.duration ? <span className="chat-media-time">{clockOf(item.duration)}</span> : null}
                     </div>
                   ))}

@@ -90,7 +90,7 @@
 }
 
 .chat-media-back {
-  margin-right: 0.55rem;
+  margin-right: 0.1rem;
   font-size: 2rem;
   line-height: 1;
   padding: 0 0 2px;
@@ -208,6 +208,15 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transform: scale(1);
+  filter: none;
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+
+.chat-media-tile img.is-soft,
+.chat-media-tile video.is-soft {
+  transform: scale(1.14);
+  filter: blur(16px);
 }
 
 .chat-media-placeholder,
@@ -218,6 +227,84 @@
   align-items: center;
   justify-content: center;
   color: rgba(255, 255, 255, 0.72);
+}
+
+.chat-media-voices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.chat-media-ticket {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 92px;
+  padding: 0.8rem 0.95rem;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(155, 79, 231, 0.55), transparent 46%),
+    linear-gradient(105deg, #2a0f66 0%, #4a1aa8 48%, #31106f 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.chat-media-ticket-play {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #5b21d6;
+}
+
+.chat-media-ticket-play svg {
+  margin-left: 2px;
+}
+
+.chat-media-ticket-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-media-ticket-body strong {
+  color: #fff;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-media-ticket-dots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0.42rem 0 0.38rem;
+}
+
+.chat-media-ticket-dots i {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.chat-media-ticket-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .chat-media-time {
