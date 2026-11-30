@@ -11,7 +11,6 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status, sen
   const downloadRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [heard, setHeard] = useState(false);
-  const ticketNumber = String(parseInt(id.slice(-4), 16) % 10000).padStart(4, '0');
   const [position, setPosition] = useState(0);
   const [error, setError] = useState('');
   const [cached, setCached] = useState(null);
@@ -99,7 +98,6 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status, sen
         onPointerDown={(event) => event.stopPropagation()} onClick={localUrl ? toggle : download}>
         {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={localUrl ? (playing ? 'pause' : 'play') : 'download'} size={25} />}
       </button>
-      <strong>№ {ticketNumber}</strong>
     </div>
     <div className="voice-ticket-info">
       <strong>

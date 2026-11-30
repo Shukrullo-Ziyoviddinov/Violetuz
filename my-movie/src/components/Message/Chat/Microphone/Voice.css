@@ -150,14 +150,11 @@
 
 .voice-ticket-stub {
   position: relative;
-  display: grid;
-  gap: 3px;
-  justify-items: center;
-  align-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-right: 2px dashed #d4b5ff7a;
   padding: 6px 4px;
-  white-space: nowrap;
-  font-size: .78rem;
 }
 
 .voice-ticket-stub::before, .voice-ticket-stub::after {
