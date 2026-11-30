@@ -19,6 +19,7 @@ import ChatReactionModal from './ChatReactionModal';
 import ChatDeleteMessageModal from './ChatDeleteMessageModal';
 import ChatPinMessageModal from './ChatPinMessageModal';
 import ChatPinnedBar from './ChatPinnedBar';
+import ChatSettingsModal from './ChatSettingsModal';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
@@ -118,6 +119,10 @@ const Chat = ({ userId }) => {
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
   const [pinBusy, setPinBusy] = useState(false);
+  const [showChatSettings, setShowChatSettings] = useState(false);
+  const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
+  const [chatSettingsNested, setChatSettingsNested] = useState(false);
+  const closeChatColorRef = useRef(null);
   const loadToken = useRef(0);
   const typingIdleRef = useRef(null);
   const typingSentRef = useRef(false);
@@ -180,6 +185,22 @@ const Chat = ({ userId }) => {
     onCloseFromHardware: () => dismissHoldRef.current(closeHoldUi),
   });
   closeHoldRef.current = () => dismissHoldRef.current(releaseAll);
+
+  const { releaseAll: releaseChatSettings } = useModalHardwareBack({
+    historyKey: 'violetChatSettings',
+    isOpen: showChatSettings,
+    hasNested: chatSettingsNested,
+    onNestedBack: () => closeChatColorRef.current?.(),
+    onCloseFromHardware: () => {
+      if (window.innerWidth > 768) {
+        setChatSettingsExiting(false);
+        setChatSettingsNested(false);
+        setShowChatSettings(false);
+        return;
+      }
+      setChatSettingsExiting(true);
+    },
+  });
 
   const rememberReply = (messageId, replyTo) => {
     if (messageId && replyTo?.text) repliesRef.current.set(messageId, replyTo);
@@ -1329,10 +1350,13 @@ const Chat = ({ userId }) => {
         onBack={() => navigate(-1)}
         online={peerOnline}
         onMenuSelect={(action) => {
-          if (action !== 'profile') return;
-          const id = String(peer?.id || userId || '').trim();
-          if (!id) return;
-          navigate(`/user/${encodeURIComponent(id)}`);
+          if (action === 'profile') {
+            const id = String(peer?.id || userId || '').trim();
+            if (!id) return;
+            navigate(`/user/${encodeURIComponent(id)}`);
+            return;
+          }
+          if (action === 'background') setShowChatSettings(true);
         }}
       />
       <ChatPinnedBar
@@ -1541,6 +1565,19 @@ const Chat = ({ userId }) => {
           busy={pinBusy}
           onClose={() => setPinOpen(false)}
           onConfirm={confirmPin}
+        />
+      ) : null}
+      {showChatSettings ? (
+        <ChatSettingsModal
+          closing={chatSettingsExiting}
+          onClose={releaseChatSettings}
+          onExited={() => {
+            setChatSettingsExiting(false);
+            setChatSettingsNested(false);
+            setShowChatSettings(false);
+          }}
+          onNestedChange={setChatSettingsNested}
+          closeColorRef={closeChatColorRef}
         />
       ) : null}
       {hold && deleteOpen ? (

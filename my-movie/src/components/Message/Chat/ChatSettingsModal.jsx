@@ -12,7 +12,7 @@ const DEFAULT_PREVIEW = '/img/chat-backgrounds/chat-bg-1.jpg';
 const isMobileSlide = () =>
   typeof window !== 'undefined' && window.innerWidth <= 768;
 
-const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef }) => {
+const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, onNestedChange }) => {
   const { t } = useTranslation();
   const [entered, setEntered] = useState(false);
   const [backgrounds, setBackgrounds] = useState([]);
@@ -31,7 +31,13 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef }
   const slideIn = entered && !closing;
   const exitedRef = useRef(false);
   const onExitedRef = useRef(onExited);
+  const onNestedChangeRef = useRef(onNestedChange);
   onExitedRef.current = onExited;
+  onNestedChangeRef.current = onNestedChange;
+
+  useEffect(() => {
+    onNestedChangeRef.current?.(showColor || showText);
+  }, [showColor, showText]);
 
   const finishExit = () => {
     if (exitedRef.current) return;
