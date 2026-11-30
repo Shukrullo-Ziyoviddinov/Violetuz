@@ -48,7 +48,7 @@ export default function VoiceRecorderPanel({ recorder }) {
   }
   const review = phase === 'review';
   const sending = phase === 'sending';
-  const busy = sending || phase === 'pausing';
+  const busy = sending || phase === 'pausing' || phase === 'resuming';
   const locked = phase === 'locked';
   return <div className="voice-recorder" key={review ? 'review' : 'locked'}>
     <div className="voice-pill">

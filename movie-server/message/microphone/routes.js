@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
-const { badRequest, notFound } = require('../../utils/errors');
+const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { ChatMessage } = require('../models');
 const { ensureConversation, isUserId, loadPeer, toClientMessage } = require('../thread');
 const { loadReply } = require('../send');
@@ -35,7 +35,11 @@ router.post('/with/:userId/voice/:draftId', limitVoiceUploads, raw({ type: 'audi
   await loadPeer(peer);
   const conversation = await ensureConversation(me, peer);
   const replyTo = await loadReply(conversation._id, { id: req.query.replyTo });
-  const audio = await encodeVoice(req.body);
+  const audio = await encodeVoice(req.body).catch((cause) => {
+    const error = createHttpError(503, 'Server ovozni tayyorlay olmadi', { code: 'VOICE_ENCODER_FAILED' });
+    error.cause = cause;
+    throw error;
+  });
   await saveVoice(id, audio);
   let row;
   try {

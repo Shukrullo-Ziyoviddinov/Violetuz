@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { makeVoiceWav, VOICE_MAX_SECONDS } from './voiceWav';
 
-const releaseMic = (session) => {
+const openMic = () => navigator.mediaDevices.getUserMedia({
+  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+});
+
+const stopMic = (session) => {
+  session.source?.disconnect();
+  session.source = null;
   session.stream?.getTracks().forEach((track) => track.stop());
+  session.stream = null;
+};
+
+const releaseMic = (session) => {
+  stopMic(session);
   session.node?.disconnect();
   session.context.close().catch(() => {});
 };
@@ -59,7 +70,7 @@ export default function useVoiceRecorder(onSend) {
       return;
     }
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    session.stream.getAudioTracks().forEach((track) => { track.enabled = false; });
+    stopMic(session);
     session.blob = makeVoiceWav(session.chunks, session.count, session.context.sampleRate);
     urlRef.current = URL.createObjectURL(session.blob);
     setPreview(urlRef.current);
@@ -79,6 +90,21 @@ export default function useVoiceRecorder(onSend) {
     session.pauseTimer = setTimeout(() => finishPause(session), 500);
   };
 
+  const connectMic = (session) => {
+    session.source = session.context.createMediaStreamSource(session.stream);
+    session.source.connect(session.node);
+    session.stream.getAudioTracks().forEach((track) => {
+      track.addEventListener('ended', () => {
+        if (sessionRef.current === session) pause();
+      }, { once: true });
+    });
+  };
+
+  const captureMic = (session) => openMic().then((stream) => {
+    if (sessionRef.current === session && ['starting', 'resuming'].includes(phaseRef.current)) session.stream = stream;
+    else stream.getTracks().forEach((track) => track.stop());
+  });
+
   const start = async (locked) => {
     if (phaseRef.current !== 'idle') return;
     setError('');
@@ -94,13 +120,7 @@ export default function useVoiceRecorder(onSend) {
       sessionRef.current = session;
       switchTo('starting');
       const resume = context.resume();
-      const capture = navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      }).then((stream) => {
-        if (sessionRef.current === session) session.stream = stream;
-        else stream.getTracks().forEach((track) => track.stop());
-      });
-      await Promise.all([resume, capture]);
+      await Promise.all([resume, captureMic(session)]);
       if (sessionRef.current !== session) return;
       await context.audioWorklet.addModule(new URL('./voiceCapture.worklet.js', import.meta.url));
       if (sessionRef.current !== session) return;
@@ -133,12 +153,7 @@ export default function useVoiceRecorder(onSend) {
         }
         if (elapsed >= VOICE_MAX_SECONDS) pause();
       };
-      context.createMediaStreamSource(session.stream).connect(node);
-      session.stream.getAudioTracks().forEach((track) => {
-        track.addEventListener('ended', () => {
-          if (sessionRef.current === session) pause();
-        }, { once: true });
-      });
+      connectMic(session);
       switchTo(session.locked ? 'locked' : 'hold');
     } catch {
       if (session && sessionRef.current !== session) return;
@@ -147,19 +162,24 @@ export default function useVoiceRecorder(onSend) {
     }
   };
 
-  const resume = () => {
+  const resume = async () => {
     const session = sessionRef.current;
     if (phaseRef.current !== 'review' || !session || session.count >= session.context.sampleRate * VOICE_MAX_SECONDS) return;
-    if (!session.stream.getAudioTracks().some((track) => track.readyState === 'live')) {
-      setError('Mikrofon uzildi. Yozilgan qismini yuborishingiz mumkin.');
-      return;
-    }
-    session.id = crypto.randomUUID();
-    session.stream.getAudioTracks().forEach((track) => { track.enabled = true; });
-    session.node.port.postMessage('resume');
-    void session.context.resume().catch(() => pause());
     setError('');
-    switchTo('locked');
+    switchTo('resuming');
+    try {
+      await Promise.all([session.context.resume(), captureMic(session)]);
+      if (sessionRef.current !== session) return;
+      connectMic(session);
+      session.id = crypto.randomUUID();
+      switchTo('locked');
+      session.node.port.postMessage('resume');
+    } catch {
+      if (sessionRef.current !== session) return;
+      stopMic(session);
+      setError('Mikrofonni qayta ochib bo‘lmadi. Yozilgan qismini yuborishingiz mumkin.');
+      switchTo('review');
+    }
   };
 
   const send = async () => {
@@ -173,7 +193,7 @@ export default function useVoiceRecorder(onSend) {
       if (sessionRef.current === session) reset();
     } catch (err) {
       if (sessionRef.current !== session) return;
-      setError(err.status && err.status < 500 ? err.message : 'Yuborilmadi. Qayta urinib ko‘ring.');
+      setError(err.userMessage || 'Yuborilmadi. Internetni tekshirib, qayta urinib ko‘ring.');
       switchTo('review');
     }
   };
