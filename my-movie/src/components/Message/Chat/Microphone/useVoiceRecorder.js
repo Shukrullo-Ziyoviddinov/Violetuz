@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { makeVoiceWav, VOICE_MAX_SECONDS } from './voiceWav';
 
 const openMic = () => navigator.mediaDevices.getUserMedia({
-  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  audio: {
+    channelCount: 1,
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+  },
 });
 
 const stopMic = (session) => {
