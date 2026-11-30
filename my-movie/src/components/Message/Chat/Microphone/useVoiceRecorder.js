@@ -46,7 +46,6 @@ export default function useVoiceRecorder(onSend) {
     gesture.current = null;
     if (session) {
       clearTimeout(session.pauseTimer);
-      session.request?.abort();
       releaseMic(session);
     }
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -83,7 +82,7 @@ export default function useVoiceRecorder(onSend) {
     switchTo('review');
     if (session.sendAfterPause) {
       session.sendAfterPause = false;
-      void send();
+      send();
     }
   };
 
@@ -187,20 +186,11 @@ export default function useVoiceRecorder(onSend) {
     }
   };
 
-  const send = async () => {
+  const send = () => {
     const session = sessionRef.current;
     if (phaseRef.current !== 'review' || !session?.blob) return;
-    switchTo('sending');
-    setError('');
-    session.request = new AbortController();
-    try {
-      await onSend(session.blob, session.id, session.request.signal);
-      if (sessionRef.current === session) reset();
-    } catch (err) {
-      if (sessionRef.current !== session) return;
-      setError(err.userMessage || 'Yuborilmadi. Internetni tekshirib, qayta urinib ko‘ring.');
-      switchTo('review');
-    }
+    onSend(session.blob, session.id, session.count / session.context.sampleRate);
+    reset();
   };
 
   const pointerDown = (event) => {

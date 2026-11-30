@@ -154,7 +154,7 @@ const ChatMessageBlock = ({
         </button>
       ) : null}
       <div className="chat-block-main">
-        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} mine={mine} status={status} /> : mineVideo ? (
+        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} /> : mineVideo ? (
           <ChatVideoNote
             url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
             poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || '')}

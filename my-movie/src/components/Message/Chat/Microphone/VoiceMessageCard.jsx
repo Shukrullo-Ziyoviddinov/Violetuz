@@ -1,16 +1,23 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { resolveApiBaseUrl } from '../../../../api/apiBase';
 import VoiceIcon from './VoiceIcons';
 import { voiceTime } from './voiceWav';
 import './Voice.css';
 
-export default function VoiceMessageCard({ id, duration, mine, status }) {
+export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
   const player = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [heard, setHeard] = useState(false);
   const ticketNumber = String(parseInt(id.slice(-4), 16) % 10000).padStart(4, '0');
   const [position, setPosition] = useState(0);
   const [error, setError] = useState(false);
+  const [localUrl, setLocalUrl] = useState('');
+  useEffect(() => {
+    if (!blob) return undefined;
+    const url = URL.createObjectURL(blob);
+    setLocalUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
   const toggle = () => {
     const audio = player.current;
     if (!audio.paused) {
@@ -23,8 +30,8 @@ export default function VoiceMessageCard({ id, duration, mine, status }) {
   };
 
   return <div className="voice-ticket">
-    <audio ref={player} crossOrigin="use-credentials" preload="none"
-      src={resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice'}
+    <audio ref={player} crossOrigin={blob ? undefined : 'use-credentials'} preload="none"
+      src={blob ? localUrl || undefined : resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice'}
       onPlay={() => { setPlaying(true); setHeard(true); }}
       onPause={() => setPlaying(false)}
       onError={() => { setPlaying(false); setError(true); }}
@@ -33,6 +40,7 @@ export default function VoiceMessageCard({ id, duration, mine, status }) {
     />
     <div className="voice-ticket-stub">
       <button type="button" className="voice-button voice-ticket-play" aria-label={playing ? 'Pauza' : 'Ovozli xabarni eshitish'}
+        disabled={Boolean(blob && !localUrl)}
         onPointerDown={(event) => event.stopPropagation()} onClick={toggle}>
         <VoiceIcon name={playing ? 'pause' : 'play'} />
       </button>

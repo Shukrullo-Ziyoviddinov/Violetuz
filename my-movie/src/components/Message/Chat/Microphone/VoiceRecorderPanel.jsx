@@ -47,19 +47,18 @@ export default function VoiceRecorderPanel({ recorder }) {
     </div>;
   }
   const review = phase === 'review';
-  const sending = phase === 'sending';
-  const busy = sending || phase === 'pausing' || phase === 'resuming';
+  const busy = phase === 'pausing' || phase === 'resuming';
   const locked = phase === 'locked';
   return <div className="voice-recorder" key={review ? 'review' : 'locked'}>
     <div className="voice-pill">
-      <VoiceButton icon="trash" label="Yozuvni o‘chirish" className="voice-delete" disabled={sending} onClick={reset} />
+      <VoiceButton icon="trash" label="Yozuvni o‘chirish" className="voice-delete" onClick={reset} />
       {review ? <VoicePreview key={preview} src={preview} /> : <i className="voice-dot" />}
       {!review ? <b>{voiceTime(seconds)}</b> : null}
       <VoiceBars level={review ? 0.45 : level} />
       {review ? <b>{voiceTime(seconds)}</b> : null}
       <VoiceButton icon={review ? 'mic' : 'pause'} label={review ? 'Yozishni davom ettirish' : 'Yozishni pauza qilish'} onClick={review ? resume : pause} disabled={busy || (review && seconds >= VOICE_MAX_SECONDS)} />
     </div>
-    <VoiceButton icon="send" label={sending ? 'Yuborilmoqda' : 'Ovozli xabarni yuborish'} className="voice-primary voice-send" disabled={busy} onClick={locked ? recorder.pauseAndSend : send} />
+    <VoiceButton icon="send" label="Ovozli xabarni yuborish" className="voice-primary voice-send" disabled={busy} onClick={locked ? recorder.pauseAndSend : send} />
   </div>;
 }
 

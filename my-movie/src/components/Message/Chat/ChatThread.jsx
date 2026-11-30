@@ -88,7 +88,7 @@ const ChatSendStatus = ({ item, lang, onRetry, peer, pinned = false }) => {
   }
   if (status === 'failed') {
     return (
-      <button type="button" className="chat-send-status is-failed" onClick={() => onRetry?.(item.id)}>
+      <button type="button" className="chat-send-status is-failed" title={item.sendError} onClick={() => onRetry?.(item.id)}>
         {mark}
         <span>{`${copy.failed} · ${copy.retry}`}</span>
         {alertIcon}
@@ -96,11 +96,6 @@ const ChatSendStatus = ({ item, lang, onRetry, peer, pinned = false }) => {
     );
   }
   const clock = formatClock(item.createdAt);
-  if (item.voice?.duration) {
-    return <p className="chat-send-status" aria-label={item.readAt ? copy.read : copy.delivered}>
-      {mark}{clock}{item.readAt ? readIcon : checkIcon}
-    </p>;
-  }
   if (item.readAt) {
     return (
       <p className="chat-send-status is-read">

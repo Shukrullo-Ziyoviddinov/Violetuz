@@ -61,6 +61,7 @@ const upsertMessage = (current, item) => {
   next[index] = {
     ...current[index],
     ...item,
+    ...(current[index].readAt && !item.readAt ? { readAt: current[index].readAt } : {}),
     ...(video ? { video } : {}),
     replyTo,
     ...(animationId ? { animationId, animated: true } : {}),
@@ -70,21 +71,16 @@ const upsertMessage = (current, item) => {
 };
 
 const pendingMatch = (row, item) => (
-  row.status === 'sending'
-  && !item.voice?.duration
-  && row.text === item.text
-  && sameId(row.senderId, item.senderId)
+  item.voice?.duration
+    ? row.voiceMessageId === item.id
+    : !row.voice && row.status === 'sending'
+      && row.text === item.text && sameId(row.senderId, item.senderId)
 );
 
 const dropMatchedPending = (rows, incoming) => {
   const left = [...rows];
   incoming.forEach((item) => {
-    const index = left.findIndex((row) => (
-      row.status === 'sending'
-      && !item.voice?.duration
-      && row.text === item.text
-      && sameId(row.senderId, item.senderId)
-    ));
+    const index = left.findIndex((row) => pendingMatch(row, item));
     if (index >= 0) left.splice(index, 1);
   });
   return left;
@@ -127,6 +123,7 @@ const Chat = ({ userId }) => {
   const pendingRef = useRef(pending);
   const messagesRef = useRef(messages);
   const videoUploadsRef = useRef(new Map());
+  const voiceUploadsRef = useRef(new Map());
   const videoFetchesRef = useRef(new Set());
   const videoHydrateRef = useRef(new Set());
   const repliesRef = useRef(new Map());
@@ -389,6 +386,14 @@ const Chat = ({ userId }) => {
       cancelled = true;
     };
   }, [authReady, isLoggedIn, load]);
+
+  useEffect(() => {
+    const uploads = voiceUploadsRef.current;
+    return () => {
+      for (const controller of uploads.values()) controller.abort();
+      uploads.clear();
+    };
+  }, [userId, isLoggedIn]);
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -1177,7 +1182,58 @@ const Chat = ({ userId }) => {
     }
   };
 
+  const deliverVoice = async (row) => {
+    const { id, voice, replyTo } = row;
+    const uploads = voiceUploadsRef.current;
+    if (uploads.has(id)) return;
+    const controller = new AbortController();
+    uploads.set(id, controller);
+    setPending((current) => current.map((item) => item.id === id ? { ...item, status: 'sending', sendError: undefined } : item));
+    try {
+      const draftId = id.slice('local-voice-'.length);
+      // Match the server's idempotency key so a live event can replace the pending card.
+      const bytes = new Blob([String(row.senderId).toLowerCase() + ':' + String(userId).toLowerCase() + ':' + draftId + ':', voice.blob]);
+      const digest = await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer());
+      const voiceMessageId = Array.from(new Uint8Array(digest, 0, 12), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      if (controller.signal.aborted) return;
+      setPending((current) => current.map((item) => item.id === id ? { ...item, voiceMessageId } : item));
+      const saved = await sendVoiceMessage(userId, voice.blob, draftId, replyTo?.id, controller.signal);
+      if (controller.signal.aborted) return;
+      setMessages((current) => upsertMessage(current, keepReply(saved, row)));
+      setPending((current) => current.filter((item) => item.id !== id));
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setPending((current) => current.map((item) => (
+          item.id === id ? { ...item, status: 'failed', sendError: error.userMessage } : item
+        )));
+      }
+    } finally {
+      if (uploads.get(id) === controller) uploads.delete(id);
+    }
+  };
+
+  const queueVoice = (blob, draftId, duration) => {
+    const row = {
+      id: 'local-voice-' + draftId,
+      senderId: profile?.id,
+      recipientId: userId,
+      text: '',
+      createdAt: new Date().toISOString(),
+      voice: { duration, blob },
+      status: 'sending',
+      replyTo: replyTarget,
+    };
+    setPending((current) => [...current, row]);
+    setReplyTarget(null);
+    void deliverVoice(row);
+  };
+
   const retrySend = (localId) => {
+    const row = pendingRef.current.find((item) => item.id === localId);
+    if (row?.voice) {
+      if (row.status === 'failed') void deliverVoice(row);
+      return;
+    }
     let text = '';
     let replyTo = null;
     let animationId = '';
@@ -1307,13 +1363,7 @@ const Chat = ({ userId }) => {
         disabled={!isLoggedIn || !peer}
         onTyping={reportTyping}
         onSend={sendNow}
-        onSendVoice={async (blob, draftId, signal) => {
-          const reply = replyTarget;
-          const saved = await sendVoiceMessage(userId, blob, draftId, reply?.id, signal);
-          if (signal.aborted) return;
-          setMessages((current) => upsertMessage(current, saved));
-          setReplyTarget((current) => current?.id === reply?.id ? null : current);
-        }}
+        onSendVoice={queueVoice}
         onSendAnimation={sendAnimation}
         onSendGif={sendGif}
         reply={editTarget ? null : replyTarget}
