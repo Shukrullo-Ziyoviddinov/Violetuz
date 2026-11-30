@@ -187,7 +187,20 @@
   padding: 13px clamp(12px, 4vw, 21px);
 }
 
-.voice-ticket-info > strong { font-size: clamp(1rem, 4vw, 1.3rem); }
+.voice-ticket-info > strong {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: clamp(1rem, 4vw, 1.3rem);
+}
+.voice-ticket-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-ticket-label { flex: 0 0 auto; white-space: nowrap; }
 .voice-ticket-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ffab16; vertical-align: middle; }
 .voice-ticket-track { display: flex; gap: 4px; align-items: center; }
 .voice-ticket-track i { flex: 1; aspect-ratio: 1; max-width: 8px; border-radius: 50%; background: #a88aff66; }

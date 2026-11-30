@@ -335,6 +335,8 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 video={item.video?.url ? item.video : null}
                 voice={item.voice}
                 voiceId={item.id}
+                senderName={peer?.name || ''}
+                lang={lang}
                 uploading={item.uploading === true}
                 failed={item.failed === true}
                 progress={item.progress || 0}

@@ -6,7 +6,7 @@ import VoiceIcon from './VoiceIcons';
 import { voiceTime } from './voiceWav';
 import './Voice.css';
 
-export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
+export default function VoiceMessageCard({ id, duration, blob, mine, status, senderName = '', lang = 'uz' }) {
   const player = useRef(null);
   const downloadRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -18,6 +18,10 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
   const [localUrl, setLocalUrl] = useState('');
   const [progress, setProgress] = useState(null);
   const file = blob || (cached?.id === id ? cached.file : null);
+  const ru = lang === 'ru';
+  const person = String(senderName || '').trim() || (ru ? 'Собеседник' : 'Suhbatdosh');
+  const who = mine ? (ru ? 'От вас' : 'Sizdan') : (ru ? `От ${person}` : `${person}dan`);
+  const label = ru ? 'голосовое' : 'ovozli xabar';
 
   useEffect(() => {
     if (blob) return undefined;
@@ -99,8 +103,11 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status }) {
       <small>1 KISHILIK</small>
     </div>
     <div className="voice-ticket-info">
-      <small>VIOLETPLAY · CHIPTA</small>
-      <strong>Ovozli xabar {!mine && !heard ? <i className="voice-ticket-dot" /> : null}</strong>
+      <strong>
+        <span className="voice-ticket-who">{who}</span>
+        <span className="voice-ticket-label">{label}</span>
+        {!mine && !heard ? <i className="voice-ticket-dot" /> : null}
+      </strong>
       <div className="voice-ticket-track" aria-hidden="true">
         {Array.from({ length: 20 }, (_, index) => <i key={index} className={position / duration > index / 20 ? 'is-played' : ''} />)}
       </div>

@@ -1581,6 +1581,7 @@ const Chat = ({ userId }) => {
           }}
           anchor={hold.anchor}
           lang={lang}
+          peerName={peer?.name || ''}
           onClose={releaseAll}
           onDownloadVideo={downloadVideo}
           onReply={() => {
