@@ -151,11 +151,11 @@
 .voice-ticket-stub {
   position: relative;
   display: grid;
-  gap: 5px;
+  gap: 3px;
   justify-items: center;
   align-content: center;
   border-right: 2px dashed #d4b5ff7a;
-  padding: 12px 4px;
+  padding: 6px 4px;
   white-space: nowrap;
   font-size: .78rem;
 }
@@ -180,10 +180,10 @@
 .voice-ticket-download-progress { font-size: .92rem; font-weight: 760; }
 .voice-ticket-info {
   display: grid;
-  gap: 7px;
+  gap: 4px;
   align-content: center;
   min-width: 0;
-  padding: 13px clamp(12px, 4vw, 21px);
+  padding: 7px clamp(12px, 4vw, 21px);
 }
 
 .voice-ticket-info > strong {
