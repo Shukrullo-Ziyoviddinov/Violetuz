@@ -21,6 +21,7 @@ import ChatPinMessageModal from './ChatPinMessageModal';
 import ChatPinnedBar from './ChatPinnedBar';
 import ChatSettingsModal from './ChatSettingsModal';
 import ChatMuteModal from './ChatMuteModal';
+import ChatMediaModal from './ChatMediaModal';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
@@ -122,6 +123,8 @@ const Chat = ({ userId }) => {
   const [pinBusy, setPinBusy] = useState(false);
   const [showMute, setShowMute] = useState(false);
   const [muteClosing, setMuteClosing] = useState(false);
+  const [showMedia, setShowMedia] = useState(false);
+  const [mediaClosing, setMediaClosing] = useState(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -209,6 +212,12 @@ const Chat = ({ userId }) => {
     historyKey: 'violetChatMute',
     isOpen: showMute,
     onCloseFromHardware: () => setMuteClosing(true),
+  });
+
+  const { releaseAll: releaseMedia } = useModalHardwareBack({
+    historyKey: 'violetChatMedia',
+    isOpen: showMedia,
+    onCloseFromHardware: () => setMediaClosing(true),
   });
 
   const rememberReply = (messageId, replyTo) => {
@@ -1358,6 +1367,10 @@ const Chat = ({ userId }) => {
         lang={lang}
         peer={peer}
         onBack={() => {
+          if (showMedia) {
+            releaseMedia();
+            return;
+          }
           if (showMute) {
             releaseMute();
             return;
@@ -1377,8 +1390,25 @@ const Chat = ({ userId }) => {
             setMuteClosing(false);
             setShowMute(true);
           }
+          if (action === 'media') {
+            setMediaClosing(false);
+            setShowMedia(true);
+          }
         }}
       />
+      {showMedia ? (
+        <ChatMediaModal
+          lang={lang}
+          peerName={peer?.name || ''}
+          messages={shownMessages}
+          closing={mediaClosing}
+          onClose={releaseMedia}
+          onExited={() => {
+            setMediaClosing(false);
+            setShowMedia(false);
+          }}
+        />
+      ) : null}
       {showMute ? (
         <ChatMuteModal
           lang={lang}
