@@ -103,19 +103,8 @@ const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) =>
     const onKey = (event) => {
       if (event.key === 'Escape') onCloseRef.current?.();
     };
-    const onPointer = (event) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (rootRef.current?.contains(target)) return;
-      if (target instanceof Element && target.closest('.chat-header-more')) return;
-      onCloseRef.current?.();
-    };
     document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
   const choose = (action) => {
@@ -124,6 +113,13 @@ const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) =>
   };
 
   return (
+    <>
+    {open ? (
+      <div
+        className="chat-header-menu-shade"
+        onClick={() => onCloseRef.current?.()}
+      />
+    ) : null}
     <div
       ref={rootRef}
       id={id}
@@ -154,6 +150,7 @@ const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) =>
         </div>
       </div>
     </div>
+    </>
   );
 };
 

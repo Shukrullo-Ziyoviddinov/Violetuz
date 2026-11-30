@@ -1328,6 +1328,12 @@ const Chat = ({ userId }) => {
         peer={peer}
         onBack={() => navigate(-1)}
         online={peerOnline}
+        onMenuSelect={(action) => {
+          if (action !== 'profile') return;
+          const id = String(peer?.id || userId || '').trim();
+          if (!id) return;
+          navigate(`/user/${encodeURIComponent(id)}`);
+        }}
       />
       <ChatPinnedBar
         pins={pins}

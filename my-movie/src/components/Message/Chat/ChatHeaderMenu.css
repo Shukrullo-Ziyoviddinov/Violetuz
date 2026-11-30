@@ -1,3 +1,10 @@
+.chat-header > .chat-header-menu-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: transparent;
+}
+
 .chat-header > .chat-header-menu-clip {
   position: absolute;
   top: 100%;
