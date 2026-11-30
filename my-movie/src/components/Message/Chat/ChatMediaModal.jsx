@@ -242,6 +242,40 @@ const VoiceTicket = ({ item, ru, username }) => {
   );
 };
 
+const EmptyIcon = ({ kind }) => {
+  if (kind === 'video') {
+    return (
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <rect x="3" y="5" width="13" height="14" rx="2" />
+        <path d="m16 10 5-2.5v9L16 14" />
+      </svg>
+    );
+  }
+  if (kind === 'voice') {
+    return (
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M6 11a6 6 0 0 0 12 0M12 17v3" />
+      </svg>
+    );
+  }
+  if (kind === 'link') {
+    return (
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.2 1.2" />
+        <path d="M14 11a5 5 0 0 0-7.1-.1l-2 2a5 5 0 0 0 7.1 7.1l1.2-1.2" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <circle cx="9" cy="10" r="1.4" />
+      <path d="m3.5 16 4.5-4 3 3 2.2-2 6.3 5" />
+    </svg>
+  );
+};
+
 const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
@@ -249,8 +283,6 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [filter, setFilter] = useState('image');
-  const [searching, setSearching] = useState(false);
-  const [query, setQuery] = useState('');
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   onCloseRef.current = onClose;
@@ -264,14 +296,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
     link: items.filter((item) => item.kind === 'link').length,
   }), [items]);
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return items.filter((item) => {
-      if (item.kind !== filter) return false;
-      if (!needle) return true;
-      return String(item.url || item.file || '').toLowerCase().includes(needle);
-    });
-  }, [filter, items, query]);
+  const visible = useMemo(() => items.filter((item) => item.kind === filter), [filter, items]);
 
   const groups = useMemo(() => {
     const order = [];
@@ -332,8 +357,8 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   ].filter(Boolean).join(' ');
 
   const empty = ru
-    ? (filter === 'image' ? 'Фото пока нет' : filter === 'video' ? 'Видео пока нет' : filter === 'voice' ? 'Голосовых пока нет' : 'Ссылок пока нет')
-    : (filter === 'image' ? 'Hali rasm yo‘q' : filter === 'video' ? 'Hali video yo‘q' : filter === 'voice' ? 'Hali ovozli xabar yo‘q' : 'Hali havola yo‘q');
+    ? (filter === 'image' ? 'Фото пока нет' : filter === 'video' ? 'Видео пока нет' : filter === 'voice' ? 'Голосовых сообщений пока нет' : 'Ссылок пока нет')
+    : (filter === 'image' ? 'Hali rasm mavjud emas' : filter === 'video' ? 'Hali video mavjud emas' : filter === 'voice' ? 'Hali ovozli xabar mavjud emas' : 'Hali havola mavjud emas');
 
   return createPortal(
     <div
@@ -362,27 +387,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
               ×
             </button>
           )}
-          <button
-            type="button"
-            className={`chat-media-search${searching ? ' is-on' : ''}`}
-            aria-label={ru ? 'Поиск' : 'Qidirish'}
-            onClick={() => setSearching((value) => !value)}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-          </button>
         </header>
-        {searching ? (
-          <input
-            className="chat-media-query"
-            value={query}
-            autoFocus
-            placeholder={ru ? 'Поиск' : 'Qidirish'}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        ) : null}
         <div className="chat-media-filters" role="tablist">
           {filters.map((item) => (
             <button
@@ -397,8 +402,13 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
             </button>
           ))}
         </div>
-        <div className="chat-media-body">
-          {!groups.length ? <p className="chat-media-empty">{empty}</p> : groups.map((group) => (
+        <div className={`chat-media-body${groups.length ? '' : ' is-empty'}`}>
+          {!groups.length ? (
+            <p className="chat-media-empty">
+              <EmptyIcon kind={filter} />
+              <span>{empty}</span>
+            </p>
+          ) : groups.map((group) => (
             <section key={group.key} className="chat-media-group">
               <h3>{group.label}</h3>
               {filter === 'link' ? (
