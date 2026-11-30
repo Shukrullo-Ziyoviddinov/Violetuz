@@ -31,7 +31,6 @@ const inMemory = (value) => String(value || '').startsWith('blob:');
 const kindOf = (item) => {
   if (item?.voice?.duration) return 'voice';
   if (item?.video?.url) return 'video';
-  if (item?.gif) return 'image';
   const text = String(item?.text || '');
   const urls = text.match(LINK_RE);
   if (!urls?.length) return '';
@@ -79,16 +78,6 @@ const collectMedia = (messages, selfId) => {
       });
       return;
     }
-    if (kind === 'image' && item.gif) {
-      rows.push({
-        ...base,
-        id: `gif:${item.id}`,
-        file: item.gif,
-        videoSrc: `/Gif/${encodeURIComponent(item.gif)}`,
-        local: false,
-      });
-      return;
-    }
     const urls = String(item.text || '').match(LINK_RE) || [];
     urls.forEach((raw, index) => {
       const url = cleanUrl(raw);
@@ -113,7 +102,7 @@ const frameSource = (src, start) => {
   return `${src}#t=${Math.max(0.25, Number(start) || 0).toFixed(1)}`;
 };
 
-const VideoFrame = ({ src, poster = '', start = 0, local = false }) => {
+const VideoFrame = ({ src, poster = '', start = 0, local = false, onMiss }) => {
   const videoRef = useRef(null);
   const [ready, setReady] = useState(local);
   useEffect(() => {
@@ -147,21 +136,23 @@ const VideoFrame = ({ src, poster = '', start = 0, local = false }) => {
     };
   }, [src]);
   return (
-    <video
-      ref={videoRef}
-      src={frameSource(src, start)}
-      poster={local ? undefined : poster || undefined}
-      className={ready ? 'is-ready' : 'is-soft'}
-      muted
-      playsInline
-      preload={local ? 'metadata' : 'auto'}
-    />
+      <video
+        ref={videoRef}
+        src={frameSource(src, start)}
+        poster={local ? undefined : poster || undefined}
+        className={ready ? 'is-ready' : 'is-soft'}
+        muted
+        playsInline
+        preload={local ? 'metadata' : 'auto'}
+        onError={onMiss}
+      />
   );
 };
 
-const MediaFace = ({ item }) => {
+const MediaFace = ({ item, onMiss }) => {
   const [ready, setReady] = useState(item.local === true);
   const soft = !ready;
+  const miss = () => onMiss?.(item.id);
   if (item.kind === 'video' && item.videoSrc) {
     return (
       <VideoFrame
@@ -169,6 +160,7 @@ const MediaFace = ({ item }) => {
         poster={item.poster}
         start={item.start}
         local={item.local}
+        onMiss={miss}
       />
     );
   }
@@ -189,6 +181,7 @@ const MediaFace = ({ item }) => {
         alt=""
         className={soft ? 'is-soft' : 'is-ready'}
         onLoad={() => setReady(true)}
+        onError={miss}
       />
     );
   }
@@ -201,6 +194,7 @@ const MediaFace = ({ item }) => {
         playsInline
         preload="auto"
         onLoadedData={() => setReady(true)}
+        onError={miss}
       />
     );
   }
@@ -283,6 +277,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [filter, setFilter] = useState('image');
+  const [missed, setMissed] = useState(() => new Set());
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   onCloseRef.current = onClose;
@@ -290,13 +285,25 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
 
   const items = useMemo(() => collectMedia(messages, selfId), [messages, selfId]);
   const counts = useMemo(() => ({
-    image: items.filter((item) => item.kind === 'image').length,
-    video: items.filter((item) => item.kind === 'video').length,
-    voice: items.filter((item) => item.kind === 'voice').length,
-    link: items.filter((item) => item.kind === 'link').length,
-  }), [items]);
+    image: items.filter((item) => item.kind === 'image' && !missed.has(item.id)).length,
+    video: items.filter((item) => item.kind === 'video' && !missed.has(item.id)).length,
+    voice: items.filter((item) => item.kind === 'voice' && !missed.has(item.id)).length,
+    link: items.filter((item) => item.kind === 'link' && !missed.has(item.id)).length,
+  }), [items, missed]);
 
-  const visible = useMemo(() => items.filter((item) => item.kind === filter), [filter, items]);
+  const visible = useMemo(
+    () => items.filter((item) => item.kind === filter && !missed.has(item.id)),
+    [filter, items, missed],
+  );
+  const miss = (id) => {
+    if (!id) return;
+    setMissed((current) => {
+      if (current.has(id)) return current;
+      const next = new Set(current);
+      next.add(id);
+      return next;
+    });
+  };
 
   const groups = useMemo(() => {
     const order = [];
@@ -430,7 +437,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
                 <div className="chat-media-grid">
                   {group.items.map((item) => (
                     <div key={item.id} className={`chat-media-tile is-${item.kind}`}>
-                      <MediaFace item={item} />
+                      <MediaFace item={item} onMiss={miss} />
                       {item.duration ? <span className="chat-media-time">{clockOf(item.duration)}</span> : null}
                     </div>
                   ))}
