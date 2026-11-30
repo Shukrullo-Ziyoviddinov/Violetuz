@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import './ChatMediaModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
-const CLOSE_MS = 320;
+const CLOSE_MS = 380;
 const LINK_RE = /https?:\/\/[^\s<>"']+/gi;
 
 const clockOf = (seconds) => {
