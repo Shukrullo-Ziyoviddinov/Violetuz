@@ -121,6 +121,7 @@ const Chat = ({ userId }) => {
   const [playing, setPlaying] = useState(null);
   const [pinBusy, setPinBusy] = useState(false);
   const [showMute, setShowMute] = useState(false);
+  const [muteClosing, setMuteClosing] = useState(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -207,7 +208,7 @@ const Chat = ({ userId }) => {
   const { releaseAll: releaseMute } = useModalHardwareBack({
     historyKey: 'violetChatMute',
     isOpen: showMute,
-    onCloseFromHardware: () => setShowMute(false),
+    onCloseFromHardware: () => setMuteClosing(true),
   });
 
   const rememberReply = (messageId, replyTo) => {
@@ -1372,14 +1373,22 @@ const Chat = ({ userId }) => {
             return;
           }
           if (action === 'background') setShowChatSettings(true);
-          if (action === 'mute') setShowMute(true);
+          if (action === 'mute') {
+            setMuteClosing(false);
+            setShowMute(true);
+          }
         }}
       />
       {showMute ? (
         <ChatMuteModal
           lang={lang}
           peerName={peer?.name || ''}
+          closing={muteClosing}
           onClose={releaseMute}
+          onExited={() => {
+            setMuteClosing(false);
+            setShowMute(false);
+          }}
         />
       ) : null}
       <ChatPinnedBar
