@@ -2,12 +2,11 @@
 
 const { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const { getR2Client, isR2Configured } = require('../../services/r2Service');
-const { R2_BUCKET_NAME } = require('../../config/env');
 const { createHttpError } = require('../../utils/errors');
 
 const objectParams = (id) => {
   const bucket = String(process.env.R2_CHAT_VOICE_BUCKET || '').trim();
-  if (!bucket || bucket === R2_BUCKET_NAME || !isR2Configured()) {
+  if (!bucket || !isR2Configured()) {
     throw createHttpError(503, 'Ovozli xabar ombori sozlanmagan', { code: 'VOICE_BUCKET_CONFIG' });
   }
   return { Bucket: bucket, Key: `chatVoice/${id}.mp3` };
