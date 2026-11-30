@@ -208,9 +208,11 @@ const MediaFace = ({ item }) => {
   );
 };
 
-const VoiceTicket = ({ item, selfName, name }) => {
-  const who = String(item.mine ? selfName : name || '').trim();
-  const title = who ? `${who}dan` : '';
+const VoiceTicket = ({ item, ru, username }) => {
+  const who = String(username || '').trim();
+  const title = item.mine
+    ? (ru ? 'Голосовое от вас' : 'Sizdan ovozli xabar')
+    : (ru ? `Голосовое от ${who}` : `${who}dan ovozli xabar`);
   const sent = hourOf(item.createdAt);
   return (
     <article className="chat-media-ticket">
@@ -233,9 +235,10 @@ const VoiceTicket = ({ item, selfName, name }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', selfName = '', messages = [], closing = false, onClose, onExited }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', messages = [], closing = false, onClose, onExited }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
+  const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [filter, setFilter] = useState('image');
@@ -403,7 +406,7 @@ const ChatMediaModal = ({ lang, peerName = '', selfName = '', messages = [], clo
               ) : filter === 'voice' ? (
                 <div className="chat-media-voices">
                   {group.items.map((item) => (
-                    <VoiceTicket key={item.id} item={item} selfName={selfName} name={name} />
+                    <VoiceTicket key={item.id} item={item} ru={ru} username={username} />
                   ))}
                 </div>
               ) : (

@@ -1400,7 +1400,7 @@ const Chat = ({ userId }) => {
         <ChatMediaModal
           lang={lang}
           peerName={peer?.name || ''}
-          selfName={profile?.name || ''}
+          peerUsername={peer?.username || ''}
           messages={shownMessages}
           closing={mediaClosing}
           onClose={releaseMedia}

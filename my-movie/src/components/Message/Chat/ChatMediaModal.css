@@ -240,8 +240,7 @@
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  min-height: 92px;
-  padding: 0.8rem 0.95rem;
+  padding: 0.4rem;
   overflow: hidden;
   border-radius: 22px;
   background: #7838e9;
@@ -252,7 +251,7 @@
 .chat-media-ticket::after {
   content: '';
   position: absolute;
-  left: 72px;
+  left: 65px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
