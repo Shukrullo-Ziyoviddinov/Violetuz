@@ -154,7 +154,7 @@
   align-items: center;
   justify-content: center;
   border-right: 2px dashed #d4b5ff7a;
-  padding: 6px 4px;
+  padding: 12px 4px;
 }
 
 .voice-ticket-stub::before, .voice-ticket-stub::after {
@@ -180,7 +180,7 @@
   gap: 4px;
   align-content: center;
   min-width: 0;
-  padding: 7px clamp(12px, 4vw, 21px);
+  padding: 12px clamp(12px, 4vw, 21px);
 }
 
 .voice-ticket-info > strong {
