@@ -25,7 +25,12 @@ const UserSearchResults = ({
 
   if (!users.length) {
     if (!emptyLabel) return null;
-    return <p className="user-search-empty">{emptyLabel}</p>;
+    return (
+      <div className="user-search-empty" role="status">
+        <i className="fa-solid fa-user-slash" aria-hidden="true" />
+        <span>{emptyLabel}</span>
+      </div>
+    );
   }
 
   return (

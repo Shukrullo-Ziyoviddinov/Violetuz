@@ -131,7 +131,20 @@
 }
 
 .user-search-empty {
-  margin: 8px 2px;
-  color: rgba(255, 255, 255, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 0 8px;
+  color: rgba(255, 255, 255, 0.78);
   font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.user-search-empty i {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 1.45rem;
 }

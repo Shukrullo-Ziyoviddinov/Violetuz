@@ -95,7 +95,18 @@ const ShareButton = ({
   const shareUrl = abs || getShareUrl(sharePath || location.pathname);
   const shareText = getMovieTitle();
 
+  const copyLabel = String(i18n.language || '').startsWith('ru') ? 'Копировать' : 'Nusxalash';
+
   const shareLinks = [
+    {
+      name: copyLabel,
+      copy: true,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+        </svg>
+      ),
+    },
     {
       name: 'Telegram',
       url: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`,
@@ -489,8 +500,34 @@ const ShareButton = ({
     return () => el.removeEventListener('touchmove', handleTouchMove);
   }, [isOpen, isMobileView, handleTouchMove]);
 
-  const handleShare = (url) => {
-    window.open(url, '_blank', 'width=600,height=400');
+  const copyShareUrl = async () => {
+    const text = String(shareUrl || '');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+      }
+    } catch {
+      // clipboard blocked
+    }
+    closeModal();
+  };
+
+  const handleShare = (link) => {
+    if (link?.copy) {
+      copyShareUrl();
+      return;
+    }
+    window.open(link.url, '_blank', 'width=600,height=400');
     closeModal();
   };
 
@@ -604,7 +641,7 @@ const ShareButton = ({
                 key={link.name}
                 type="button"
                 className="share-modal-item"
-                onClick={() => handleShare(link.url)}
+                onClick={() => handleShare(link)}
               >
                 <span className="share-modal-icon">{link.icon}</span>
                 <span className="share-modal-item-name">{link.name}</span>
@@ -711,7 +748,7 @@ const ShareButton = ({
                 <button
                   key={link.name}
                   className="share-button-dropdown-item"
-                  onClick={() => handleShare(link.url)}
+                  onClick={() => handleShare(link)}
                 >
                   <span className="share-button-icon">{link.icon}</span>
                   <span>{link.name}</span>
