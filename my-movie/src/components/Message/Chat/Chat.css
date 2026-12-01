@@ -796,6 +796,8 @@ input.chat-reply-draft-text {
   align-self: flex-end;
 }
 
+.chat-item .chat-block.is-photos,
+.chat-item .chat-block.is-photos.is-mine,
 .chat-item .chat-block.is-video,
 .chat-item .chat-block.is-video.is-mine {
   align-self: flex-start;
@@ -808,10 +810,12 @@ input.chat-reply-draft-text {
   max-width: 100%;
 }
 
+.chat-item.is-mine .chat-block.is-photos,
 .chat-item.is-mine .chat-block.is-video {
   align-self: flex-end;
 }
 
+.chat-block.is-photos .chat-block-main,
 .chat-block.is-video .chat-block-main {
   display: flow-root;
   width: fit-content;
@@ -1132,6 +1136,7 @@ input.chat-reply-draft-text {
 
 .chat-composer-emoji,
 .chat-composer-photo {
+  position: relative;
   width: 28px;
   height: 28px;
   display: inline-flex;
@@ -1141,6 +1146,16 @@ input.chat-reply-draft-text {
   border: 0;
   background: transparent;
   color: inherit;
+  cursor: pointer;
+}
+
+.chat-composer-photo input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 

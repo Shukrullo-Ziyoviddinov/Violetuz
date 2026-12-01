@@ -1,0 +1,36 @@
+.chat-photo-one,
+.chat-photo-fan {
+  --photo-w: 168px;
+  --photo-h: 210px;
+  position: relative;
+  display: block;
+}
+
+.chat-photo-one img,
+.chat-photo-fan img {
+  width: var(--photo-w);
+  height: var(--photo-h);
+  object-fit: cover;
+  border-radius: 18px;
+  border: 3px solid #fff;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+  background: #2a2a32;
+}
+
+.chat-photo-one img {
+  display: block;
+}
+
+.chat-photo-fan {
+  width: calc(var(--photo-w) + 72px);
+  height: calc(var(--photo-h) + 18px);
+}
+
+.chat-photo-fan img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: block;
+  transform-origin: center bottom;
+  transform: translateX(calc(-50% + var(--shift, 0px))) rotate(var(--tilt, 0deg));
+}

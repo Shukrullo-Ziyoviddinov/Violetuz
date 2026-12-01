@@ -5,7 +5,13 @@ import VoiceRecorderPanel from './Microphone/VoiceRecorderPanel';
 import VoiceIcon from './Microphone/VoiceIcons';
 import useVoiceRecorder from './Microphone/useVoiceRecorder';
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onOpenGallery }) => {
+const imageFile = (file) => {
+  const type = String(file?.type || '');
+  if (type.startsWith('image/')) return true;
+  return /\.(png|jpe?g|gif|webp|avif|heic|heif)$/i.test(String(file?.name || ''));
+};
+
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos }) => {
   const recorder = useVoiceRecorder(onSendVoice);
   const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
@@ -228,26 +234,31 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
                   <circle cx="14.8" cy="10.2" r="0.9" fill="currentColor" stroke="none" />
                 </svg>
               </button>
-              <button
-                type="button"
+              <label
                 className="chat-composer-photo"
                 aria-label={lang === 'ru' ? 'Фото и видео' : 'Rasm va video'}
-                disabled={disabled}
-                tabIndex={canSend ? -1 : 0}
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (disabled || canSend) return;
-                  onOpenGallery?.();
-                }}
+                onClick={(event) => event.stopPropagation()}
               >
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                   <rect x="4" y="5.5" width="16" height="13" rx="2" />
                   <circle cx="9" cy="10" r="1.3" fill="currentColor" stroke="none" />
                   <path d="M4.5 16.2l4.2-3.6 3 2.5 2.2-1.8 5.6 4.2" strokeLinejoin="round" />
                 </svg>
-              </button>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  disabled={disabled || canSend}
+                  tabIndex={canSend ? -1 : 0}
+                  onChange={(event) => {
+                    const picked = Array.from(event.target.files || []).filter(imageFile);
+                    event.target.value = '';
+                    if (picked.length) onPickPhotos?.(picked);
+                  }}
+                />
+              </label>
             </span>
             <button
               type="submit"

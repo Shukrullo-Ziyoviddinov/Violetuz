@@ -4,6 +4,7 @@ import ChatLottie from './ChatLottie';
 import ChatGif from './ChatGif';
 import ChatVideoNote from './ChatVideoNote';
 import VoiceMessageCard from './Microphone/VoiceMessageCard';
+import ChatPhotoFan from './ChatPhotoFan';
 
 const PLAY_MS = 1800;
 
@@ -114,6 +115,7 @@ const ChatMessageBlock = ({
   animated = false,
   animationId = '',
   gif = '',
+  photos = null,
   video = null,
   voice = null,
   voiceId = '',
@@ -131,15 +133,17 @@ const ChatMessageBlock = ({
   quoteGif = '',
   quoteVideo = null,
 }) => {
-  const mineVideo = Boolean(video?.url);
-  const mineGif = Boolean(gif) && !mineVideo;
+  const photoList = Array.isArray(photos) ? photos.filter(Boolean) : [];
+  const minePhotos = photoList.length > 0;
+  const mineVideo = Boolean(video?.url) && !minePhotos;
+  const mineGif = Boolean(gif) && !mineVideo && !minePhotos;
   const quoteVideoOn = Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
   const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn;
   const mineAnim = Boolean(animationId);
   const quoteAnim = Boolean(quoteAnimationId);
   const emojiCount = mineGif ? 0 : (mineAnim || animated ? 1 : emojiOnlyCount(text));
   const quoteEmoji = quoteGifOn || quoteVideoOn ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
-  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && (mineAnim || animated) ? ' is-anim' : ''}`;
+  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && !minePhotos && (mineAnim || animated) ? ' is-anim' : ''}`;
   const quoteClass = `${quoteVideoOn ? ' is-video' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
   return (
     <div className={`chat-block${mine ? ' is-mine' : ''}${status ? ' has-status' : ''}${quote ? ' has-quote' : ''}${emojiClass}`}>
@@ -156,7 +160,7 @@ const ChatMessageBlock = ({
         </button>
       ) : null}
       <div className="chat-block-main">
-        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : mineVideo ? (
+        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : minePhotos ? <ChatPhotoFan photos={photoList} /> : mineVideo ? (
           <ChatVideoNote
             url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
             poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || '')}
