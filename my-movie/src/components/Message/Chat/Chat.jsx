@@ -1555,8 +1555,9 @@ const Chat = ({ userId }) => {
   const viewedPhoto = photoView
     ? shownMessages.find((row) => sameId(row.id, photoView.id))
     : null;
-  const viewedShots = viewablePhotos(viewedPhoto);
-  const viewedMine = sameId(viewedPhoto?.senderId, profile?.id);
+  const liveShots = viewablePhotos(viewedPhoto);
+  const viewedShots = liveShots.length ? liveShots : (photoView?.photos || []);
+  const viewedMine = viewedPhoto ? sameId(viewedPhoto.senderId, profile?.id) : photoView?.mine === true;
 
   const reportTyping = (active) => {
     if (!isLoggedIn || !userId) return;
@@ -1689,7 +1690,12 @@ const Chat = ({ userId }) => {
         onOpenPhoto={(item, index) => {
           const shots = viewablePhotos(item);
           if (!shots.length) return;
-          setPhotoView({ id: item.id, index: Math.min(Math.max(0, index), shots.length - 1) });
+          setPhotoView({
+            id: item.id,
+            index: Math.min(Math.max(0, index), shots.length - 1),
+            photos: shots,
+            mine: sameId(item.senderId, profile?.id),
+          });
         }}
         onOpenVideo={(item) => {
           const source = item?.video?.playback || item?.video?.url;

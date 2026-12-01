@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
@@ -64,7 +65,7 @@ const ChatPhotoViewer = ({
 
   if (!src) return null;
 
-  return (
+  return createPortal(
     <div className="chat-photo-view" role="dialog" aria-modal="true" aria-label={title}>
       <header className="chat-photo-view-bar">
         <button type="button" className="chat-photo-view-back" aria-label={ru ? 'Назад' : 'Orqaga'} onClick={close}>
@@ -103,7 +104,7 @@ const ChatPhotoViewer = ({
         </ScrollTouch>
       ) : null}
     </div>
-  );
+  ), document.body);
 };
 
 export default ChatPhotoViewer;

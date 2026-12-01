@@ -9,67 +9,46 @@ export const photoTilt = (index, count) => {
 };
 
 const ChatPhotoFan = ({ photos = [], compact = false, onOpen }) => {
-  const tapRef = useRef(null);
+  const downRef = useRef(0);
   const list = (Array.isArray(photos) ? photos : []).filter(Boolean);
   if (!list.length) return null;
 
-  const press = (event, index) => {
-    if (!onOpen || (event.button != null && event.button !== 0)) return;
-    tapRef.current = {
-      x: event.clientX,
-      y: event.clientY,
-      pointerId: event.pointerId,
-      time: event.timeStamp,
-      index,
-    };
-  };
-
-  const release = (event, index) => {
-    const start = tapRef.current;
-    tapRef.current = null;
-    if (!onOpen || !start || start.index !== index || start.pointerId !== event.pointerId) return;
-    if (event.timeStamp - start.time > 380) return;
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) return;
+  const open = (event, index) => {
+    event.stopPropagation();
+    if (!onOpen) return;
+    if (Date.now() - downRef.current > 420) return;
     onOpen(index);
   };
 
-  if (list.length === 1) {
-    return (
-      <span className={`chat-photo-one${compact ? ' is-compact' : ''}`}>
-        <img
-          src={list[0]}
-          alt=""
-          draggable={false}
-          onDragStart={(event) => event.preventDefault()}
-          onPointerDown={(event) => press(event, 0)}
-          onPointerUp={(event) => release(event, 0)}
-          onPointerCancel={() => { tapRef.current = null; }}
-        />
-      </span>
-    );
-  }
+  const shot = (src, index, style) => (
+    onOpen ? (
+      <button
+        key={`${src}:${index}`}
+        type="button"
+        className="chat-photo-shot"
+        style={style}
+        onPointerDown={() => { downRef.current = Date.now(); }}
+        onClick={(event) => open(event, index)}
+      >
+        <img src={src} alt="" draggable={false} />
+      </button>
+    ) : (
+      <img key={`${src}:${index}`} src={src} alt="" style={style} />
+    )
+  );
+
+  if (list.length === 1) return <span className={`chat-photo-one${compact ? ' is-compact' : ''}`}>{shot(list[0], 0)}</span>;
+
   const mid = (list.length - 1) / 2;
   return (
     <span className={`chat-photo-fan${compact ? ' is-compact' : ''}`}>
       {list.map((src, index) => {
         const tilt = photoTilt(index, list.length);
-        return (
-          <img
-            key={`${src}:${index}`}
-            src={src}
-            alt=""
-            draggable={false}
-            onDragStart={(event) => event.preventDefault()}
-            onPointerDown={(event) => press(event, index)}
-            onPointerUp={(event) => release(event, index)}
-            onPointerCancel={() => { tapRef.current = null; }}
-            style={{
-              '--tilt': `${tilt}deg`,
-              '--shift': `${tilt * (compact ? 0.72 : 2.4)}px`,
-              zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
-            }}
-          />
-        );
+        return shot(src, index, {
+          '--tilt': `${tilt}deg`,
+          '--shift': `${tilt * (compact ? 0.72 : 2.4)}px`,
+          zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
+        });
       })}
     </span>
   );

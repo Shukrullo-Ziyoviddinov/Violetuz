@@ -35,6 +35,7 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
 
   const onPointerDown = (event) => {
     if (event.button != null && event.button !== 0) return;
+    if (event.target.closest?.('.chat-photo-shot')) return;
     startRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
     lockedRef.current = '';
     dxRef.current = 0;
