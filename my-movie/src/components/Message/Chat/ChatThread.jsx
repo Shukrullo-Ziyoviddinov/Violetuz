@@ -351,6 +351,12 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 quoteAnimationId={item.replyTo?.animationId || ''}
                 quoteGif={item.replyTo?.gif || ''}
                 quoteVideo={messages.find((row) => sameId(row.id, item.replyTo?.id))?.video || item.replyTo?.video || null}
+                quotePhoto={(() => {
+                  const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
+                  const list = source?.photoLocal?.length ? source.photoLocal : source?.photos;
+                  const shot = String((Array.isArray(list) ? list : []).find(Boolean) || '').trim();
+                  return shot || String(item.replyTo?.photo || '').trim();
+                })()}
                 status={item.video?.url && (item.uploading || item.failed) ? null : (mine
                   ? <ChatSendStatus item={item} lang={lang} onRetry={onRetry} peer={peer} pinned={pinned} />
                   : (clock || pinned ? <p className="chat-send-status is-in">{pinned ? pinMark : null}{clock}</p> : null))}

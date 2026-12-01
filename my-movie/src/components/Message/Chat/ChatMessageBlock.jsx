@@ -134,6 +134,7 @@ const ChatMessageBlock = ({
   quoteAnimationId = '',
   quoteGif = '',
   quoteVideo = null,
+  quotePhoto = '',
 }) => {
   const remotePhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
   const savedPhotos = Array.isArray(localPhotos) ? localPhotos.filter(Boolean) : [];
@@ -142,13 +143,14 @@ const ChatMessageBlock = ({
   const mineVideo = Boolean(video?.url) && !minePhotos;
   const mineGif = Boolean(gif) && !mineVideo && !minePhotos;
   const quoteVideoOn = Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
-  const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn;
+  const quotePhotoUrl = String(quotePhoto || '').trim();
+  const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn && !quotePhotoUrl;
   const mineAnim = Boolean(animationId);
   const quoteAnim = Boolean(quoteAnimationId);
   const emojiCount = mineGif ? 0 : (mineAnim || animated ? 1 : emojiOnlyCount(text));
-  const quoteEmoji = quoteGifOn || quoteVideoOn ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
+  const quoteEmoji = quoteGifOn || quoteVideoOn || quotePhotoUrl ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
   const emojiClass = `${voice?.duration ? ' is-voice' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && !minePhotos && (mineAnim || animated) ? ' is-anim' : ''}`;
-  const quoteClass = `${quoteVideoOn ? ' is-video' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
+  const quoteClass = `${quoteVideoOn ? ' is-video' : ''}${quotePhotoUrl ? ' is-photos' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && !quotePhotoUrl && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
   return (
     <div className={`chat-block${mine ? ' is-mine' : ''}${status ? ' has-status' : ''}${quote ? ' has-quote' : ''}${emojiClass}`}>
       {quote ? (
@@ -159,7 +161,7 @@ const ChatMessageBlock = ({
         >
           <span className="chat-reply-film" aria-hidden="true" />
           <span className="chat-reply-quote-text">
-            {quoteVideoOn ? <ChatReplyVideo video={quoteVideo} /> : quoteGifOn ? <ChatGif file={quoteGif} fit max={106} label={quote} /> : quoteAnim ? <ChatLottie id={quoteAnimationId} className="chat-anim" label={quote} /> : quoteAnimated ? <LoopEmoji text={quote} /> : quote}
+            {quoteVideoOn ? <ChatReplyVideo video={quoteVideo} /> : quotePhotoUrl ? <span className="chat-reply-video"><img src={quotePhotoUrl} alt="" /></span> : quoteGifOn ? <ChatGif file={quoteGif} fit max={106} label={quote} /> : quoteAnim ? <ChatLottie id={quoteAnimationId} className="chat-anim" label={quote} /> : quoteAnimated ? <LoopEmoji text={quote} /> : quote}
           </span>
         </button>
       ) : null}

@@ -820,6 +820,9 @@ const Chat = ({ userId }) => {
         if (mergedBase.replyTo && replyTo?.video?.url && !mergedBase.replyTo.video?.url) {
           mergedBase = { ...mergedBase, replyTo: { ...mergedBase.replyTo, video: replyTo.video } };
         }
+        if (mergedBase.replyTo && replyTo?.photo && !mergedBase.replyTo.photo) {
+          mergedBase = { ...mergedBase, replyTo: { ...mergedBase.replyTo, photo: replyTo.photo } };
+        }
         const merged = mergedBase;
         const shown = keepReply(withKeptReply(merged, replyTo), replyTo);
         rememberReply(localId, replyOf(shown));
@@ -844,12 +847,15 @@ const Chat = ({ userId }) => {
       start: Number(sourceVideo.start) || 0,
       duration: Number(sourceVideo.duration) || 0,
     } : null;
-    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (item.photos?.length ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
+    const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
+    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
       senderId: item.senderId,
       text,
+      ...(photo ? { photo } : {}),
       ...(video ? { video } : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
@@ -943,6 +949,12 @@ const Chat = ({ userId }) => {
       quoteAnimationId: item.replyTo?.animationId || '',
       quoteGif: item.replyTo?.gif || '',
       quoteVideo: messages.find((row) => sameId(row.id, item.replyTo?.id))?.video || item.replyTo?.video || null,
+      quotePhoto: (() => {
+        const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
+        const list = source?.photoLocal?.length ? source.photoLocal : source?.photos;
+        const shot = String((Array.isArray(list) ? list : []).find(Boolean) || '').trim();
+        return shot || String(item.replyTo?.photo || '').trim();
+      })(),
       anchor,
       quoteSenderId: item.replyTo?.senderId || '',
       pinned: pins.some((pin) => sameId(pin.id, item.id)),

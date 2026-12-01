@@ -860,7 +860,8 @@ input.chat-reply-draft-text {
 }
 
 .chat-reply-quote.is-gif .chat-reply-quote-text,
-.chat-reply-quote.is-video .chat-reply-quote-text {
+.chat-reply-quote.is-video .chat-reply-quote-text,
+.chat-reply-quote.is-photos .chat-reply-quote-text {
   display: block;
   overflow: visible;
   -webkit-line-clamp: unset;

@@ -173,6 +173,10 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
               <span className="chat-reply-film" aria-hidden="true" />
               {reply.video?.url ? (
                 <ChatReplyVideo video={reply.video} draft />
+              ) : reply.photo ? (
+                <span className="chat-reply-video is-draft">
+                  <img src={reply.photo} alt="" />
+                </span>
               ) : (
                 <span className="chat-reply-draft-text">{String(reply.text).replace(/\s+/g, ' ').trim()}</span>
               )}
