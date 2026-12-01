@@ -36,8 +36,7 @@
   position: relative;
   z-index: 6;
   flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 0.28s ease;
+  opacity: 1;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -198,7 +197,7 @@
 }
 
 .chat-photo-view.is-hero .chat-photo-view-slide img {
-  opacity: 0;
+  visibility: hidden;
 }
 
 .chat-photo-view-stage {

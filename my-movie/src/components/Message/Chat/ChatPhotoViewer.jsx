@@ -126,7 +126,7 @@ const ChatPhotoViewer = forwardRef(({
   const dragRef = useRef(null);
   const closingRef = useRef(false);
   const shatteringRef = useRef(false);
-  const heroOnRef = useRef(heroOn);
+  const heroOnRef = useRef(false);
   const originRef = useRef(origin);
   const messageIdRef = useRef(messageId);
   const beginCloseRef = useRef(() => {});
@@ -136,7 +136,7 @@ const ChatPhotoViewer = forwardRef(({
   const [menuOpen, setMenuOpen] = useState(false);
   const [shattering, setShattering] = useState(false);
   const [slideWidth, setSlideWidth] = useState(0);
-  const [shown, setShown] = useState(() => !origin || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [shown, setShown] = useState(true);
   const [heroOn, setHeroOn] = useState(false);
   const [closing, setClosing] = useState(false);
   onCloseRef.current = onClose;
