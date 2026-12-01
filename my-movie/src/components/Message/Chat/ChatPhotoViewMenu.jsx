@@ -43,15 +43,17 @@ const saveImage = async (url, onProgress) => {
   window.setTimeout(() => URL.revokeObjectURL(fileUrl), 2000);
 };
 
-const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, imageUrl, lang }) => {
+const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, imageUrl, lang }) => {
   const onCloseRef = useRef(onClose);
   const onMediaRef = useRef(onMedia);
+  const onReplyRef = useRef(onReply);
   const busyRef = useRef(false);
   const [phase, setPhase] = useState('idle');
   const [progress, setProgress] = useState(0);
   const timersRef = useRef([]);
   onCloseRef.current = onClose;
   onMediaRef.current = onMedia;
+  onReplyRef.current = onReply;
   const ru = lang === 'ru';
 
   const later = (fn, ms) => {
@@ -162,6 +164,22 @@ const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, imageUrl, lang }) => {
             </span>
             <span className="chat-photo-view-menu-label">
               {ru ? 'Медиа, ссылки и файлы' : 'Media, havola va fayllar'}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="chat-photo-view-menu-item"
+            onClick={() => onReplyRef.current?.()}
+          >
+            <span className="chat-photo-view-menu-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M9 14 4.5 9.5 9 5" />
+                <path d="M4.8 9.5H14a5.5 5.5 0 0 1 5.5 5.5V19" />
+              </svg>
+            </span>
+            <span className="chat-photo-view-menu-label">
+              {ru ? 'Ответить' : 'Javob berish'}
             </span>
           </button>
         </div>

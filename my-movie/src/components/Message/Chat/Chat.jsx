@@ -1768,6 +1768,12 @@ const Chat = ({ userId }) => {
             setMediaClosing(false);
             setShowMedia(true);
           }}
+          onReply={() => {
+            const source = viewedPhoto;
+            if (!source) return false;
+            const shot = viewedShots[Math.min(Math.max(0, photoView.index), Math.max(0, viewedShots.length - 1))];
+            return beginReply(shot ? { ...source, photoLocal: [shot] } : source);
+          }}
         />
       ) : null}
       {playing?.url ? (
