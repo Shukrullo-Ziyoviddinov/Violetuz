@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { getShareUrl } from '../../config/api';
 import UserAvatar from '../UserAvatar/UserAvatar';
+import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import './ShareButton.css';
 
 const MOBILE_BREAKPOINT = 768;
@@ -338,8 +339,8 @@ const ShareButton = ({
           <h3 className="share-modal-title">{t('share.share')}</h3>
         </div>
       </div>
-      <div className="share-modal-body">
-        {sharePeople.length ? (
+      {sharePeople.length ? (
+        <div className="share-modal-body">
           <div
             className="share-modal-people"
             onTouchStart={(event) => event.stopPropagation()}
@@ -375,18 +376,8 @@ const ShareButton = ({
               );
             })}
           </div>
-        ) : null}
-        {shareLinks.map((link) => (
-          <button
-            key={link.name}
-            className="share-modal-item"
-            onClick={() => handleShare(link.url)}
-          >
-            <span className="share-modal-icon">{link.icon}</span>
-            <span>{link.name}</span>
-          </button>
-        ))}
-      </div>
+        </div>
+      ) : null}
       {sharePeople.length && onSendPeople ? (
         <div className={`share-modal-send${picked.length ? ' is-up' : ''}`}>
           <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
@@ -394,6 +385,24 @@ const ShareButton = ({
           </button>
         </div>
       ) : null}
+      <div
+        className="share-modal-nav"
+        onTouchStart={(event) => event.stopPropagation()}
+      >
+        <ScrollTouch className="share-modal-nav-scroll">
+          {shareLinks.map((link) => (
+            <button
+              key={link.name}
+              type="button"
+              className="share-modal-item"
+              onClick={() => handleShare(link.url)}
+            >
+              <span className="share-modal-icon">{link.icon}</span>
+              <span className="share-modal-item-name">{link.name}</span>
+            </button>
+          ))}
+        </ScrollTouch>
+      </div>
     </>
   );
 

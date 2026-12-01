@@ -233,25 +233,30 @@
 }
 
 .share-modal-body {
-  padding: 1rem 1.5rem 2rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 1rem 1rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  overflow-y: auto;
-  max-height: 50vh;
+  overflow: hidden;
 }
 
 .share-modal-people {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 14px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  min-height: 108px;
+  align-content: flex-start;
+  gap: 14px 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(70vh - 200px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   padding: 2px 2px 8px;
-  margin-bottom: 6px;
   scrollbar-width: none;
-  flex-shrink: 0;
 }
 
 .share-modal-people::-webkit-scrollbar {
@@ -372,26 +377,36 @@
   cursor: default;
 }
 
-.share-modal-item {
+.share-modal-nav {
+  flex-shrink: 0;
+  background: #121212;
+  padding: 6px 0 calc(10px + env(safe-area-inset-bottom));
+}
+
+.share-modal-nav-scroll {
   display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0 12px;
+}
+
+.share-modal-item {
+  flex: 0 0 auto;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 18px;
+  gap: 6px;
+  padding: 6px 2px;
   border: none;
-  background: rgba(45, 45, 50, 0.3);
-  border: 1px solid rgba(70, 65, 80, 0.4);
-  border-radius: 12px;
+  background: none;
   color: #ffffff;
-  font-size: 1rem;
   cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: left;
+  text-align: center;
 }
 
 .share-modal-item:active {
-  background: rgba(155, 79, 231, 0.2);
-  border-color: rgba(155, 79, 231, 0.5);
+  opacity: 0.65;
 }
 
 .share-modal-icon {
@@ -404,6 +419,19 @@
 }
 
 .share-modal-icon svg {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
+}
+
+.share-modal-item-name {
+  display: block;
+  width: 76px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
