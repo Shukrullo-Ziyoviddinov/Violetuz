@@ -4,11 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { getShareUrl } from '../../config/api';
+import UserAvatar from '../UserAvatar/UserAvatar';
 import './ShareButton.css';
 
 const MOBILE_BREAKPOINT = 768;
 const DRAG_THRESHOLD = 8;
 const CLOSE_MS = 320;
+
+const personInitials = (name) => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
 
 const ShareButton = ({
   movie,
@@ -20,8 +28,10 @@ const ShareButton = ({
   icon = 'nodes', // 'nodes' | 'send' (yuborish)
   sharePath = null, // ixtiyoriy: joriy pathname o‘rniga
   absoluteUrl = null, // ixtiyoriy: to'liq URL (OG card va h.k.)
+  people = null,
+  onSendPeople = null,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -33,6 +43,8 @@ const ShareButton = ({
   const [touchEnd, setTouchEnd] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [modalTranslateY, setModalTranslateY] = useState(0);
+  const [picked, setPicked] = useState([]);
+  const [sendingPeople, setSendingPeople] = useState(false);
   const dropdownRef = useRef(null);
   const modalRef = useRef(null);
   const closingRef = useRef(false);
@@ -94,6 +106,33 @@ const ShareButton = ({
       ),
     },
   ];
+
+  const sharePeople = (Array.isArray(people) ? people : []).filter((person) => person?.id && person?.name);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPicked([]);
+      setSendingPeople(false);
+    }
+  }, [isOpen]);
+
+  const togglePerson = (id) => {
+    const key = String(id);
+    setPicked((current) => (
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+    ));
+  };
+
+  const sendToPeople = async () => {
+    if (!picked.length || sendingPeople || !onSendPeople) return;
+    setSendingPeople(true);
+    try {
+      await onSendPeople(picked);
+      closeModal();
+    } catch {
+      setSendingPeople(false);
+    }
+  };
 
   const finishClose = useCallback(() => {
     if (closeTimerRef.current) {
@@ -287,7 +326,9 @@ const ShareButton = ({
     else setIsOpen(true);
   };
 
-  if (!movie) return null;
+  if (!movie && !sharePeople.length) return null;
+
+  const sendLabel = String(i18n.language || '').startsWith('ru') ? 'Отправить' : 'Yuborish';
 
   const renderContent = () => (
     <>
@@ -298,6 +339,43 @@ const ShareButton = ({
         </div>
       </div>
       <div className="share-modal-body">
+        {sharePeople.length ? (
+          <div
+            className="share-modal-people"
+            onTouchStart={(event) => event.stopPropagation()}
+          >
+            {sharePeople.map((person) => {
+              const id = String(person.id);
+              const on = picked.includes(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`share-modal-person${on ? ' is-picked' : ''}`}
+                  onClick={() => togglePerson(id)}
+                >
+                  <span className="share-modal-person-face">
+                    <span className="share-modal-person-avatar">
+                      <UserAvatar
+                        src={person.avatar}
+                        className="share-modal-person-img"
+                        fallback={<span>{personInitials(person.name)}</span>}
+                      />
+                    </span>
+                    {on ? (
+                      <span className="share-modal-person-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M5 12.5 9.2 17 19 7" />
+                        </svg>
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="share-modal-person-name">{person.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         {shareLinks.map((link) => (
           <button
             key={link.name}
@@ -309,6 +387,13 @@ const ShareButton = ({
           </button>
         ))}
       </div>
+      {sharePeople.length && onSendPeople ? (
+        <div className={`share-modal-send${picked.length ? ' is-up' : ''}`}>
+          <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
+            {sendLabel}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 

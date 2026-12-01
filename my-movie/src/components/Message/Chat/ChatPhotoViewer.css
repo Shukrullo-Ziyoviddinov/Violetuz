@@ -34,6 +34,29 @@
   cursor: pointer;
 }
 
+.chat-photo-view-bar .chat-photo-view-share.share-button-wrapper {
+  position: static;
+  top: auto;
+  right: auto;
+  margin-left: auto;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.chat-photo-view-bar .share-button {
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.chat-photo-view-bar .share-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  transform: none;
+}
+
 .chat-photo-view-who {
   display: inline-flex;
   align-items: center;

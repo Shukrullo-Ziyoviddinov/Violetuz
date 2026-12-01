@@ -1696,6 +1696,9 @@ const Chat = ({ userId }) => {
             photos: shots,
             mine: sameId(item.senderId, profile?.id),
             sentAt: item.createdAt || '',
+            remotePhotos: (Array.isArray(item.photos) ? item.photos : [])
+              .map((url) => String(url || '').trim())
+              .filter((url) => url && !url.startsWith('blob:')),
           });
         }}
         onOpenVideo={(item) => {
@@ -1754,6 +1757,11 @@ const Chat = ({ userId }) => {
           personName={viewedMine ? (profile?.name || '') : (peer?.name || '')}
           avatar={viewedMine ? (profile?.avatar || '') : (peer?.avatar || '')}
           sentAt={viewedPhoto?.createdAt || photoView?.sentAt || ''}
+          selfId={profile?.id}
+          remotePhotos={Array.isArray(viewedPhoto?.photos) && viewedPhoto.photos.length ? viewedPhoto.photos : (photoView?.remotePhotos || [])}
+          onSharePhotos={(ids, photos) => Promise.all(
+            ids.map((id) => sendChatMessage(id, '', null, '', '', null, photos))
+          )}
           lang={lang}
           onClose={() => setPhotoView(null)}
         />

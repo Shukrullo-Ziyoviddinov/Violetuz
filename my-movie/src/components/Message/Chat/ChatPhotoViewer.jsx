@@ -1,7 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
+import ShareButton from '../../ShareButton/ShareButton';
+import { useFollowingItems } from '../../../context/FollowingContext';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import './ChatPhotoViewer.css';
 
@@ -39,6 +41,9 @@ const ChatPhotoViewer = ({
   sentAt,
   lang,
   onClose,
+  selfId,
+  remotePhotos,
+  onSharePhotos,
 }) => {
   const onCloseRef = useRef(onClose);
   const onIndexRef = useRef(onIndex);
@@ -64,6 +69,21 @@ const ChatPhotoViewer = ({
   const ru = lang === 'ru';
   const title = mine ? (ru ? 'Фото от вас' : 'Sizdan foto') : (personName || '');
   const sent = sentClock(sentAt, ru);
+  const following = useFollowingItems();
+  const sharePeople = useMemo(() => (
+    (Array.isArray(following) ? following : [])
+      .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== String(selfId || ''))
+      .map((row) => {
+        const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
+        const name = String(snap.name || '').trim();
+        if (!name) return null;
+        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim() };
+      })
+      .filter(Boolean)
+  ), [following, selfId]);
+  const shareFiles = (Array.isArray(remotePhotos) ? remotePhotos : [])
+    .map((url) => String(url || '').trim())
+    .filter((url) => url && !url.startsWith('blob:'));
 
   const close = () => {
     releaseRef.current();
@@ -174,6 +194,14 @@ const ChatPhotoViewer = ({
             {sent ? <span className="chat-photo-view-sent">{sent}</span> : null}
           </span>
         </span>
+        <ShareButton
+          className="chat-photo-view-share"
+          movie={{ title }}
+          absoluteUrl={shareFiles.find((url) => /^https?:\/\//i.test(url)) || ''}
+          dropdownInPortal
+          people={sharePeople}
+          onSendPeople={shareFiles.length && onSharePhotos ? (ids) => onSharePhotos(ids, shareFiles) : null}
+        />
       </header>
       <div
         className={`chat-photo-view-stage${shots.length > 1 ? ' is-swipe' : ''}${dragging ? ' is-dragging' : ''}`}

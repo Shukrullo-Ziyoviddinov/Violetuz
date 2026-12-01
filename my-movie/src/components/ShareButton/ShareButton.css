@@ -241,6 +241,124 @@
   max-height: 50vh;
 }
 
+.share-modal-people {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 2px 2px 12px;
+  margin-bottom: 6px;
+  scrollbar-width: none;
+}
+
+.share-modal-people::-webkit-scrollbar {
+  display: none;
+}
+
+.share-modal-person {
+  flex: 0 0 auto;
+  width: 72px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.share-modal-person-face {
+  position: relative;
+  width: 56px;
+  height: 56px;
+}
+
+.share-modal-person-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.share-modal-person-img,
+.share-modal-person-avatar img,
+.share-modal-person-avatar span {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.share-modal-person-check {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #9b4fe7;
+  color: #fff;
+  border: 2px solid #121212;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.share-modal-person-name {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.share-modal-send {
+  flex-shrink: 0;
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(100%);
+  padding: 0 1.5rem;
+  pointer-events: none;
+  transition: max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, padding 0.34s ease;
+}
+
+.share-modal-send.is-up {
+  max-height: 92px;
+  opacity: 1;
+  transform: translateY(0);
+  padding: 0 1.5rem 1.15rem;
+  pointer-events: auto;
+}
+
+.share-modal-send button {
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: #9b4fe7;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.share-modal-send button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
 .share-modal-item {
   display: flex;
   align-items: center;
