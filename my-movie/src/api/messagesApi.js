@@ -31,10 +31,13 @@ export const fetchChatInbox = async () => {
   return parseJson(response);
 };
 
-export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null) => {
+export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null) => {
   const id = String(animationId || '').trim();
   const gifFile = String(gif || '').trim();
   const videoUrl = String(video?.url || '').trim();
+  const photoList = (Array.isArray(photos) ? photos : [])
+    .map((item) => String(item?.url || item || '').trim())
+    .filter(Boolean);
   const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}`, {
     method: 'POST',
     credentials: 'include',
@@ -43,6 +46,7 @@ export const sendChatMessage = async (userId, text, replyTo = null, animationId 
       text,
       ...(id ? { animationId: id, animated: true } : {}),
       ...(gifFile ? { gif: gifFile } : {}),
+      ...(photoList.length ? { photos: photoList } : {}),
       ...(videoUrl ? {
         video: {
           url: videoUrl,

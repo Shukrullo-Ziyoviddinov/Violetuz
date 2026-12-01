@@ -17,8 +17,8 @@ const loadReply = async (conversationId, rawReply) => {
   const source = await ChatMessage.findOne({
     _id: replyId,
     conversationId,
-  }).select('senderId text animated animationId gif video voice').lean();
-  const sourceText = clip(source?.text, 2000) || (source?.voice?.duration ? 'Ovozli xabar' : source?.video?.url ? 'Video' : '');
+  }).select('senderId text animated animationId gif video voice photos').lean();
+  const sourceText = clip(source?.text, 2000) || (source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);
@@ -60,6 +60,34 @@ const chatVideoKey = (url, base) => {
   }
 };
 
+const PHOTO_MAX = 10;
+
+const chatPhotoKey = (url, base) => {
+  if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
+  try {
+    const key = decodeURIComponent(url.slice(base.length + 1));
+    if (!key.startsWith('chatPhotos/') || key.includes('..') || key.includes('\\') || key.includes('//')) return '';
+    return key;
+  } catch {
+    return '';
+  }
+};
+
+const photosOf = (raw) => {
+  if (raw == null || raw === false) return null;
+  if (!Array.isArray(raw)) throw badRequest('Rasm noto‘g‘ri');
+  if (!raw.length) return null;
+  if (raw.length > PHOTO_MAX) throw badRequest('Rasmlar juda ko‘p');
+  const base = String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
+  const photos = raw.map((item) => {
+    const url = String(typeof item === 'string' ? item : item?.url || '').trim();
+    const key = chatPhotoKey(url, base);
+    if (!key || !/\.(png|jpe?g|gif|webp|avif)$/i.test(key)) throw badRequest('Rasm manzili noto‘g‘ri');
+    return url;
+  });
+  return [...new Set(photos)];
+};
+
 const videoOf = (raw) => {
   if (raw == null || raw === false) return null;
   if (typeof raw !== 'object') throw badRequest('Video noto‘g‘ri');
@@ -87,16 +115,17 @@ const videoOf = (raw) => {
   };
 };
 
-const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null) => {
+const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null) => {
   const me = String(meId || '').trim().toLowerCase();
   const peer = String(peerId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (me === peer) throw badRequest('O‘zingizga xabar yozilmaydi');
   await loadPeer(peer);
-  const video = videoOf(rawVideo);
-  const text = video && !String(rawText || '').trim() ? '' : cleanText(rawText);
-  const animationId = video ? '' : animationIdOf(rawAnimationId);
-  const gif = animationId || video ? '' : gifOf(rawGif);
+  const photos = photosOf(rawPhotos);
+  const video = photos ? null : videoOf(rawVideo);
+  const text = (photos || video) && !String(rawText || '').trim() ? '' : cleanText(rawText);
+  const animationId = photos || video ? '' : animationIdOf(rawAnimationId);
+  const gif = animationId || photos || video ? '' : gifOf(rawGif);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
   const conversation = await ensureConversation(me, peer);
   const replyTo = await loadReply(conversation._id, rawReply);
@@ -108,6 +137,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     ...(animated ? { animated: true } : {}),
     ...(animationId ? { animationId } : {}),
     ...(gif ? { gif } : {}),
+    ...(photos ? { photos } : {}),
     ...(video ? { video } : {}),
     ...(replyTo ? { replyTo } : {}),
   });

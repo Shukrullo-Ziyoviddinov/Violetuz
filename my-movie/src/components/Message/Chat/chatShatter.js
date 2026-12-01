@@ -140,11 +140,74 @@ const kindOf = (visual) => {
   return 'text';
 };
 
+const shatterPhotos = (visual, rect) => {
+  const cell = 8;
+  const maxPieces = 180;
+  let cols = Math.max(10, Math.ceil(rect.width / cell));
+  let rows = Math.max(6, Math.ceil(rect.height / cell));
+  while (cols * rows > maxPieces) {
+    if (cols >= rows) cols -= 1;
+    else rows -= 1;
+  }
+  cols = Math.max(8, cols);
+  rows = Math.max(6, rows);
+  const cellW = rect.width / cols;
+  const cellH = rect.height / rows;
+  const layer = document.createElement('div');
+  layer.className = 'chat-hold-burst';
+  const cx = rect.width / 2;
+  const cy = rect.height / 2;
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const bit = document.createElement('span');
+      bit.className = 'chat-hold-shard';
+      bit.style.left = `${rect.left + col * cellW}px`;
+      bit.style.top = `${rect.top + row * cellH}px`;
+      bit.style.width = `${cellW + 0.6}px`;
+      bit.style.height = `${cellH + 0.6}px`;
+      const clone = visual.cloneNode(true);
+      clone.style.position = 'absolute';
+      clone.style.left = `${-col * cellW}px`;
+      clone.style.top = `${-row * cellH}px`;
+      clone.style.margin = '0';
+      clone.style.width = `${rect.width}px`;
+      clone.style.height = `${rect.height}px`;
+      clone.style.maxWidth = 'none';
+      clone.style.transform = 'none';
+      bit.appendChild(clone);
+      layer.appendChild(bit);
+      const px = (col + 0.5) * cellW;
+      const py = (row + 0.5) * cellH;
+      let vx = px - cx;
+      let vy = py - cy;
+      const len = Math.hypot(vx, vy) || 1;
+      vx /= len;
+      vy /= len;
+      const speed = 118 + Math.random() * 84;
+      const dx = vx * speed + (Math.random() - 0.5) * 36;
+      const dy = vy * speed + (Math.random() - 0.45) * 52;
+      const rot = (Math.random() - 0.5) * 120;
+      const duration = SHATTER_MS - Math.round(Math.random() * 160);
+      bit.animate(
+        [
+          { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 },
+          { transform: `translate(${dx * 0.34}px, ${dy * 0.34}px) rotate(${rot * 0.35}deg) scale(0.94)`, opacity: 1, offset: 0.42 },
+          { transform: `translate(${dx}px, ${dy + 16}px) rotate(${rot}deg) scale(0.45)`, opacity: 0 },
+        ],
+        { duration, easing: 'cubic-bezier(0.33, 0.15, 0.28, 1)', fill: 'forwards' }
+      );
+    }
+  }
+  document.body.appendChild(layer);
+  return layer;
+};
+
 export const shatterElement = (bubble) => {
   if (!bubble) return null;
   const visual = visualOf(bubble);
   const rect = visual.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return null;
+  if (visual.classList?.contains('is-photos')) return shatterPhotos(visual, rect);
   const kind = kindOf(visual);
   const shot = snapshot(visual, rect.width, rect.height, kind);
   if (!shot) return null;

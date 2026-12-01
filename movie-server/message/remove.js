@@ -5,41 +5,54 @@ const { ChatMessage } = require('./models');
 const { isUserId } = require('./thread');
 const { publishDelete } = require('./live');
 const { dropVoice } = require('./microphone/voiceStorage');
-const { dropStoredVideo } = require('./view');
+const { dropStoredVideo, dropStoredPhotos } = require('./view');
 const { badRequest, notFound } = require('../utils/errors');
 
 const normalizeId = (value) => String(value || '').trim().toLowerCase();
+
+const eraseMessage = async (row) => {
+  const goneId = String(row._id);
+  await ChatMessage.updateMany(
+    {
+      conversationId: row.conversationId,
+      'replyTo.messageId': { $regex: `^${goneId}$`, $options: 'i' },
+    },
+    { $unset: { replyTo: 1 } }
+  );
+  await dropStoredVideo(row.video);
+  await dropStoredPhotos(row.photos);
+  await ChatMessage.deleteOne({ _id: row._id });
+  if (row.voice?.duration) await dropVoice(goneId);
+  return goneId;
+};
 
 const removeChatMessage = async (meId, messageId, forPeer) => {
   const me = normalizeId(meId);
   const id = normalizeId(messageId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (!isUserId(id)) throw notFound('Xabar topilmadi');
-  const row = await ChatMessage.findById(id).select('conversationId senderId recipientId video voice').lean();
+  const row = await ChatMessage.findById(id).select('conversationId senderId recipientId video voice photos hiddenFor').lean();
   if (!row) throw notFound('Xabar topilmadi');
   const sender = normalizeId(row.senderId);
   const recipient = normalizeId(row.recipientId);
   if (me !== sender && me !== recipient) throw notFound('Xabar topilmadi');
+  const other = me === sender ? recipient : sender;
   if (forPeer) {
-    const goneId = String(row._id);
-    await ChatMessage.updateMany(
-      {
-        conversationId: row.conversationId,
-        'replyTo.messageId': { $regex: `^${goneId}$`, $options: 'i' },
-      },
-      { $unset: { replyTo: 1 } }
-    );
-    const other = me === sender ? recipient : sender;
+    const goneId = await eraseMessage(row);
     publishDelete(other, { id: goneId });
-    await dropStoredVideo(row.video);
-    await ChatMessage.deleteOne({ _id: row._id });
-    if (row.voice?.duration) await dropVoice(goneId);
     return { id: goneId, forPeer: true };
   }
-  await ChatMessage.updateOne(
+  const updated = await ChatMessage.findOneAndUpdate(
     { _id: row._id },
-    { $addToSet: { hiddenFor: new mongoose.Types.ObjectId(me) } }
-  );
+    { $addToSet: { hiddenFor: new mongoose.Types.ObjectId(me) } },
+    { returnDocument: 'after' }
+  ).select('conversationId senderId recipientId video voice photos hiddenFor').lean();
+  const hidden = new Set((updated?.hiddenFor || []).map((item) => normalizeId(item)));
+  if (updated?.photos?.length && hidden.has(sender) && hidden.has(recipient)) {
+    const goneId = await eraseMessage(updated);
+    publishDelete(other, { id: goneId });
+    return { id: goneId, forPeer: false };
+  }
   return { id: String(row._id), forPeer: false };
 };
 

@@ -31,6 +31,7 @@ const inMemory = (value) => String(value || '').startsWith('blob:');
 const kindOf = (item) => {
   if (item?.voice?.duration) return 'voice';
   if (item?.video?.url) return 'video';
+  if (Array.isArray(item?.photos) && item.photos.some(Boolean)) return 'image';
   const text = String(item?.text || '');
   const urls = text.match(LINK_RE);
   if (!urls?.length) return '';
@@ -75,6 +76,22 @@ const collectMedia = (messages, selfId) => {
         preview: playback ? '' : shot,
         videoSrc: playback || (shot ? '' : remote),
         local: Boolean(playback) || inMemory(shot),
+      });
+      return;
+    }
+    if (kind === 'image' && Array.isArray(item.photos) && item.photos.length) {
+      const local = Array.isArray(item.photoLocal) ? item.photoLocal : [];
+      item.photos.forEach((raw, index) => {
+        const remote = String(raw?.url || raw || '').trim();
+        const url = String(local[index] || remote).trim();
+        if (!url) return;
+        rows.push({
+          ...base,
+          id: `image:${item.id}:${index}`,
+          url,
+          preview: url,
+          local: inMemory(url),
+        });
       });
       return;
     }

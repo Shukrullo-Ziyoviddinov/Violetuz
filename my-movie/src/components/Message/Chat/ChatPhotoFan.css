@@ -21,6 +21,13 @@
   display: block;
 }
 
+.chat-photo-one.is-empty {
+  width: var(--photo-w);
+  height: var(--photo-h);
+  border-radius: 18px;
+  background: #2a2a32;
+}
+
 .chat-photo-fan {
   width: calc(var(--photo-w) + 72px);
   height: calc(var(--photo-h) + 36px);

@@ -23,6 +23,21 @@ const dropStoredVideo = async (video) => {
   await dropVideoFile(video?.poster);
 };
 
+const dropPhotoFile = async (url) => {
+  const key = r2Service.resolveObjectKey(url);
+  if (!key || !key.startsWith('chatPhotos/')) return;
+  try {
+    await r2Service.deleteObject(key);
+  } catch {
+    /* Xabar baribir yo‘qoladi. */
+  }
+};
+
+const dropStoredPhotos = async (photos) => {
+  const list = Array.isArray(photos) ? photos : [];
+  await Promise.all(list.map((item) => dropPhotoFile(typeof item === 'string' ? item : item?.url)));
+};
+
 const viewChatVideo = async (meId, messageId) => {
   const me = normalizeId(meId);
   const id = normalizeId(messageId);
@@ -49,4 +64,4 @@ const viewChatVideo = async (meId, messageId) => {
   return { id: goneId };
 };
 
-module.exports = { viewChatVideo, dropStoredVideo };
+module.exports = { viewChatVideo, dropStoredVideo, dropStoredPhotos };

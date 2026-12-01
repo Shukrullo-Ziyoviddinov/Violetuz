@@ -26,7 +26,7 @@ import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
-import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile } from './chatVideoFile';
+import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles } from './chatVideoFile';
 import './Chat.css';
 
 const DEFAULT_CHAT_BG = '/img/chat-backgrounds/chat-bg-1.jpg';
@@ -49,7 +49,10 @@ const withLocalVoice = (item, blob) => (
 
 const upsertMessage = (current, item) => {
   const index = current.findIndex((row) => row.id === item.id);
-  if (index < 0) return [...current, item];
+  if (index < 0) {
+    const fresh = item.photos?.length && !item.photoLocal?.length ? { ...item, photoCaching: true } : item;
+    return [...current, fresh];
+  }
   const replyTo = replyOf(item) || replyOf(current[index]);
   const animationId = item.animationId || current[index].animationId || '';
   const gif = item.gif || current[index].gif || '';
@@ -73,16 +76,58 @@ const upsertMessage = (current, item) => {
     replyTo,
     ...(animationId ? { animationId, animated: true } : {}),
     ...(gif ? { gif } : {}),
+    ...((item.photoLocal?.length || current[index].photoLocal?.length) ? {
+      photoLocal: item.photoLocal?.length ? item.photoLocal : current[index].photoLocal,
+      photoCaching: false,
+    } : item.photos?.length ? { photoCaching: true } : {}),
   };
   return next;
 };
 
-const pendingMatch = (row, item) => (
-  item.voice?.duration
-    ? row.voiceMessageId === item.id
-    : !row.voice && row.status === 'sending'
-      && row.text === item.text && sameId(row.senderId, item.senderId)
-);
+const remotePhotoKey = (row) => (Array.isArray(row?.remotePhotos) ? row.remotePhotos : [])
+  .map((item) => String(item || '').trim())
+  .filter(Boolean)
+  .join('|');
+
+const savedPhotoKey = (row) => (Array.isArray(row?.photos) ? row.photos : [])
+  .map((item) => String(item?.url || item || '').trim())
+  .filter((url) => url && !url.startsWith('blob:'))
+  .join('|');
+
+const pendingMatch = (row, item) => {
+  if (item.voice?.duration) return row.voiceMessageId === item.id;
+  const saved = savedPhotoKey(item);
+  const local = remotePhotoKey(row);
+  if (saved || local || (Array.isArray(row.photos) && row.photos.length)) {
+    return row.status === 'sending' && Boolean(local) && local === saved && sameId(row.senderId, item.senderId);
+  }
+  return !row.voice && row.status === 'sending'
+    && row.text === item.text && sameId(row.senderId, item.senderId);
+};
+
+const PHOTO_TYPES = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+};
+
+const preparePhotoFile = async (file) => {
+  const type = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  if (PHOTO_TYPES[type]) {
+    return file.type === type ? file : new File([file], file.name || `chat.${PHOTO_TYPES[type]}`, { type });
+  }
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  bitmap.close?.();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  if (!blob) throw new Error('Rasm o‘qilmadi');
+  return new File([blob], 'chat.jpg', { type: 'image/jpeg' });
+};
 
 const dropMatchedPending = (rows, incoming) => {
   const left = [...rows];
@@ -138,10 +183,14 @@ const Chat = ({ userId }) => {
   const pendingRef = useRef(pending);
   const messagesRef = useRef(messages);
   const videoUploadsRef = useRef(new Map());
+  const photoFilesRef = useRef(new Map());
+  const photoBusyRef = useRef(new Set());
+  const photoSendFilesRef = useRef(new Map());
   const voiceUploadsRef = useRef(new Map());
   const voiceFilesRef = useRef(new Map());
   const videoFetchesRef = useRef(new Set());
   const videoHydrateRef = useRef(new Set());
+  const photoHydrateRef = useRef(new Set());
   const repliesRef = useRef(new Map());
   const holdRef = useRef(null);
   const holdUiRef = useRef(null);
@@ -347,6 +396,44 @@ const Chat = ({ userId }) => {
     putVideoLocal(key, 'still', URL.createObjectURL(shot));
   };
 
+  const putPhotoLocal = (id, urls) => {
+    setMessages((current) => current.map((row) => {
+      if (row.id !== id) return row;
+      const previous = Array.isArray(row.photoLocal) ? row.photoLocal : [];
+      if (previous.length === urls.length && previous.every((url, index) => url === urls[index])) return row;
+      previous.forEach((url) => {
+        if (!urls.includes(url) && String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      return { ...row, photoLocal: urls, photoCaching: false };
+    }));
+  };
+
+  const attachSavedPhotos = async (item) => {
+    const id = String(item?.id || '').trim();
+    const remote = (Array.isArray(item?.photos) ? item.photos : [])
+      .map((url) => String(url?.url || url || '').trim())
+      .filter((url) => url && !url.startsWith('blob:'));
+    if (!id || !remote.length || item.photoLocal?.length === remote.length) return;
+    if (photoHydrateRef.current.has(id)) return;
+    photoHydrateRef.current.add(id);
+    try {
+      const owned = photoSendFilesRef.current.get(remote.join('|'));
+      let blobs = owned?.length === remote.length ? owned : await readChatPhotoFiles(id, remote.length);
+      if (!blobs) {
+        blobs = await Promise.all(remote.map((url) => downloadRemoteFile(url)));
+        if (blobs.some((blob) => !(blob instanceof Blob) || !blob.size)) throw new Error('Rasm yo‘q');
+      }
+      photoSendFilesRef.current.delete(remote.join('|'));
+      await saveChatPhotoFiles(id, blobs);
+      putPhotoLocal(id, blobs.map((blob) => URL.createObjectURL(blob)));
+    } catch {
+      photoHydrateRef.current.delete(id);
+      setMessages((current) => current.map((row) => (
+        row.id === id ? { ...row, photoCaching: false } : row
+      )));
+    }
+  };
+
   const load = useCallback(() => {
     const token = ++loadToken.current;
     if (!userId) return Promise.resolve({ stale: true });
@@ -379,11 +466,14 @@ const Chat = ({ userId }) => {
               }
               : withGif;
             const blob = voiceFilesRef.current.get(item.id) || previous?.voice?.blob;
-            return keepReply(withLocalVoice(withVideo, blob), local);
+            const withVoice = keepReply(withLocalVoice(withVideo, blob), local);
+            if (previous?.photoLocal?.length) return { ...withVoice, photoLocal: previous.photoLocal };
+            return withVoice.photos?.length ? { ...withVoice, photoCaching: true } : withVoice;
           });
           setMessages(kept);
           kept.forEach((item) => {
             if (item.video?.url && !item.video.playback) attachSavedVideo(item.id);
+            if (item.photos?.length && !item.photoLocal?.length) attachSavedPhotos(item);
           });
           setPins(Array.isArray(data?.pins) ? data.pins : []);
           setPending((current) => dropMatchedPending(current, kept));
@@ -440,6 +530,12 @@ const Chat = ({ userId }) => {
       for (const controller of uploads.values()) controller.abort();
       uploads.clear();
       files.clear();
+      messagesRef.current.forEach((row) => {
+        (row.photoLocal || []).forEach((url) => {
+          if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+        });
+      });
+      photoHydrateRef.current.clear();
     };
   }, [userId, isLoggedIn]);
 
@@ -604,6 +700,7 @@ const Chat = ({ userId }) => {
           setPeerTyping(false);
           setMessages((current) => upsertMessage(current, item));
           attachSavedVideo(item.id);
+          if (item.photos?.length) attachSavedPhotos(item);
           load().catch(() => {});
           return;
         }
@@ -621,6 +718,7 @@ const Chat = ({ userId }) => {
         setPending((current) => dropMatchedPending(current, [shown]));
         setMessages((current) => upsertMessage(current, shown));
         if (shown.video?.url && !shown.video.playback) attachSavedVideo(shown.id);
+        if (shown.photos?.length) attachSavedPhotos(shown);
       },
       onEdit: (item) => {
         if (closed || !item?.id) return;
@@ -669,6 +767,11 @@ const Chat = ({ userId }) => {
         if (String(kept?.video?.playback || '').startsWith('blob:')) URL.revokeObjectURL(kept.video.playback);
         if (String(kept?.video?.still || '').startsWith('blob:')) URL.revokeObjectURL(kept.video.still);
         dropChatVideoFile(item.id);
+        (kept?.photoLocal || []).forEach((url) => {
+          if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+        });
+        photoHydrateRef.current.delete(item.id);
+        void dropChatPhotoFiles(item.id);
         voiceFilesRef.current.delete(item.id);
         void dropChatVoiceFile(item.id);
         const id = item.id;
@@ -741,7 +844,7 @@ const Chat = ({ userId }) => {
       start: Number(sourceVideo.start) || 0,
       duration: Number(sourceVideo.duration) || 0,
     } : null;
-    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (item.photos?.length ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
@@ -765,7 +868,7 @@ const Chat = ({ userId }) => {
   const beginEdit = (item) => {
     const text = String(item?.text || '').trim();
     if (!item?.id || !item?.mine || !text || String(item.id).startsWith('local-')) return false;
-    if (item.gif || item.animationId || item.animated) return false;
+    if (item.gif || item.animationId || item.animated || item.photos?.length) return false;
     const quotePlain = Boolean(String(item.quote || '').trim())
       && !item.quoteGif
       && !item.quoteAnimationId
@@ -832,6 +935,7 @@ const Chat = ({ userId }) => {
       animated: item.animated === true,
       animationId: item.animationId || '',
       gif: item.gif || '',
+      photos: item.photoLocal?.length ? item.photoLocal : (Array.isArray(item.photos) ? item.photos : []),
       video: item.video?.url ? item.video : null,
       voice: item.voice,
       voiceId: item.id,
@@ -973,7 +1077,12 @@ const Chat = ({ userId }) => {
       releaseAll();
       request.then(() => {
         if (!failed) {
+          (kept?.photoLocal || []).forEach((url) => {
+            if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+          });
           dropChatVideoFile(id);
+          photoHydrateRef.current.delete(id);
+          void dropChatPhotoFiles(id);
           voiceFilesRef.current.delete(id);
           void dropChatVoiceFile(id);
           return;
@@ -1288,10 +1397,109 @@ const Chat = ({ userId }) => {
     void deliverVoice(row);
   };
 
+  const sendPhotos = async (files, reuseId = '') => {
+    const picked = Array.from(files || []).filter(Boolean).slice(0, 10);
+    if (!picked.length || !isLoggedIn) return;
+    const localId = reuseId || `local-${Date.now()}-${localSeq.current + 1}`;
+    if (photoBusyRef.current.has(localId)) return;
+    photoBusyRef.current.add(localId);
+    if (!reuseId) localSeq.current += 1;
+    photoFilesRef.current.set(localId, picked);
+    const existing = pendingRef.current.find((row) => row.id === localId);
+    const previews = existing?.photos?.some((url) => String(url).startsWith('blob:'))
+      ? existing.photos
+      : picked.map((file) => URL.createObjectURL(file));
+    const stamp = (current) => {
+      const nextRow = {
+        id: localId,
+        senderId: profile?.id,
+        recipientId: userId,
+        text: '',
+        photos: previews,
+        createdAt: existing?.createdAt || new Date().toISOString(),
+        status: 'sending',
+      };
+      const next = current.some((item) => item.id === localId)
+        ? current.map((item) => (item.id === localId ? { ...item, ...nextRow } : item))
+        : [...current, nextRow];
+      pendingRef.current = next;
+      return next;
+    };
+    setPending(stamp);
+    const uploaded = [];
+    const readyFiles = [];
+    try {
+      for (const file of picked) {
+        const ready = await preparePhotoFile(file);
+        const ext = PHOTO_TYPES[ready.type] || 'jpg';
+        const presign = await requestPresign({
+          folder: 'chatPhotos',
+          contentType: ready.type,
+          filename: `chat.${ext}`,
+        });
+        await putFileToR2(presign.uploadUrl, ready, presign.headers || { 'Content-Type': ready.type });
+        readyFiles.push(ready);
+        uploaded.push(presign.publicUrl);
+      }
+      const marked = pendingRef.current.map((row) => (
+        row.id === localId ? { ...row, remotePhotos: uploaded } : row
+      ));
+      pendingRef.current = marked;
+      setPending(marked);
+      photoSendFilesRef.current.set(uploaded.join('|'), readyFiles);
+      const saved = await sendChatMessage(userId, '', null, '', '', null, uploaded);
+      if (!saved?.id) throw new Error('Rasm saqlanmadi');
+      photoSendFilesRef.current.delete(uploaded.join('|'));
+      let photoLocal = messagesRef.current.find((row) => row.id === saved.id)?.photoLocal;
+      if (!photoLocal?.length && !photoHydrateRef.current.has(saved.id)) {
+        photoHydrateRef.current.add(saved.id);
+        await saveChatPhotoFiles(saved.id, readyFiles);
+        photoLocal = readyFiles.map((blob) => URL.createObjectURL(blob));
+      }
+      const already = messagesRef.current.some((row) => savedPhotoKey(row) === uploaded.join('|'));
+      previews.forEach((url) => {
+        if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      photoFilesRef.current.delete(localId);
+      if (!already) {
+        setMessages((current) => upsertMessage(current, {
+          ...saved,
+          photos: saved.photos?.length ? saved.photos : uploaded,
+          ...(photoLocal?.length ? { photoLocal } : {}),
+        }));
+      }
+      setPending((current) => current.filter((row) => row.id !== localId));
+    } catch (err) {
+      const savedAlready = messagesRef.current.some((row) => savedPhotoKey(row) === uploaded.join('|'));
+      if (savedAlready) {
+        previews.forEach((url) => {
+          if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+        });
+        photoFilesRef.current.delete(localId);
+        setPending((current) => current.filter((row) => row.id !== localId));
+        return;
+      }
+      photoSendFilesRef.current.delete(uploaded.join('|'));
+      if (err?.status >= 400 && err.status < 500) {
+        uploaded.forEach((url) => deleteUpload({ url }).catch(() => {}));
+      }
+      setPending((current) => current.map((row) => (
+        row.id === localId ? { ...row, status: 'failed', sendError: err?.message || '', remotePhotos: undefined } : row
+      )));
+    } finally {
+      photoBusyRef.current.delete(localId);
+    }
+  };
+
   const retrySend = (localId) => {
     const row = pendingRef.current.find((item) => item.id === localId);
     if (row?.voice) {
       if (row.status === 'failed') void deliverVoice(row);
+      return;
+    }
+    const photoFiles = photoFilesRef.current.get(localId);
+    if (photoFiles?.length) {
+      if (row?.status === 'failed') void sendPhotos(photoFiles, localId);
       return;
     }
     let text = '';
@@ -1489,19 +1697,7 @@ const Chat = ({ userId }) => {
         onCommitEdit={commitEdit}
         onOpenVideo={() => setVideoOpen(true)}
         onPickPhotos={(files) => {
-          const photos = files.map((file) => URL.createObjectURL(file));
-          if (!photos.length) return;
-          const localId = `local-${Date.now()}-${localSeq.current + 1}`;
-          localSeq.current += 1;
-          setPending((current) => [...current, {
-            id: localId,
-            senderId: profile?.id,
-            recipientId: userId,
-            text: '',
-            photos,
-            createdAt: new Date().toISOString(),
-            status: 'sent',
-          }]);
+          void sendPhotos(files);
         }}
       />
       {playing?.url ? (
@@ -1592,6 +1788,7 @@ const Chat = ({ userId }) => {
           message={{
             ...hold,
             ...(messages.find((row) => row.id === hold.id)?.video ? { video: messages.find((row) => row.id === hold.id).video } : {}),
+            ...(messages.find((row) => row.id === hold.id)?.photoLocal?.length ? { photos: messages.find((row) => row.id === hold.id).photoLocal } : {}),
             downloadProgress: messages.find((row) => row.id === hold.id)?.downloadProgress,
           }}
           anchor={hold.anchor}

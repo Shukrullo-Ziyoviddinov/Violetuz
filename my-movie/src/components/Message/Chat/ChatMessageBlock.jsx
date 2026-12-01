@@ -116,6 +116,8 @@ const ChatMessageBlock = ({
   animationId = '',
   gif = '',
   photos = null,
+  localPhotos = null,
+  photoCaching = false,
   video = null,
   voice = null,
   voiceId = '',
@@ -133,8 +135,10 @@ const ChatMessageBlock = ({
   quoteGif = '',
   quoteVideo = null,
 }) => {
-  const photoList = Array.isArray(photos) ? photos.filter(Boolean) : [];
-  const minePhotos = photoList.length > 0;
+  const remotePhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
+  const savedPhotos = Array.isArray(localPhotos) ? localPhotos.filter(Boolean) : [];
+  const photoList = savedPhotos.length ? savedPhotos : (photoCaching ? [] : remotePhotos);
+  const minePhotos = remotePhotos.length > 0 || savedPhotos.length > 0;
   const mineVideo = Boolean(video?.url) && !minePhotos;
   const mineGif = Boolean(gif) && !mineVideo && !minePhotos;
   const quoteVideoOn = Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
@@ -160,7 +164,7 @@ const ChatMessageBlock = ({
         </button>
       ) : null}
       <div className="chat-block-main">
-        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : minePhotos ? <ChatPhotoFan photos={photoList} /> : mineVideo ? (
+        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : minePhotos ? (photoList.length ? <ChatPhotoFan photos={photoList} /> : <span className="chat-photo-one is-empty" />) : mineVideo ? (
           <ChatVideoNote
             url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
             poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || '')}

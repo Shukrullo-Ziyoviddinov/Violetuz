@@ -333,6 +333,8 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 animationId={item.animationId || ''}
                 gif={item.gif || ''}
                 photos={item.photos}
+                localPhotos={item.photoLocal}
+                photoCaching={item.photoCaching === true}
                 video={item.video?.url ? item.video : null}
                 voice={item.voice}
                 voiceId={item.id}

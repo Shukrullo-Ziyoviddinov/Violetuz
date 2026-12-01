@@ -74,6 +74,11 @@ const chatMessageSchema = new mongoose.Schema(
       maxlength: 180,
       default: '',
     },
+    photos: [{
+      type: String,
+      trim: true,
+      maxlength: 500,
+    }],
     readAt: {
       type: Date,
       default: null,

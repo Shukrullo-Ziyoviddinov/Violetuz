@@ -123,6 +123,57 @@ export const saveChatVoiceFile = (id, blob) => saveChatVideoFile(`voice:${id}`, 
 export const readChatVoiceFile = (id) => readChatVideoFile(`voice:${id}`);
 export const dropChatVoiceFile = (id) => dropChatVideoFile(`voice:${id}`);
 
+const photoKey = (id, index) => `photo:${id}:${index}`;
+const PHOTO_SLOTS = 10;
+
+export const saveChatPhotoFiles = (id, blobs) => {
+  const key = String(id || '').trim();
+  const list = (Array.isArray(blobs) ? blobs : []).filter((blob) => blob instanceof Blob && blob.size);
+  if (!key || !list.length) return Promise.resolve();
+  return run('readwrite', (store) => {
+    list.slice(0, PHOTO_SLOTS).forEach((blob, index) => store.put(blob, photoKey(key, index)));
+  }).catch(() => {});
+};
+
+export const readChatPhotoFiles = async (id, count) => {
+  const key = String(id || '').trim();
+  const total = Math.min(PHOTO_SLOTS, Math.max(0, Number(count) || 0));
+  if (!key || !total) return null;
+  try {
+    const db = await openDb();
+    try {
+      const blobs = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const store = tx.objectStore(STORE);
+        const found = new Array(total);
+        let left = total;
+        for (let index = 0; index < total; index += 1) {
+          const request = store.get(photoKey(key, index));
+          request.onsuccess = () => {
+            found[index] = request.result instanceof Blob && request.result.size ? request.result : null;
+            left -= 1;
+            if (!left) resolve(found);
+          };
+          request.onerror = () => reject(request.error);
+        }
+      });
+      return blobs.every(Boolean) ? blobs : null;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+};
+
+export const dropChatPhotoFiles = (id) => {
+  const key = String(id || '').trim();
+  if (!key) return Promise.resolve();
+  return run('readwrite', (store) => {
+    for (let index = 0; index < PHOTO_SLOTS; index += 1) store.delete(photoKey(key, index));
+  }).catch(() => {});
+};
+
 export const stillWasMissed = (id) => {
   try {
     const list = JSON.parse(localStorage.getItem(MISS_KEY) || '[]');

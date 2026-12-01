@@ -52,11 +52,12 @@ const MIME_TO_EXT = Object.freeze({
   'audio/aac': '.aac',
 });
 
-/** Folders any logged-in client may use (profile avatar, chat video) */
-const CLIENT_UPLOAD_FOLDERS = Object.freeze(['avatars', 'chatVideos']);
+/** Folders any logged-in client may use (profile avatar, chat video, chat photos) */
+const CLIENT_UPLOAD_FOLDERS = Object.freeze(['avatars', 'chatVideos', 'chatPhotos']);
 
 const FOLDER_CONTENT_TYPES = Object.freeze({
   chatVideos: Object.freeze(['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg']),
+  chatPhotos: Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']),
 });
 
 /**
@@ -77,6 +78,7 @@ const R2_FOLDERS = Object.freeze({
   music: 'music',
   avatars: 'avatars',
   chatVideos: 'chatVideos',
+  chatPhotos: 'chatPhotos',
   /** Optional typed prefixes (future); catalog admin uses img|video|music above */
   actors: 'actors',
   ads: 'ads',
@@ -362,7 +364,7 @@ const createPresignedUpload = async ({
   const safeContentType = normalizeContentType(contentType);
   const folderTypes = FOLDER_CONTENT_TYPES[safeFolder];
   if (folderTypes && !folderTypes.includes(safeContentType)) {
-    throw badRequest('Bu papkaga faqat video yuklanadi', {
+    throw badRequest('Bu fayl turi bu papkaga mos emas', {
       folder: safeFolder,
       allowedContentTypes: [...folderTypes],
     });

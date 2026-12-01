@@ -36,6 +36,10 @@ const toReply = (value) => {
   };
 };
 
+const photoList = (row) => (Array.isArray(row?.photos) ? row.photos : [])
+  .map((item) => String(item?.url || item || '').trim())
+  .filter(Boolean);
+
 const toClientMessage = (row) => ({
   id: String(row._id || row.id || ''),
   conversationId: String(row.conversationId || ''),
@@ -45,6 +49,7 @@ const toClientMessage = (row) => ({
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
+  ...(photoList(row).length ? { photos: photoList(row) } : {}),
   ...(row.voice?.duration ? { voice: { duration: Number(row.voice.duration) } } : {}),
   ...(row.video?.url ? {
     video: {
@@ -104,7 +109,7 @@ const listMessages = async (conversationId, meId) => {
   })
     .sort({ createdAt: -1, _id: -1 })
     .limit(50)
-    .select('conversationId senderId recipientId text animated animationId gif video voice createdAt readAt replyTo reactions')
+    .select('conversationId senderId recipientId text animated animationId gif photos video voice createdAt readAt replyTo reactions')
     .lean();
   const replyIds = [...new Set(rows
     .map((row) => String(row.replyTo?.messageId || '').trim())
@@ -146,7 +151,7 @@ const pinMoment = (row, meId) => {
 
 const toPin = (row, meId) => ({
   id: String(row._id),
-  text: String(row.text || (row.voice?.duration ? 'Ovozli xabar' : '')),
+  text: String(row.text || (row.voice?.duration ? 'Ovozli xabar' : row.photos?.length ? 'Rasm' : '')),
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
@@ -159,7 +164,7 @@ const listPins = async (conversationId, meId) => {
     conversationId,
     hiddenFor: { $nin: [meId] },
     'pinnedFor.userId': meId,
-  }).select('text voice animated animationId gif pinnedFor').lean();
+  }).select('text voice photos animated animationId gif pinnedFor').lean();
   return rows
     .map((row) => toPin(row, meId))
     .filter((item) => item.at)
@@ -181,7 +186,7 @@ const openThread = async (meId, peerId) => {
     const extra = await ChatMessage.find({
       _id: { $in: missing },
       hiddenFor: { $nin: [me] },
-    }).select('conversationId senderId recipientId text animated animationId gif video voice createdAt readAt replyTo reactions').lean();
+    }).select('conversationId senderId recipientId text animated animationId gif photos video voice createdAt readAt replyTo reactions').lean();
     messages.push(...extra.map(toClientMessage));
   }
   const readAt = await markThreadRead(me, conversation?._id);
@@ -196,7 +201,7 @@ const openThread = async (meId, peerId) => {
 const toInboxCard = (conversation, peer, last, unread) => ({
   id: String(conversation._id),
   peer: toPublicPeer(peer),
-  text: String(last?.text || (last?.voice?.duration ? 'Ovozli xabar' : '')),
+  text: String(last?.text || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : '')),
   createdAt: last?.createdAt || null,
   unread: Number(unread) || 0,
 });
@@ -218,7 +223,7 @@ const listInbox = async (meId) => {
       hiddenFor: { $nin: [me] },
     })
       .sort({ createdAt: -1 })
-      .select('text voice createdAt')
+      .select('text voice photos createdAt')
       .lean();
     const unread = await ChatMessage.countDocuments({
       conversationId: conversation._id,

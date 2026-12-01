@@ -1426,7 +1426,9 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
 }
 
 .chat-hold-bubble .chat-block.is-gif,
-.chat-hold-bubble .chat-block.is-gif.is-mine {
+.chat-hold-bubble .chat-block.is-gif.is-mine,
+.chat-hold-bubble .chat-block.is-photos,
+.chat-hold-bubble .chat-block.is-photos.is-mine {
   background: transparent;
   padding: 0;
   overflow: visible;
