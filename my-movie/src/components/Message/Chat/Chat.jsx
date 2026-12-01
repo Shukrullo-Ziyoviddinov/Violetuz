@@ -22,7 +22,6 @@ import ChatPinnedBar from './ChatPinnedBar';
 import ChatSettingsModal from './ChatSettingsModal';
 import ChatMuteModal from './ChatMuteModal';
 import ChatMediaModal from './ChatMediaModal';
-import ChatPhotoPick from './ChatPhotoPick';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
@@ -126,8 +125,6 @@ const Chat = ({ userId }) => {
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [mediaClosing, setMediaClosing] = useState(false);
-  const [photoFiles, setPhotoFiles] = useState([]);
-  const [photoClosing, setPhotoClosing] = useState(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -221,12 +218,6 @@ const Chat = ({ userId }) => {
     historyKey: 'violetChatMedia',
     isOpen: showMedia,
     onCloseFromHardware: () => setMediaClosing(true),
-  });
-
-  const { releaseAll: releasePhotos } = useModalHardwareBack({
-    historyKey: 'violetChatPhotos',
-    isOpen: photoFiles.length > 0,
-    onCloseFromHardware: () => setPhotoClosing(true),
   });
 
   const rememberReply = (messageId, replyTo) => {
@@ -1376,10 +1367,6 @@ const Chat = ({ userId }) => {
         lang={lang}
         peer={peer}
         onBack={() => {
-          if (photoFiles.length) {
-            releasePhotos();
-            return;
-          }
           if (showMedia) {
             releaseMedia();
             return;
@@ -1421,33 +1408,6 @@ const Chat = ({ userId }) => {
           onExited={() => {
             setMediaClosing(false);
             setShowMedia(false);
-          }}
-        />
-      ) : null}
-      {photoFiles.length ? (
-        <ChatPhotoPick
-          lang={lang}
-          files={photoFiles}
-          closing={photoClosing}
-          onClose={releasePhotos}
-          onSend={() => {
-            const photos = photoFiles.map((file) => URL.createObjectURL(file));
-            const localId = `local-${Date.now()}-${localSeq.current + 1}`;
-            localSeq.current += 1;
-            setPending((current) => [...current, {
-              id: localId,
-              senderId: profile?.id,
-              recipientId: userId,
-              text: '',
-              photos,
-              createdAt: new Date().toISOString(),
-              status: 'sent',
-            }]);
-            releasePhotos();
-          }}
-          onExited={() => {
-            setPhotoClosing(false);
-            setPhotoFiles([]);
           }}
         />
       ) : null}
@@ -1529,8 +1489,19 @@ const Chat = ({ userId }) => {
         onCommitEdit={commitEdit}
         onOpenVideo={() => setVideoOpen(true)}
         onPickPhotos={(files) => {
-          setPhotoClosing(false);
-          setPhotoFiles(files);
+          const photos = files.map((file) => URL.createObjectURL(file));
+          if (!photos.length) return;
+          const localId = `local-${Date.now()}-${localSeq.current + 1}`;
+          localSeq.current += 1;
+          setPending((current) => [...current, {
+            id: localId,
+            senderId: profile?.id,
+            recipientId: userId,
+            text: '',
+            photos,
+            createdAt: new Date().toISOString(),
+            status: 'sent',
+          }]);
         }}
       />
       {playing?.url ? (

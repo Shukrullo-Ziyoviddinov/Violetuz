@@ -815,7 +815,19 @@ input.chat-reply-draft-text {
   align-self: flex-end;
 }
 
-.chat-block.is-photos .chat-block-main,
+.chat-block.is-photos .chat-block-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.chat-block.is-photos .chat-send-status {
+  float: none;
+  margin: 4px 0 0;
+}
+
 .chat-block.is-video .chat-block-main {
   display: flow-root;
   width: fit-content;

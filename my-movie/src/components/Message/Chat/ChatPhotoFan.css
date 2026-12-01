@@ -23,13 +23,14 @@
 
 .chat-photo-fan {
   width: calc(var(--photo-w) + 72px);
-  height: calc(var(--photo-h) + 18px);
+  height: calc(var(--photo-h) + 36px);
+  isolation: isolate;
 }
 
 .chat-photo-fan img {
   position: absolute;
   left: 50%;
-  bottom: 0;
+  bottom: 18px;
   display: block;
   transform-origin: center bottom;
   transform: translateX(calc(-50% + var(--shift, 0px))) rotate(var(--tilt, 0deg));
