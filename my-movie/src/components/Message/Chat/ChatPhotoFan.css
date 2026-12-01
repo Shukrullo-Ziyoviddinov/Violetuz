@@ -116,3 +116,11 @@
 .chat-photo-fan.is-compact .chat-photo-shot {
   bottom: 6px;
 }
+
+.chat-item.is-mine .chat-block-main > .chat-photo-fan {
+  margin-right: var(--fan-bleed, 0px);
+}
+
+.chat-item:not(.is-mine) .chat-block-main > .chat-photo-fan {
+  margin-left: var(--fan-bleed, 0px);
+}
