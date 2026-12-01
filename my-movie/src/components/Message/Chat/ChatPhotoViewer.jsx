@@ -103,8 +103,9 @@ const ChatPhotoViewer = ({
           </div>
         </ScrollTouch>
       ) : null}
-    </div>
-  ), document.body);
+    </div>,
+    document.body
+  );
 };
 
 export default ChatPhotoViewer;
