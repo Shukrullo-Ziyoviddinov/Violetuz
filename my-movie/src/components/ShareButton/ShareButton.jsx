@@ -378,30 +378,32 @@ const ShareButton = ({
           </div>
         </div>
       ) : null}
-      {sharePeople.length && onSendPeople ? (
-        <div className={`share-modal-send${picked.length ? ' is-up' : ''}`}>
-          <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
-            {sendLabel}
-          </button>
+      <div className={`share-modal-dock${picked.length && onSendPeople ? ' is-send' : ''}`}>
+        <div
+          className="share-modal-nav"
+          onTouchStart={(event) => event.stopPropagation()}
+        >
+          <ScrollTouch className="share-modal-nav-scroll">
+            {shareLinks.map((link) => (
+              <button
+                key={link.name}
+                type="button"
+                className="share-modal-item"
+                onClick={() => handleShare(link.url)}
+              >
+                <span className="share-modal-icon">{link.icon}</span>
+                <span className="share-modal-item-name">{link.name}</span>
+              </button>
+            ))}
+          </ScrollTouch>
         </div>
-      ) : null}
-      <div
-        className="share-modal-nav"
-        onTouchStart={(event) => event.stopPropagation()}
-      >
-        <ScrollTouch className="share-modal-nav-scroll">
-          {shareLinks.map((link) => (
-            <button
-              key={link.name}
-              type="button"
-              className="share-modal-item"
-              onClick={() => handleShare(link.url)}
-            >
-              <span className="share-modal-icon">{link.icon}</span>
-              <span className="share-modal-item-name">{link.name}</span>
+        {sharePeople.length && onSendPeople ? (
+          <div className="share-modal-send">
+            <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
+              {sendLabel}
             </button>
-          ))}
-        </ScrollTouch>
+          </div>
+        ) : null}
       </div>
     </>
   );
