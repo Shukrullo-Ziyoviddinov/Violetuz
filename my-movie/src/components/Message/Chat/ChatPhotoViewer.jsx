@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import './ChatPhotoViewer.css';
+
+const SLIDE_GAP = 16;
 
 const initialsOf = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -30,6 +32,7 @@ const ChatPhotoViewer = ({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [ready, setReady] = useState(false);
+  const [slideWidth, setSlideWidth] = useState(0);
   onCloseRef.current = onClose;
   onIndexRef.current = onIndex;
   const { releaseHistory } = useModalHardwareBack({
@@ -54,6 +57,18 @@ const ChatPhotoViewer = ({
     const frame = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const measure = () => {
+      setSlideWidth(stage.clientWidth || 0);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [shots.length]);
 
   const onPointerDown = (event) => {
     if (shots.length < 2) return;
@@ -150,10 +165,17 @@ const ChatPhotoViewer = ({
       >
         <div
           className={`chat-photo-view-track${dragging ? ' is-dragging' : ''}${ready ? ' is-ready' : ''}`}
-          style={{ transform: `translate3d(calc(${-active * 100}% + ${dragX}px), 0, 0)` }}
+          style={{
+            gap: SLIDE_GAP,
+            transform: `translate3d(${-active * ((slideWidth || 0) + SLIDE_GAP) + dragX}px, 0, 0)`,
+          }}
         >
           {shots.map((url, shot) => (
-            <div className="chat-photo-view-slide" key={`${shot}-${url}`}>
+            <div
+              className="chat-photo-view-slide"
+              key={`${shot}-${url}`}
+              style={slideWidth ? { width: slideWidth, flexBasis: slideWidth } : undefined}
+            >
               <img src={url} alt="" draggable={false} />
             </div>
           ))}
