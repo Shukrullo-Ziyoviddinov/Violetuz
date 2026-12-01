@@ -1695,6 +1695,7 @@ const Chat = ({ userId }) => {
             index: Math.min(Math.max(0, index), shots.length - 1),
             photos: shots,
             mine: sameId(item.senderId, profile?.id),
+            sentAt: item.createdAt || '',
           });
         }}
         onOpenVideo={(item) => {
@@ -1752,6 +1753,7 @@ const Chat = ({ userId }) => {
           mine={viewedMine}
           personName={viewedMine ? (profile?.name || '') : (peer?.name || '')}
           avatar={viewedMine ? (profile?.avatar || '') : (peer?.avatar || '')}
+          sentAt={viewedPhoto?.createdAt || photoView?.sentAt || ''}
           lang={lang}
           onClose={() => setPhotoView(null)}
         />

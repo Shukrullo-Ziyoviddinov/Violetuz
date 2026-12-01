@@ -14,6 +14,21 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
+const WEEK_UZ = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+const WEEK_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const MONTH_UZ = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const MONTH_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+const sentClock = (value, ru) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const clock = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const day = date.getDate();
+  const year = date.getFullYear();
+  if (ru) return `${WEEK_RU[date.getDay()]}, ${day} ${MONTH_RU[date.getMonth()]} ${year}, ${clock}`;
+  return `${WEEK_UZ[date.getDay()]}, ${day}-${MONTH_UZ[date.getMonth()]} ${year}, ${clock}`;
+};
+
 const ChatPhotoViewer = ({
   photos,
   index,
@@ -21,6 +36,7 @@ const ChatPhotoViewer = ({
   mine,
   personName,
   avatar,
+  sentAt,
   lang,
   onClose,
 }) => {
@@ -47,6 +63,7 @@ const ChatPhotoViewer = ({
   const src = shots[active] || '';
   const ru = lang === 'ru';
   const title = mine ? (ru ? 'Фото от вас' : 'Sizdan foto') : (personName || '');
+  const sent = sentClock(sentAt, ru);
 
   const close = () => {
     releaseRef.current();
@@ -152,7 +169,10 @@ const ChatPhotoViewer = ({
               fallback={<span>{initialsOf(personName)}</span>}
             />
           </span>
-          <span>{title}</span>
+          <span>
+            <span>{title}</span>
+            {sent ? <span className="chat-photo-view-sent">{sent}</span> : null}
+          </span>
         </span>
       </header>
       <div
