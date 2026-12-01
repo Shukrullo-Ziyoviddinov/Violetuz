@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
@@ -23,8 +23,15 @@ const ChatPhotoViewer = ({
   onClose,
 }) => {
   const onCloseRef = useRef(onClose);
+  const onIndexRef = useRef(onIndex);
   const stripRef = useRef(null);
+  const stageRef = useRef(null);
+  const dragRef = useRef(null);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [ready, setReady] = useState(false);
   onCloseRef.current = onClose;
+  onIndexRef.current = onIndex;
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetChatPhotoView',
     isOpen: true,
@@ -41,6 +48,57 @@ const ChatPhotoViewer = ({
   const close = () => {
     releaseRef.current();
     onCloseRef.current?.();
+  };
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const onPointerDown = (event) => {
+    if (shots.length < 2) return;
+    if (event.button != null && event.button !== 0) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (event.pointerType === 'mouse') event.preventDefault();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      x: 0,
+      raw: 0,
+      at: event.timeStamp,
+      width: stage.clientWidth || 1,
+    };
+    setDragging(true);
+    setDragX(0);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const raw = event.clientX - drag.startX;
+    const atStart = active === 0 && raw > 0;
+    const atEnd = active === shots.length - 1 && raw < 0;
+    const x = atStart || atEnd ? raw * 0.32 : raw;
+    drag.raw = raw;
+    drag.x = x;
+    setDragX(x);
+  };
+
+  const onPointerUp = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    const raw = drag.raw;
+    const duration = Math.max(1, event.timeStamp - drag.at);
+    const velocity = Math.abs(raw) / duration;
+    const passed = Math.abs(raw) > drag.width * 0.18 || velocity > 0.3;
+    setDragging(false);
+    setDragX(0);
+    if (!passed) return;
+    if (raw < 0 && active < shots.length - 1) onIndexRef.current?.(active + 1);
+    else if (raw > 0 && active > 0) onIndexRef.current?.(active - 1);
   };
 
   useEffect(() => {
@@ -82,8 +140,24 @@ const ChatPhotoViewer = ({
           <span>{title}</span>
         </span>
       </header>
-      <div className="chat-photo-view-stage">
-        <img src={src} alt="" draggable={false} />
+      <div
+        className={`chat-photo-view-stage${shots.length > 1 ? ' is-swipe' : ''}${dragging ? ' is-dragging' : ''}`}
+        ref={stageRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <div
+          className={`chat-photo-view-track${dragging ? ' is-dragging' : ''}${ready ? ' is-ready' : ''}`}
+          style={{ transform: `translate3d(calc(${-active * 100}% + ${dragX}px), 0, 0)` }}
+        >
+          {shots.map((url, shot) => (
+            <div className="chat-photo-view-slide" key={`${shot}-${url}`}>
+              <img src={url} alt="" draggable={false} />
+            </div>
+          ))}
+        </div>
       </div>
       {shots.length > 1 ? (
         <ScrollTouch ref={stripRef} className="chat-photo-view-thumbs">
