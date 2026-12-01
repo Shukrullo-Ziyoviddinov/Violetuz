@@ -336,7 +336,11 @@ const ShareButton = ({
       <div className="share-modal-drag-zone">
         <div className="share-modal-drag-handle" />
         <div className="share-modal-header">
-          <h3 className="share-modal-title">{t('share.share')}</h3>
+          <input
+            className="share-modal-title"
+            type="text"
+            onTouchStart={(event) => event.stopPropagation()}
+          />
         </div>
       </div>
       {sharePeople.length ? (
