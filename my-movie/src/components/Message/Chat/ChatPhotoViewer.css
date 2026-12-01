@@ -14,7 +14,11 @@
 }
 
 .chat-photo-view.is-closing {
-  pointer-events: none;
+  background: transparent;
+}
+
+.chat-photo-view.is-closing .chat-photo-view-bar {
+  opacity: 1;
 }
 
 .chat-photo-view.is-shattering {
@@ -199,6 +203,7 @@
 
 .chat-photo-view-stage {
   position: relative;
+  z-index: 1;
   flex: 1;
   min-height: 0;
   overflow: hidden;

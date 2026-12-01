@@ -70,17 +70,6 @@ const fittedBox = (img, stage) => {
   };
 };
 
-const heroKeys = (box, tilt, radius, border) => ({
-  left: `${box.left}px`,
-  top: `${box.top}px`,
-  width: `${box.width}px`,
-  height: `${box.height}px`,
-  borderRadius: `${radius}px`,
-  borderWidth: `${border}px`,
-  transform: `rotate(${tilt || 0}deg)`,
-  opacity: 1,
-});
-
 const initialsOf = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '';
@@ -148,7 +137,7 @@ const ChatPhotoViewer = forwardRef(({
   const [shattering, setShattering] = useState(false);
   const [slideWidth, setSlideWidth] = useState(0);
   const [shown, setShown] = useState(() => !origin || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [heroOn, setHeroOn] = useState(() => Boolean(origin) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [heroOn, setHeroOn] = useState(false);
   const [closing, setClosing] = useState(false);
   onCloseRef.current = onClose;
   onMediaRef.current = onMedia;
@@ -194,56 +183,69 @@ const ChatPhotoViewer = forwardRef(({
     .map((url) => String(url || '').trim())
     .filter((url) => url && !url.startsWith('blob:'));
 
-  const dismiss = () => {
-    closingRef.current = true;
-    motionRef.current?.cancel();
+  const finishedRef = useRef(false);
+  const closingAtRef = useRef(0);
+
+  const finishClose = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
     clearLifted();
-    releaseRef.current();
     onCloseRef.current?.();
   };
 
-  const beginClose = () => {
-    if (closingRef.current || shatteringRef.current) return;
+  const dismiss = () => {
     closingRef.current = true;
+    motionRef.current?.cancel();
+    releaseRef.current();
+    finishClose();
+  };
+
+  const beginClose = () => {
+    if (shatteringRef.current) return;
+    if (closingRef.current) {
+      if (Date.now() - closingAtRef.current > 280) dismiss();
+      return;
+    }
+    closingRef.current = true;
+    closingAtRef.current = Date.now();
     setMenuOpen(false);
     setClosing(true);
-    setShown(false);
     const hero = heroRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const slideImg = stageRef.current?.querySelectorAll('.chat-photo-view-slide')[activeRef.current]?.querySelector('img');
     const back = frameOf(sourceShot(messageIdRef.current, activeRef.current));
-    const from = (heroOnRef.current ? hero?.getBoundingClientRect() : slideImg?.getBoundingClientRect()) || null;
+    const from = slideImg?.getBoundingClientRect();
+    const backup = window.setTimeout(finishClose, HERO_MS + 120);
     if (reduce || !hero || !from || from.width < 2 || from.height < 2) {
-      clearLifted();
-      onCloseRef.current?.();
+      window.clearTimeout(backup);
+      finishClose();
       return;
     }
     motionRef.current?.cancel();
+    const end = back && !back.off ? back : null;
     hero.style.visibility = 'visible';
+    hero.style.zIndex = '4';
     hero.style.left = `${from.left}px`;
     hero.style.top = `${from.top}px`;
     hero.style.width = `${from.width}px`;
     hero.style.height = `${from.height}px`;
-    hero.style.transform = 'rotate(0deg)';
-    hero.style.transformOrigin = back?.tilt ? 'center bottom' : 'center center';
+    hero.style.transformOrigin = 'center center';
+    hero.style.transform = 'none';
     setHeroOn(true);
-    const start = heroKeys(from, 0, 4, 0);
-    const end = back && !back.off
-      ? heroKeys(back, back.tilt, back.radius, 3)
-      : {
-        ...heroKeys({
-          left: from.left + from.width * 0.08,
-          top: from.top + from.height * 0.08,
-          width: from.width * 0.84,
-          height: from.height * 0.84,
-        }, 0, 18, 0),
-        opacity: 0,
-      };
-    const motion = hero.animate([start, end], { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' });
+    const dx = end ? (end.left + end.width / 2) - (from.left + from.width / 2) : 0;
+    const dy = end ? (end.top + end.height / 2) - (from.top + from.height / 2) : 0;
+    const sx = end ? end.width / from.width : 0.84;
+    const sy = end ? end.height / from.height : 0.84;
+    const motion = hero.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)', opacity: 1 },
+      end
+        ? { transform: `translate(${dx}px, ${dy}px) rotate(${end.tilt || 0}deg) scale(${sx}, ${sy})`, opacity: 1 }
+        : { transform: 'translate(0px, 24px) rotate(0deg) scale(0.84, 0.84)', opacity: 0 },
+    ], { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' });
     motionRef.current = motion;
     motion.onfinish = () => {
-      clearLifted();
-      onCloseRef.current?.();
+      window.clearTimeout(backup);
+      finishClose();
     };
   };
   beginCloseRef.current = beginClose;
@@ -380,56 +382,52 @@ const ChatPhotoViewer = forwardRef(({
       return undefined;
     }
     let cancelled = false;
-    const place = () => {
-      hero.style.left = `${from.left}px`;
-      hero.style.top = `${from.top}px`;
-      hero.style.width = `${from.width}px`;
-      hero.style.height = `${from.height}px`;
-      hero.style.borderRadius = `${from.radius || 18}px`;
-      hero.style.transform = `rotate(${from.tilt || 0}deg)`;
-      hero.style.transformOrigin = from.tilt ? 'center bottom' : 'center center';
-    };
-    const fail = () => {
-      if (cancelled) return;
+    const reveal = () => {
+      if (cancelled || closingRef.current) return;
       hero.style.visibility = 'hidden';
       setHeroOn(false);
       setShown(true);
     };
     const run = () => {
-      if (cancelled) return;
-      if (!hero.naturalWidth) {
-        fail();
+      if (cancelled || closingRef.current) return;
+      const end = fittedBox(hero, stage);
+      if (!end.width || !end.height) {
+        reveal();
         return;
       }
-      place();
-      const end = fittedBox(hero, stage);
+      const dx = (from.left + from.width / 2) - (end.left + end.width / 2);
+      const dy = (from.top + from.height / 2) - (end.top + end.height / 2);
+      const sx = from.width / end.width;
+      const sy = from.height / end.height;
+      hero.style.visibility = 'visible';
+      hero.style.zIndex = '4';
+      hero.style.left = `${end.left}px`;
+      hero.style.top = `${end.top}px`;
+      hero.style.width = `${end.width}px`;
+      hero.style.height = `${end.height}px`;
+      hero.style.transformOrigin = 'center center';
+      hero.style.borderRadius = '4px';
+      setHeroOn(true);
       const motion = hero.animate([
-        heroKeys(from, from.tilt, from.radius || 18, 3),
-        heroKeys(end, 0, 4, 0),
+        { transform: `translate(${dx}px, ${dy}px) rotate(${from.tilt || 0}deg) scale(${sx}, ${sy})` },
+        { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
       ], { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' });
       motionRef.current = motion;
-      motion.onfinish = () => {
-        if (cancelled || closingRef.current) return;
-        hero.style.visibility = 'hidden';
-        setHeroOn(false);
-      };
+      motion.onfinish = reveal;
     };
-    place();
-    const frame = requestAnimationFrame(() => {
-      if (cancelled) return;
-      setShown(true);
-      if (hero.complete) run();
-      else {
-        hero.addEventListener('load', run, { once: true });
-        hero.addEventListener('error', fail, { once: true });
-      }
-    });
+    setShown(true);
+    const backup = window.setTimeout(reveal, HERO_MS + 160);
+    if (hero.complete) run();
+    else {
+      hero.addEventListener('load', run, { once: true });
+      hero.addEventListener('error', reveal, { once: true });
+    }
     return () => {
       cancelled = true;
-      cancelAnimationFrame(frame);
+      window.clearTimeout(backup);
       if (!closingRef.current) motionRef.current?.cancel();
       hero.removeEventListener('load', run);
-      hero.removeEventListener('error', fail);
+      hero.removeEventListener('error', reveal);
     };
   }, []);
 
