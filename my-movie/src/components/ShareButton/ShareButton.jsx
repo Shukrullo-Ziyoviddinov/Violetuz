@@ -5,7 +5,9 @@ import { useLocation } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { getShareUrl } from '../../config/api';
 import UserAvatar from '../UserAvatar/UserAvatar';
+import UserSearchResults from '../UserSearchResults/UserSearchResults';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
+import { fetchUserLookup } from '../../api/userLookupApi';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ShareButton.css';
 
@@ -62,6 +64,9 @@ const ShareButton = ({
   const [sheetPx, setSheetPx] = useState(null);
   const [picked, setPicked] = useState([]);
   const [sendingPeople, setSendingPeople] = useState(false);
+  const [userQuery, setUserQuery] = useState('');
+  const [userHits, setUserHits] = useState([]);
+  const [userLookupDone, setUserLookupDone] = useState(false);
   const dropdownRef = useRef(null);
   const modalRef = useRef(null);
   const closingRef = useRef(false);
@@ -135,8 +140,41 @@ const ShareButton = ({
     if (!isOpen) {
       setPicked([]);
       setSendingPeople(false);
+      setUserQuery('');
+      setUserHits([]);
+      setUserLookupDone(false);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const q = userQuery.trim();
+    if (!q) {
+      setUserHits([]);
+      setUserLookupDone(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const users = await fetchUserLookup(q, controller.signal);
+        if (!controller.signal.aborted) {
+          setUserHits(users);
+          setUserLookupDone(true);
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setUserHits([]);
+          setUserLookupDone(true);
+        }
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, userQuery]);
 
   const togglePerson = (id) => {
     const key = String(id);
@@ -494,14 +532,27 @@ const ShareButton = ({
               type="text"
               placeholder="Qidirish..."
               aria-label="Qidirish..."
+              value={userQuery}
+              onChange={(event) => {
+                setUserLookupDone(false);
+                setUserQuery(event.target.value);
+              }}
               onTouchStart={(event) => event.stopPropagation()}
               onFocus={expandToTop}
             />
           </label>
         </div>
       </div>
-      {sharePeople.length ? (
+      {userQuery.trim() || sharePeople.length ? (
         <div className="share-modal-body">
+          {userQuery.trim() ? (
+            <UserSearchResults
+              users={userHits}
+              selectedIds={picked}
+              onToggle={togglePerson}
+              emptyLabel={userLookupDone ? (String(i18n.language || '').startsWith('ru') ? 'Ничего не найдено' : 'Topilmadi') : ''}
+            />
+          ) : (
           <div
             className="share-modal-people"
             onTouchStart={(event) => event.stopPropagation()}
@@ -537,6 +588,7 @@ const ShareButton = ({
               );
             })}
           </div>
+          )}
         </div>
       ) : null}
       <div className={`share-modal-dock${picked.length && onSendPeople ? ' is-send' : ''}`}>
@@ -558,7 +610,7 @@ const ShareButton = ({
             ))}
           </ScrollTouch>
         </div>
-        {sharePeople.length && onSendPeople ? (
+        {onSendPeople ? (
           <div className="share-modal-send">
             <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
               {sendLabel}

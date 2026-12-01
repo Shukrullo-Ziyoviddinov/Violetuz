@@ -198,8 +198,10 @@
   max-height: var(--share-vv-height, calc(100dvh - 80px));
 }
 
-.share-modal-content--lifted .share-modal-people {
+.share-modal-content--lifted .share-modal-people,
+.share-modal-content--lifted .share-modal-body .user-search-results {
   max-height: none;
+  flex: 1 1 auto;
 }
 
 .share-modal-content--mobile.share-modal-content--open {
@@ -298,6 +300,12 @@
 
 .share-modal-people::-webkit-scrollbar {
   display: none;
+}
+
+.share-modal-body .user-search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(70vh - 200px);
 }
 
 .share-modal-person {
