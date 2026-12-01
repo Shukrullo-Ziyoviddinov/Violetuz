@@ -218,6 +218,8 @@ const ChatPhotoViewer = ({
         <ChatPhotoViewMenu
           id="chat-photo-view-menu"
           open={menuOpen}
+          lang={lang}
+          imageUrl={src}
           onClose={() => setMenuOpen(false)}
         />
       </header>

@@ -1,9 +1,66 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './ChatPhotoViewMenu.css';
 
-const ChatPhotoViewMenu = ({ id, open, onClose }) => {
+const RING = 2 * Math.PI * 15;
+
+const extensionFor = (type) => {
+  const value = String(type || '').toLowerCase();
+  if (value.includes('png')) return 'png';
+  if (value.includes('webp')) return 'webp';
+  if (value.includes('gif')) return 'gif';
+  return 'jpg';
+};
+
+const saveImage = async (url, onProgress) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('save failed');
+  const type = response.headers.get('content-type') || 'image/jpeg';
+  const total = Number(response.headers.get('content-length')) || 0;
+  let blob;
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      onProgress(total ? Math.min(0.96, received / total) : Math.min(0.9, 0.15 + received / 800000));
+    }
+    blob = new Blob(chunks, { type });
+  } else {
+    blob = await response.blob();
+    onProgress(0.96);
+  }
+  const fileUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = fileUrl;
+  link.download = `violet-${Date.now()}.${extensionFor(type)}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(fileUrl), 2000);
+};
+
+const ChatPhotoViewMenu = ({ id, open, onClose, imageUrl, lang }) => {
   const onCloseRef = useRef(onClose);
+  const busyRef = useRef(false);
+  const [phase, setPhase] = useState('idle');
+  const [progress, setProgress] = useState(0);
+  const timersRef = useRef([]);
   onCloseRef.current = onClose;
+  const ru = lang === 'ru';
+
+  const later = (fn, ms) => {
+    const timer = window.setTimeout(fn, ms);
+    timersRef.current.push(timer);
+    return timer;
+  };
+
+  useEffect(() => () => {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer));
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -13,6 +70,28 @@ const ChatPhotoViewMenu = ({ id, open, onClose }) => {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
+
+  const save = async () => {
+    const url = String(imageUrl || '').trim();
+    if (!url || busyRef.current) return;
+    busyRef.current = true;
+    setPhase('saving');
+    setProgress(0.08);
+    try {
+      await saveImage(url, (value) => setProgress(value));
+      setProgress(1);
+      later(() => setPhase('saved'), 220);
+      later(() => {
+        setPhase('idle');
+        setProgress(0);
+        busyRef.current = false;
+      }, 980);
+    } catch {
+      setPhase('idle');
+      setProgress(0);
+      busyRef.current = false;
+    }
+  };
 
   return (
     <>
@@ -28,7 +107,45 @@ const ChatPhotoViewMenu = ({ id, open, onClose }) => {
         inert={open ? undefined : true}
         aria-hidden={open ? undefined : true}
       >
-        <div className="chat-photo-view-menu" role="menu" />
+        <div className="chat-photo-view-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="chat-photo-view-menu-item"
+            onClick={save}
+            disabled={phase !== 'idle'}
+          >
+            <span className={`chat-photo-view-save is-${phase}`} aria-hidden="true">
+              <svg className="chat-photo-view-save-ring" viewBox="0 0 36 36">
+                <circle className="is-track" cx="18" cy="18" r="15" />
+                <circle
+                  className="is-value"
+                  cx="18"
+                  cy="18"
+                  r="15"
+                  style={{ strokeDashoffset: RING * (1 - progress) }}
+                />
+              </svg>
+              <svg className="chat-photo-view-save-glyph is-gallery" viewBox="0 0 24 24">
+                <rect x="6" y="6" width="14" height="12" rx="2" />
+                <path d="M3.5 9.5v8A2.5 2.5 0 0 0 6 20h11" />
+                <circle cx="10" cy="10.2" r="1.1" />
+                <path d="m6.4 16.2 3.2-2.8 2.2 1.8 2.4-2.1 3.4 3.1" />
+              </svg>
+              <svg className="chat-photo-view-save-glyph is-download" viewBox="0 0 24 24">
+                <path d="M12 4.5v9" />
+                <path d="m8.2 10.2 3.8 3.8 3.8-3.8" />
+                <path d="M5 18.5h14" />
+              </svg>
+              <svg className="chat-photo-view-save-glyph is-check" viewBox="0 0 24 24">
+                <path d="M6 12.4 10 16.2 18 8" />
+              </svg>
+            </span>
+            <span className="chat-photo-view-menu-label">
+              {ru ? 'Сохранить в галерею' : 'Galeriyaga saqlash'}
+            </span>
+          </button>
+        </div>
       </div>
     </>
   );
