@@ -661,7 +661,7 @@ const ShortsVideos = ({
     const onWheel = (event) => {
       const node = event.target;
       if (!(node instanceof Element) || !node.closest('.shorts-modal-overlay')) return;
-      if (node.closest('.shorts-comments-list, .shorts-comments-modal-body, .shorts-comments-input, .shorts-share-body, .shorts-music-modal')) return;
+      if (node.closest('.shorts-comments-list, .shorts-comments-modal-body, .shorts-comments-input, .shorts-share-modal-content, .shorts-music-modal')) return;
       const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
       if (Math.abs(event.deltaX) > Math.abs(delta)) return;
       event.preventDefault();

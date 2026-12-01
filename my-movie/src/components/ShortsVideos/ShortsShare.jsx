@@ -1,21 +1,35 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { useFollowingItems } from '../../context/FollowingContext';
 import { getShareUrl } from '../../config/api';
 import { recordShortShareRequest } from '../../api/shortSharesApi';
+import { fetchUserLookup } from '../../api/userLookupApi';
+import { sendChatMessage } from '../../api/messagesApi';
 import { formatShortsLikeCount } from '../../utils/utils';
+import ScrollTouch from '../ScrollTouch/ScrollTouch';
+import UserAvatar from '../UserAvatar/UserAvatar';
+import UserSearchResults from '../UserSearchResults/UserSearchResults';
 import './ShortsShare.css';
+
+const personInitials = (name) => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
 
 const MOBILE_BREAKPOINT = 768;
 const DRAG_THRESHOLD = 8;
 const CLOSE_MS = 320;
 
 const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenChange, onShared }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, profile } = useAuth();
+  const following = useFollowingItems();
   const [isShortsShareOpen, setIsShortsShareOpen] = useState(false);
   const [isShortsMobileView, setIsShortsMobileView] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -23,6 +37,11 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   const [isShortsDragging, setIsShortsDragging] = useState(false);
   const [shortsModalTranslateY, setShortsModalTranslateY] = useState(0);
   const [extraShareCount, setExtraShareCount] = useState(0);
+  const [picked, setPicked] = useState([]);
+  const [sendingPeople, setSendingPeople] = useState(false);
+  const [userQuery, setUserQuery] = useState('');
+  const [userHits, setUserHits] = useState([]);
+  const [userLookupDone, setUserLookupDone] = useState(false);
   const shortsDropdownRef = useRef(null);
   const shortsModalRef = useRef(null);
   const closingRef = useRef(false);
@@ -51,8 +70,31 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   const shortsSharePath = sharePath || (shortItem ? `${fallbackPath}?shortId=${shortItem.id}` : fallbackPath);
   const shortsShareUrl = getShareUrl(shortsSharePath);
   const shortsShareText = getShortsTitle();
+  const ru = String(i18n.language || '').startsWith('ru');
+  const copyLabel = ru ? 'Копировать' : 'Nusxalash';
+
+  const sharePeople = useMemo(() => (
+    (Array.isArray(following) ? following : [])
+      .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== String(profile?.id || ''))
+      .map((row) => {
+        const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
+        const name = String(snap.name || '').trim();
+        if (!name) return null;
+        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim() };
+      })
+      .filter(Boolean)
+  ), [following, profile?.id]);
 
   const shortsShareLinks = [
+    {
+      name: copyLabel,
+      copy: true,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+        </svg>
+      ),
+    },
     {
       name: 'Telegram',
       channel: 'telegram',
@@ -151,6 +193,46 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   }, []);
 
   useEffect(() => {
+    if (isShortsShareOpen) return undefined;
+    setPicked([]);
+    setSendingPeople(false);
+    setUserQuery('');
+    setUserHits([]);
+    setUserLookupDone(false);
+    return undefined;
+  }, [isShortsShareOpen]);
+
+  useEffect(() => {
+    if (!isShortsShareOpen) return undefined;
+    const q = userQuery.trim();
+    if (!q) {
+      setUserHits([]);
+      setUserLookupDone(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const users = await fetchUserLookup(q, controller.signal);
+        if (!controller.signal.aborted) {
+          setUserHits(users);
+          setUserLookupDone(true);
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setUserHits([]);
+          setUserLookupDone(true);
+        }
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isShortsShareOpen, userQuery]);
+
+  useEffect(() => {
     if (isShortsShareOpen && isShortsMobileView) {
       document.body.style.overflow = 'hidden';
     } else {
@@ -215,22 +297,73 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
     return () => el.removeEventListener('touchmove', handleShortsTouchMove);
   }, [isShortsShareOpen, isShortsMobileView, handleShortsTouchMove]);
 
+  const rememberShare = (channel) => {
+    if (!isLoggedIn || shortItem?.id == null || !channel) return;
+    setExtraShareCount((n) => n + 1);
+    recordShortShareRequest({
+      id: shortItem.id,
+      type: shortType,
+      channel,
+    }).catch(() => {
+      setExtraShareCount((n) => Math.max(0, n - 1));
+    });
+  };
+
   const handleShortsShare = (url, channel) => {
     window.open(url, '_blank', 'width=600,height=400');
-
-    if (isLoggedIn && shortItem?.id != null) {
-      setExtraShareCount((n) => n + 1);
-      recordShortShareRequest({
-        id: shortItem.id,
-        type: shortType,
-        channel,
-      }).catch(() => {
-        setExtraShareCount((n) => Math.max(0, n - 1));
-      });
-    }
-
+    rememberShare(channel);
     onShared?.();
     closeShortsShareModal();
+  };
+
+  const copyShareUrl = async () => {
+    const text = String(shortsShareUrl || '');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+      }
+    } catch {
+      // clipboard blocked
+    }
+    onShared?.();
+    closeShortsShareModal();
+  };
+
+  const togglePerson = (id) => {
+    const key = String(id);
+    setPicked((current) => (
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+    ));
+  };
+
+  const sendToPeople = async () => {
+    if (!picked.length || sendingPeople || !isLoggedIn) return;
+    setSendingPeople(true);
+    try {
+      await Promise.all(picked.map((id) => sendChatMessage(id, shortsShareUrl)));
+      onShared?.();
+      closeShortsShareModal();
+    } catch {
+      setSendingPeople(false);
+    }
+  };
+
+  const openShareLink = (link) => {
+    if (link?.copy) {
+      copyShareUrl();
+      return;
+    }
+    handleShortsShare(link.url, link.channel);
   };
 
   const handleShortsOverlayClick = (e) => {
@@ -245,26 +378,107 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   if (!shortItem) return null;
 
   const shownShareCount = (Number(shortItem.shareCount) || 0) + extraShareCount;
+  const sendLabel = ru ? 'Отправить' : 'Yuborish';
 
   const renderShortsShareContent = () => (
     <>
-      <div className="shorts-share-drag-zone">
+      <div
+        className="shorts-share-drag-zone"
+        onTouchStart={(event) => {
+          event.stopPropagation();
+          handleShortsTouchStart(event);
+        }}
+        onTouchEnd={handleShortsTouchEnd}
+      >
         <div className="shorts-share-drag-handle" />
         <div className="shorts-share-header">
-          <h3 className="shorts-share-title">{t('share.share')}</h3>
+          <label className="shorts-share-search">
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <input
+              className="shorts-share-title"
+              type="text"
+              placeholder="Qidirish..."
+              aria-label="Qidirish..."
+              value={userQuery}
+              onChange={(event) => {
+                setUserLookupDone(false);
+                setUserQuery(event.target.value);
+              }}
+              onTouchStart={(event) => event.stopPropagation()}
+            />
+          </label>
         </div>
       </div>
-      <div className="shorts-share-body">
-        {shortsShareLinks.map((link) => (
-          <button
-            key={link.name}
-            className="shorts-share-item"
-            onClick={() => handleShortsShare(link.url, link.channel)}
-          >
-            <span className="shorts-share-icon">{link.icon}</span>
-            <span>{link.name}</span>
-          </button>
-        ))}
+      {userQuery.trim() || sharePeople.length ? (
+        <div className="shorts-share-body">
+          {userQuery.trim() ? (
+            <UserSearchResults
+              users={userHits}
+              selectedIds={picked}
+              onToggle={togglePerson}
+              loading={!userLookupDone}
+              loadingLabel={ru ? 'Идёт поиск' : 'Qidirilmoqda'}
+              emptyLabel={userLookupDone ? (ru ? 'Ничего не найдено' : 'Topilmadi') : ''}
+            />
+          ) : (
+            <div className="shorts-share-people" onTouchStart={(event) => event.stopPropagation()}>
+              {sharePeople.map((person) => {
+                const id = String(person.id);
+                const on = picked.includes(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`shorts-share-person${on ? ' is-picked' : ''}`}
+                    onClick={() => togglePerson(id)}
+                  >
+                    <span className="shorts-share-person-face">
+                      <span className="shorts-share-person-avatar">
+                        <UserAvatar
+                          src={person.avatar}
+                          className="shorts-share-person-img"
+                          fallback={<span>{personInitials(person.name)}</span>}
+                        />
+                      </span>
+                      {on ? (
+                        <span className="shorts-share-person-check" aria-hidden="true">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M5 12.5 9.2 17 19 7" />
+                          </svg>
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shorts-share-person-name">{person.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+      <div className={`shorts-share-dock${picked.length && isLoggedIn ? ' is-send' : ''}`}>
+        <div className="shorts-share-nav" onTouchStart={(event) => event.stopPropagation()}>
+          <ScrollTouch className="shorts-share-nav-scroll">
+            {shortsShareLinks.map((link) => (
+              <button
+                key={link.name}
+                type="button"
+                className="shorts-share-item"
+                onClick={() => openShareLink(link)}
+              >
+                <span className="shorts-share-icon">{link.icon}</span>
+                <span className="shorts-share-item-name">{link.name}</span>
+              </button>
+            ))}
+          </ScrollTouch>
+        </div>
+        {isLoggedIn ? (
+          <div className="shorts-share-send">
+            <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
+              {sendLabel}
+            </button>
+          </div>
+        ) : null}
       </div>
     </>
   );
@@ -305,8 +519,6 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
             ].filter(Boolean).join(' ')}
             onClick={(e) => e.stopPropagation()}
             style={isShortsMobileView && shortsModalTranslateY ? { transform: `translateY(${shortsModalTranslateY}px)` } : undefined}
-            onTouchStart={handleShortsTouchStart}
-            onTouchEnd={handleShortsTouchEnd}
           >
             {renderShortsShareContent()}
           </div>
