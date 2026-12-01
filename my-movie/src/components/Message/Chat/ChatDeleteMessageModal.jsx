@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import './ChatDeleteMessageModal.css';
 
-const ChatDeleteMessageModal = ({ peerName, lang, busy, onClose, onConfirm }) => {
+const ChatDeleteMessageModal = ({ peerName, lang, busy, front = false, onClose, onConfirm }) => {
   const ru = lang === 'ru';
   const [forPeer, setForPeer] = useState(false);
   const name = String(peerName || '').trim() || (ru ? 'собеседника' : 'suhbatdosh');
 
   return createPortal(
-    <div className="chat-delete-modal" role="presentation" onClick={onClose}>
+      <div className={`chat-delete-modal${front ? ' is-front' : ''}`} role="presentation" onClick={onClose}>
       <div
         className="chat-delete-card"
         role="dialog"

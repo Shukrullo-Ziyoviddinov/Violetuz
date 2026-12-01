@@ -6,6 +6,18 @@
   flex-direction: column;
   background: #0e0b12;
   color: #fff;
+  transition: background 0.42s ease;
+}
+
+.chat-photo-view.is-shattering {
+  background: transparent;
+  pointer-events: none;
+}
+
+.chat-photo-view.is-shattering .chat-photo-view-bar,
+.chat-photo-view.is-shattering .chat-photo-view-stage,
+.chat-photo-view.is-shattering .chat-photo-view-thumbs {
+  visibility: hidden;
 }
 
 .chat-photo-view-bar {

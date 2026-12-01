@@ -171,6 +171,7 @@ const Chat = ({ userId }) => {
   const [videoEmojiOpen, setVideoEmojiOpen] = useState(false);
   const [videoBurst, setVideoBurst] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [photoDeleteOpen, setPhotoDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
@@ -205,6 +206,7 @@ const Chat = ({ userId }) => {
   const repliesRef = useRef(new Map());
   const holdRef = useRef(null);
   const holdUiRef = useRef(null);
+  const photoUiRef = useRef(null);
   const reactionUiRef = useRef(null);
   const closeHoldRef = useRef(() => {});
   const dismissHoldRef = useRef(() => {});
@@ -1129,6 +1131,85 @@ const Chat = ({ userId }) => {
     });
   };
 
+  const confirmPhotoDelete = (forPeer) => {
+    const id = photoView?.id;
+    if (!id || deleteBusy) return;
+    const kept = messages.find((row) => row.id === id) || pending.find((row) => row.id === id) || null;
+    const quoted = [...messages, ...pending].filter((row) => sameId(row?.replyTo?.id, id));
+    setDeleteBusy(true);
+    setPhotoDeleteOpen(false);
+    let failed = false;
+    const request = deleteChatMessage(id, forPeer).catch(() => {
+      failed = true;
+    }).finally(() => setDeleteBusy(false));
+    if (forPeer) flyQuotesAway(id);
+    const layer = photoUiRef.current?.shatter?.() || null;
+    const row = document.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`);
+    if (row) row.classList.add('is-shattering');
+    const finish = () => {
+      layer?.remove();
+      setMessages((current) => current.filter((item) => item.id !== id));
+      setPending((current) => current.filter((item) => item.id !== id));
+      setPins((current) => current.filter((item) => !sameId(item.id, id)));
+      photoUiRef.current?.close?.();
+      request.then(() => {
+        if (!failed) {
+          (kept?.photoLocal || []).forEach((url) => {
+            if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+          });
+          dropChatVideoFile(id);
+          photoHydrateRef.current.delete(id);
+          void dropChatPhotoFiles(id);
+          voiceFilesRef.current.delete(id);
+          void dropChatVoiceFile(id);
+          return;
+        }
+        if (!kept) return;
+        setMessages((current) => {
+          const restored = current.some((item) => item.id === id)
+            ? current
+            : [...current, kept].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+          if (!forPeer || !quoted.length) return restored;
+          return restored.map((item) => {
+            const previous = quoted.find((entry) => entry.id === item.id);
+            return previous ? { ...item, replyTo: previous.replyTo } : item;
+          });
+        });
+      });
+    };
+    if (!layer) {
+      photoUiRef.current?.close?.();
+      flyMessageAwayRef.current(id, () => {
+        request.then(() => {
+          if (!failed) {
+            (kept?.photoLocal || []).forEach((url) => {
+              if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+            });
+            dropChatVideoFile(id);
+            photoHydrateRef.current.delete(id);
+            void dropChatPhotoFiles(id);
+            voiceFilesRef.current.delete(id);
+            void dropChatVoiceFile(id);
+            return;
+          }
+          if (!kept) return;
+          setMessages((current) => {
+            const restored = current.some((item) => item.id === id)
+              ? current
+              : [...current, kept].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+            if (!forPeer || !quoted.length) return restored;
+            return restored.map((item) => {
+              const previous = quoted.find((entry) => entry.id === item.id);
+              return previous ? { ...item, replyTo: previous.replyTo } : item;
+            });
+          });
+        });
+      });
+      return;
+    }
+    window.setTimeout(finish, SHATTER_MS);
+  };
+
   useEffect(() => {
     if (!hold) return undefined;
     const onKey = (event) => {
@@ -1750,6 +1831,7 @@ const Chat = ({ userId }) => {
       />
       {viewedShots.length ? (
         <ChatPhotoViewer
+          ref={photoUiRef}
           photos={viewedShots}
           index={photoView.index}
           onIndex={(index) => setPhotoView((current) => (current ? { ...current, index } : current))}
@@ -1763,7 +1845,10 @@ const Chat = ({ userId }) => {
             ids.map((id) => sendChatMessage(id, '', null, '', '', null, photos))
           )}
           lang={lang}
-          onClose={() => setPhotoView(null)}
+          onClose={() => {
+            setPhotoDeleteOpen(false);
+            setPhotoView(null);
+          }}
           onMedia={() => {
             setMediaClosing(false);
             setShowMedia(true);
@@ -1774,6 +1859,9 @@ const Chat = ({ userId }) => {
             const shot = viewedShots[Math.min(Math.max(0, photoView.index), Math.max(0, viewedShots.length - 1))];
             return beginReply(shot ? { ...source, photoLocal: [shot] } : source);
           }}
+          deleteOpen={photoDeleteOpen}
+          onDelete={() => setPhotoDeleteOpen(true)}
+          onDeleteClose={() => setPhotoDeleteOpen(false)}
         />
       ) : null}
       {playing?.url ? (
@@ -1940,6 +2028,16 @@ const Chat = ({ userId }) => {
           busy={deleteBusy}
           onClose={() => setDeleteOpen(false)}
           onConfirm={confirmDelete}
+        />
+      ) : null}
+      {photoView && photoDeleteOpen ? (
+        <ChatDeleteMessageModal
+          peerName={peer?.name}
+          lang={lang}
+          busy={deleteBusy}
+          front
+          onClose={() => setPhotoDeleteOpen(false)}
+          onConfirm={confirmPhotoDelete}
         />
       ) : null}
     </section>

@@ -55,6 +55,11 @@
   cursor: default;
 }
 
+.chat-photo-view-menu-item.is-danger,
+.chat-photo-view-menu-item.is-danger .chat-photo-view-menu-icon {
+  color: #ff7388;
+}
+
 .chat-photo-view-menu-item:active {
   background: rgba(255, 255, 255, 0.06);
 }

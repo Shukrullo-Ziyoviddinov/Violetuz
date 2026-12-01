@@ -1,9 +1,10 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import ShareButton from '../../ShareButton/ShareButton';
 import ChatPhotoViewMenu from './ChatPhotoViewMenu';
+import { shatterElement } from './chatShatter';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import './ChatPhotoViewer.css';
@@ -32,7 +33,7 @@ const sentClock = (value, ru) => {
   return `${WEEK_UZ[date.getDay()]}, ${day}-${MONTH_UZ[date.getMonth()]} ${year}, ${clock}`;
 };
 
-const ChatPhotoViewer = ({
+const ChatPhotoViewer = forwardRef(({
   photos,
   index,
   onIndex,
@@ -47,10 +48,15 @@ const ChatPhotoViewer = ({
   onSharePhotos,
   onMedia,
   onReply,
-}) => {
+  onDelete,
+  deleteOpen = false,
+  onDeleteClose,
+}, ref) => {
   const onCloseRef = useRef(onClose);
   const onMediaRef = useRef(onMedia);
   const onReplyRef = useRef(onReply);
+  const onDeleteRef = useRef(onDelete);
+  const onDeleteCloseRef = useRef(onDeleteClose);
   const onIndexRef = useRef(onIndex);
   const stripRef = useRef(null);
   const stageRef = useRef(null);
@@ -59,14 +65,19 @@ const ChatPhotoViewer = ({
   const [dragging, setDragging] = useState(false);
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shattering, setShattering] = useState(false);
   const [slideWidth, setSlideWidth] = useState(0);
   onCloseRef.current = onClose;
   onMediaRef.current = onMedia;
   onReplyRef.current = onReply;
+  onDeleteRef.current = onDelete;
+  onDeleteCloseRef.current = onDeleteClose;
   onIndexRef.current = onIndex;
   const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetChatPhotoView',
     isOpen: true,
+    hasNested: deleteOpen,
+    onNestedBack: () => onDeleteCloseRef.current?.(),
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
   const releaseRef = useRef(releaseHistory);
@@ -75,6 +86,8 @@ const ChatPhotoViewer = ({
   abandonRef.current = abandonHistory;
   const shots = (Array.isArray(photos) ? photos : []).filter(Boolean);
   const active = Math.min(Math.max(0, Number(index) || 0), Math.max(0, shots.length - 1));
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const src = shots[active] || '';
   const ru = lang === 'ru';
   const title = mine ? (ru ? 'Фото от вас' : 'Sizdan foto') : (personName || '');
@@ -114,6 +127,29 @@ const ChatPhotoViewer = ({
     releaseRef.current();
     onCloseRef.current?.();
   };
+
+  const openDelete = () => {
+    setMenuOpen(false);
+    onDeleteRef.current?.();
+  };
+
+  useImperativeHandle(ref, () => ({
+    shatter: () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+      const img = stageRef.current?.querySelectorAll('.chat-photo-view-slide')[activeRef.current]?.querySelector('img');
+      if (!img) return null;
+      img.classList.add('is-photos');
+      const layer = shatterElement(img);
+      if (!layer) return null;
+      layer.style.zIndex = '2400';
+      setShattering(true);
+      return layer;
+    },
+    close: () => {
+      releaseRef.current();
+      onCloseRef.current?.();
+    },
+  }), []);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setReady(true));
@@ -201,7 +237,7 @@ const ChatPhotoViewer = ({
   if (!src) return null;
 
   return createPortal(
-    <div className="chat-photo-view" role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`chat-photo-view${shattering ? ' is-shattering' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <header className="chat-photo-view-bar">
         <button type="button" className="chat-photo-view-back" aria-label={ru ? 'Назад' : 'Orqaga'} onClick={close}>
           ‹
@@ -246,6 +282,7 @@ const ChatPhotoViewer = ({
           onClose={() => setMenuOpen(false)}
           onMedia={openMedia}
           onReply={openReply}
+          onDelete={openDelete}
         />
       </header>
       <div
@@ -295,6 +332,6 @@ const ChatPhotoViewer = ({
     </div>,
     document.body
   );
-};
+});
 
 export default ChatPhotoViewer;
