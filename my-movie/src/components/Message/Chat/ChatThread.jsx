@@ -200,7 +200,6 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
   const openedRef = useRef(false);
   const knownReactionsRef = useRef(null);
   const primedRef = useRef(false);
-  const photoHoldRef = useRef(false);
   const [pop, setPop] = useState(null);
 
   useEffect(() => {
@@ -289,18 +288,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
             className={`chat-item${mine ? ' is-mine' : ''}${heldId && heldId === item.id ? ' is-held' : ''}`}
             data-message-id={item.id}
             onContextMenu={(event) => event.preventDefault()}
-            onClick={(event) => {
-              const photo = event.target.closest?.('.chat-block-main .chat-photo-one img, .chat-block-main .chat-photo-fan img');
-              if (!photo || !event.currentTarget.contains(photo)) return;
-              if (photoHoldRef.current) {
-                photoHoldRef.current = false;
-                return;
-              }
-              const shots = [...event.currentTarget.querySelectorAll('.chat-block-main .chat-photo-one img, .chat-block-main .chat-photo-fan img')];
-              onOpenPhoto?.(item, Math.max(0, shots.indexOf(photo)));
-            }}
             onPointerDown={(event) => {
-              photoHoldRef.current = false;
               if (event.button != null && event.button !== 0) return;
               if (String(item.id || '').startsWith('local-')) return;
               const node = event.currentTarget;
@@ -315,7 +303,6 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                   ? block.querySelector('.chat-emoji-still, .chat-emoji-solo, .chat-block-text')
                   : null;
                 const rect = (glyph || block).getBoundingClientRect();
-                photoHoldRef.current = true;
                 onHold?.({
                   item,
                   mine,
@@ -331,7 +318,6 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
               }, 420);
               const move = (ev) => {
                 if (Math.hypot(ev.clientX - startX, ev.clientY - startY) <= 10) return;
-                photoHoldRef.current = true;
                 window.clearTimeout(timer);
                 end();
               };
@@ -366,6 +352,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 gif={item.gif || ''}
                 photos={item.photos}
                 localPhotos={item.photoLocal}
+                onOpenPhoto={(index) => onOpenPhoto?.(item, index)}
                 photoCaching={item.photoCaching === true}
                 video={item.video?.url ? item.video : null}
                 voice={item.voice}
