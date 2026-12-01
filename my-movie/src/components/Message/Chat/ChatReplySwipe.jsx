@@ -24,18 +24,27 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
   const finish = (event, commit) => {
     if (!startRef.current || event.pointerId !== startRef.current.id) return;
     const filled = Math.abs(dxRef.current) >= TRIGGER;
+    const swiped = lockedRef.current === 'x';
     startRef.current = null;
     lockedRef.current = '';
     dxRef.current = 0;
     armedRef.current = false;
     setDragging(false);
     setDx(0);
+    if (swiped) {
+      const swallow = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.removeEventListener('click', swallow, true);
+      };
+      window.addEventListener('click', swallow, true);
+      window.setTimeout(() => window.removeEventListener('click', swallow, true), 400);
+    }
     if (commit && filled) onReply?.();
   };
 
   const onPointerDown = (event) => {
     if (event.button != null && event.button !== 0) return;
-    if (event.target.closest?.('.chat-photo-shot')) return;
     startRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
     lockedRef.current = '';
     dxRef.current = 0;

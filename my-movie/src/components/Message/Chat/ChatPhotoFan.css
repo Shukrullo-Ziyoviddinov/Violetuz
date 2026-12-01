@@ -58,7 +58,7 @@
   background: none;
   color: inherit;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pan-y;
 }
 
 .chat-photo-one .chat-photo-shot {
