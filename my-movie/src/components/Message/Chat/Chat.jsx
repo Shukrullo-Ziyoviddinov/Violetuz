@@ -128,7 +128,6 @@ const Chat = ({ userId }) => {
   const [mediaClosing, setMediaClosing] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
   const [galleryClosing, setGalleryClosing] = useState(false);
-  const [galleryFiles, setGalleryFiles] = useState([]);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -1428,14 +1427,11 @@ const Chat = ({ userId }) => {
       {showGallery ? (
         <ChatGalleryModal
           lang={lang}
-          files={galleryFiles}
           closing={galleryClosing}
-          onPick={() => document.querySelector('.chat-composer-gallery-input')?.click()}
           onClose={releaseGallery}
           onExited={() => {
             setGalleryClosing(false);
             setShowGallery(false);
-            setGalleryFiles([]);
           }}
         />
       ) : null}
@@ -1517,11 +1513,6 @@ const Chat = ({ userId }) => {
         onCommitEdit={commitEdit}
         onOpenVideo={() => setVideoOpen(true)}
         onOpenGallery={() => {
-          setGalleryClosing(false);
-          setShowGallery(true);
-        }}
-        onGalleryFiles={(files) => {
-          setGalleryFiles(files);
           setGalleryClosing(false);
           setShowGallery(true);
         }}

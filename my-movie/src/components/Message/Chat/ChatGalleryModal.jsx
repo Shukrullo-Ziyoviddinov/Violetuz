@@ -12,7 +12,7 @@ const rowsOf = (files) => (Array.isArray(files) ? files : []).map((file, index) 
   video: String(file.type || '').startsWith('video/'),
 }));
 
-const ChatGalleryModal = ({ lang, files = [], closing = false, onClose, onExited, onPick }) => {
+const ChatGalleryModal = ({ lang, closing = false, onClose, onExited }) => {
   const ru = lang === 'ru';
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -27,12 +27,18 @@ const ChatGalleryModal = ({ lang, files = [], closing = false, onClose, onExited
   onExitedRef.current = onExited;
 
   const [items, setItems] = useState([]);
+  const urlsRef = useRef([]);
 
-  useEffect(() => {
-    const rows = rowsOf(files);
-    setItems(rows);
-    return () => rows.forEach((item) => URL.revokeObjectURL(item.url));
-  }, [files]);
+  useEffect(() => () => {
+    urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  const addFiles = (list) => {
+    const rows = rowsOf(list);
+    if (!rows.length) return;
+    urlsRef.current.push(...rows.map((item) => item.url));
+    setItems((current) => [...current, ...rows]);
+  };
 
   useEffect(() => {
     const media = window.matchMedia(MOBILE_QUERY);
@@ -142,7 +148,21 @@ const ChatGalleryModal = ({ lang, files = [], closing = false, onClose, onExited
             ×
           </button>
         )}
-        <h2 id="chat-gallery-title" className="chat-gallery-title">{ru ? 'Галерея' : 'Galereya'}</h2>
+        <div className="chat-gallery-head">
+          <h2 id="chat-gallery-title" className="chat-gallery-title">{ru ? 'Галерея' : 'Galereya'}</h2>
+          <label className="chat-gallery-pick">
+            {ru ? 'Из памяти' : 'Xotiradan'}
+            <input
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              onChange={(event) => {
+                addFiles(Array.from(event.target.files || []));
+                event.target.value = '';
+              }}
+            />
+          </label>
+        </div>
         {items.length ? (
           <div className="chat-gallery-grid">
             {items.map((item) => (
@@ -165,8 +185,7 @@ const ChatGalleryModal = ({ lang, files = [], closing = false, onClose, onExited
           </div>
         ) : (
           <div className="chat-gallery-empty">
-            <p>{ru ? 'В памяти устройства пока ничего не выбрано' : 'Qurilma xotirasidan hali rasm yoki video tanlanmadi'}</p>
-            <button type="button" onClick={() => onPick?.()}>{ru ? 'Открыть галерею' : 'Xotiradan tanlash'}</button>
+            <p>{ru ? 'Выберите фото и видео из памяти устройства' : 'Qurilma xotirasidan rasm va videoni shu yerga chiqaring'}</p>
           </div>
         )}
       </section>

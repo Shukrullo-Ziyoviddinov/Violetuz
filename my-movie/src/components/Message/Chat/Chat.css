@@ -1149,9 +1149,6 @@ input.chat-reply-draft-text {
   cursor: default;
 }
 
-.chat-composer-gallery-input {
-  display: none;
-}
 
 html:has(.anim-emoji-modal) .chat-composer-field,
 html:has(.anim-emoji-modal) .chat-composer-cam {

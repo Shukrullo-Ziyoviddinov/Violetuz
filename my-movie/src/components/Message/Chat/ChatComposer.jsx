@@ -5,12 +5,11 @@ import VoiceRecorderPanel from './Microphone/VoiceRecorderPanel';
 import VoiceIcon from './Microphone/VoiceIcons';
 import useVoiceRecorder from './Microphone/useVoiceRecorder';
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onOpenGallery, onGalleryFiles }) => {
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onOpenGallery }) => {
   const recorder = useVoiceRecorder(onSendVoice);
   const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
   const emojiRef = useRef(null);
-  const galleryRef = useRef(null);
   const [text, setText] = useState('');
   const [quoteDraft, setQuoteDraft] = useState('');
   const [open, setOpen] = useState(false);
@@ -241,7 +240,6 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
                   event.stopPropagation();
                   if (disabled || canSend) return;
                   onOpenGallery?.();
-                  galleryRef.current?.click();
                 }}
               >
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -250,18 +248,6 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
                   <path d="M4.5 16.2l4.2-3.6 3 2.5 2.2-1.8 5.6 4.2" strokeLinejoin="round" />
                 </svg>
               </button>
-              <input
-                ref={galleryRef}
-                className="chat-composer-gallery-input"
-                type="file"
-                accept="image/*,video/*"
-                multiple
-                onChange={(event) => {
-                  const picked = Array.from(event.target.files || []);
-                  event.target.value = '';
-                  if (picked.length) onGalleryFiles?.(picked);
-                }}
-              />
             </span>
             <button
               type="submit"
