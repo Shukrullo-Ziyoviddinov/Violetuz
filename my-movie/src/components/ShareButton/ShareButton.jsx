@@ -336,11 +336,16 @@ const ShareButton = ({
       <div className="share-modal-drag-zone">
         <div className="share-modal-drag-handle" />
         <div className="share-modal-header">
-          <input
-            className="share-modal-title"
-            type="text"
-            onTouchStart={(event) => event.stopPropagation()}
-          />
+          <label className="share-modal-search">
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <input
+              className="share-modal-title"
+              type="text"
+              placeholder="Qidirish..."
+              aria-label="Qidirish..."
+              onTouchStart={(event) => event.stopPropagation()}
+            />
+          </label>
         </div>
       </div>
       {sharePeople.length ? (
