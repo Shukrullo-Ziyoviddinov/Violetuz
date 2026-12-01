@@ -147,6 +147,24 @@ export const revealRepliedMessage = (thread, messageId) => {
       behavior: 'smooth',
     });
   }
+  if (block.classList.contains('is-photos')) {
+    const host = block.getBoundingClientRect();
+    const shots = [...block.querySelectorAll('.chat-block-main .chat-photo-one img, .chat-block-main .chat-photo-fan img')];
+    const edges = shots.reduce((box, img) => {
+      const rect = img.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return box;
+      return {
+        left: Math.min(box.left, rect.left),
+        right: Math.max(box.right, rect.right),
+        top: Math.min(box.top, rect.top),
+        bottom: Math.max(box.bottom, rect.bottom),
+      };
+    }, { left: host.left, right: host.right, top: host.top, bottom: host.bottom });
+    block.style.setProperty('--flash-top', `${edges.top - host.top}px`);
+    block.style.setProperty('--flash-right', `${host.right - edges.right}px`);
+    block.style.setProperty('--flash-bottom', `${host.bottom - edges.bottom}px`);
+    block.style.setProperty('--flash-left', `${edges.left - host.left}px`);
+  }
   if (block._replyFlashDone) block.removeEventListener('animationend', block._replyFlashDone);
   const token = {};
   block._replyFlash = token;

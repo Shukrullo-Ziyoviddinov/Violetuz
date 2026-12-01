@@ -505,6 +505,11 @@ button.chat-react.is-self {
   animation: chat-reply-flash 2.4s ease forwards;
 }
 
+.chat-block.is-photos.is-reply-flash::after {
+  inset: var(--flash-top, 0) var(--flash-right, 0) var(--flash-bottom, 0) var(--flash-left, 0);
+  border-radius: 18px;
+}
+
 @keyframes chat-reply-flash {
   0% { opacity: 1; }
   40% { opacity: 0.86; }
