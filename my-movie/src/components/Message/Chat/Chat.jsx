@@ -949,11 +949,13 @@ const Chat = ({ userId }) => {
       quoteAnimationId: item.replyTo?.animationId || '',
       quoteGif: item.replyTo?.gif || '',
       quoteVideo: messages.find((row) => sameId(row.id, item.replyTo?.id))?.video || item.replyTo?.video || null,
-      quotePhoto: (() => {
+      quotePhotos: (() => {
         const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
         const list = source?.photoLocal?.length ? source.photoLocal : source?.photos;
-        const shot = String((Array.isArray(list) ? list : []).find(Boolean) || '').trim();
-        return shot || String(item.replyTo?.photo || '').trim();
+        const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
+        if (shots.length) return shots;
+        const one = String(item.replyTo?.photo || '').trim();
+        return one ? [one] : [];
       })(),
       anchor,
       quoteSenderId: item.replyTo?.senderId || '',

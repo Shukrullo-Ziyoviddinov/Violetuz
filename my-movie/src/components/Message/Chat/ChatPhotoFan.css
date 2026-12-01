@@ -42,3 +42,25 @@
   transform-origin: center bottom;
   transform: translateX(calc(-50% + var(--shift, 0px))) rotate(var(--tilt, 0deg));
 }
+
+.chat-photo-one.is-compact,
+.chat-photo-fan.is-compact {
+  --photo-w: 50px;
+  --photo-h: 70px;
+}
+
+.chat-photo-one.is-compact img,
+.chat-photo-fan.is-compact img {
+  border-width: 2px;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+.chat-photo-fan.is-compact {
+  width: calc(var(--photo-w) + 22px);
+  height: calc(var(--photo-h) + 12px);
+}
+
+.chat-photo-fan.is-compact img {
+  bottom: 6px;
+}
