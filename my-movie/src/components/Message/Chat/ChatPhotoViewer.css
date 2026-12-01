@@ -57,6 +57,12 @@
   transform: none;
 }
 
+.chat-photo-view-bar .share-button i {
+  font-size: 1.35rem;
+  line-height: 1;
+  color: #fff;
+}
+
 .chat-photo-view-who {
   display: inline-flex;
   align-items: center;

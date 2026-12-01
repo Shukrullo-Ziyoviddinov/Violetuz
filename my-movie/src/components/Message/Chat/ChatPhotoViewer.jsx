@@ -196,6 +196,7 @@ const ChatPhotoViewer = ({
         </span>
         <ShareButton
           className="chat-photo-view-share"
+          icon="fa-share"
           movie={{ title }}
           absoluteUrl={shareFiles.find((url) => /^https?:\/\//i.test(url)) || ''}
           dropdownInPortal

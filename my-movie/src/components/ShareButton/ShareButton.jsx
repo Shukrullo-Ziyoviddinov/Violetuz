@@ -424,7 +424,9 @@ const ShareButton = ({
         onClick={toggleOpen}
         aria-label={shareLabel}
       >
-        {useSendIcon ? sendIcon : nodesIcon}
+        {String(icon).startsWith('fa-') ? (
+          <i className={`fa-solid ${icon}`} aria-hidden="true" />
+        ) : useSendIcon ? sendIcon : nodesIcon}
         {label ? <span className="share-button-label">{label}</span> : null}
       </button>
 
