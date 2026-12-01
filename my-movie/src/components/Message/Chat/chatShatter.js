@@ -140,17 +140,17 @@ const kindOf = (visual) => {
   return 'text';
 };
 
-const shatterPhotos = (visual, rect) => {
-  const cell = 8;
-  const maxPieces = 180;
-  let cols = Math.max(10, Math.ceil(rect.width / cell));
-  let rows = Math.max(6, Math.ceil(rect.height / cell));
+const shatterPhotos = (visual, rect, fine = false) => {
+  const cell = fine ? 5 : 8;
+  const maxPieces = fine ? 340 : 180;
+  let cols = Math.max(fine ? 14 : 10, Math.ceil(rect.width / cell));
+  let rows = Math.max(fine ? 10 : 6, Math.ceil(rect.height / cell));
   while (cols * rows > maxPieces) {
     if (cols >= rows) cols -= 1;
     else rows -= 1;
   }
-  cols = Math.max(8, cols);
-  rows = Math.max(6, rows);
+  cols = Math.max(fine ? 12 : 8, cols);
+  rows = Math.max(fine ? 8 : 6, rows);
   const cellW = rect.width / cols;
   const cellH = rect.height / rows;
   const layer = document.createElement('div');
@@ -202,12 +202,12 @@ const shatterPhotos = (visual, rect) => {
   return layer;
 };
 
-export const shatterElement = (bubble) => {
+export const shatterElement = (bubble, fine = false) => {
   if (!bubble) return null;
   const visual = visualOf(bubble);
   const rect = visual.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return null;
-  if (visual.classList?.contains('is-photos')) return shatterPhotos(visual, rect);
+  if (visual.classList?.contains('is-photos')) return shatterPhotos(visual, rect, fine === true);
   const kind = kindOf(visual);
   const shot = snapshot(visual, rect.width, rect.height, kind);
   if (!shot) return null;

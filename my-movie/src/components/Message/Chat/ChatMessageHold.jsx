@@ -9,7 +9,7 @@ const MOVE_MS = 340;
 const PANEL_MS = 170;
 
 const MenuIcon = ({ children }) => (
-  <svg className="chat-hold-menu-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+  <svg className="chat-hold-menu-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {children}
   </svg>
 );

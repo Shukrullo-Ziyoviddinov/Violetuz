@@ -139,7 +139,7 @@ const ChatPhotoViewer = forwardRef(({
       const img = stageRef.current?.querySelectorAll('.chat-photo-view-slide')[activeRef.current]?.querySelector('img');
       if (!img) return null;
       img.classList.add('is-photos');
-      const layer = shatterElement(img);
+      const layer = shatterElement(img, true);
       if (!layer) return null;
       layer.style.zIndex = '2400';
       setShattering(true);
