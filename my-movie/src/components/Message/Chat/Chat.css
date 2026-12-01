@@ -241,7 +241,8 @@
 .chat-item:has(.chat-block.is-emoji) .chat-reacts,
 .chat-item:has(.chat-block.is-anim) .chat-reacts,
 .chat-item:has(.chat-block.is-gif) .chat-reacts,
-.chat-item:has(.chat-block.is-video) .chat-reacts {
+.chat-item:has(.chat-block.is-video) .chat-reacts,
+.chat-item:has(.chat-block.is-photos) .chat-reacts {
   margin-top: 1px;
 }
 
