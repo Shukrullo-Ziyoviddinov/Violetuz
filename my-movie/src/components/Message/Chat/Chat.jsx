@@ -22,6 +22,7 @@ import ChatPinnedBar from './ChatPinnedBar';
 import ChatSettingsModal from './ChatSettingsModal';
 import ChatMuteModal from './ChatMuteModal';
 import ChatMediaModal from './ChatMediaModal';
+import ChatGalleryModal from './ChatGalleryModal';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import { gifByFile } from './chatGifs';
@@ -125,6 +126,9 @@ const Chat = ({ userId }) => {
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [mediaClosing, setMediaClosing] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
+  const [galleryClosing, setGalleryClosing] = useState(false);
+  const [galleryFiles, setGalleryFiles] = useState([]);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -218,6 +222,12 @@ const Chat = ({ userId }) => {
     historyKey: 'violetChatMedia',
     isOpen: showMedia,
     onCloseFromHardware: () => setMediaClosing(true),
+  });
+
+  const { releaseAll: releaseGallery } = useModalHardwareBack({
+    historyKey: 'violetChatGallery',
+    isOpen: showGallery,
+    onCloseFromHardware: () => setGalleryClosing(true),
   });
 
   const rememberReply = (messageId, replyTo) => {
@@ -1367,6 +1377,10 @@ const Chat = ({ userId }) => {
         lang={lang}
         peer={peer}
         onBack={() => {
+          if (showGallery) {
+            releaseGallery();
+            return;
+          }
           if (showMedia) {
             releaseMedia();
             return;
@@ -1408,6 +1422,20 @@ const Chat = ({ userId }) => {
           onExited={() => {
             setMediaClosing(false);
             setShowMedia(false);
+          }}
+        />
+      ) : null}
+      {showGallery ? (
+        <ChatGalleryModal
+          lang={lang}
+          files={galleryFiles}
+          closing={galleryClosing}
+          onPick={() => document.querySelector('.chat-composer-gallery-input')?.click()}
+          onClose={releaseGallery}
+          onExited={() => {
+            setGalleryClosing(false);
+            setShowGallery(false);
+            setGalleryFiles([]);
           }}
         />
       ) : null}
@@ -1488,6 +1516,15 @@ const Chat = ({ userId }) => {
         onCancelEdit={() => setEditTarget(null)}
         onCommitEdit={commitEdit}
         onOpenVideo={() => setVideoOpen(true)}
+        onOpenGallery={() => {
+          setGalleryClosing(false);
+          setShowGallery(true);
+        }}
+        onGalleryFiles={(files) => {
+          setGalleryFiles(files);
+          setGalleryClosing(false);
+          setShowGallery(true);
+        }}
       />
       {playing?.url ? (
         <ChatVideoPlayer
