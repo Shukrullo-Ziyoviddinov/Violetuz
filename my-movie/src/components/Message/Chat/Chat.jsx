@@ -1764,6 +1764,10 @@ const Chat = ({ userId }) => {
           )}
           lang={lang}
           onClose={() => setPhotoView(null)}
+          onMedia={() => {
+            setMediaClosing(false);
+            setShowMedia(true);
+          }}
         />
       ) : null}
       {playing?.url ? (

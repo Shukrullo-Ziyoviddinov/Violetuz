@@ -65,6 +65,25 @@
   }
 }
 
+.chat-photo-view-menu-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  color: #0313ea;
+}
+
+.chat-photo-view-menu-icon svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .chat-photo-view-menu-label {
   min-width: 0;
   overflow: hidden;
@@ -74,16 +93,16 @@
 
 .chat-photo-view-save {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: 0 0 auto;
 }
 
 .chat-photo-view-save-ring {
   position: absolute;
   inset: 0;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   opacity: 0;
   transform: scale(0.72);
   transition: opacity 0.28s ease, transform 0.28s ease;
@@ -91,7 +110,7 @@
 
 .chat-photo-view-save-ring circle {
   fill: none;
-  stroke-width: 2.6;
+  stroke-width: 3.2;
   stroke-linecap: round;
 }
 
@@ -111,11 +130,11 @@
   position: absolute;
   left: 3px;
   top: 3px;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   fill: none;
   stroke: #0313ea;
-  stroke-width: 1.7;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0;

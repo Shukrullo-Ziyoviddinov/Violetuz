@@ -45,8 +45,10 @@ const ChatPhotoViewer = ({
   selfId,
   remotePhotos,
   onSharePhotos,
+  onMedia,
 }) => {
   const onCloseRef = useRef(onClose);
+  const onMediaRef = useRef(onMedia);
   const onIndexRef = useRef(onIndex);
   const stripRef = useRef(null);
   const stageRef = useRef(null);
@@ -57,14 +59,17 @@ const ChatPhotoViewer = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [slideWidth, setSlideWidth] = useState(0);
   onCloseRef.current = onClose;
+  onMediaRef.current = onMedia;
   onIndexRef.current = onIndex;
-  const { releaseHistory } = useModalHardwareBack({
+  const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetChatPhotoView',
     isOpen: true,
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
   const releaseRef = useRef(releaseHistory);
+  const abandonRef = useRef(abandonHistory);
   releaseRef.current = releaseHistory;
+  abandonRef.current = abandonHistory;
   const shots = (Array.isArray(photos) ? photos : []).filter(Boolean);
   const active = Math.min(Math.max(0, Number(index) || 0), Math.max(0, shots.length - 1));
   const src = shots[active] || '';
@@ -89,6 +94,14 @@ const ChatPhotoViewer = ({
 
   const close = () => {
     releaseRef.current();
+    onCloseRef.current?.();
+  };
+
+  const openMedia = () => {
+    setMenuOpen(false);
+    window.history.replaceState({ violetChatMedia: true }, '');
+    abandonRef.current();
+    onMediaRef.current?.();
     onCloseRef.current?.();
   };
 
@@ -221,6 +234,7 @@ const ChatPhotoViewer = ({
           lang={lang}
           imageUrl={src}
           onClose={() => setMenuOpen(false)}
+          onMedia={openMedia}
         />
       </header>
       <div
