@@ -194,9 +194,8 @@
 
 .share-modal-content--mobile.share-modal-content--lifted {
   margin-bottom: var(--share-kb, 0px);
-  border-radius: 0;
-  padding-top: env(safe-area-inset-top);
-  max-height: var(--share-vv-height, 100dvh);
+  border-radius: 20px 20px 0 0;
+  max-height: var(--share-vv-height, calc(100dvh - 80px));
 }
 
 .share-modal-content--lifted .share-modal-people {

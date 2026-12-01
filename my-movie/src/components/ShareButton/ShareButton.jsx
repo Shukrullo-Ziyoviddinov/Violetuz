@@ -12,7 +12,10 @@ import './ShareButton.css';
 const MOBILE_BREAKPOINT = 768;
 const DRAG_THRESHOLD = 8;
 const SHEET_COMMIT = 0.2;
+const TOP_GAP = 80;
 const CLOSE_MS = 320;
+
+const liftedSize = (box) => Math.max(240, box.vvHeight - TOP_GAP);
 
 const readViewport = () => {
   const vv = window.visualViewport;
@@ -238,11 +241,11 @@ const ShareButton = ({
       const box = readViewport();
       const el = modalRef.current;
       if (el) {
-        el.style.setProperty('--share-vv-height', `${box.vvHeight}px`);
+        el.style.setProperty('--share-vv-height', `${liftedSize(box)}px`);
         el.style.setProperty('--share-kb', `${box.keyboard}px`);
       }
       if (liftedRef.current && !draggingRef.current && !closingRef.current) {
-        setSheetPx(box.vvHeight);
+        setSheetPx(liftedSize(box));
       }
     };
     apply();
@@ -341,7 +344,7 @@ const ShareButton = ({
     if (current) restHeightRef.current = current;
     const box = readViewport();
     if (el) {
-      el.style.setProperty('--share-vv-height', `${box.vvHeight}px`);
+      el.style.setProperty('--share-vv-height', `${liftedSize(box)}px`);
       el.style.setProperty('--share-kb', `${box.keyboard}px`);
     }
     draggingRef.current = true;
@@ -354,7 +357,7 @@ const ShareButton = ({
       setIsDragging(false);
       liftedRef.current = true;
       setLifted(true);
-      setSheetPx(readViewport().vvHeight);
+      setSheetPx(liftedSize(readViewport()));
     });
   };
 
@@ -389,7 +392,7 @@ const ShareButton = ({
     const rest = restHeightRef.current || modalRef.current?.offsetHeight || 0;
     if (delta < 0) {
       const box = readViewport();
-      const maxH = Math.max(rest, box.layout - box.offsetTop - box.keyboard);
+      const maxH = Math.max(rest, liftedSize(box));
       setModalTranslateY(0);
       setSheetPx(Math.min(maxH, rest - delta));
       return;
@@ -410,7 +413,7 @@ const ShareButton = ({
     const box = readViewport();
     const commit = box.vvHeight * SHEET_COMMIT;
     const rest = restHeightRef.current || 0;
-    const maxH = Math.max(rest, box.layout - box.offsetTop - box.keyboard);
+    const maxH = Math.max(rest, liftedSize(box));
     const reachedTop = !liftedRef.current && delta < 0 && rest > 0 && (rest - delta) >= maxH - 2;
     if (liftedRef.current) {
       if (delta >= commit) {
@@ -423,14 +426,14 @@ const ShareButton = ({
     }
     if (delta <= -commit || reachedTop) {
       if (modalRef.current) {
-        modalRef.current.style.setProperty('--share-vv-height', `${box.vvHeight}px`);
+        modalRef.current.style.setProperty('--share-vv-height', `${liftedSize(box)}px`);
         modalRef.current.style.setProperty('--share-kb', `${box.keyboard}px`);
       }
       setIsDragging(false);
       setModalTranslateY(0);
       liftedRef.current = true;
       setLifted(true);
-      setSheetPx(box.vvHeight);
+      setSheetPx(liftedSize(box));
       return;
     }
     if (delta >= commit) {
