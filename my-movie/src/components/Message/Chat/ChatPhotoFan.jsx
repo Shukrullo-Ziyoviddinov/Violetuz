@@ -8,16 +8,18 @@ export const photoTilt = (index, count) => {
   return (index - mid) * spread;
 };
 
+const fanShift = (tilt, compact) => tilt * (compact ? 0.72 : 1.83);
+
 const fanBleed = (count, compact) => {
   if (count <= 1) return 0;
   const tilt = Math.abs(photoTilt(count - 1, count));
-  const shift = tilt * (compact ? 0.72 : 2.4);
-  const w = compact ? 50 : 168;
-  const h = compact ? 70 : 210;
-  const box = w + (compact ? 22 : 72);
+  const shift = Math.abs(fanShift(tilt, compact));
+  const w = compact ? 50 : 128;
+  const h = compact ? 70 : 160;
+  const box = w + (compact ? 22 : 56);
   const rad = (tilt * Math.PI) / 180;
   const reach = (w / 2) * Math.cos(rad) + h * Math.sin(rad);
-  return Math.max(0, Math.ceil(shift + reach - box / 2 + 8));
+  return Math.max(0, Math.ceil(shift + reach - box / 2));
 };
 
 const ChatPhotoFan = ({ photos = [], compact = false, onOpen }) => {
@@ -82,7 +84,7 @@ const ChatPhotoFan = ({ photos = [], compact = false, onOpen }) => {
         const tilt = photoTilt(index, list.length);
         return shot(src, index, {
           '--tilt': `${tilt}deg`,
-          '--shift': `${tilt * (compact ? 0.72 : 2.4)}px`,
+          '--shift': `${fanShift(tilt, compact)}px`,
           zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
         });
       })}

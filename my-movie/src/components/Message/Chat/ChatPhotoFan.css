@@ -1,7 +1,7 @@
 .chat-photo-one,
 .chat-photo-fan {
-  --photo-w: 168px;
-  --photo-h: 210px;
+  --photo-w: 128px;
+  --photo-h: 160px;
   position: relative;
   display: block;
 }
@@ -37,8 +37,8 @@
 }
 
 .chat-photo-fan {
-  width: calc(var(--photo-w) + 72px);
-  height: calc(var(--photo-h) + 36px);
+  width: calc(var(--photo-w) + 56px);
+  height: calc(var(--photo-h) + 32px);
   isolation: isolate;
 }
 
@@ -46,7 +46,7 @@
 .chat-photo-fan .chat-photo-shot {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 14px;
   display: block;
   transform-origin: center bottom;
   transform: translateX(calc(-50% + var(--shift, 0px))) rotate(var(--tilt, 0deg));
