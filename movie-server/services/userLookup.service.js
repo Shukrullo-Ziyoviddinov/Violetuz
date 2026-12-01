@@ -2,7 +2,6 @@ const mongoose = require('mongoose');
 const User = require('../models/User.model');
 const { normalizeLookupQuery, rankLookupUsers } = require('../utils/userLookupRank');
 
-const RESULT_LIMIT = 20;
 const CANDIDATE_LIMIT = 80;
 
 const PROJECTION = {
@@ -25,16 +24,27 @@ const lookupUsers = async (rawQuery, excludeId) => {
   const query = normalizeLookupQuery(rawQuery);
   if (!query) return [];
 
+  const hiddenIds = [];
+  if (excludeId && mongoose.Types.ObjectId.isValid(String(excludeId))) {
+    hiddenIds.push(excludeId);
+  }
+
+  const exact = await User.findOne(
+    { usernameNormalized: query, ...(hiddenIds.length ? { _id: { $nin: hiddenIds } } : {}) },
+    PROJECTION,
+  ).lean();
+  if (exact?._id) hiddenIds.push(exact._id);
+
   const stem = query.slice(0, Math.min(3, query.length));
   const filter = {
     usernameNormalized: { $regex: `^${escapeRegex(stem)}` },
   };
-  if (excludeId && mongoose.Types.ObjectId.isValid(String(excludeId))) {
-    filter._id = { $ne: excludeId };
-  }
+  if (hiddenIds.length) filter._id = { $nin: hiddenIds };
 
   const candidates = await User.find(filter, PROJECTION).limit(CANDIDATE_LIMIT).lean();
-  return rankLookupUsers(candidates, query).slice(0, RESULT_LIMIT).map(toCard).filter((user) => user.id);
+  const similar = rankLookupUsers(candidates, query).map(toCard).filter((user) => user.id);
+  const exactCard = exact ? toCard(exact) : null;
+  return exactCard?.id ? [exactCard, ...similar] : similar;
 };
 
 module.exports = {
