@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import ShareButton from '../../ShareButton/ShareButton';
+import ChatPhotoViewMenu from './ChatPhotoViewMenu';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import './ChatPhotoViewer.css';
@@ -53,6 +54,7 @@ const ChatPhotoViewer = ({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [ready, setReady] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [slideWidth, setSlideWidth] = useState(0);
   onCloseRef.current = onClose;
   onIndexRef.current = onIndex;
@@ -202,6 +204,21 @@ const ChatPhotoViewer = ({
           dropdownInPortal
           people={sharePeople}
           onSendPeople={shareFiles.length && onSharePhotos ? (ids) => onSharePhotos(ids, shareFiles) : null}
+        />
+        <button
+          type="button"
+          className={`chat-photo-view-more${menuOpen ? ' is-open' : ''}`}
+          aria-label={ru ? 'Ещё' : 'Yana'}
+          aria-expanded={menuOpen}
+          aria-controls="chat-photo-view-menu"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+        </button>
+        <ChatPhotoViewMenu
+          id="chat-photo-view-menu"
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
         />
       </header>
       <div
