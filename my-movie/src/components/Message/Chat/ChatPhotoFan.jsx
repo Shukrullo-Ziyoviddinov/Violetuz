@@ -17,7 +17,30 @@ const ChatPhotoFan = ({ photos = [], compact = false, onOpen }) => {
     event.stopPropagation();
     if (!onOpen) return;
     if (Date.now() - downRef.current > 420) return;
-    onOpen(index);
+    const button = event.currentTarget;
+    const img = button.querySelector('img');
+    const tilt = parseFloat(button.style.getPropertyValue('--tilt')) || 0;
+    let box = null;
+    if (img) {
+      if (tilt) {
+        const shift = button.style.getPropertyValue('--shift') || '0px';
+        const previous = button.style.transform;
+        button.style.transform = `translateX(calc(-50% + ${shift}))`;
+        box = img.getBoundingClientRect();
+        button.style.transform = previous;
+      } else {
+        box = img.getBoundingClientRect();
+      }
+    }
+    const origin = box && box.width > 2 && box.height > 2 ? {
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+      tilt,
+      radius: parseFloat(window.getComputedStyle(img).borderRadius) || 18,
+    } : null;
+    onOpen(index, origin);
   };
 
   const shot = (src, index, style) => (
@@ -26,6 +49,7 @@ const ChatPhotoFan = ({ photos = [], compact = false, onOpen }) => {
         key={`${src}:${index}`}
         type="button"
         className="chat-photo-shot"
+        data-photo-index={index}
         style={style}
         onPointerDown={() => { downRef.current = Date.now(); }}
         onClick={(event) => open(event, index)}

@@ -4,9 +4,17 @@
   z-index: 2200;
   display: flex;
   flex-direction: column;
-  background: #0e0b12;
+  background: transparent;
   color: #fff;
-  transition: background 0.42s ease;
+  transition: background 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.chat-photo-view.is-shown {
+  background: #0e0b12;
+}
+
+.chat-photo-view.is-closing {
+  pointer-events: none;
 }
 
 .chat-photo-view.is-shattering {
@@ -22,7 +30,10 @@
 
 .chat-photo-view-bar {
   position: relative;
+  z-index: 6;
   flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.28s ease;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -160,6 +171,32 @@
   font-weight: 700;
 }
 
+.chat-photo-view.is-shown .chat-photo-view-bar,
+.chat-photo-view.is-shown .chat-photo-view-thumbs {
+  opacity: 1;
+}
+
+.chat-photo-view-hero {
+  position: fixed;
+  z-index: 5;
+  margin: 0;
+  object-fit: cover;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  background: #2a2a32;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.chat-photo-view.is-hero .chat-photo-view-hero {
+  visibility: visible;
+}
+
+.chat-photo-view.is-hero .chat-photo-view-slide img {
+  opacity: 0;
+}
+
 .chat-photo-view-stage {
   position: relative;
   flex: 1;
@@ -224,6 +261,8 @@
   flex-shrink: 0;
   width: 100%;
   padding: 0 12px calc(14px + env(safe-area-inset-bottom));
+  opacity: 0;
+  transition: opacity 0.28s ease;
 }
 
 .chat-photo-view-thumb-row {

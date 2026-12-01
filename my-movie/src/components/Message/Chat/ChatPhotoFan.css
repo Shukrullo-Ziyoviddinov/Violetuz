@@ -76,6 +76,10 @@
   pointer-events: none;
 }
 
+.chat-photo-shot.is-lifted img {
+  visibility: hidden;
+}
+
 .chat-photo-one .chat-photo-shot img {
   width: var(--photo-w);
   height: var(--photo-h);

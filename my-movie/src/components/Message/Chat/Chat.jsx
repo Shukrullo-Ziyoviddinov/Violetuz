@@ -1768,7 +1768,7 @@ const Chat = ({ userId }) => {
         onClearReaction={clearReaction}
         onCancelUpload={cancelVideo}
         onDownloadVideo={downloadVideo}
-        onOpenPhoto={(item, index) => {
+        onOpenPhoto={(item, index, origin) => {
           const shots = viewablePhotos(item);
           if (!shots.length) return;
           setPhotoView({
@@ -1777,6 +1777,7 @@ const Chat = ({ userId }) => {
             photos: shots,
             mine: sameId(item.senderId, profile?.id),
             sentAt: item.createdAt || '',
+            origin: origin || null,
             remotePhotos: (Array.isArray(item.photos) ? item.photos : [])
               .map((url) => String(url || '').trim())
               .filter((url) => url && !url.startsWith('blob:')),
@@ -1834,6 +1835,8 @@ const Chat = ({ userId }) => {
           ref={photoUiRef}
           photos={viewedShots}
           index={photoView.index}
+          messageId={photoView.id}
+          origin={photoView.origin || null}
           onIndex={(index) => setPhotoView((current) => (current ? { ...current, index } : current))}
           mine={viewedMine}
           personName={viewedMine ? (profile?.name || '') : (peer?.name || '')}

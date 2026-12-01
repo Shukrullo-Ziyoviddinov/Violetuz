@@ -352,7 +352,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 gif={item.gif || ''}
                 photos={item.photos}
                 localPhotos={item.photoLocal}
-                onOpenPhoto={(index) => onOpenPhoto?.(item, index)}
+                onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
                 photoCaching={item.photoCaching === true}
                 video={item.video?.url ? item.video : null}
                 voice={item.voice}
