@@ -17,10 +17,6 @@
   background: transparent;
 }
 
-.chat-photo-view.is-closing .chat-photo-view-bar {
-  opacity: 1;
-}
-
 .chat-photo-view.is-shattering {
   background: transparent;
   pointer-events: none;
@@ -177,6 +173,13 @@
 .chat-photo-view.is-shown .chat-photo-view-bar,
 .chat-photo-view.is-shown .chat-photo-view-thumbs {
   opacity: 1;
+}
+
+.chat-photo-view.is-closing .chat-photo-view-bar,
+.chat-photo-view.is-closing .chat-photo-view-thumbs {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 .chat-photo-view-hero {
