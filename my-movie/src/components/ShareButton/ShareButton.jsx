@@ -6,11 +6,22 @@ import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { getShareUrl } from '../../config/api';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ShareButton.css';
 
 const MOBILE_BREAKPOINT = 768;
 const DRAG_THRESHOLD = 8;
+const SHEET_COMMIT = 0.2;
 const CLOSE_MS = 320;
+
+const readViewport = () => {
+  const vv = window.visualViewport;
+  const layout = window.innerHeight || 0;
+  const offsetTop = vv ? vv.offsetTop : 0;
+  const vvHeight = vv ? vv.height : layout;
+  const keyboard = Math.max(0, layout - offsetTop - vvHeight);
+  return { offsetTop, vvHeight, keyboard, layout };
+};
 
 const personInitials = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -44,12 +55,19 @@ const ShareButton = ({
   const [touchEnd, setTouchEnd] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [modalTranslateY, setModalTranslateY] = useState(0);
+  const [lifted, setLifted] = useState(false);
+  const [sheetPx, setSheetPx] = useState(null);
   const [picked, setPicked] = useState([]);
   const [sendingPeople, setSendingPeople] = useState(false);
   const dropdownRef = useRef(null);
   const modalRef = useRef(null);
   const closingRef = useRef(false);
   const closeTimerRef = useRef(null);
+  const liftedRef = useRef(false);
+  const draggingRef = useRef(false);
+  const restHeightRef = useRef(0);
+  const settleTimerRef = useRef(null);
+  const releaseRef = useRef(() => {});
 
   useEffect(() => {
     const checkMobile = () => setIsMobileView(window.innerWidth <= MOBILE_BREAKPOINT);
@@ -145,23 +163,43 @@ const ShareButton = ({
     setIsClosing(false);
     setIsDragging(false);
     setModalTranslateY(0);
+    setSheetPx(null);
+    liftedRef.current = false;
+    draggingRef.current = false;
+    setLifted(false);
     closingRef.current = false;
   }, []);
 
-  const closeModal = useCallback(() => {
+  const closeModal = useCallback((fromHardware = false) => {
     if (closingRef.current) return;
-    if (!isMobileView) {
+    const mobile = window.innerWidth <= MOBILE_BREAKPOINT;
+    if (!mobile) {
+      if (!fromHardware) releaseRef.current();
       setIsOpen(false);
+      liftedRef.current = false;
+      setLifted(false);
+      setSheetPx(null);
       return;
     }
     closingRef.current = true;
+    if (!fromHardware) releaseRef.current();
+    modalRef.current?.querySelector('.share-modal-title')?.blur();
+    draggingRef.current = false;
     setIsDragging(false);
     const h = modalRef.current?.offsetHeight || Math.round(window.innerHeight * 0.4);
-    setModalTranslateY(h + 24);
+    const box = readViewport();
+    setModalTranslateY(h + box.keyboard + 24);
     setSheetOpen(false);
     setIsClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
-  }, [finishClose, isMobileView]);
+  }, [finishClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetShareModal',
+    isOpen: isOpen && isMobileView,
+    onCloseFromHardware: () => closeModal(true),
+  });
+  releaseRef.current = releaseHistory;
 
   useEffect(() => {
     if (!isOpen || !isMobileView) {
@@ -178,6 +216,9 @@ const ShareButton = ({
     closingRef.current = false;
     setIsClosing(false);
     setModalTranslateY(0);
+    setSheetPx(null);
+    liftedRef.current = false;
+    setLifted(false);
     const id = requestAnimationFrame(() => {
       requestAnimationFrame(() => setSheetOpen(true));
     });
@@ -186,9 +227,35 @@ const ShareButton = ({
 
   useEffect(() => () => {
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    window.clearTimeout(settleTimerRef.current);
     window.clearTimeout(guardTimerRef.current);
     delete document.body.dataset.mixShareGuard;
   }, []);
+
+  useEffect(() => {
+    if (!isOpen || !isMobileView) return undefined;
+    const apply = () => {
+      const box = readViewport();
+      const el = modalRef.current;
+      if (el) {
+        el.style.setProperty('--share-vv-height', `${box.vvHeight}px`);
+        el.style.setProperty('--share-kb', `${box.keyboard}px`);
+      }
+      if (liftedRef.current && !draggingRef.current && !closingRef.current) {
+        setSheetPx(box.vvHeight);
+      }
+    };
+    apply();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', apply);
+    vv?.addEventListener('scroll', apply);
+    window.addEventListener('resize', apply);
+    return () => {
+      vv?.removeEventListener('resize', apply);
+      vv?.removeEventListener('scroll', apply);
+      window.removeEventListener('resize', apply);
+    };
+  }, [isOpen, isMobileView]);
 
   useEffect(() => {
     if (isOpen && dropdownInPortal && dropdownRef.current && !isMobileView) {
@@ -252,51 +319,125 @@ const ShareButton = ({
     }, 700);
   };
 
+  const settleToRest = () => {
+    draggingRef.current = false;
+    setIsDragging(false);
+    setModalTranslateY(0);
+    if (!restHeightRef.current) {
+      setSheetPx(null);
+      return;
+    }
+    setSheetPx(restHeightRef.current);
+    window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = window.setTimeout(() => {
+      if (!liftedRef.current && !closingRef.current) setSheetPx(null);
+    }, CLOSE_MS);
+  };
+
+  const expandToTop = () => {
+    if (!isMobileView || closingRef.current || liftedRef.current) return;
+    const el = modalRef.current;
+    const current = el?.offsetHeight || 0;
+    if (current) restHeightRef.current = current;
+    const box = readViewport();
+    if (el) {
+      el.style.setProperty('--share-vv-height', `${box.vvHeight}px`);
+      el.style.setProperty('--share-kb', `${box.keyboard}px`);
+    }
+    draggingRef.current = true;
+    setIsDragging(true);
+    setModalTranslateY(0);
+    setSheetPx(current || null);
+    requestAnimationFrame(() => {
+      if (closingRef.current) return;
+      draggingRef.current = false;
+      setIsDragging(false);
+      liftedRef.current = true;
+      setLifted(true);
+      setSheetPx(readViewport().vvHeight);
+    });
+  };
+
   const handleTouchStart = (e) => {
     if (!isMobileView || closingRef.current) return;
+    if (e.target.closest('.share-modal-search')) return;
     const y = e.touches[0].clientY;
     setTouchStart(y);
     setTouchEnd(y);
     touchStartRef.current = y;
     touchPointRef.current = y;
+    if (!liftedRef.current && modalRef.current) {
+      restHeightRef.current = modalRef.current.offsetHeight;
+    }
   };
 
   const handleTouchMove = useCallback((e) => {
     if (!isMobileView || closingRef.current || touchStartRef.current === null) return;
     const currentY = e.touches[0].clientY;
-    const diff = currentY - touchStartRef.current;
+    const delta = currentY - touchStartRef.current;
     touchPointRef.current = currentY;
-    if (diff > DRAG_THRESHOLD) {
-      e.preventDefault();
-      armShareGuard();
-      setIsDragging(true);
-      setModalTranslateY(diff);
-      setTouchEnd(currentY);
+    if (Math.abs(delta) <= DRAG_THRESHOLD) return;
+    e.preventDefault();
+    armShareGuard();
+    draggingRef.current = true;
+    setIsDragging(true);
+    setTouchEnd(currentY);
+    if (liftedRef.current) {
+      setModalTranslateY(delta > 0 ? delta : delta * 0.2);
+      return;
     }
+    const rest = restHeightRef.current || modalRef.current?.offsetHeight || 0;
+    if (delta < 0) {
+      const box = readViewport();
+      const maxH = Math.max(rest, box.layout - box.offsetTop - box.keyboard);
+      setModalTranslateY(0);
+      setSheetPx(Math.min(maxH, rest - delta));
+      return;
+    }
+    setSheetPx(rest || null);
+    setModalTranslateY(delta);
   }, [isMobileView]);
 
   const handleTouchEnd = () => {
     if (!isMobileView || closingRef.current || touchStartRef.current === null) return;
     const endY = touchPointRef.current ?? touchStartRef.current;
-    const distance = endY - touchStartRef.current;
+    const delta = endY - touchStartRef.current;
     setTouchStart(null);
     setTouchEnd(null);
     touchStartRef.current = null;
     touchPointRef.current = null;
-    if (distance <= DRAG_THRESHOLD) {
+    draggingRef.current = false;
+    const box = readViewport();
+    const commit = box.vvHeight * SHEET_COMMIT;
+    const rest = restHeightRef.current || 0;
+    const maxH = Math.max(rest, box.layout - box.offsetTop - box.keyboard);
+    const reachedTop = !liftedRef.current && delta < 0 && rest > 0 && (rest - delta) >= maxH - 2;
+    if (liftedRef.current) {
+      if (delta >= commit) {
+        closeModal();
+        return;
+      }
       setIsDragging(false);
       setModalTranslateY(0);
       return;
     }
-    armShareGuard();
-    const modalHeight = modalRef.current ? modalRef.current.offsetHeight : 300;
-    const closeThreshold = modalHeight * 0.35;
-    if (distance > closeThreshold) {
+    if (delta <= -commit || reachedTop) {
+      if (modalRef.current) {
+        modalRef.current.style.setProperty('--share-vv-height', `${box.vvHeight}px`);
+        modalRef.current.style.setProperty('--share-kb', `${box.keyboard}px`);
+      }
+      setIsDragging(false);
+      setModalTranslateY(0);
+      liftedRef.current = true;
+      setLifted(true);
+      setSheetPx(box.vvHeight);
+      return;
+    }
+    if (delta >= commit) {
       closeModal();
       return;
     }
-    setIsDragging(false);
-    setModalTranslateY(0);
+    settleToRest();
   };
 
   // Touch handlers with passive: false to allow preventDefault (fixes console warning)
@@ -333,7 +474,14 @@ const ShareButton = ({
 
   const renderContent = () => (
     <>
-      <div className="share-modal-drag-zone">
+      <div
+        className="share-modal-drag-zone"
+        onTouchStart={(event) => {
+          event.stopPropagation();
+          handleTouchStart(event);
+        }}
+        onTouchEnd={handleTouchEnd}
+      >
         <div className="share-modal-drag-handle" />
         <div className="share-modal-header">
           <label className="share-modal-search">
@@ -344,6 +492,7 @@ const ShareButton = ({
               placeholder="Qidirish..."
               aria-label="Qidirish..."
               onTouchStart={(event) => event.stopPropagation()}
+              onFocus={expandToTop}
             />
           </label>
         </div>
@@ -467,15 +616,20 @@ const ShareButton = ({
                   sheetOpen && !isClosing ? 'share-modal-content--open' : '',
                   isDragging ? 'share-modal-content--dragging' : '',
                   isClosing ? 'share-modal-content--closing' : '',
+                  lifted ? 'share-modal-content--lifted' : '',
                 ].filter(Boolean).join(' ')}
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={keepShareGesture}
-                onTouchStart={(event) => {
-                  keepShareGesture(event);
-                  handleTouchStart(event);
-                }}
-                onTouchEnd={handleTouchEnd}
-                style={modalTranslateY ? { transform: `translateY(${modalTranslateY}px)` } : undefined}
+                onTouchStart={keepShareGesture}
+                style={(() => {
+                  const next = {};
+                  if (modalTranslateY) next.transform = `translateY(${modalTranslateY}px)`;
+                  if (sheetPx) {
+                    next.height = `${sheetPx}px`;
+                    next.maxHeight = `${sheetPx}px`;
+                  }
+                  return Object.keys(next).length ? next : undefined;
+                })()}
               >
                 {renderContent()}
               </div>
