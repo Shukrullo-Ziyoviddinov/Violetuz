@@ -24,6 +24,7 @@ import ChatMuteModal from './ChatMuteModal';
 import ChatMediaModal from './ChatMediaModal';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
+import ChatPhotoViewer from './ChatPhotoViewer';
 import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles } from './chatVideoFile';
@@ -36,6 +37,15 @@ const HEADER_PILL_ALPHA = 0.92;
 const HEADER_SHADOW_ALPHA = 0.34;
 
 const sameId = (left, right) => String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
+
+const viewablePhotos = (item) => {
+  const remote = (Array.isArray(item?.photos) ? item.photos : [])
+    .map((url) => String(url || '').trim())
+    .filter(Boolean);
+  const local = Array.isArray(item?.photoLocal) ? item.photoLocal : [];
+  if (!remote.length) return local.map((url) => String(url || '').trim()).filter(Boolean);
+  return remote.map((url, index) => String(local[index] || '').trim() || url);
+};
 
 const replyOf = (item) => (item?.replyTo?.text ? item.replyTo : null);
 
@@ -165,6 +175,7 @@ const Chat = ({ userId }) => {
   const [pinOpen, setPinOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
+  const [photoView, setPhotoView] = useState(null);
   const [pinBusy, setPinBusy] = useState(false);
   const [showMute, setShowMute] = useState(false);
   const [muteClosing, setMuteClosing] = useState(false);
@@ -498,6 +509,7 @@ const Chat = ({ userId }) => {
       setEditTarget(null);
       setVideoOpen(false);
       setPlaying(null);
+      setPhotoView(null);
       setReady(true);
       return undefined;
     }
@@ -508,6 +520,7 @@ const Chat = ({ userId }) => {
     setEditTarget(null);
     setVideoOpen(false);
     setPlaying(null);
+    setPhotoView(null);
     setReady(false);
     load()
       .catch((err) => {
@@ -1539,6 +1552,12 @@ const Chat = ({ userId }) => {
       ))
   ), [messages, pending]);
 
+  const viewedPhoto = photoView
+    ? shownMessages.find((row) => sameId(row.id, photoView.id))
+    : null;
+  const viewedShots = viewablePhotos(viewedPhoto);
+  const viewedMine = sameId(viewedPhoto?.senderId, profile?.id);
+
   const reportTyping = (active) => {
     if (!isLoggedIn || !userId) return;
     const now = Date.now();
@@ -1667,6 +1686,11 @@ const Chat = ({ userId }) => {
         onClearReaction={clearReaction}
         onCancelUpload={cancelVideo}
         onDownloadVideo={downloadVideo}
+        onOpenPhoto={(item, index) => {
+          const shots = viewablePhotos(item);
+          if (!shots.length) return;
+          setPhotoView({ id: item.id, index: Math.min(Math.max(0, index), shots.length - 1) });
+        }}
         onOpenVideo={(item) => {
           const source = item?.video?.playback || item?.video?.url;
           const mine = sameId(item?.senderId, profile?.id);
@@ -1714,6 +1738,18 @@ const Chat = ({ userId }) => {
           void sendPhotos(files);
         }}
       />
+      {viewedShots.length ? (
+        <ChatPhotoViewer
+          photos={viewedShots}
+          index={photoView.index}
+          onIndex={(index) => setPhotoView((current) => (current ? { ...current, index } : current))}
+          mine={viewedMine}
+          personName={viewedMine ? (profile?.name || '') : (peer?.name || '')}
+          avatar={viewedMine ? (profile?.avatar || '') : (peer?.avatar || '')}
+          lang={lang}
+          onClose={() => setPhotoView(null)}
+        />
+      ) : null}
       {playing?.url ? (
         <ChatVideoPlayer
           url={playing.url}

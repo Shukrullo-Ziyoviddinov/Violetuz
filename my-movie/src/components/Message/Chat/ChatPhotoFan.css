@@ -17,6 +17,11 @@
   background: #2a2a32;
 }
 
+.chat-block-main .chat-photo-one img,
+.chat-block-main .chat-photo-fan img {
+  cursor: pointer;
+}
+
 .chat-photo-one img {
   display: block;
 }
