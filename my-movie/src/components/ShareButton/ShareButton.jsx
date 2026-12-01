@@ -550,6 +550,8 @@ const ShareButton = ({
               users={userHits}
               selectedIds={picked}
               onToggle={togglePerson}
+              loading={!userLookupDone}
+              loadingLabel={String(i18n.language || '').startsWith('ru') ? 'Идёт поиск' : 'Qidirilmoqda'}
               emptyLabel={userLookupDone ? (String(i18n.language || '').startsWith('ru') ? 'Ничего не найдено' : 'Topilmadi') : ''}
             />
           ) : (

@@ -11,7 +11,18 @@ const UserSearchResults = ({
   selectedIds = [],
   onToggle,
   emptyLabel = '',
+  loading = false,
+  loadingLabel = 'Qidirilmoqda',
 }) => {
+  if (loading) {
+    return (
+      <div className="user-search-loading" role="status">
+        <span className="user-search-spinner" aria-hidden="true" />
+        <span className="user-search-loading-text">{loadingLabel}</span>
+      </div>
+    );
+  }
+
   if (!users.length) {
     if (!emptyLabel) return null;
     return <p className="user-search-empty">{emptyLabel}</p>;
