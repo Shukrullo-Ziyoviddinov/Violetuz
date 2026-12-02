@@ -5,11 +5,19 @@ import { emojiOnlyCount } from './chatEmojis';
 import './ChatPinnedBar.css';
 
 const previewOf = (item) => {
-  if (item?.media) return 'media';
   if (item?.gif) return 'gif';
   if (item?.animationId) return 'anim';
   if (emojiOnlyCount(item?.text)) return 'emoji';
   return 'text';
+};
+
+const captionOf = (item, lang) => {
+  const ru = lang === 'ru';
+  if (item?.kind === 'voice') return ru ? 'Голосовое сообщение' : 'Ovozli xabar';
+  if (item?.kind === 'photo') return ru ? 'Фото' : 'Rasm';
+  if (item?.kind === 'video') return ru ? 'Видео' : 'Video';
+  if (item?.kind === 'note') return ru ? 'Видеосообщение' : 'Video xabar';
+  return String(item?.text || '').replace(/\s+/g, ' ').trim();
 };
 
 const ChatPinnedBar = ({ pins, lang, onJump }) => {
@@ -26,9 +34,10 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   if (!items.length) return null;
   const index = ((active % items.length) + items.length) % items.length;
   const current = items[index];
-  const kind = previewOf(current);
+  const side = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note';
+  const kind = side ? 'text' : previewOf(current);
   const label = lang === 'ru' ? 'Закреплённое сообщение' : 'Qadalgan xabar';
-  const text = String(current.text || '').replace(/\s+/g, ' ').trim();
+  const text = captionOf(current, lang);
 
   const jump = () => {
     const next = advanceRef.current ? (index + 1) % items.length : index;
@@ -43,32 +52,34 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
         <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
         <path d="M12 11.8V20" strokeLinecap="round" />
       </svg>
-      <span className="chat-pin-main">
-        <strong className="chat-pin-label">{label}</strong>
-        <span className="chat-pin-row">
-          <span className="chat-pin-body">
-            {kind === 'media' ? (
-              <img className="chat-pin-media" src={current.media} alt="" />
-            ) : null}
-            {kind === 'gif' ? (
-              <ChatGif className="chat-pin-gif" file={current.gif} label={text} fit max={40} />
-            ) : null}
-            {kind === 'anim' ? (
-              <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
-            ) : null}
-            {kind === 'emoji' || kind === 'text' ? (
-              <span className={`chat-pin-text${kind === 'emoji' ? ' is-emoji' : ''}`}>{text}</span>
-            ) : null}
-          </span>
-          {items.length > 1 ? (
-            <span className="chat-pin-dots" aria-hidden="true">
-              {items.map((item, dot) => (
-                <span key={item.id} className={`chat-pin-dot${dot === index ? ' is-active' : ''}`} />
-              ))}
+      <span className={`chat-pin-main${side ? ' is-media' : ''}`}>
+        {side && current.media ? <img className="chat-pin-media" src={current.media} alt="" /> : null}
+        <span className="chat-pin-copy">
+          <strong className="chat-pin-label">{label}</strong>
+          {side ? (
+            <span className="chat-pin-text">{text}</span>
+          ) : (
+            <span className="chat-pin-body">
+              {kind === 'gif' ? (
+                <ChatGif className="chat-pin-gif" file={current.gif} label={text} fit max={40} />
+              ) : null}
+              {kind === 'anim' ? (
+                <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
+              ) : null}
+              {kind === 'emoji' || kind === 'text' ? (
+                <span className={`chat-pin-text${kind === 'emoji' ? ' is-emoji' : ''}`}>{text}</span>
+              ) : null}
             </span>
-          ) : null}
+          )}
         </span>
       </span>
+      {items.length > 1 ? (
+        <span className="chat-pin-dots" aria-hidden="true">
+          {items.map((item, dot) => (
+            <span key={item.id} className={`chat-pin-dot${dot === index ? ' is-active' : ''}`} />
+          ))}
+        </span>
+      ) : null}
     </button>
   );
 };

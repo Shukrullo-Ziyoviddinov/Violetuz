@@ -153,19 +153,35 @@ const pinMoment = (row, meId) => {
   return hit?.at || null;
 };
 
-const pinPreview = (row) => {
-  const photo = (Array.isArray(row?.photos) ? row.photos : [])
-    .map((item) => String(item?.url || item || '').trim())
-    .find(Boolean) || '';
-  if (photo) return photo;
-  return (Array.isArray(row?.clips) ? row.clips : [])
-    .map((item) => String(item?.poster || '').trim())
-    .find(Boolean) || '';
+const firstFilled = (list, pick) => (Array.isArray(list) ? list : [])
+  .map((item) => String(pick(item) || '').trim())
+  .find(Boolean) || '';
+
+const pinPreview = (row) => firstFilled(row?.photos, (item) => item?.url || item)
+  || firstFilled(row?.clips, (item) => item?.poster)
+  || String(row?.video?.poster || '').trim();
+
+const pinKind = (row) => {
+  if (firstFilled(row?.photos, (item) => item?.url || item)) return 'photo';
+  if (firstFilled(row?.clips, (item) => item?.poster)) return 'video';
+  if (String(row?.video?.poster || row?.video?.url || '').trim()) return 'note';
+  if (row?.voice?.duration) return 'voice';
+  return 'text';
+};
+
+const pinText = (row) => {
+  const kind = pinKind(row);
+  if (kind === 'voice') return 'Ovozli xabar';
+  if (kind === 'photo') return 'Rasm';
+  if (kind === 'video') return 'Video';
+  if (kind === 'note') return 'Video xabar';
+  return String(row?.text || '');
 };
 
 const toPin = (row, meId) => ({
   id: String(row._id),
-  text: String(row.text || (row.voice?.duration ? 'Ovozli xabar' : row.photos?.length ? 'Rasm' : row.clips?.length ? 'Video' : '')),
+  kind: pinKind(row),
+  text: pinText(row),
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
@@ -179,7 +195,7 @@ const listPins = async (conversationId, meId) => {
     conversationId,
     hiddenFor: { $nin: [meId] },
     'pinnedFor.userId': meId,
-  }).select('text voice photos clips animated animationId gif pinnedFor').lean();
+  }).select('text voice photos clips video animated animationId gif pinnedFor').lean();
   return rows
     .map((row) => toPin(row, meId))
     .filter((item) => item.at)
@@ -275,4 +291,6 @@ module.exports = {
   cleanText,
   toReply,
   pinPreview,
+  pinKind,
+  pinText,
 };

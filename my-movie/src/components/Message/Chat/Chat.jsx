@@ -768,6 +768,7 @@ const Chat = ({ userId }) => {
           setPins((current) => [
             {
               id: item.id,
+              kind: item.kind || 'text',
               text: String(item.text || ''),
               animated: item.animated === true,
               ...(item.animationId ? { animationId: item.animationId } : {}),
@@ -1118,20 +1119,37 @@ const Chat = ({ userId }) => {
     if (!item?.id || pinBusy) return;
     const previous = pins;
     const source = messages.find((row) => sameId(row.id, item.id));
-    const media = String(
-      source?.clips?.[0]?.poster
-      || item.clips?.[0]?.poster
-      || (Array.isArray(source?.photos) ? source.photos : []).find((url) => url && !String(url).startsWith('blob:'))
-      || (Array.isArray(item.photos) ? item.photos : []).find((url) => url && !String(url).startsWith('blob:'))
-      || ''
-    ).trim();
+    const stored = (value) => {
+      const url = String(value || '').trim();
+      return url && !url.startsWith('blob:') ? url : '';
+    };
+    const firstStored = (list, pick) => (Array.isArray(list) ? list : [])
+      .map((entry) => stored(pick(entry)))
+      .find(Boolean) || '';
+    const photos = source?.photos?.length ? source.photos : item.photos;
+    const clips = source?.clips?.length ? source.clips : item.clips;
+    const video = source?.video?.poster || source?.video?.url ? source.video : item.video;
+    const photo = firstStored(photos, (entry) => entry);
+    const poster = firstStored(clips, (entry) => entry?.poster);
+    const note = stored(video?.poster);
+    const ru = lang === 'ru';
+    const draft = photo
+      ? { kind: 'photo', media: photo, text: ru ? 'Фото' : 'Rasm' }
+      : poster
+        ? { kind: 'video', media: poster, text: ru ? 'Видео' : 'Video' }
+        : (note || video?.url)
+          ? { kind: 'note', ...(note ? { media: note } : {}), text: ru ? 'Видеосообщение' : 'Video xabar' }
+          : (source?.voice?.duration || item.voice?.duration)
+            ? { kind: 'voice', text: ru ? 'Голосовое сообщение' : 'Ovozli xabar' }
+            : { kind: 'text', text: String(item.text || source?.text || '') };
     const next = {
       id: item.id,
-      text: String(item.text || (item.clips?.length ? 'Video' : item.photos?.length ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')),
+      kind: draft.kind,
+      text: draft.text,
       animated: item.animated === true,
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
-      ...(media ? { media } : {}),
+      ...(draft.media ? { media: draft.media } : {}),
       at: new Date().toISOString(),
     };
     setPins((current) => [next, ...current.filter((row) => !sameId(row.id, next.id))]
