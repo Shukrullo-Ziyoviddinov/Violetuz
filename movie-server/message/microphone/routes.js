@@ -77,15 +77,20 @@ router.get('/:messageId/voice', asyncHandler(async (req, res) => {
 
   const range = req.get('Range');
   if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) return res.sendStatus(416);
+  const publicKey = voiceObjectKeyFromUrl(row.voice?.url) || publicVoiceKey(id);
+  const privateOn = Boolean(String(process.env.R2_CHAT_VOICE_BUCKET || '').trim());
   let audio;
   try {
-    audio = await readVoice(id, range);
+    audio = privateOn ? await readVoice(id, range) : await readPublicVoice(publicKey, range);
   } catch (error) {
     if (error.$metadata?.httpStatusCode === 416) return res.sendStatus(416);
+    if (!privateOn) {
+      if (isMissingObject(error)) throw notFound('Ovozli xabar topilmadi');
+      throw error;
+    }
     if (!isMissingObject(error) && error?.code !== 'VOICE_BUCKET_CONFIG' && error?.status !== 503) throw error;
-    const key = voiceObjectKeyFromUrl(row.voice?.url) || publicVoiceKey(id);
     try {
-      audio = await readPublicVoice(key, range);
+      audio = await readPublicVoice(publicKey, range);
     } catch (next) {
       if (next.$metadata?.httpStatusCode === 416) return res.sendStatus(416);
       if (isMissingObject(next)) throw notFound('Ovozli xabar topilmadi');

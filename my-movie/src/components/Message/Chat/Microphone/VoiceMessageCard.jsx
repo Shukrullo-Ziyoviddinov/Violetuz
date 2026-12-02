@@ -43,22 +43,28 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const publicUrl = String(url || '').trim();
-  const remoteUrl = /^https?:\/\//i.test(publicUrl)
-    ? publicUrl
-    : resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
+  const publicUrl = /^https?:\/\//i.test(String(url || '').trim()) ? String(url).trim() : '';
+  const apiUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
+  const playSrc = localUrl || publicUrl || undefined;
   const download = async () => {
     if (downloadRef.current) return;
     const controller = new AbortController();
     downloadRef.current = controller;
     setError('');
     setProgress(0);
+    const pull = (src, withCredentials) => downloadRemoteFile(src, {
+      signal: controller.signal,
+      withCredentials,
+      onProgress: (ratio) => setProgress(Math.min(99, Math.round(ratio * 100))),
+    });
     try {
-      const file = await downloadRemoteFile(remoteUrl, {
-        signal: controller.signal,
-        withCredentials: !/^https?:\/\//i.test(publicUrl),
-        onProgress: (ratio) => setProgress(Math.min(99, Math.round(ratio * 100))),
-      });
+      let file;
+      try {
+        if (!publicUrl) throw new Error('no public url');
+        file = await pull(publicUrl, false);
+      } catch {
+        file = await pull(apiUrl, true);
+      }
       if (!(file instanceof Blob) || !file.size) throw new Error('Empty voice file');
       if (controller.signal.aborted) return;
       await saveChatVoiceFile(id, file);
@@ -87,7 +93,7 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
   };
 
   return <div className="voice-ticket">
-    <audio ref={player} preload="auto" src={localUrl || undefined}
+    <audio ref={player} preload="auto" src={playSrc} crossOrigin={publicUrl && !localUrl ? 'anonymous' : undefined}
       onPlay={() => { setPlaying(true); setHeard(true); }}
       onPause={() => setPlaying(false)}
       onError={() => { setPlaying(false); setError('Ijro ochilmadi'); }}
@@ -96,10 +102,10 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
     />
     <div className="voice-ticket-stub">
       <button type="button" className="voice-button voice-ticket-play"
-        aria-label={progress != null ? `${progress}%` : localUrl ? (playing ? 'Pauza' : 'Ovozli xabarni eshitish') : 'Yuklab olish'}
-        disabled={progress != null || (file ? !localUrl : cached?.id !== id)}
-        onPointerDown={(event) => event.stopPropagation()} onClick={localUrl ? toggle : download}>
-        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={localUrl ? (playing ? 'pause' : 'play') : 'download'} size={25} />}
+        aria-label={progress != null ? `${progress}%` : playSrc ? (playing ? 'Pauza' : 'Ovozli xabarni eshitish') : 'Yuklab olish'}
+        disabled={progress != null || (file ? !localUrl : cached?.id !== id && !publicUrl)}
+        onPointerDown={(event) => event.stopPropagation()} onClick={playSrc ? toggle : download}>
+        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={playSrc ? (playing ? 'pause' : 'play') : 'download'} size={25} />}
       </button>
     </div>
     <div className="voice-ticket-info">
