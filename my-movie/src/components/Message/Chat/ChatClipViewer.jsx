@@ -85,6 +85,7 @@ const ChatClipViewer = ({
   const [heroOn, setHeroOn] = useState(false);
   const [closing, setClosing] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [chromeOn, setChromeOn] = useState(true);
   const [now, setNow] = useState(0);
   const [length, setLength] = useState(0);
   onCloseRef.current = onClose;
@@ -219,9 +220,11 @@ const ChatClipViewer = ({
       node.muted = false;
       const start = node.play();
       if (start && typeof start.catch === 'function') start.catch(() => {});
+      setChromeOn(false);
       return;
     }
     node.pause();
+    setChromeOn(true);
   };
 
   useEffect(() => {
@@ -241,6 +244,7 @@ const ChatClipViewer = ({
     };
     const onEnd = () => {
       setPlaying(false);
+      setChromeOn(true);
       setNow(node.duration || node.currentTime || 0);
     };
     sync();
@@ -258,30 +262,38 @@ const ChatClipViewer = ({
     };
   }, [active, shots[active]?.url]);
 
+  useEffect(() => {
+    setChromeOn(true);
+  }, [active]);
+
   const onPointerDown = (event) => {
     if (heroOnRef.current || closingRef.current) return;
     if (event.target?.closest?.('.chat-clip-view-toggle, .chat-clip-view-bar')) return;
-    if (shots.length < 2) return;
     if (event.button != null && event.button !== 0) return;
     const stage = stageRef.current;
     if (!stage) return;
     if (event.pointerType === 'mouse') event.preventDefault();
+    const swipe = shots.length > 1;
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
+      startY: event.clientY,
       x: 0,
       raw: 0,
       at: event.timeStamp,
       width: stage.clientWidth || 1,
+      swipe,
     };
-    setDragging(true);
-    setDragX(0);
+    if (swipe) {
+      setDragging(true);
+      setDragX(0);
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
   const onPointerMove = (event) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== event.pointerId || !drag.swipe) return;
     const raw = event.clientX - drag.startX;
     const atStart = active === 0 && raw > 0;
     const atEnd = active === shots.length - 1 && raw < 0;
@@ -296,12 +308,16 @@ const ChatClipViewer = ({
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     const raw = drag.raw;
+    const shiftY = Math.abs(event.clientY - (drag.startY || event.clientY));
     const duration = Math.max(1, event.timeStamp - drag.at);
     const velocity = Math.abs(raw) / duration;
-    const passed = Math.abs(raw) > drag.width * 0.18 || velocity > 0.3;
+    const passed = drag.swipe && (Math.abs(raw) > drag.width * 0.18 || velocity > 0.3);
     setDragging(false);
     setDragX(0);
-    if (!passed) return;
+    if (!passed) {
+      if (Math.abs(raw) < 12 && shiftY < 12) setChromeOn((open) => !open);
+      return;
+    }
     if (raw < 0 && active < shots.length - 1) onIndexRef.current?.(active + 1);
     else if (raw > 0 && active > 0) onIndexRef.current?.(active - 1);
   };
@@ -415,7 +431,7 @@ const ChatClipViewer = ({
               key={shot}
               style={slideWidth ? { width: slideWidth, flexBasis: slideWidth } : undefined}
             >
-              <div className="chat-clip-view-film">
+              <div className={`chat-clip-view-film${chromeOn ? '' : ' is-chrome-off'}`}>
                 <video
                   ref={(node) => { videosRef.current[shot] = node; }}
                   src={clip.url}

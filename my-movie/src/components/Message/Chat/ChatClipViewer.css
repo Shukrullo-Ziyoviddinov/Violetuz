@@ -23,8 +23,11 @@
 
 .chat-photo-view.is-hero .chat-photo-view-slide video,
 .chat-photo-view.is-hero .chat-clip-view-toggle,
-.chat-photo-view.is-hero .chat-clip-view-bar {
+.chat-photo-view.is-hero .chat-clip-view-bar,
+.chat-clip-view-film.is-chrome-off .chat-clip-view-toggle,
+.chat-clip-view-film.is-chrome-off .chat-clip-view-bar {
   visibility: hidden;
+  pointer-events: none;
 }
 
 .chat-clip-view-toggle {
