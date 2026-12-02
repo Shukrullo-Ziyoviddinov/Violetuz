@@ -190,7 +190,7 @@
 }
 
 .chat-photo-view-hero {
-  position: fixed;
+  position: absolute;
   z-index: 5;
   margin: 0;
   object-fit: cover;
