@@ -87,6 +87,16 @@
   height: 22px;
 }
 
+.chat-clip-play.is-small {
+  width: 26px;
+  height: 26px;
+}
+
+.chat-clip-play.is-small svg {
+  width: 14px;
+  height: 14px;
+}
+
 .chat-clip-one.is-compact,
 .chat-clip-fan.is-compact {
   --clip-w: 50px;

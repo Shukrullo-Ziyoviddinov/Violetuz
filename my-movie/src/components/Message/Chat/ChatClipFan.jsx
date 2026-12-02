@@ -34,8 +34,8 @@ const bleedOf = (count, size) => {
   return Math.max(0, Math.ceil(shift + reach - (size.w + size.pad) / 2));
 };
 
-const PlayMark = () => (
-  <span className="chat-clip-play" aria-hidden="true">
+const PlayMark = ({ small = false }) => (
+  <span className={`chat-clip-play${small ? ' is-small' : ''}`} aria-hidden="true">
     <VoiceIcon name="play" />
   </span>
 );
@@ -62,7 +62,7 @@ const ChatClipFan = ({ clips = [], compact = false }) => {
     return (
       <span className={`chat-clip-one${wide ? ' is-wide' : ' is-tall'}${compact ? ' is-compact' : ''}`}>
         <img src={posters[0]} alt="" draggable={false} />
-        {compact ? null : <PlayMark />}
+        <PlayMark small={compact} />
       </span>
     );
   }
@@ -86,7 +86,7 @@ const ChatClipFan = ({ clips = [], compact = false }) => {
             }}
           >
             <img src={src} alt="" draggable={false} />
-            {!compact && index === top ? <PlayMark /> : null}
+            {index === top ? <PlayMark small={compact} /> : null}
           </span>
         );
       })}
