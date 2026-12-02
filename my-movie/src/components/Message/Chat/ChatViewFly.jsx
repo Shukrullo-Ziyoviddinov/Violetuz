@@ -98,14 +98,84 @@ const ChatViewFly = forwardRef(({
   indexRef.current = index;
   onFlyingRef.current = onFlying;
 
+  const openCleanupRef = useRef(null);
+
   const release = () => {
     window.clearTimeout(backupRef.current);
     clearLifted();
   };
 
+  const playOpen = () => {
+    const from = originRef.current;
+    const hero = heroRef.current;
+    const stage = stageRef?.current;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !from || !hero || !stage) {
+      onFlyingRef.current?.(false);
+      return () => {};
+    }
+    let cancelled = false;
+    let backup = 0;
+    const reveal = () => {
+      if (cancelled || closingRef.current) return;
+      hero.style.visibility = 'hidden';
+      onFlyingRef.current?.(false);
+    };
+    const run = () => {
+      if (cancelled || closingRef.current) return;
+      const end = fittedBox(hero, stage);
+      if (!end.width || !end.height) {
+        reveal();
+        return;
+      }
+      const dx = (from.left + from.width / 2) - (end.left + end.width / 2);
+      const dy = (from.top + from.height / 2) - (end.top + end.height / 2);
+      const sx = from.width / end.width;
+      const sy = from.height / end.height;
+      hero.style.visibility = 'visible';
+      hero.style.zIndex = '4';
+      hero.style.left = `${end.left}px`;
+      hero.style.top = `${end.top}px`;
+      hero.style.width = `${end.width}px`;
+      hero.style.height = `${end.height}px`;
+      hero.style.transformOrigin = 'center center';
+      hero.style.borderRadius = '4px';
+      onFlyingRef.current?.(true);
+      const motion = hero.animate([
+        { transform: `translate(${dx}px, ${dy}px) rotate(${from.tilt || 0}deg) scale(${sx}, ${sy})` },
+        { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
+      ], { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' });
+      motionRef.current = motion;
+      motion.onfinish = reveal;
+    };
+    backup = window.setTimeout(reveal, HERO_MS + 160);
+    if (hero.complete) run();
+    else {
+      hero.addEventListener('load', run, { once: true });
+      hero.addEventListener('error', reveal, { once: true });
+    }
+    return () => {
+      cancelled = true;
+      window.clearTimeout(backup);
+      if (!closingRef.current) motionRef.current?.cancel();
+      hero.removeEventListener('load', run);
+      hero.removeEventListener('error', reveal);
+    };
+  };
+
   useImperativeHandle(ref, () => ({
+    open: () => {
+      openCleanupRef.current?.();
+      openCleanupRef.current = playOpen();
+    },
+    stopOpen: () => {
+      openCleanupRef.current?.();
+      openCleanupRef.current = null;
+    },
     cancel: () => {
       closingRef.current = true;
+      openCleanupRef.current?.();
+      openCleanupRef.current = null;
       motionRef.current?.cancel();
       window.clearTimeout(backupRef.current);
     },
@@ -158,63 +228,6 @@ const ChatViewFly = forwardRef(({
     sourceShot(messageId, index, originRef.current)?.classList.add('is-lifted');
     return () => clearLifted();
   }, [messageId, index]);
-
-  useLayoutEffect(() => {
-    const from = originRef.current;
-    const hero = heroRef.current;
-    const stage = stageRef?.current;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || !from || !hero || !stage) {
-      onFlyingRef.current?.(false);
-      return undefined;
-    }
-    let cancelled = false;
-    const reveal = () => {
-      if (cancelled || closingRef.current) return;
-      hero.style.visibility = 'hidden';
-      onFlyingRef.current?.(false);
-    };
-    const run = () => {
-      if (cancelled || closingRef.current) return;
-      const end = fittedBox(hero, stage);
-      if (!end.width || !end.height) {
-        reveal();
-        return;
-      }
-      const dx = (from.left + from.width / 2) - (end.left + end.width / 2);
-      const dy = (from.top + from.height / 2) - (end.top + end.height / 2);
-      const sx = from.width / end.width;
-      const sy = from.height / end.height;
-      hero.style.visibility = 'visible';
-      hero.style.zIndex = '4';
-      hero.style.left = `${end.left}px`;
-      hero.style.top = `${end.top}px`;
-      hero.style.width = `${end.width}px`;
-      hero.style.height = `${end.height}px`;
-      hero.style.transformOrigin = 'center center';
-      hero.style.borderRadius = '4px';
-      onFlyingRef.current?.(true);
-      const motion = hero.animate([
-        { transform: `translate(${dx}px, ${dy}px) rotate(${from.tilt || 0}deg) scale(${sx}, ${sy})` },
-        { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
-      ], { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' });
-      motionRef.current = motion;
-      motion.onfinish = reveal;
-    };
-    const backup = window.setTimeout(reveal, HERO_MS + 160);
-    if (hero.complete) run();
-    else {
-      hero.addEventListener('load', run, { once: true });
-      hero.addEventListener('error', reveal, { once: true });
-    }
-    return () => {
-      cancelled = true;
-      window.clearTimeout(backup);
-      if (!closingRef.current) motionRef.current?.cancel();
-      hero.removeEventListener('load', run);
-      hero.removeEventListener('error', reveal);
-    };
-  }, [stageRef]);
 
   return <img ref={heroRef} className="chat-photo-view-hero" src={src} alt="" />;
 });

@@ -258,6 +258,11 @@ const ChatPhotoViewer = forwardRef(({
     else if (raw > 0 && active > 0) onIndexRef.current?.(active - 1);
   };
 
+  useLayoutEffect(() => {
+    flyRef.current?.open();
+    return () => flyRef.current?.stopOpen();
+  }, []);
+
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
