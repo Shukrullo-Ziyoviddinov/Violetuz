@@ -267,9 +267,15 @@
 .chat-photo-view-thumbs {
   flex-shrink: 0;
   width: 100%;
+  box-sizing: border-box;
   padding: 0 12px calc(14px + env(safe-area-inset-bottom));
   opacity: 0;
   transition: opacity 0.28s ease;
+}
+
+.chat-photo-view-thumb-scroll {
+  width: 100%;
+  max-width: 100%;
 }
 
 .chat-photo-view-thumb-row {

@@ -538,22 +538,24 @@ const ChatPhotoViewer = forwardRef(({
         </div>
       </div>
       {shots.length > 1 ? (
-        <ScrollTouch ref={stripRef} className="chat-photo-view-thumbs">
-          <div className="chat-photo-view-thumb-row">
-            {shots.map((url, shot) => (
-              <button
-                key={`${shot}-${url}`}
-                type="button"
-                className={shot === active ? 'is-active' : ''}
-                aria-label={ru ? `Фото ${shot + 1}` : `Rasm ${shot + 1}`}
-                aria-current={shot === active ? 'true' : undefined}
-                onClick={() => onIndex?.(shot)}
-              >
-                <img src={url} alt="" draggable={false} />
-              </button>
-            ))}
-          </div>
-        </ScrollTouch>
+        <div className="chat-photo-view-thumbs">
+          <ScrollTouch ref={stripRef} className="chat-photo-view-thumb-scroll">
+            <div className="chat-photo-view-thumb-row">
+              {shots.map((url, shot) => (
+                <button
+                  key={`${shot}-${url}`}
+                  type="button"
+                  className={shot === active ? 'is-active' : ''}
+                  aria-label={ru ? `Фото ${shot + 1}` : `Rasm ${shot + 1}`}
+                  aria-current={shot === active ? 'true' : undefined}
+                  onClick={() => onIndex?.(shot)}
+                >
+                  <img src={url} alt="" draggable={false} />
+                </button>
+              ))}
+            </div>
+          </ScrollTouch>
+        </div>
       ) : null}
     </div>,
     document.body
