@@ -3,18 +3,39 @@ import './ChatPhotoViewMenu.css';
 
 const RING = 2 * Math.PI * 15;
 
-const extensionFor = (type) => {
+const extensionFor = (type, url = '') => {
   const value = String(type || '').toLowerCase();
+  const path = String(url || '').toLowerCase();
+  if (value.includes('webm') || path.includes('.webm')) return 'webm';
+  if (value.includes('quicktime') || path.includes('.mov')) return 'mov';
+  if (value.includes('mp4') || value.includes('video') || path.includes('.mp4')) return 'mp4';
   if (value.includes('png')) return 'png';
   if (value.includes('webp')) return 'webp';
   if (value.includes('gif')) return 'gif';
   return 'jpg';
 };
 
-const saveImage = async (url, onProgress) => {
+const clickDownload = (href, name) => {
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = name;
+  link.rel = 'noopener';
+  link.target = '_blank';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+};
+
+const saveImage = async (url, onProgress, kind) => {
+  const fallbackType = kind === 'video' ? 'video/mp4' : 'image/jpeg';
+  if (String(url).startsWith('blob:') || String(url).startsWith('data:')) {
+    onProgress(1);
+    clickDownload(url, `violet-${Date.now()}.${extensionFor(fallbackType, url)}`);
+    return;
+  }
   const response = await fetch(url);
   if (!response.ok) throw new Error('save failed');
-  const type = response.headers.get('content-type') || 'image/jpeg';
+  const type = response.headers.get('content-type') || fallbackType;
   const total = Number(response.headers.get('content-length')) || 0;
   let blob;
   if (response.body) {
@@ -34,16 +55,11 @@ const saveImage = async (url, onProgress) => {
     onProgress(0.96);
   }
   const fileUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = fileUrl;
-  link.download = `violet-${Date.now()}.${extensionFor(type)}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(fileUrl), 2000);
+  clickDownload(fileUrl, `violet-${Date.now()}.${extensionFor(type, url)}`);
+  window.setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
 };
 
-const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, onDelete, imageUrl, lang }) => {
+const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, onDelete, imageUrl, kind, lang }) => {
   const onCloseRef = useRef(onClose);
   const onMediaRef = useRef(onMedia);
   const onReplyRef = useRef(onReply);
@@ -84,7 +100,7 @@ const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, onDelete, imag
     setPhase('saving');
     setProgress(0.08);
     try {
-      await saveImage(url, (value) => setProgress(value));
+      await saveImage(url, (value) => setProgress(value), kind);
       setProgress(1);
       later(() => setPhase('saved'), 220);
       later(() => {

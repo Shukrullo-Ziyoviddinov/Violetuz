@@ -403,7 +403,8 @@ const ChatClipViewer = ({
           id="chat-clip-view-menu"
           open={menuOpen}
           lang={lang}
-          imageUrl={src}
+          imageUrl={shots[active]?.url || src}
+          kind="video"
           onClose={() => setMenuOpen(false)}
           onMedia={openMedia}
           onReply={openReply}
