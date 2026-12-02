@@ -58,6 +58,25 @@ const frameOf = (shot) => {
   };
 };
 
+const laneOf = () => {
+  const header = document.querySelector('.chat-header');
+  const pin = document.querySelector('.chat-pin');
+  const composer = document.querySelector('.chat-composer-wrap');
+  let top = 0;
+  if (header) top = Math.max(top, header.getBoundingClientRect().bottom);
+  if (pin) top = Math.max(top, pin.getBoundingClientRect().bottom);
+  let bottom = window.innerHeight;
+  if (composer) bottom = Math.min(bottom, composer.getBoundingClientRect().top);
+  if (bottom - top < 40) return null;
+  return { top, bottom };
+};
+
+const coversLane = (rect, lane) => Boolean(
+  rect && lane && (rect.top < lane.top - 0.5 || rect.bottom > lane.bottom + 0.5)
+);
+
+const laneInset = (lane) => `inset(${Math.max(0, lane.top)}px 0px ${Math.max(0, window.innerHeight - lane.bottom)}px 0px)`;
+
 const fittedBox = (img, stage) => {
   const host = stage.getBoundingClientRect();
   const padX = 12;
@@ -87,7 +106,9 @@ const ChatViewFly = forwardRef(({
   onFlying,
 }, ref) => {
   const heroRef = useRef(null);
+  const clipRef = useRef(null);
   const motionRef = useRef(null);
+  const clipMotionRef = useRef(null);
   const backupRef = useRef(0);
   const closingRef = useRef(false);
   const originRef = useRef(origin);
@@ -100,8 +121,50 @@ const ChatViewFly = forwardRef(({
 
   const openCleanupRef = useRef(null);
 
+  const shellOf = () => clipRef.current?.closest('.chat-photo-view') || null;
+
+  const clearClip = () => {
+    clipMotionRef.current?.cancel();
+    clipMotionRef.current = null;
+    const shell = shellOf();
+    if (shell) shell.style.clipPath = '';
+    if (clipRef.current) {
+      clipRef.current.style.clipPath = '';
+      clipRef.current.style.transform = '';
+    }
+  };
+
+  const flyClip = (shot, towardLane) => {
+    const clip = clipRef.current;
+    const shell = shellOf();
+    const lane = shot?.closest('.chat-thread') ? laneOf() : null;
+    const frame = frameOf(shot);
+    if (!clip || !shell || !lane || !coversLane(frame, lane)) {
+      clearClip();
+      return;
+    }
+    const edge = laneInset(lane);
+    const open = 'inset(0px 0px 0px 0px)';
+    const from = towardLane ? open : edge;
+    const to = towardLane ? edge : open;
+    clipMotionRef.current?.cancel();
+    shell.style.clipPath = from;
+    clip.style.clipPath = from;
+    clip.style.transform = 'translateZ(0)';
+    const motion = shell.animate(
+      [{ clipPath: from }, { clipPath: to }],
+      { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' }
+    );
+    clip.animate(
+      [{ clipPath: from }, { clipPath: to }],
+      { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' }
+    );
+    clipMotionRef.current = motion;
+  };
+
   const release = () => {
     window.clearTimeout(backupRef.current);
+    clearClip();
     clearLifted();
   };
 
@@ -119,6 +182,7 @@ const ChatViewFly = forwardRef(({
     const reveal = () => {
       if (cancelled || closingRef.current) return;
       hero.style.visibility = 'hidden';
+      clearClip();
       onFlyingRef.current?.(false);
     };
     const run = () => {
@@ -141,6 +205,7 @@ const ChatViewFly = forwardRef(({
       hero.style.transformOrigin = 'center center';
       hero.style.borderRadius = '4px';
       onFlyingRef.current?.(true);
+      flyClip(sourceShot(messageIdRef.current, indexRef.current, originRef.current), false);
       const motion = hero.animate([
         { transform: `translate(${dx}px, ${dy}px) rotate(${from.tilt || 0}deg) scale(${sx}, ${sy})` },
         { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
@@ -157,7 +222,10 @@ const ChatViewFly = forwardRef(({
     return () => {
       cancelled = true;
       window.clearTimeout(backup);
-      if (!closingRef.current) motionRef.current?.cancel();
+      if (!closingRef.current) {
+        motionRef.current?.cancel();
+        clearClip();
+      }
       hero.removeEventListener('load', run);
       hero.removeEventListener('error', reveal);
     };
@@ -205,6 +273,7 @@ const ChatViewFly = forwardRef(({
       hero.style.transformOrigin = 'center center';
       hero.style.transform = 'none';
       onFlyingRef.current?.(true);
+      flyClip(sourceShot(messageIdRef.current, indexRef.current, originRef.current), true);
       const dx = end ? (end.left + end.width / 2) - (from.left + from.width / 2) : 0;
       const dy = end ? (end.top + end.height / 2) - (from.top + from.height / 2) : 0;
       const sx = end ? end.width / from.width : 0.84;
@@ -229,7 +298,11 @@ const ChatViewFly = forwardRef(({
     return () => clearLifted();
   }, [messageId, index]);
 
-  return <img ref={heroRef} className="chat-photo-view-hero" src={src} alt="" />;
+  return (
+    <div ref={clipRef} className="chat-view-fly">
+      <img ref={heroRef} className="chat-photo-view-hero" src={src} alt="" />
+    </div>
+  );
 });
 
 export default ChatViewFly;

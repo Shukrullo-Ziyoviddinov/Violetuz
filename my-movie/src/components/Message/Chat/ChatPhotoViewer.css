@@ -182,6 +182,13 @@
   transition: opacity 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
+.chat-view-fly {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
 .chat-photo-view-hero {
   position: fixed;
   z-index: 5;
