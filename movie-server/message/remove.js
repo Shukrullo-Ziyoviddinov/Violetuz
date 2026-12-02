@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const { ChatMessage } = require('./models');
 const { isUserId } = require('./thread');
 const { publishDelete } = require('./live');
-const { dropVoice } = require('./microphone/voiceStorage');
+const { dropStoredVoice } = require('./microphone/voiceStorage');
 const { dropStoredVideo, dropStoredPhotos } = require('./view');
 const { dropStoredClips } = require('./clips');
 const { badRequest, notFound } = require('../utils/errors');
@@ -24,7 +24,7 @@ const eraseMessage = async (row) => {
   await dropStoredPhotos(row.photos);
   await dropStoredClips(row.clips);
   await ChatMessage.deleteOne({ _id: row._id });
-  if (row.voice?.duration) await dropVoice(goneId);
+  if (row.voice?.duration) await dropStoredVoice(row.voice, goneId);
   return goneId;
 };
 

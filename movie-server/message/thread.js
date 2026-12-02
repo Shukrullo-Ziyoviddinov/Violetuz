@@ -54,7 +54,12 @@ const toClientMessage = (row) => ({
   ...(row.gif ? { gif: String(row.gif) } : {}),
   ...(photoList(row).length ? { photos: photoList(row) } : {}),
   ...(clipList(row).length ? { clips: clipList(row) } : {}),
-  ...(row.voice?.duration ? { voice: { duration: Number(row.voice.duration) } } : {}),
+  ...(row.voice?.duration ? {
+    voice: {
+      duration: Number(row.voice.duration),
+      ...(row.voice.url ? { url: String(row.voice.url) } : {}),
+    },
+  } : {}),
   ...(row.video?.url ? {
     video: {
       url: String(row.video.url),

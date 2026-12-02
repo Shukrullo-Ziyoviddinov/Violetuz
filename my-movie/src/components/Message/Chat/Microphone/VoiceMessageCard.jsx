@@ -6,7 +6,7 @@ import VoiceIcon from './VoiceIcons';
 import { voiceTime } from './voiceWav';
 import './Voice.css';
 
-export default function VoiceMessageCard({ id, duration, blob, mine, status, senderName = '', lang = 'uz' }) {
+export default function VoiceMessageCard({ id, duration, url = '', blob, mine, status, senderName = '', lang = 'uz' }) {
   const player = useRef(null);
   const downloadRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -43,7 +43,10 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status, sen
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const remoteUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
+  const publicUrl = String(url || '').trim();
+  const remoteUrl = /^https?:\/\//i.test(publicUrl)
+    ? publicUrl
+    : resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
   const download = async () => {
     if (downloadRef.current) return;
     const controller = new AbortController();
@@ -53,7 +56,7 @@ export default function VoiceMessageCard({ id, duration, blob, mine, status, sen
     try {
       const file = await downloadRemoteFile(remoteUrl, {
         signal: controller.signal,
-        withCredentials: true,
+        withCredentials: !/^https?:\/\//i.test(publicUrl),
         onProgress: (ratio) => setProgress(Math.min(99, Math.round(ratio * 100))),
       });
       if (!(file instanceof Blob) || !file.size) throw new Error('Empty voice file');

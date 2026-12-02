@@ -56,6 +56,7 @@ const gifOf = (value) => {
 };
 
 const VIDEO_MAX_SECONDS = 60;
+const VOICE_MAX_SECONDS = 60;
 
 const chatVideoKey = (url, base) => {
   if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
@@ -79,6 +80,31 @@ const chatPhotoKey = (url, base) => {
   } catch {
     return '';
   }
+};
+
+const chatVoiceKey = (url, base) => {
+  if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
+  try {
+    const key = decodeURIComponent(url.slice(base.length + 1));
+    if (!key.startsWith('chatVoice/') || key.includes('..') || key.includes('\\') || key.includes('//')) return '';
+    return key;
+  } catch {
+    return '';
+  }
+};
+
+const voiceOf = (raw) => {
+  if (raw == null || raw === false) return null;
+  if (typeof raw !== 'object') throw badRequest('Ovoz noto‘g‘ri');
+  const url = String(raw.url || '').trim();
+  const base = String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
+  const key = chatVoiceKey(url, base);
+  if (!key || !/\.mp3$/i.test(key)) throw badRequest('Ovoz manzili noto‘g‘ri');
+  const duration = Number(raw.duration);
+  if (!Number.isFinite(duration) || duration <= 0 || duration > VOICE_MAX_SECONDS) {
+    throw badRequest('Ovoz noto‘g‘ri');
+  }
+  return { url, duration: Math.round(duration * 10) / 10 };
 };
 
 const photosOf = (raw) => {
@@ -123,7 +149,7 @@ const videoOf = (raw) => {
   };
 };
 
-const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null) => {
+const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null) => {
   const me = String(meId || '').trim().toLowerCase();
   const peer = String(peerId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
@@ -132,9 +158,10 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   const clips = clipsOf(rawClips);
   const photos = clips ? null : photosOf(rawPhotos);
   const video = clips || photos ? null : videoOf(rawVideo);
-  const text = (clips || photos || video) && !String(rawText || '').trim() ? '' : cleanText(rawText);
-  const animationId = clips || photos || video ? '' : animationIdOf(rawAnimationId);
-  const gif = animationId || clips || photos || video ? '' : gifOf(rawGif);
+  const voice = clips || photos || video ? null : voiceOf(rawVoice);
+  const text = (clips || photos || video || voice) && !String(rawText || '').trim() ? '' : cleanText(rawText);
+  const animationId = clips || photos || video || voice ? '' : animationIdOf(rawAnimationId);
+  const gif = animationId || clips || photos || video || voice ? '' : gifOf(rawGif);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
   const conversation = await ensureConversation(me, peer);
   const replyTo = await loadReply(conversation._id, rawReply);
@@ -149,6 +176,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     ...(photos ? { photos } : {}),
     ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
+    ...(voice ? { voice } : {}),
     ...(replyTo ? { replyTo } : {}),
   });
   if (replyTo && !clip(row.replyTo?.text, 2000)) {

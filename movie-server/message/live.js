@@ -50,7 +50,12 @@ const toLiveMessage = (row) => ({
       duration: Number(item?.duration) || 0,
     })).filter((item) => item.url && item.poster),
   } : {}),
-  ...(row.voice?.duration ? { voice: { duration: Number(row.voice.duration) } } : {}),
+  ...(row.voice?.duration ? {
+    voice: {
+      duration: Number(row.voice.duration),
+      ...(row.voice.url ? { url: String(row.voice.url) } : {}),
+    },
+  } : {}),
   ...(row.video?.url ? {
     video: {
       url: String(row.video.url),

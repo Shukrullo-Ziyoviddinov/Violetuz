@@ -31,10 +31,11 @@ export const fetchChatInbox = async () => {
   return parseJson(response);
 };
 
-export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null) => {
+export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null, voice = null) => {
   const id = String(animationId || '').trim();
   const gifFile = String(gif || '').trim();
   const videoUrl = String(video?.url || '').trim();
+  const voiceUrl = String(voice?.url || '').trim();
   const photoList = (Array.isArray(photos) ? photos : [])
     .map((item) => String(item?.url || item || '').trim())
     .filter(Boolean);
@@ -54,6 +55,12 @@ export const sendChatMessage = async (userId, text, replyTo = null, animationId 
           start: Number(video.start) || 0,
           viewOnce: video.viewOnce === true,
           ...(video.poster ? { poster: String(video.poster) } : {}),
+        },
+      } : {}),
+      ...(voiceUrl ? {
+        voice: {
+          url: voiceUrl,
+          duration: Number(voice.duration) || 0,
         },
       } : {}),
       ...(replyTo?.id ? { replyTo: { id: String(replyTo.id) } } : {}),

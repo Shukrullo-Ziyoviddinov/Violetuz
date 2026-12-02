@@ -174,7 +174,7 @@ const ChatMessageBlock = ({
         </button>
       ) : null}
       <div className="chat-block-main">
-        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : mineClips ? <ChatClipFan clips={clipList} onOpen={onOpenClip} /> : minePhotos ? (photoList.length ? <ChatPhotoFan photos={photoList} onOpen={onOpenPhoto} /> : <span className="chat-photo-one is-empty" />) : mineVideo ? (
+        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} url={voice.url} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : mineClips ? <ChatClipFan clips={clipList} onOpen={onOpenClip} /> : minePhotos ? (photoList.length ? <ChatPhotoFan photos={photoList} onOpen={onOpenPhoto} /> : <span className="chat-photo-one is-empty" />) : mineVideo ? (
           <ChatVideoNote
             url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
             poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || '')}

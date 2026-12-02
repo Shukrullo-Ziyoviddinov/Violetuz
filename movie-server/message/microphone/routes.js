@@ -12,7 +12,7 @@ const { ensureConversation, isUserId, loadPeer, toClientMessage } = require('../
 const { loadReply } = require('../send');
 const { publishChatMessage, toLiveMessage } = require('../live');
 const { MAX_BYTES, inspectVoice, encodeVoice } = require('./voiceAudio');
-const { saveVoice, readVoice } = require('./voiceStorage');
+const { saveVoice, savePublicVoice, readVoice, readPublicVoice, isMissingObject, voiceObjectKeyFromUrl, publicVoiceKey } = require('./voiceStorage');
 
 const router = Router();
 const limitVoiceUploads = rateLimit({
@@ -40,12 +40,17 @@ router.post('/with/:userId/voice/:draftId', limitVoiceUploads, raw({ type: 'audi
     error.cause = cause;
     throw error;
   });
-  await saveVoice(id, audio);
+  let voiceUrl = '';
+  try {
+    voiceUrl = await savePublicVoice(id, audio);
+  } catch {
+    await saveVoice(id, audio);
+  }
   let row;
   try {
     row = await ChatMessage.create({
       _id: id, conversationId: conversation._id, senderId: me, recipientId: peer,
-      voice: { duration }, ...(replyTo ? { replyTo } : {}),
+      voice: { duration, ...(voiceUrl ? { url: voiceUrl } : {}) }, ...(replyTo ? { replyTo } : {}),
     });
   } catch (error) {
     if (error.code !== 11000) throw error;
@@ -62,12 +67,13 @@ router.post('/with/:userId/voice/:draftId', limitVoiceUploads, raw({ type: 'audi
 router.get('/:messageId/voice', asyncHandler(async (req, res) => {
   const me = req.authUser._id;
   const id = req.params.messageId.toLowerCase();
-  if (!isUserId(id) || !await ChatMessage.exists({
+  const row = isUserId(id) ? await ChatMessage.findOne({
     _id: id,
     $or: [{ senderId: me }, { recipientId: me }],
     hiddenFor: { $nin: [me] },
     'voice.duration': { $gt: 0 },
-  })) throw notFound('Ovozli xabar topilmadi');
+  }).select('voice').lean() : null;
+  if (!row) throw notFound('Ovozli xabar topilmadi');
 
   const range = req.get('Range');
   if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) return res.sendStatus(416);
@@ -76,8 +82,15 @@ router.get('/:messageId/voice', asyncHandler(async (req, res) => {
     audio = await readVoice(id, range);
   } catch (error) {
     if (error.$metadata?.httpStatusCode === 416) return res.sendStatus(416);
-    if (error.name === 'NoSuchKey') throw notFound('Ovozli xabar topilmadi');
-    throw error;
+    if (!isMissingObject(error) && error?.code !== 'VOICE_BUCKET_CONFIG' && error?.status !== 503) throw error;
+    const key = voiceObjectKeyFromUrl(row.voice?.url) || publicVoiceKey(id);
+    try {
+      audio = await readPublicVoice(key, range);
+    } catch (next) {
+      if (next.$metadata?.httpStatusCode === 416) return res.sendStatus(416);
+      if (isMissingObject(next)) throw notFound('Ovozli xabar topilmadi');
+      throw next;
+    }
   }
   res.status(audio.ContentRange ? 206 : 200);
   res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes' });

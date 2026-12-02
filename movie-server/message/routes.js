@@ -128,7 +128,8 @@ router.post('/with/:userId', asyncHandler(async (req, res) => {
     req.body?.gif,
     req.body?.video,
     req.body?.photos,
-    req.body?.clips
+    req.body?.clips,
+    req.body?.voice
   );
   return sendSuccess(res, { data: message }, 201);
 }));

@@ -1165,6 +1165,7 @@ const Chat = ({ userId }) => {
     const gif = String(item.gif || '').trim();
     const animationId = String(item.animationId || '').trim();
     const text = String(item.text || '').trim();
+    const voiceUrl = remoteHttp(item.voice?.url);
     const voiceBlob = item.voice?.blob || (item.voice?.duration ? await readChatVoiceFile(item.id) : null);
     await Promise.all(list.map((id) => {
       if (photos.length) return sendChatMessage(id, '', null, '', '', null, photos);
@@ -1180,6 +1181,12 @@ const Chat = ({ userId }) => {
       }
       if (gif) return sendChatMessage(id, '', null, '', gif);
       if (animationId) return sendChatMessage(id, '', null, animationId);
+      if (voiceUrl) {
+        return sendChatMessage(id, '', null, '', '', null, null, {
+          url: voiceUrl,
+          duration: Number(item.voice?.duration) || 0,
+        });
+      }
       if (voiceBlob) return sendVoiceMessage(id, voiceBlob, `fwd-${Date.now()}-${id}`);
       return sendChatMessage(id, text);
     }));
