@@ -60,6 +60,18 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
 
   const sentGuard = useRef(0);
 
+  const swallowGalleryTap = () => {
+    const stop = (event) => {
+      if (event.target?.closest?.('.chat-composer-photo')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      window.removeEventListener('click', stop, true);
+    };
+    window.addEventListener('click', stop, true);
+    window.setTimeout(() => window.removeEventListener('click', stop, true), 700);
+  };
+
   const keepKeyboard = () => {
     const field = inputRef.current;
     if (!field || field.disabled) return;
@@ -78,6 +90,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
     if (edit?.id) {
       if (!onCommitEdit) return;
       sentGuard.current = now;
+      swallowGalleryTap();
       onCommitEdit(value, quoteDraft.trim());
       keepKeyboard();
       requestAnimationFrame(keepKeyboard);
@@ -85,6 +98,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
     }
     if (!onSend) return;
     sentGuard.current = now;
+    swallowGalleryTap();
     setText('');
     onTyping?.(false);
     onSend(value);

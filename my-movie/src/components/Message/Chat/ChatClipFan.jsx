@@ -1,4 +1,5 @@
 import React from 'react';
+import VoiceIcon from './Microphone/VoiceIcons';
 import './ChatClipFan.css';
 
 const SIZE = {
@@ -33,6 +34,22 @@ const bleedOf = (count, size) => {
   return Math.max(0, Math.ceil(shift + reach - (size.w + size.pad) / 2));
 };
 
+const PlayMark = () => (
+  <span className="chat-clip-play" aria-hidden="true">
+    <VoiceIcon name="play" />
+  </span>
+);
+
+const topIndexOf = (count) => {
+  const mid = (count - 1) / 2;
+  const rank = (index) => 20 - Math.round(Math.abs(index - mid) * 2);
+  let top = 0;
+  for (let index = 1; index < count; index += 1) {
+    if (rank(index) >= rank(top)) top = index;
+  }
+  return top;
+};
+
 const ChatClipFan = ({ clips = [], compact = false }) => {
   const list = clipCards(clips);
   if (!list.length) return null;
@@ -45,10 +62,12 @@ const ChatClipFan = ({ clips = [], compact = false }) => {
     return (
       <span className={`chat-clip-one${wide ? ' is-wide' : ' is-tall'}${compact ? ' is-compact' : ''}`}>
         <img src={posters[0]} alt="" draggable={false} />
+        {compact ? null : <PlayMark />}
       </span>
     );
   }
   const mid = (posters.length - 1) / 2;
+  const top = topIndexOf(posters.length);
   return (
     <span
       className={`chat-clip-fan${wide ? ' is-wide' : ' is-tall'}${compact ? ' is-compact' : ''}`}
@@ -57,17 +76,18 @@ const ChatClipFan = ({ clips = [], compact = false }) => {
       {posters.map((src, index) => {
         const tilt = tiltOf(index, posters.length);
         return (
-          <img
+          <span
             key={`${src}:${index}`}
-            src={src}
-            alt=""
-            draggable={false}
+            className="chat-clip-card"
             style={{
               '--tilt': `${tilt}deg`,
               '--shift': `${tilt * size.shift}px`,
               zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
             }}
-          />
+          >
+            <img src={src} alt="" draggable={false} />
+            {!compact && index === top ? <PlayMark /> : null}
+          </span>
         );
       })}
     </span>
