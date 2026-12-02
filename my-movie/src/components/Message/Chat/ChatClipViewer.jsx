@@ -95,11 +95,18 @@ const ChatClipViewer = ({
   onDeleteCloseRef.current = onDeleteClose;
   onIndexRef.current = onIndex;
   heroOnRef.current = heroOn;
+  const menuOpenRef = useRef(false);
+  const deleteShownRef = useRef(false);
+  menuOpenRef.current = menuOpen;
+  deleteShownRef.current = deleteOpen;
   const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetChatClipView',
     isOpen: true,
-    hasNested: deleteOpen,
-    onNestedBack: () => onDeleteCloseRef.current?.(),
+    hasNested: deleteOpen || menuOpen,
+    onNestedBack: () => {
+      if (deleteShownRef.current) onDeleteCloseRef.current?.();
+      else setMenuOpen(false);
+    },
     onCloseFromHardware: () => beginCloseRef.current?.(),
   });
   const releaseRef = useRef(releaseHistory);
@@ -332,6 +339,10 @@ const ChatClipViewer = ({
       if (event.key !== 'Escape') return;
       if (deleteOpen) {
         onDeleteCloseRef.current?.();
+        return;
+      }
+      if (menuOpenRef.current) {
+        setMenuOpen(false);
         return;
       }
       close();

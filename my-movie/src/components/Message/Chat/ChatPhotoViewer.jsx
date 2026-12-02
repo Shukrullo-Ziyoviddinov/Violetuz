@@ -86,11 +86,18 @@ const ChatPhotoViewer = forwardRef(({
   onIndexRef.current = onIndex;
   heroOnRef.current = heroOn;
   shatteringRef.current = shattering;
+  const menuOpenRef = useRef(false);
+  const deleteShownRef = useRef(false);
+  menuOpenRef.current = menuOpen;
+  deleteShownRef.current = deleteOpen;
   const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetChatPhotoView',
     isOpen: true,
-    hasNested: deleteOpen,
-    onNestedBack: () => onDeleteCloseRef.current?.(),
+    hasNested: deleteOpen || menuOpen,
+    onNestedBack: () => {
+      if (deleteShownRef.current) onDeleteCloseRef.current?.();
+      else setMenuOpen(false);
+    },
     onCloseFromHardware: () => beginCloseRef.current?.(),
   });
   const releaseRef = useRef(releaseHistory);
@@ -268,6 +275,10 @@ const ChatPhotoViewer = forwardRef(({
       if (event.key !== 'Escape') return;
       if (deleteOpen) {
         onDeleteCloseRef.current?.();
+        return;
+      }
+      if (menuOpenRef.current) {
+        setMenuOpen(false);
         return;
       }
       close();
