@@ -132,6 +132,12 @@ const chatMessageSchema = new mongoose.Schema(
       animated: { type: Boolean, default: false },
       animationId: { type: String, trim: true, maxlength: 16, default: '' },
       gif: { type: String, trim: true, maxlength: 180, default: '' },
+      clips: [{
+        url: { type: String, trim: true, maxlength: 500 },
+        poster: { type: String, trim: true, maxlength: 500 },
+        width: { type: Number, min: 1, max: 8000 },
+        height: { type: Number, min: 1, max: 8000 },
+      }],
     },
   },
   {

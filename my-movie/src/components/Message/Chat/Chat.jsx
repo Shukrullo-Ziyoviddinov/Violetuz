@@ -29,6 +29,7 @@ import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
+import { clipCards } from './ChatClipFan';
 import './Chat.css';
 
 const DEFAULT_CHAT_BG = '/img/chat-backgrounds/chat-bg-1.jpg';
@@ -50,9 +51,13 @@ const viewablePhotos = (item) => {
 
 const replyOf = (item) => (item?.replyTo?.text ? item.replyTo : null);
 
-const withKeptReply = (item, fallback) => (
-  replyOf(item) ? item : { ...item, replyTo: replyOf(fallback) }
-);
+const withKeptReply = (item, fallback) => {
+  const primary = replyOf(item);
+  const extra = replyOf(fallback);
+  if (!primary) return extra ? { ...item, replyTo: extra } : item;
+  if (primary.clips?.length || !extra?.clips?.length) return item;
+  return { ...item, replyTo: { ...primary, clips: extra.clips } };
+};
 
 const withLocalVoice = (item, blob) => (
   item.voice?.duration && blob ? { ...item, voice: { ...item.voice, blob } } : item
@@ -64,7 +69,11 @@ const upsertMessage = (current, item) => {
     const fresh = item.photos?.length && !item.photoLocal?.length ? { ...item, photoCaching: true } : item;
     return [...current, fresh];
   }
-  const replyTo = replyOf(item) || replyOf(current[index]);
+  const incomingReply = replyOf(item);
+  const previousReply = replyOf(current[index]);
+  const replyTo = incomingReply && previousReply?.clips?.length && !incomingReply.clips?.length
+    ? { ...incomingReply, clips: previousReply.clips }
+    : (incomingReply || previousReply);
   const animationId = item.animationId || current[index].animationId || '';
   const gif = item.gif || current[index].gif || '';
   const video = item.video?.url
@@ -852,6 +861,9 @@ const Chat = ({ userId }) => {
         if (mergedBase.replyTo && replyTo?.photo && !mergedBase.replyTo.photo) {
           mergedBase = { ...mergedBase, replyTo: { ...mergedBase.replyTo, photo: replyTo.photo } };
         }
+        if (mergedBase.replyTo && replyTo?.clips?.length && !mergedBase.replyTo.clips?.length) {
+          mergedBase = { ...mergedBase, replyTo: { ...mergedBase.replyTo, clips: replyTo.clips } };
+        }
         const merged = mergedBase;
         const shown = keepReply(withKeptReply(merged, replyTo), replyTo);
         rememberReply(localId, replyOf(shown));
@@ -878,14 +890,16 @@ const Chat = ({ userId }) => {
     } : null;
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
-    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    const clips = clipCards(item.clips);
+    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
       senderId: item.senderId,
       text,
       ...(photo ? { photo } : {}),
-      ...(video ? { video } : {}),
+      ...(clips.length ? { clips } : {}),
+      ...(video && !clips.length ? { video } : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
       ...(item.animated || item.animationId ? { animated: true } : {}),
@@ -1010,6 +1024,7 @@ const Chat = ({ userId }) => {
         const one = String(item.replyTo?.photo || '').trim();
         return one ? [one] : [];
       })(),
+      quoteClips: clipCards(messages.find((row) => sameId(row.id, item.replyTo?.id))?.clips || item.replyTo?.clips),
       anchor,
       quoteSenderId: item.replyTo?.senderId || '',
       pinned: pins.some((pin) => sameId(pin.id, item.id)),
@@ -2061,10 +2076,8 @@ const Chat = ({ userId }) => {
           peerName={peer?.name || ''}
           onClose={releaseAll}
           onDownloadVideo={downloadVideo}
-          showReply={!hold.clips?.length}
           showCopy={!hold.clips?.length}
           onReply={() => {
-            if (hold.clips?.length) return;
             beginReply(hold);
             releaseAll();
           }}

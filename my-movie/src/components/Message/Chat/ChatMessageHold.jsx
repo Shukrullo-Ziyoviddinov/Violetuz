@@ -258,6 +258,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
             quoteGif={message.quoteGif || ''}
             quoteVideo={message.quoteVideo?.url ? message.quoteVideo : null}
             quotePhotos={message.quotePhotos}
+            quoteClips={message.quoteClips}
           />
         </div>
         <div className="chat-hold-menu" role="menu">

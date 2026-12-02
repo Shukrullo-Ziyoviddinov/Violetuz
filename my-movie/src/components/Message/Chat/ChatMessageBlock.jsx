@@ -138,6 +138,7 @@ const ChatMessageBlock = ({
   quoteGif = '',
   quoteVideo = null,
   quotePhotos = null,
+  quoteClips = null,
 }) => {
   const clipList = (Array.isArray(clips) ? clips : []).filter((item) => item?.poster || item?.url);
   const mineClips = clipList.length > 0;
@@ -147,15 +148,16 @@ const ChatMessageBlock = ({
   const minePhotos = !mineClips && (remotePhotos.length > 0 || savedPhotos.length > 0);
   const mineVideo = Boolean(video?.url) && !minePhotos && !mineClips;
   const mineGif = Boolean(gif) && !mineVideo && !minePhotos && !mineClips;
-  const quoteVideoOn = Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
-  const quotePhotoList = (Array.isArray(quotePhotos) ? quotePhotos : []).map((item) => String(item || '').trim()).filter(Boolean);
-  const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn && !quotePhotoList.length;
+  const quoteClipList = (Array.isArray(quoteClips) ? quoteClips : []).filter((item) => item?.poster || item?.url);
+  const quoteVideoOn = !quoteClipList.length && Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
+  const quotePhotoList = quoteClipList.length ? [] : (Array.isArray(quotePhotos) ? quotePhotos : []).map((item) => String(item || '').trim()).filter(Boolean);
+  const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn && !quotePhotoList.length && !quoteClipList.length;
   const mineAnim = Boolean(animationId);
   const quoteAnim = Boolean(quoteAnimationId);
   const emojiCount = mineGif ? 0 : (mineAnim || animated ? 1 : emojiOnlyCount(text));
-  const quoteEmoji = quoteGifOn || quoteVideoOn || quotePhotoList.length ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
+  const quoteEmoji = quoteGifOn || quoteVideoOn || quotePhotoList.length || quoteClipList.length ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
   const emojiClass = `${voice?.duration ? ' is-voice' : ''}${mineClips ? ' is-clips' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && !minePhotos && !mineClips && (mineAnim || animated) ? ' is-anim' : ''}`;
-  const quoteClass = `${quoteVideoOn ? ' is-video' : ''}${quotePhotoList.length ? ' is-photos' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && !quotePhotoList.length && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
+  const quoteClass = `${quoteClipList.length ? ' is-clips' : ''}${quoteVideoOn ? ' is-video' : ''}${quotePhotoList.length ? ' is-photos' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && !quotePhotoList.length && !quoteClipList.length && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
   return (
     <div className={`chat-block${mine ? ' is-mine' : ''}${status ? ' has-status' : ''}${quote ? ' has-quote' : ''}${emojiClass}`}>
       {quote ? (
@@ -166,7 +168,7 @@ const ChatMessageBlock = ({
         >
           <span className="chat-reply-film" aria-hidden="true" />
           <span className="chat-reply-quote-text">
-            {quoteVideoOn ? <ChatReplyVideo video={quoteVideo} /> : quotePhotoList.length ? <ChatPhotoFan photos={quotePhotoList} compact /> : quoteGifOn ? <ChatGif file={quoteGif} fit max={106} label={quote} /> : quoteAnim ? <ChatLottie id={quoteAnimationId} className="chat-anim" label={quote} /> : quoteAnimated ? <LoopEmoji text={quote} /> : quote}
+            {quoteClipList.length ? <ChatClipFan clips={quoteClipList} compact /> : quoteVideoOn ? <ChatReplyVideo video={quoteVideo} /> : quotePhotoList.length ? <ChatPhotoFan photos={quotePhotoList} compact /> : quoteGifOn ? <ChatGif file={quoteGif} fit max={106} label={quote} /> : quoteAnim ? <ChatLottie id={quoteAnimationId} className="chat-anim" label={quote} /> : quoteAnimated ? <LoopEmoji text={quote} /> : quote}
           </span>
         </button>
       ) : null}

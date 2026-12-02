@@ -10,6 +10,14 @@ const clients = new Map();
 const toLiveReply = (value) => {
   const text = String(value?.text || '').trim();
   if (!text) return null;
+  const clips = (Array.isArray(value?.clips) ? value.clips : [])
+    .map((item) => ({
+      url: String(item?.url || '').trim(),
+      poster: String(item?.poster || '').trim(),
+      width: Math.round(Number(item?.width) || 0),
+      height: Math.round(Number(item?.height) || 0),
+    }))
+    .filter((item) => item.url && item.poster);
   return {
     id: String(value.messageId || value.id || ''),
     senderId: String(value.senderId || ''),
@@ -17,6 +25,7 @@ const toLiveReply = (value) => {
     ...(value.animated || value.animationId ? { animated: true } : {}),
     ...(value.animationId ? { animationId: String(value.animationId) } : {}),
     ...(value.gif ? { gif: String(value.gif) } : {}),
+    ...(clips.length ? { clips } : {}),
   };
 };
 

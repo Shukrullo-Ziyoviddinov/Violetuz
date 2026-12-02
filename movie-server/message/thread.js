@@ -27,6 +27,7 @@ const toPublicPeer = (user) => ({
 const toReply = (value) => {
   const text = String(value?.text || '').trim();
   if (!text) return null;
+  const clips = clipList(value);
   return {
     id: String(value.messageId || value.id || ''),
     senderId: String(value.senderId || ''),
@@ -34,6 +35,7 @@ const toReply = (value) => {
     ...(value.animated || value.animationId ? { animated: true } : {}),
     ...(value.animationId ? { animationId: String(value.animationId) } : {}),
     ...(value.gif ? { gif: String(value.gif) } : {}),
+    ...(clips.length ? { clips } : {}),
   };
 };
 

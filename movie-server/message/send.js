@@ -4,7 +4,7 @@ const { ChatMessage } = require('./models');
 const { cleanText, ensureConversation, isUserId, loadPeer, toClientMessage } = require('./thread');
 const { publishChatMessage, toLiveMessage } = require('./live');
 const { badRequest } = require('../utils/errors');
-const { clipsOf } = require('./clips');
+const { clipsOf, clipList } = require('./clips');
 const { R2_PUBLIC_URL } = require('../config/env');
 
 /**
@@ -23,6 +23,12 @@ const loadReply = async (conversationId, rawReply) => {
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);
+  const sourceClips = clipList(source).map((item) => ({
+    url: item.url,
+    poster: item.poster,
+    width: item.width,
+    height: item.height,
+  }));
   return {
     messageId: String(source._id),
     senderId: String(source.senderId || ''),
@@ -30,6 +36,7 @@ const loadReply = async (conversationId, rawReply) => {
     ...(source.animated || sourceAnimationId ? { animated: true } : {}),
     ...(sourceAnimationId ? { animationId: sourceAnimationId } : {}),
     ...(sourceGif ? { gif: sourceGif } : {}),
+    ...(sourceClips.length ? { clips: sourceClips } : {}),
   };
 };
 

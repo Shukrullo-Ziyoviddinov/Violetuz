@@ -689,6 +689,11 @@ button.chat-react.is-self {
   overflow: hidden;
 }
 
+.chat-reply-draft.is-clips .chat-reply-draft-body {
+  overflow: visible;
+  align-items: flex-end;
+}
+
 .chat-reply-draft .chat-reply-film {
   height: 28px;
 }
@@ -872,7 +877,8 @@ input.chat-reply-draft-text {
 
 .chat-reply-quote.is-gif .chat-reply-quote-text,
 .chat-reply-quote.is-video .chat-reply-quote-text,
-.chat-reply-quote.is-photos .chat-reply-quote-text {
+.chat-reply-quote.is-photos .chat-reply-quote-text,
+.chat-reply-quote.is-clips .chat-reply-quote-text {
   display: block;
   overflow: visible;
   -webkit-line-clamp: unset;

@@ -4,7 +4,18 @@ import './ChatClipFan.css';
 const SIZE = {
   tall: { w: 128, h: 160, pad: 56, shift: 1.83 },
   wide: { w: 176, h: 112, pad: 48, shift: 1.55 },
+  tallCompact: { w: 64, h: 80, pad: 28, shift: 0.92 },
+  wideCompact: { w: 88, h: 56, pad: 24, shift: 0.78 },
 };
+
+export const clipCards = (list) => (Array.isArray(list) ? list : [])
+  .map((item) => ({
+    url: String(item?.url || '').trim(),
+    poster: String(item?.poster || item?.url || '').trim(),
+    width: Number(item?.width) || 0,
+    height: Number(item?.height) || 0,
+  }))
+  .filter((item) => item.poster);
 
 const tiltOf = (index, count) => {
   if (count <= 1) return 0;
@@ -22,15 +33,17 @@ const bleedOf = (count, size) => {
   return Math.max(0, Math.ceil(shift + reach - (size.w + size.pad) / 2));
 };
 
-const ChatClipFan = ({ clips = [] }) => {
-  const list = (Array.isArray(clips) ? clips : []).filter((item) => item?.poster || item?.url);
+const ChatClipFan = ({ clips = [], compact = false }) => {
+  const list = clipCards(clips);
   if (!list.length) return null;
   const wide = Number(list[0].width) > Number(list[0].height);
-  const size = wide ? SIZE.wide : SIZE.tall;
+  const size = wide
+    ? (compact ? SIZE.wideCompact : SIZE.wide)
+    : (compact ? SIZE.tallCompact : SIZE.tall);
   const posters = list.map((item) => item.poster || item.url);
   if (posters.length === 1) {
     return (
-      <span className={`chat-clip-one${wide ? ' is-wide' : ' is-tall'}`}>
+      <span className={`chat-clip-one${wide ? ' is-wide' : ' is-tall'}${compact ? ' is-compact' : ''}`}>
         <img src={posters[0]} alt="" draggable={false} />
       </span>
     );
@@ -38,7 +51,7 @@ const ChatClipFan = ({ clips = [] }) => {
   const mid = (posters.length - 1) / 2;
   return (
     <span
-      className={`chat-clip-fan${wide ? ' is-wide' : ' is-tall'}`}
+      className={`chat-clip-fan${wide ? ' is-wide' : ' is-tall'}${compact ? ' is-compact' : ''}`}
       style={{ '--fan-bleed': `${bleedOf(posters.length, size)}px` }}
     >
       {posters.map((src, index) => {
