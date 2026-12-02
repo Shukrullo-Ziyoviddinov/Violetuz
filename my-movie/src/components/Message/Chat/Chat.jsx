@@ -1656,12 +1656,21 @@ const Chat = ({ userId }) => {
       ))
   ), [messages, pending]);
 
+  const gallery = Array.isArray(photoView?.gallery) && photoView.gallery.length ? photoView.gallery : null;
+  const galleryAt = gallery
+    ? Math.min(Math.max(0, Number(photoView.index) || 0), gallery.length - 1)
+    : 0;
   const viewedPhoto = photoView
-    ? shownMessages.find((row) => sameId(row.id, photoView.id))
+    ? shownMessages.find((row) => sameId(row.id, gallery ? gallery[galleryAt].messageId : photoView.id))
     : null;
-  const liveShots = viewablePhotos(viewedPhoto);
-  const viewedShots = liveShots.length ? liveShots : (photoView?.photos || []);
-  const viewedMine = viewedPhoto ? sameId(viewedPhoto.senderId, profile?.id) : photoView?.mine === true;
+  const liveShots = gallery ? [] : viewablePhotos(viewedPhoto);
+  const viewedShots = gallery
+    ? gallery.map((shot) => shot.url)
+    : (liveShots.length ? liveShots : (photoView?.photos || []));
+  const viewedMine = viewedPhoto ? sameId(viewedPhoto.senderId, profile?.id) : (gallery ? gallery[galleryAt].mine === true : photoView?.mine === true);
+  const viewedRemote = gallery
+    ? (gallery[galleryAt].remotePhotos || [])
+    : (Array.isArray(viewedPhoto?.photos) && viewedPhoto.photos.length ? viewedPhoto.photos : (photoView?.remotePhotos || []));
 
   const reportTyping = (active) => {
     if (!isLoggedIn || !userId) return;
@@ -1751,7 +1760,29 @@ const Chat = ({ userId }) => {
           messages={shownMessages}
           closing={mediaClosing}
           onClose={releaseMedia}
-          onOpenPhoto={(messageId, index, origin, url) => {
+          onOpenPhoto={(messageId, index, origin, url, shots) => {
+            const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];
+            if (list.length) {
+              const at = list.findIndex((shot) => sameId(shot.messageId, messageId) && Number(shot.photoIndex) === Number(index));
+              const start = at >= 0 ? at : 0;
+              const shot = list[start];
+              setPhotoView({
+                id: shot.messageId,
+                index: start,
+                photos: list.map((item) => item.url),
+                gallery: list,
+                mine: shot.mine === true,
+                sentAt: shot.sentAt || '',
+                origin: {
+                  ...(origin || {}),
+                  mediaKey: `${shot.messageId}:${shot.photoIndex}`,
+                  mediaIndex: start,
+                  mediaKeys: list.map((item) => `${item.messageId}:${item.photoIndex}`),
+                },
+                remotePhotos: shot.remotePhotos || [],
+              });
+              return;
+            }
             const item = shownMessages.find((row) => sameId(row.id, messageId));
             openPhotoView(item, index, origin, url);
           }}
@@ -1850,13 +1881,25 @@ const Chat = ({ userId }) => {
           index={photoView.index}
           messageId={photoView.id}
           origin={photoView.origin || null}
-          onIndex={(index) => setPhotoView((current) => (current ? { ...current, index } : current))}
+          onIndex={(index) => setPhotoView((current) => {
+            if (!current) return current;
+            const shot = current.gallery?.[index];
+            if (!shot) return { ...current, index };
+            return {
+              ...current,
+              index,
+              id: shot.messageId,
+              mine: shot.mine === true,
+              sentAt: shot.sentAt || '',
+              remotePhotos: shot.remotePhotos || [],
+            };
+          })}
           mine={viewedMine}
           personName={viewedMine ? (profile?.name || '') : (peer?.name || '')}
           avatar={viewedMine ? (profile?.avatar || '') : (peer?.avatar || '')}
           sentAt={viewedPhoto?.createdAt || photoView?.sentAt || ''}
           selfId={profile?.id}
-          remotePhotos={Array.isArray(viewedPhoto?.photos) && viewedPhoto.photos.length ? viewedPhoto.photos : (photoView?.remotePhotos || [])}
+          remotePhotos={viewedRemote}
           onSharePhotos={(ids, photos) => Promise.all(
             ids.map((id) => sendChatMessage(id, '', null, '', '', null, photos))
           )}

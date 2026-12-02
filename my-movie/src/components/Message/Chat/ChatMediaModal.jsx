@@ -81,6 +81,9 @@ const collectMedia = (messages, selfId) => {
     }
     if (kind === 'image' && Array.isArray(item.photos) && item.photos.length) {
       const local = Array.isArray(item.photoLocal) ? item.photoLocal : [];
+      const remotePhotos = item.photos
+        .map((raw) => String(raw?.url || raw || '').trim())
+        .filter((url) => url && !url.startsWith('blob:'));
       item.photos.forEach((raw, index) => {
         const remote = String(raw?.url || raw || '').trim();
         const url = String(local[index] || remote).trim();
@@ -93,6 +96,7 @@ const collectMedia = (messages, selfId) => {
           url,
           preview: url,
           local: inMemory(url),
+          remotePhotos,
         });
       });
       return;
@@ -112,6 +116,7 @@ const collectMedia = (messages, selfId) => {
         url,
         preview: picture ? url : '',
         local: inMemory(url),
+        remotePhotos: picture && !inMemory(url) ? [url] : [],
       });
     });
   });
@@ -498,7 +503,17 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
                             mediaKey: `${item.messageId}:${item.photoIndex}`,
                             mediaIndex: item.photoIndex,
                           } : null;
-                          onOpenPhotoRef.current?.(item.messageId, item.photoIndex, origin, item.url);
+                          const gallery = groups.flatMap((group) => group.items)
+                            .filter((row) => row.kind === 'image' && row.url)
+                            .map((row) => ({
+                              url: row.url,
+                              messageId: row.messageId,
+                              photoIndex: row.photoIndex,
+                              sentAt: row.createdAt,
+                              mine: row.mine === true,
+                              remotePhotos: Array.isArray(row.remotePhotos) ? row.remotePhotos : [],
+                            }));
+                          onOpenPhotoRef.current?.(item.messageId, item.photoIndex, origin, item.url, gallery);
                         }}
                       >
                         {face}

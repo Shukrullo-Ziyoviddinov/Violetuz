@@ -15,6 +15,11 @@ const HERO_EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
 
 const mediaTile = (id, index, origin) => {
   if (typeof CSS === 'undefined' || !CSS.escape) return null;
+  const keyed = Array.isArray(origin?.mediaKeys) ? origin.mediaKeys[index] : '';
+  if (keyed) {
+    const tile = document.querySelector(`[data-media-photo="${CSS.escape(String(keyed))}"]`);
+    if (tile) return tile;
+  }
   if (id != null) {
     const tile = document.querySelector(`[data-media-photo="${CSS.escape(`${id}:${index}`)}"]`);
     if (tile) return tile;
