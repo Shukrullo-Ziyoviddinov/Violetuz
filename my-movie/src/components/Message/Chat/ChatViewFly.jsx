@@ -33,11 +33,13 @@ const sourceShot = (id, index, origin) => {
   if (tile) return tile;
   if (id == null || typeof CSS === 'undefined' || !CSS.escape) return null;
   const row = document.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`);
-  return row?.querySelector(`[data-photo-index="${index}"]`) || null;
+  return row?.querySelector(`[data-clip-index="${index}"]`)
+    || row?.querySelector(`[data-photo-index="${index}"]`)
+    || null;
 };
 
 const clearLifted = () => {
-  document.querySelectorAll('.chat-photo-shot.is-lifted, .chat-media-tile.is-lifted').forEach((node) => node.classList.remove('is-lifted'));
+  document.querySelectorAll('.chat-photo-shot.is-lifted, .chat-clip-shot.is-lifted, .chat-media-tile.is-lifted').forEach((node) => node.classList.remove('is-lifted'));
 };
 
 const frameOf = (shot) => {

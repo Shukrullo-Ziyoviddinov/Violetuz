@@ -25,6 +25,7 @@ import ChatMediaModal from './ChatMediaModal';
 import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import ChatPhotoViewer from './ChatPhotoViewer';
+import ChatClipViewer from './ChatClipViewer';
 import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles } from './chatVideoFile';
@@ -192,6 +193,8 @@ const Chat = ({ userId }) => {
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
   const [photoView, setPhotoView] = useState(null);
+  const [clipView, setClipView] = useState(null);
+  const [clipDeleteOpen, setClipDeleteOpen] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
   const [showMute, setShowMute] = useState(false);
   const [muteClosing, setMuteClosing] = useState(false);
@@ -531,6 +534,8 @@ const Chat = ({ userId }) => {
       setVideoOpen(false);
       setPlaying(null);
       setPhotoView(null);
+      setClipView(null);
+      setClipDeleteOpen(false);
       setReady(true);
       return undefined;
     }
@@ -542,6 +547,8 @@ const Chat = ({ userId }) => {
     setVideoOpen(false);
     setPlaying(null);
     setPhotoView(null);
+    setClipView(null);
+    setClipDeleteOpen(false);
     setReady(false);
     load()
       .catch((err) => {
@@ -906,6 +913,20 @@ const Chat = ({ userId }) => {
       ...(item.gif ? { gif: item.gif } : {}),
       ...(item.animated || item.animationId ? { animated: true } : {}),
     };
+  };
+
+  const openClipView = (item, index, origin) => {
+    const clips = clipCards(item?.clips);
+    if (!clips.length) return;
+    const at = Math.min(Math.max(0, Number(index) || 0), clips.length - 1);
+    setClipView({
+      id: item.id,
+      index: at,
+      clips,
+      mine: sameId(item.senderId, profile?.id),
+      sentAt: item.createdAt || '',
+      origin: origin ? { ...origin, mediaIndex: at } : null,
+    });
   };
 
   const openPhotoView = (item, index, origin, fallbackUrl = '') => {
@@ -1289,6 +1310,38 @@ const Chat = ({ userId }) => {
       return;
     }
     window.setTimeout(finish, SHATTER_MS);
+  };
+
+  const confirmClipDelete = (forPeer) => {
+    const id = clipView?.id;
+    if (!id || deleteBusy) return;
+    const kept = messages.find((row) => row.id === id) || pending.find((row) => row.id === id) || null;
+    const quoted = [...messages, ...pending].filter((row) => sameId(row?.replyTo?.id, id));
+    setDeleteBusy(true);
+    setClipDeleteOpen(false);
+    let failed = false;
+    const request = deleteChatMessage(id, forPeer).catch(() => {
+      failed = true;
+    }).finally(() => setDeleteBusy(false));
+    if (forPeer) flyQuotesAway(id);
+    setClipView(null);
+    setMessages((current) => current.filter((item) => item.id !== id));
+    setPending((current) => current.filter((item) => item.id !== id));
+    setPins((current) => current.filter((item) => !sameId(item.id, id)));
+    request.then(() => {
+      if (!failed) return;
+      if (!kept) return;
+      setMessages((current) => {
+        const restored = current.some((item) => item.id === id)
+          ? current
+          : [...current, kept].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+        if (!forPeer || !quoted.length) return restored;
+        return restored.map((item) => {
+          const previous = quoted.find((entry) => entry.id === item.id);
+          return previous ? { ...item, replyTo: previous.replyTo } : item;
+        });
+      });
+    });
   };
 
   useEffect(() => {
@@ -1755,6 +1808,11 @@ const Chat = ({ userId }) => {
   const viewedRemote = gallery
     ? (gallery[galleryAt].remotePhotos || [])
     : (Array.isArray(viewedPhoto?.photos) && viewedPhoto.photos.length ? viewedPhoto.photos : (photoView?.remotePhotos || []));
+  const viewedClip = clipView
+    ? shownMessages.find((row) => sameId(row.id, clipView.id)) || pending.find((row) => sameId(row.id, clipView.id))
+    : null;
+  const viewedClips = clipCards(viewedClip?.clips?.length ? viewedClip.clips : clipView?.clips);
+  const viewedClipMine = viewedClip ? sameId(viewedClip.senderId, profile?.id) : clipView?.mine === true;
 
   const reportTyping = (active) => {
     if (!isLoggedIn || !userId) return;
@@ -1911,6 +1969,7 @@ const Chat = ({ userId }) => {
         onCancelUpload={cancelVideo}
         onDownloadVideo={downloadVideo}
         onOpenPhoto={(item, index, origin) => openPhotoView(item, index, origin)}
+        onOpenClip={(item, index, origin) => openClipView(item, index, origin)}
         onOpenVideo={(item) => {
           const source = item?.video?.playback || item?.video?.url;
           const mine = sameId(item?.senderId, profile?.id);
@@ -2006,6 +2065,36 @@ const Chat = ({ userId }) => {
           deleteOpen={photoDeleteOpen}
           onDelete={() => setPhotoDeleteOpen(true)}
           onDeleteClose={() => setPhotoDeleteOpen(false)}
+        />
+      ) : null}
+      {clipView && viewedClips.length ? (
+        <ChatClipViewer
+          clips={viewedClips}
+          index={clipView.index}
+          messageId={clipView.id}
+          origin={clipView.origin || null}
+          onIndex={(index) => setClipView((current) => (current ? { ...current, index } : current))}
+          mine={viewedClipMine}
+          personName={viewedClipMine ? (profile?.name || '') : (peer?.name || '')}
+          avatar={viewedClipMine ? (profile?.avatar || '') : (peer?.avatar || '')}
+          sentAt={viewedClip?.createdAt || clipView?.sentAt || ''}
+          selfId={profile?.id}
+          lang={lang}
+          onClose={() => {
+            setClipDeleteOpen(false);
+            setClipView(null);
+          }}
+          onMedia={() => {
+            setMediaClosing(false);
+            setShowMedia(true);
+          }}
+          onReply={() => {
+            if (!viewedClip) return false;
+            return beginReply(viewedClip);
+          }}
+          deleteOpen={clipDeleteOpen}
+          onDelete={() => setClipDeleteOpen(true)}
+          onDeleteClose={() => setClipDeleteOpen(false)}
         />
       ) : null}
       {playing?.url ? (
@@ -2183,6 +2272,16 @@ const Chat = ({ userId }) => {
           front
           onClose={() => setPhotoDeleteOpen(false)}
           onConfirm={confirmPhotoDelete}
+        />
+      ) : null}
+      {clipView && clipDeleteOpen ? (
+        <ChatDeleteMessageModal
+          peerName={peer?.name}
+          lang={lang}
+          busy={deleteBusy}
+          front
+          onClose={() => setClipDeleteOpen(false)}
+          onConfirm={confirmClipDelete}
         />
       ) : null}
     </section>

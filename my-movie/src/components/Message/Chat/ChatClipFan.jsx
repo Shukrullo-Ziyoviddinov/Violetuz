@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import VoiceIcon from './Microphone/VoiceIcons';
 import './ChatClipFan.css';
 
@@ -50,7 +50,8 @@ const topIndexOf = (count) => {
   return top;
 };
 
-const ChatClipFan = ({ clips = [], compact = false }) => {
+const ChatClipFan = ({ clips = [], compact = false, onOpen }) => {
+  const downRef = useRef(0);
   const list = clipCards(clips);
   if (!list.length) return null;
   const wide = Number(list[0].width) > Number(list[0].height);
@@ -58,11 +59,63 @@ const ChatClipFan = ({ clips = [], compact = false }) => {
     ? (compact ? SIZE.wideCompact : SIZE.wide)
     : (compact ? SIZE.tallCompact : SIZE.tall);
   const posters = list.map((item) => item.poster || item.url);
+
+  const open = (event, index) => {
+    event.stopPropagation();
+    if (!onOpen) return;
+    if (Date.now() - downRef.current > 420) return;
+    const button = event.currentTarget;
+    const img = button.querySelector('img');
+    const tilt = parseFloat(button.style.getPropertyValue('--tilt')) || 0;
+    let box = null;
+    if (img) {
+      if (tilt) {
+        const shift = button.style.getPropertyValue('--shift') || '0px';
+        const previous = button.style.transform;
+        button.style.transform = `translateX(calc(-50% + ${shift}))`;
+        box = img.getBoundingClientRect();
+        button.style.transform = previous;
+      } else {
+        box = img.getBoundingClientRect();
+      }
+    }
+    const origin = box && box.width > 2 && box.height > 2 ? {
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+      tilt,
+      radius: parseFloat(window.getComputedStyle(img).borderRadius) || 18,
+    } : null;
+    onOpen(index, origin);
+  };
+
+  const shot = (src, index, style, play) => (
+    onOpen ? (
+      <button
+        key={`${src}:${index}`}
+        type="button"
+        className={`chat-clip-shot${style ? ' chat-clip-card' : ''}`}
+        data-clip-index={index}
+        style={style}
+        onPointerDown={() => { downRef.current = Date.now(); }}
+        onClick={(event) => open(event, index)}
+      >
+        <img src={src} alt="" draggable={false} />
+        {play ? <PlayMark small={compact} /> : null}
+      </button>
+    ) : (
+      <span key={`${src}:${index}`} className={style ? 'chat-clip-card' : undefined} style={style}>
+        <img src={src} alt="" draggable={false} />
+        {play ? <PlayMark small={compact} /> : null}
+      </span>
+    )
+  );
+
   if (posters.length === 1) {
     return (
       <span className={`chat-clip-one${wide ? ' is-wide' : ' is-tall'}${compact ? ' is-compact' : ''}`}>
-        <img src={posters[0]} alt="" draggable={false} />
-        <PlayMark small={compact} />
+        {shot(posters[0], 0, null, true)}
       </span>
     );
   }
@@ -75,20 +128,11 @@ const ChatClipFan = ({ clips = [], compact = false }) => {
     >
       {posters.map((src, index) => {
         const tilt = tiltOf(index, posters.length);
-        return (
-          <span
-            key={`${src}:${index}`}
-            className="chat-clip-card"
-            style={{
-              '--tilt': `${tilt}deg`,
-              '--shift': `${tilt * size.shift}px`,
-              zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
-            }}
-          >
-            <img src={src} alt="" draggable={false} />
-            {index === top ? <PlayMark small={compact} /> : null}
-          </span>
-        );
+        return shot(src, index, {
+          '--tilt': `${tilt}deg`,
+          '--shift': `${tilt * size.shift}px`,
+          zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
+        }, index === top);
       })}
     </span>
   );

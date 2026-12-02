@@ -40,7 +40,22 @@
   height: calc(var(--clip-h) + 24px);
 }
 
-.chat-clip-fan .chat-clip-card {
+.chat-clip-shot {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.chat-clip-one .chat-clip-shot {
+  position: relative;
+  display: block;
+}
+
+.chat-clip-fan .chat-clip-card,
+.chat-clip-fan .chat-clip-shot {
   position: absolute;
   left: 50%;
   bottom: 14px;
@@ -48,6 +63,11 @@
   height: var(--clip-h);
   transform-origin: center bottom;
   transform: translateX(calc(-50% + var(--shift, 0px))) rotate(var(--tilt, 0deg));
+}
+
+.chat-clip-shot.is-lifted img,
+.chat-clip-shot.is-lifted .chat-clip-play {
+  visibility: hidden;
 }
 
 .chat-clip-fan .chat-clip-card img {

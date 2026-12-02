@@ -194,7 +194,7 @@ const reactionMap = (rows) => {
   return next;
 };
 
-const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, onHold, heldId, peer, pins = [], selfName = '', selfAvatar = '', onClearReaction, onCancelUpload, onOpenVideo, onDownloadVideo, onOpenPhoto }) => {
+const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, onHold, heldId, peer, pins = [], selfName = '', selfAvatar = '', onClearReaction, onCancelUpload, onOpenVideo, onDownloadVideo, onOpenPhoto, onOpenClip }) => {
   const threadRef = useRef(null);
   const listRef = useRef(null);
   const stickRef = useRef(true);
@@ -355,6 +355,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 clips={item.clips}
                 localPhotos={item.photoLocal}
                 onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
+                onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
                 photoCaching={item.photoCaching === true}
                 video={item.video?.url ? item.video : null}
                 voice={item.voice}
