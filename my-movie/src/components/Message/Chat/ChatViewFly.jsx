@@ -1,10 +1,16 @@
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 const HERO_MS = 340;
 const HERO_EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
 const SLIDE_AT = 0.34;
-const COVER_AT = 0.62;
+const FADE_MS = 420;
 const OPEN_CLEAR = 'rgba(14, 11, 18, 0)';
+
+const smoothstep = (value) => {
+  const t = Math.min(1, Math.max(0, value));
+  return t * t * (3 - 2 * t);
+};
 
 const mediaTile = (id, index, origin) => {
   if (typeof CSS === 'undefined' || !CSS.escape) return null;
@@ -142,6 +148,8 @@ const ChatViewFly = forwardRef(({
   const motionRef = useRef(null);
   const clipAnimRef = useRef([]);
   const coverRef = useRef(0);
+  const topVeilRef = useRef(null);
+  const bottomVeilRef = useRef(null);
   const backupRef = useRef(0);
   const closingRef = useRef(false);
   const originRef = useRef(origin);
@@ -166,6 +174,25 @@ const ChatViewFly = forwardRef(({
     coverRef.current = 0;
   };
 
+  const placeVeils = (lane, opacity) => {
+    const top = topVeilRef.current;
+    const bottom = bottomVeilRef.current;
+    const alpha = String(Math.min(1, Math.max(0, opacity)));
+    if (top) {
+      top.style.height = `${Math.max(0, lane.top)}px`;
+      top.style.opacity = alpha;
+    }
+    if (bottom) {
+      bottom.style.height = `${Math.max(0, window.innerHeight - lane.bottom)}px`;
+      bottom.style.opacity = alpha;
+    }
+  };
+
+  const hideVeils = () => {
+    if (topVeilRef.current) topVeilRef.current.style.opacity = '0';
+    if (bottomVeilRef.current) bottomVeilRef.current.style.opacity = '0';
+  };
+
   const clearClip = () => {
     stopClipAnim();
     stopCover();
@@ -179,6 +206,10 @@ const ChatViewFly = forwardRef(({
       clipRef.current.style.clipPath = '';
       clipRef.current.style.overflow = '';
     }
+    hideVeils();
+    shell?.querySelectorAll('.chat-photo-view-bar, .chat-photo-view-thumbs').forEach((node) => {
+      node.style.opacity = '';
+    });
   };
 
   const holdClip = (lane) => {
@@ -258,18 +289,21 @@ const ChatViewFly = forwardRef(({
         }
         const paintCover = (now) => {
           if (cancelled || closingRef.current) return;
-          const t = Math.min(1, (now - started) / HERO_MS);
-          const tone = t >= SLIDE_AT ? 1 : t / SLIDE_AT;
-          const span = Math.max(0.001, COVER_AT - SLIDE_AT);
-          const raw = t <= SLIDE_AT ? 0 : Math.min(1, (t - SLIDE_AT) / span);
-          const open = 1 - (1 - raw) ** 3;
-          const edge = `inset(${topFull * (1 - open)}px 0px ${bottomFull * (1 - open)}px 0px)`;
+          const elapsed = now - started;
+          const slideMs = SLIDE_AT * HERO_MS;
+          const tone = smoothstep(Math.min(1, elapsed / HERO_MS));
+          const fade = elapsed <= slideMs ? 0 : smoothstep((elapsed - slideMs) / (HERO_MS - slideMs));
+          const edge = `inset(${topFull * (1 - fade)}px 0px ${bottomFull * (1 - fade)}px 0px)`;
+          placeVeils(lane, fade);
           if (shell) {
             shell.style.backgroundColor = `rgba(14, 11, 18, ${tone})`;
             shell.style.clipPath = edge;
+            shell.querySelectorAll('.chat-photo-view-bar, .chat-photo-view-thumbs').forEach((node) => {
+              node.style.opacity = String(fade);
+            });
           }
           if (clip) clip.style.clipPath = edge;
-          if (t < 1) coverRef.current = requestAnimationFrame(paintCover);
+          if (elapsed < HERO_MS) coverRef.current = requestAnimationFrame(paintCover);
         };
         coverRef.current = requestAnimationFrame(paintCover);
       } else {
@@ -350,8 +384,18 @@ const ChatViewFly = forwardRef(({
       const shot = sourceShot(messageIdRef.current, indexRef.current, originRef.current);
       const lane = threadLane(shot);
       const end = back && !back.off ? back : null;
-      if (lane && end && coversLane(end, lane)) holdClip(lane);
-      else clearClip();
+      if (lane && end && coversLane(end, lane)) {
+        holdClip(lane);
+        placeVeils(lane, 1);
+        const revealed = performance.now();
+        const fadeChrome = (now) => {
+          const fade = smoothstep(Math.min(1, (now - revealed) / HERO_MS));
+          placeVeils(lane, 1 - fade);
+          if (fade < 1) coverRef.current = requestAnimationFrame(fadeChrome);
+          else hideVeils();
+        };
+        coverRef.current = requestAnimationFrame(fadeChrome);
+      } else clearClip();
       hero.style.visibility = 'visible';
       hero.style.zIndex = '4';
       hero.style.left = `${from.left}px`;
@@ -386,9 +430,18 @@ const ChatViewFly = forwardRef(({
   }, [messageId, index]);
 
   return (
-    <div ref={clipRef} className="chat-view-fly">
-      <img ref={heroRef} className="chat-photo-view-hero" src={src} alt="" />
-    </div>
+    <>
+      <div ref={clipRef} className="chat-view-fly">
+        <img ref={heroRef} className="chat-photo-view-hero" src={src} alt="" />
+      </div>
+      {createPortal(
+        <>
+          <div ref={topVeilRef} className="chat-view-veil is-top" />
+          <div ref={bottomVeilRef} className="chat-view-veil is-bottom" />
+        </>,
+        document.body,
+      )}
+    </>
   );
 });
 

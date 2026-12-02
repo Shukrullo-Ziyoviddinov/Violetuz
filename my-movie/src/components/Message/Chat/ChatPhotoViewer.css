@@ -189,6 +189,24 @@
   pointer-events: none;
 }
 
+.chat-view-veil {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 2190;
+  pointer-events: none;
+  background: #0e0b12;
+  opacity: 0;
+}
+
+.chat-view-veil.is-top {
+  top: 0;
+}
+
+.chat-view-veil.is-bottom {
+  bottom: 0;
+}
+
 .chat-photo-view-hero {
   position: absolute;
   z-index: 5;
