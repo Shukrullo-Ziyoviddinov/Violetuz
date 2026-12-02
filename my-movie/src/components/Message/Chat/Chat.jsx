@@ -997,6 +997,7 @@ const Chat = ({ userId }) => {
   const openClipView = (item, index, origin) => {
     const clips = viewableClips(item);
     if (!clips.length) return;
+    void attachSavedClips(item);
     const at = Math.min(Math.max(0, Number(index) || 0), clips.length - 1);
     setClipView({
       id: item.id,
