@@ -53,11 +53,12 @@ const MIME_TO_EXT = Object.freeze({
 });
 
 /** Folders any logged-in client may use (profile avatar, chat video, chat photos) */
-const CLIENT_UPLOAD_FOLDERS = Object.freeze(['avatars', 'chatVideos', 'chatPhotos']);
+const CLIENT_UPLOAD_FOLDERS = Object.freeze(['avatars', 'chatVideos', 'chatPhotos', 'chatClips']);
 
 const FOLDER_CONTENT_TYPES = Object.freeze({
   chatVideos: Object.freeze(['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg']),
   chatPhotos: Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']),
+  chatClips: Object.freeze(['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg']),
 });
 
 /**
@@ -79,6 +80,7 @@ const R2_FOLDERS = Object.freeze({
   avatars: 'avatars',
   chatVideos: 'chatVideos',
   chatPhotos: 'chatPhotos',
+  chatClips: 'chatClips',
   /** Optional typed prefixes (future); catalog admin uses img|video|music above */
   actors: 'actors',
   ads: 'ads',

@@ -336,6 +336,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
             <ChatReplySwipe
               mine={mine}
               onReply={() => {
+                if (item.clips?.length) return false;
                 if (String(item.id || '').startsWith('local-')) return false;
                 onReply?.(item);
                 return true;
@@ -351,6 +352,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 animationId={item.animationId || ''}
                 gif={item.gif || ''}
                 photos={item.photos}
+                clips={item.clips}
                 localPhotos={item.photoLocal}
                 onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
                 photoCaching={item.photoCaching === true}

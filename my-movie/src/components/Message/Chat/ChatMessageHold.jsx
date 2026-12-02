@@ -17,6 +17,7 @@ const MenuIcon = ({ children }) => (
 const mediaMessage = (message) => Boolean(
   message?.gif
   || message?.photos?.length
+  || message?.clips?.length
   || message?.video?.url
   || message?.animationId
   || message?.animated
@@ -25,10 +26,10 @@ const mediaMessage = (message) => Boolean(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo }, ref) => {
+const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, showReply = true, showCopy = true }, ref) => {
   const ru = lang === 'ru';
   const mine = message.mine === true;
-  const canEdit = mine && !message.gif && !message.photos?.length && !message.video?.url && !message.animationId && message.animated !== true && String(message.text || '').trim();
+  const canEdit = mine && !message.gif && !message.photos?.length && !message.clips?.length && !message.video?.url && !message.animationId && message.animated !== true && String(message.text || '').trim();
   const quick = QUICK.map((id) => emojiFromId(id)).filter(Boolean);
   const stageRef = useRef(null);
   const closingRef = useRef(false);
@@ -217,12 +218,12 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
               key={item.id}
               type="button"
               style={{ '--i': index }}
-              onClick={() => settle(() => onPick?.(item))}
+              onClick={() => { if (onPick) settle(() => onPick(item)); }}
             >
               {item.char}
             </button>
           ))}
-          <button type="button" className="is-more" style={{ '--i': quick.length }} onClick={onMore} aria-label={ru ? 'Ещё' : 'Yana'}>+</button>
+          <button type="button" className="is-more" style={{ '--i': quick.length }} onClick={() => { if (onMore) onMore(); }} aria-label={ru ? 'Ещё' : 'Yana'}>+</button>
         </div>
         <div
           className="chat-hold-bubble"
@@ -242,6 +243,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
             animationId={message.animationId || ''}
             gif={message.gif || ''}
             photos={message.photos}
+            clips={message.clips}
             video={message.video?.url ? message.video : null}
             voice={message.voice}
             voiceId={message.id}
@@ -259,13 +261,15 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
           />
         </div>
         <div className="chat-hold-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => settle(onReply)}>
-            <MenuIcon>
-              <path d="M9 14 4.5 9.5 9 5" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M4.8 9.5H14a5.5 5.5 0 0 1 5.5 5.5V19" strokeLinecap="round" strokeLinejoin="round" />
-            </MenuIcon>
-            <span>{ru ? 'Ответить' : 'Javob berish'}</span>
-          </button>
+          {showReply ? (
+            <button type="button" role="menuitem" onClick={() => settle(onReply)}>
+              <MenuIcon>
+                <path d="M9 14 4.5 9.5 9 5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M4.8 9.5H14a5.5 5.5 0 0 1 5.5 5.5V19" strokeLinecap="round" strokeLinejoin="round" />
+              </MenuIcon>
+              <span>{ru ? 'Ответить' : 'Javob berish'}</span>
+            </button>
+          ) : null}
           {canEdit ? (
             <button type="button" role="menuitem" onClick={() => settle(onEdit)}>
               <MenuIcon>
@@ -275,6 +279,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
               <span>{ru ? 'Изменить' : 'Tahrirlash'}</span>
             </button>
           ) : null}
+          {showCopy ? (
           <button type="button" role="menuitem" onClick={() => settle(onCopy)}>
             <MenuIcon>
               <rect x="8" y="8" width="12" height="12" rx="2.2" />
@@ -282,6 +287,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
             </MenuIcon>
             <span>{ru ? 'Копировать' : 'Nusxa olish'}</span>
           </button>
+          ) : null}
           {message.pinned ? (
             <button type="button" role="menuitem" onClick={() => settle(onUnpin)}>
               <MenuIcon>

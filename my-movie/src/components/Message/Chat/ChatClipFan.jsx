@@ -1,0 +1,64 @@
+import React from 'react';
+import './ChatClipFan.css';
+
+const SIZE = {
+  tall: { w: 128, h: 160, pad: 56, shift: 1.83 },
+  wide: { w: 176, h: 112, pad: 48, shift: 1.55 },
+};
+
+const tiltOf = (index, count) => {
+  if (count <= 1) return 0;
+  const mid = (count - 1) / 2;
+  const spread = count === 2 ? 16 : count === 3 ? 11 : Math.max(3.5, 16 / count);
+  return (index - mid) * spread;
+};
+
+const bleedOf = (count, size) => {
+  if (count <= 1) return 0;
+  const tilt = Math.abs(tiltOf(count - 1, count));
+  const shift = tilt * size.shift;
+  const rad = (tilt * Math.PI) / 180;
+  const reach = (size.w / 2) * Math.cos(rad) + size.h * Math.sin(rad);
+  return Math.max(0, Math.ceil(shift + reach - (size.w + size.pad) / 2));
+};
+
+const ChatClipFan = ({ clips = [] }) => {
+  const list = (Array.isArray(clips) ? clips : []).filter((item) => item?.poster || item?.url);
+  if (!list.length) return null;
+  const wide = Number(list[0].width) > Number(list[0].height);
+  const size = wide ? SIZE.wide : SIZE.tall;
+  const posters = list.map((item) => item.poster || item.url);
+  if (posters.length === 1) {
+    return (
+      <span className={`chat-clip-one${wide ? ' is-wide' : ' is-tall'}`}>
+        <img src={posters[0]} alt="" draggable={false} />
+      </span>
+    );
+  }
+  const mid = (posters.length - 1) / 2;
+  return (
+    <span
+      className={`chat-clip-fan${wide ? ' is-wide' : ' is-tall'}`}
+      style={{ '--fan-bleed': `${bleedOf(posters.length, size)}px` }}
+    >
+      {posters.map((src, index) => {
+        const tilt = tiltOf(index, posters.length);
+        return (
+          <img
+            key={`${src}:${index}`}
+            src={src}
+            alt=""
+            draggable={false}
+            style={{
+              '--tilt': `${tilt}deg`,
+              '--shift': `${tilt * size.shift}px`,
+              zIndex: 20 - Math.round(Math.abs(index - mid) * 2),
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+};
+
+export default ChatClipFan;

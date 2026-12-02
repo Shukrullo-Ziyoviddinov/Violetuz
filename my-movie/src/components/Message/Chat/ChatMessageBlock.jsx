@@ -5,6 +5,7 @@ import ChatGif from './ChatGif';
 import ChatVideoNote from './ChatVideoNote';
 import VoiceMessageCard from './Microphone/VoiceMessageCard';
 import ChatPhotoFan from './ChatPhotoFan';
+import ChatClipFan from './ChatClipFan';
 
 const PLAY_MS = 1800;
 
@@ -116,6 +117,7 @@ const ChatMessageBlock = ({
   animationId = '',
   gif = '',
   photos = null,
+  clips = null,
   localPhotos = null,
   photoCaching = false,
   video = null,
@@ -137,12 +139,14 @@ const ChatMessageBlock = ({
   quoteVideo = null,
   quotePhotos = null,
 }) => {
+  const clipList = (Array.isArray(clips) ? clips : []).filter((item) => item?.poster || item?.url);
+  const mineClips = clipList.length > 0;
   const remotePhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
   const savedPhotos = Array.isArray(localPhotos) ? localPhotos.filter(Boolean) : [];
   const photoList = savedPhotos.length ? savedPhotos : (photoCaching ? [] : remotePhotos);
-  const minePhotos = remotePhotos.length > 0 || savedPhotos.length > 0;
-  const mineVideo = Boolean(video?.url) && !minePhotos;
-  const mineGif = Boolean(gif) && !mineVideo && !minePhotos;
+  const minePhotos = !mineClips && (remotePhotos.length > 0 || savedPhotos.length > 0);
+  const mineVideo = Boolean(video?.url) && !minePhotos && !mineClips;
+  const mineGif = Boolean(gif) && !mineVideo && !minePhotos && !mineClips;
   const quoteVideoOn = Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
   const quotePhotoList = (Array.isArray(quotePhotos) ? quotePhotos : []).map((item) => String(item || '').trim()).filter(Boolean);
   const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn && !quotePhotoList.length;
@@ -150,7 +154,7 @@ const ChatMessageBlock = ({
   const quoteAnim = Boolean(quoteAnimationId);
   const emojiCount = mineGif ? 0 : (mineAnim || animated ? 1 : emojiOnlyCount(text));
   const quoteEmoji = quoteGifOn || quoteVideoOn || quotePhotoList.length ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
-  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && !minePhotos && (mineAnim || animated) ? ' is-anim' : ''}`;
+  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${mineClips ? ' is-clips' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineVideo && !minePhotos && !mineClips && (mineAnim || animated) ? ' is-anim' : ''}`;
   const quoteClass = `${quoteVideoOn ? ' is-video' : ''}${quotePhotoList.length ? ' is-photos' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteVideoOn && !quotePhotoList.length && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
   return (
     <div className={`chat-block${mine ? ' is-mine' : ''}${status ? ' has-status' : ''}${quote ? ' has-quote' : ''}${emojiClass}`}>
@@ -167,7 +171,7 @@ const ChatMessageBlock = ({
         </button>
       ) : null}
       <div className="chat-block-main">
-        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : minePhotos ? (photoList.length ? <ChatPhotoFan photos={photoList} onOpen={onOpenPhoto} /> : <span className="chat-photo-one is-empty" />) : mineVideo ? (
+        {voice?.duration ? <VoiceMessageCard id={voiceId} duration={voice.duration} blob={voice.blob} mine={mine} status={status} senderName={senderName} lang={lang} /> : mineClips ? <ChatClipFan clips={clipList} /> : minePhotos ? (photoList.length ? <ChatPhotoFan photos={photoList} onOpen={onOpenPhoto} /> : <span className="chat-photo-one is-empty" />) : mineVideo ? (
           <ChatVideoNote
             url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
             poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || '')}

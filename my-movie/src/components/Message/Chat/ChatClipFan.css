@@ -1,0 +1,64 @@
+.chat-clip-one,
+.chat-clip-fan {
+  --clip-w: 128px;
+  --clip-h: 160px;
+  position: relative;
+  display: block;
+}
+
+.chat-clip-one.is-wide,
+.chat-clip-fan.is-wide {
+  --clip-w: 176px;
+  --clip-h: 112px;
+}
+
+.chat-clip-one img,
+.chat-clip-fan img {
+  width: var(--clip-w);
+  height: var(--clip-h);
+  object-fit: cover;
+  border-radius: 18px;
+  border: 3px solid #fff;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+  background: #2a2a32;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.chat-clip-one img {
+  display: block;
+}
+
+.chat-clip-fan {
+  width: calc(var(--clip-w) + 56px);
+  height: calc(var(--clip-h) + 32px);
+  isolation: isolate;
+}
+
+.chat-clip-fan.is-wide {
+  width: calc(var(--clip-w) + 48px);
+  height: calc(var(--clip-h) + 24px);
+}
+
+.chat-clip-fan img {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: block;
+  transform-origin: center bottom;
+  transform: translateX(calc(-50% + var(--shift, 0px))) rotate(var(--tilt, 0deg));
+}
+
+.chat-clip-fan.is-wide img {
+  bottom: 10px;
+}
+
+.chat-item.is-mine .chat-block-main > .chat-clip-fan,
+.chat-item.is-mine .chat-block-main > .chat-clip-one {
+  margin-right: var(--fan-bleed, 0px);
+}
+
+.chat-item:not(.is-mine) .chat-block-main > .chat-clip-fan,
+.chat-item:not(.is-mine) .chat-block-main > .chat-clip-one {
+  margin-left: var(--fan-bleed, 0px);
+}

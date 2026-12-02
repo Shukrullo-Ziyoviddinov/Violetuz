@@ -11,7 +11,13 @@ const imageFile = (file) => {
   return /\.(png|jpe?g|gif|webp|avif|heic|heif)$/i.test(String(file?.name || ''));
 };
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos }) => {
+const videoFile = (file) => {
+  const type = String(file?.type || '');
+  if (type.startsWith('video/')) return true;
+  return /\.(mp4|mov|webm|m4v)$/i.test(String(file?.name || ''));
+};
+
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
   const recorder = useVoiceRecorder(onSendVoice);
   const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
@@ -257,9 +263,12 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
                   disabled={disabled || canSend}
                   tabIndex={canSend ? -1 : 0}
                   onChange={(event) => {
-                    const picked = Array.from(event.target.files || []).filter(imageFile);
+                    const files = Array.from(event.target.files || []);
                     event.target.value = '';
-                    if (picked.length) onPickPhotos?.(picked);
+                    const videos = files.filter(videoFile);
+                    const pictures = files.filter((file) => imageFile(file) && !videoFile(file));
+                    if (pictures.length) onPickPhotos?.(pictures);
+                    if (videos.length) onPickClips?.(videos);
                   }}
                 />
               </label>

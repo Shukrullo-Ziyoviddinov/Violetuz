@@ -6,6 +6,7 @@ const { isUserId } = require('./thread');
 const { publishDelete } = require('./live');
 const { dropVoice } = require('./microphone/voiceStorage');
 const { dropStoredVideo, dropStoredPhotos } = require('./view');
+const { dropStoredClips } = require('./clips');
 const { badRequest, notFound } = require('../utils/errors');
 
 const normalizeId = (value) => String(value || '').trim().toLowerCase();
@@ -21,6 +22,7 @@ const eraseMessage = async (row) => {
   );
   await dropStoredVideo(row.video);
   await dropStoredPhotos(row.photos);
+  await dropStoredClips(row.clips);
   await ChatMessage.deleteOne({ _id: row._id });
   if (row.voice?.duration) await dropVoice(goneId);
   return goneId;
@@ -31,7 +33,7 @@ const removeChatMessage = async (meId, messageId, forPeer) => {
   const id = normalizeId(messageId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (!isUserId(id)) throw notFound('Xabar topilmadi');
-  const row = await ChatMessage.findById(id).select('conversationId senderId recipientId video voice photos hiddenFor').lean();
+  const row = await ChatMessage.findById(id).select('conversationId senderId recipientId video voice photos clips hiddenFor').lean();
   if (!row) throw notFound('Xabar topilmadi');
   const sender = normalizeId(row.senderId);
   const recipient = normalizeId(row.recipientId);
@@ -46,9 +48,9 @@ const removeChatMessage = async (meId, messageId, forPeer) => {
     { _id: row._id },
     { $addToSet: { hiddenFor: new mongoose.Types.ObjectId(me) } },
     { returnDocument: 'after' }
-  ).select('conversationId senderId recipientId video voice photos hiddenFor').lean();
+  ).select('conversationId senderId recipientId video voice photos clips hiddenFor').lean();
   const hidden = new Set((updated?.hiddenFor || []).map((item) => normalizeId(item)));
-  if (updated?.photos?.length && hidden.has(sender) && hidden.has(recipient)) {
+  if ((updated?.photos?.length || updated?.clips?.length) && hidden.has(sender) && hidden.has(recipient)) {
     const goneId = await eraseMessage(updated);
     publishDelete(other, { id: goneId });
     return { id: goneId, forPeer: false };

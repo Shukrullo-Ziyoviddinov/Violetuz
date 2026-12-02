@@ -32,6 +32,15 @@ const toLiveMessage = (row) => ({
   ...(Array.isArray(row.photos) && row.photos.length ? {
     photos: row.photos.map((item) => String(item?.url || item || '').trim()).filter(Boolean),
   } : {}),
+  ...(Array.isArray(row.clips) && row.clips.length ? {
+    clips: row.clips.map((item) => ({
+      url: String(item?.url || '').trim(),
+      poster: String(item?.poster || '').trim(),
+      width: Math.round(Number(item?.width) || 0),
+      height: Math.round(Number(item?.height) || 0),
+      duration: Number(item?.duration) || 0,
+    })).filter((item) => item.url && item.poster),
+  } : {}),
   ...(row.voice?.duration ? { voice: { duration: Number(row.voice.duration) } } : {}),
   ...(row.video?.url ? {
     video: {

@@ -28,6 +28,7 @@ import ChatPhotoViewer from './ChatPhotoViewer';
 import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles } from './chatVideoFile';
+import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
 import './Chat.css';
 
 const DEFAULT_CHAT_BG = '/img/chat-backgrounds/chat-bg-1.jpg';
@@ -106,6 +107,11 @@ const savedPhotoKey = (row) => (Array.isArray(row?.photos) ? row.photos : [])
 
 const pendingMatch = (row, item) => {
   if (item.voice?.duration) return row.voiceMessageId === item.id;
+  if ((Array.isArray(row.clips) && row.clips.length) || savedClipKey(item)) {
+    const saved = savedClipKey(item);
+    const local = String(row.remoteClipKey || '');
+    return (row.status === 'sending' || row.status === 'failed') && Boolean(local) && local === saved && sameId(row.senderId, item.senderId);
+  }
   const saved = savedPhotoKey(item);
   const local = remotePhotoKey(row);
   if (saved || local || (Array.isArray(row.photos) && row.photos.length)) {
@@ -489,7 +495,11 @@ const Chat = ({ userId }) => {
             if (item.photos?.length && !item.photoLocal?.length) attachSavedPhotos(item);
           });
           setPins(Array.isArray(data?.pins) ? data.pins : []);
-          setPending((current) => dropMatchedPending(current, kept));
+          setPending((current) => {
+            const left = dropMatchedPending(current, kept);
+            pendingRef.current = left;
+            return left;
+          });
         }
         return { stale };
       },
@@ -730,7 +740,11 @@ const Chat = ({ userId }) => {
         const voiceBlob = voiceFilesRef.current.get(item.id);
         if (voiceBlob) void saveChatVoiceFile(item.id, voiceBlob);
         const shown = keepReply(withLocalVoice(item, voiceBlob), local);
-        setPending((current) => dropMatchedPending(current, [shown]));
+        setPending((current) => {
+          const left = dropMatchedPending(current, [shown]);
+          pendingRef.current = left;
+          return left;
+        });
         setMessages((current) => upsertMessage(current, shown));
         if (shown.video?.url && !shown.video.playback) attachSavedVideo(shown.id);
         if (shown.photos?.length) attachSavedPhotos(shown);
@@ -980,6 +994,7 @@ const Chat = ({ userId }) => {
       animationId: item.animationId || '',
       gif: item.gif || '',
       photos: item.photoLocal?.length ? item.photoLocal : (Array.isArray(item.photos) ? item.photos : []),
+      clips: Array.isArray(item.clips) ? item.clips : [],
       video: item.video?.url ? item.video : null,
       voice: item.voice,
       voiceId: item.id,
@@ -1088,7 +1103,7 @@ const Chat = ({ userId }) => {
     const previous = pins;
     const next = {
       id: item.id,
-      text: String(item.text || ''),
+      text: String(item.text || (item.clips?.length ? 'Video' : '')),
       animated: item.animated === true,
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
@@ -1572,11 +1587,13 @@ const Chat = ({ userId }) => {
         readyFiles.push(ready);
         uploaded.push(presign.publicUrl);
       }
-      const marked = pendingRef.current.map((row) => (
-        row.id === localId ? { ...row, remotePhotos: uploaded } : row
-      ));
-      pendingRef.current = marked;
-      setPending(marked);
+      setPending((current) => {
+        const next = current.map((row) => (
+          row.id === localId ? { ...row, remotePhotos: uploaded } : row
+        ));
+        pendingRef.current = next;
+        return next;
+      });
       photoSendFilesRef.current.set(uploaded.join('|'), readyFiles);
       const saved = await sendChatMessage(userId, '', null, '', '', null, uploaded);
       if (!saved?.id) throw new Error('Rasm saqlanmadi');
@@ -1622,7 +1639,31 @@ const Chat = ({ userId }) => {
     }
   };
 
+  const sendClips = (files) => {
+    void deliverChatClips({
+      files,
+      userId,
+      senderId: profile?.id,
+      setPending,
+      pendingRef,
+      messagesRef,
+      setMessages,
+      upsertMessage,
+      nextId: () => {
+        localSeq.current += 1;
+        return `local-${Date.now()}-${localSeq.current}`;
+      },
+    });
+  };
+
   const retrySend = (localId) => {
+    if (retryChatClip(localId, {
+      setPending,
+      pendingRef,
+      messagesRef,
+      setMessages,
+      upsertMessage,
+    })) return;
     const row = pendingRef.current.find((item) => item.id === localId);
     if (row?.voice) {
       if (row.status === 'failed') void deliverVoice(row);
@@ -1873,6 +1914,7 @@ const Chat = ({ userId }) => {
         onPickPhotos={(files) => {
           void sendPhotos(files);
         }}
+        onPickClips={sendClips}
       />
       {viewedShots.length ? (
         <ChatPhotoViewer
@@ -2019,11 +2061,14 @@ const Chat = ({ userId }) => {
           peerName={peer?.name || ''}
           onClose={releaseAll}
           onDownloadVideo={downloadVideo}
+          showReply={!hold.clips?.length}
+          showCopy={!hold.clips?.length}
           onReply={() => {
+            if (hold.clips?.length) return;
             beginReply(hold);
             releaseAll();
           }}
-          onCopy={copyHold}
+          onCopy={hold.clips?.length ? undefined : copyHold}
           onPin={() => setPinOpen(true)}
           onUnpin={unpinHold}
           onEdit={() => {
@@ -2031,11 +2076,11 @@ const Chat = ({ userId }) => {
             releaseAll();
           }}
           onDelete={() => setDeleteOpen(true)}
-          onPick={(emoji) => {
+          onPick={hold.clips?.length ? undefined : (emoji) => {
             reactToHold(emoji);
             releaseAll();
           }}
-          onMore={() => setReactionOpen(true)}
+          onMore={hold.clips?.length ? undefined : () => setReactionOpen(true)}
         />
       ) : null}
       {(hold && reactionOpen) || videoEmojiOpen ? (

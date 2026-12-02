@@ -4,6 +4,7 @@ const { ChatMessage } = require('./models');
 const { cleanText, ensureConversation, isUserId, loadPeer, toClientMessage } = require('./thread');
 const { publishChatMessage, toLiveMessage } = require('./live');
 const { badRequest } = require('../utils/errors');
+const { clipsOf } = require('./clips');
 const { R2_PUBLIC_URL } = require('../config/env');
 
 /**
@@ -17,8 +18,8 @@ const loadReply = async (conversationId, rawReply) => {
   const source = await ChatMessage.findOne({
     _id: replyId,
     conversationId,
-  }).select('senderId text animated animationId gif video voice photos').lean();
-  const sourceText = clip(source?.text, 2000) || (source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.video?.url ? 'Video' : '');
+  }).select('senderId text animated animationId gif video voice photos clips').lean();
+  const sourceText = clip(source?.text, 2000) || (source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);
@@ -115,17 +116,18 @@ const videoOf = (raw) => {
   };
 };
 
-const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null) => {
+const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null) => {
   const me = String(meId || '').trim().toLowerCase();
   const peer = String(peerId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (me === peer) throw badRequest('O‘zingizga xabar yozilmaydi');
   await loadPeer(peer);
-  const photos = photosOf(rawPhotos);
-  const video = photos ? null : videoOf(rawVideo);
-  const text = (photos || video) && !String(rawText || '').trim() ? '' : cleanText(rawText);
-  const animationId = photos || video ? '' : animationIdOf(rawAnimationId);
-  const gif = animationId || photos || video ? '' : gifOf(rawGif);
+  const clips = clipsOf(rawClips);
+  const photos = clips ? null : photosOf(rawPhotos);
+  const video = clips || photos ? null : videoOf(rawVideo);
+  const text = (clips || photos || video) && !String(rawText || '').trim() ? '' : cleanText(rawText);
+  const animationId = clips || photos || video ? '' : animationIdOf(rawAnimationId);
+  const gif = animationId || clips || photos || video ? '' : gifOf(rawGif);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
   const conversation = await ensureConversation(me, peer);
   const replyTo = await loadReply(conversation._id, rawReply);
@@ -138,6 +140,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     ...(animationId ? { animationId } : {}),
     ...(gif ? { gif } : {}),
     ...(photos ? { photos } : {}),
+    ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
     ...(replyTo ? { replyTo } : {}),
   });

@@ -242,7 +242,8 @@
 .chat-item:has(.chat-block.is-anim) .chat-reacts,
 .chat-item:has(.chat-block.is-gif) .chat-reacts,
 .chat-item:has(.chat-block.is-video) .chat-reacts,
-.chat-item:has(.chat-block.is-photos) .chat-reacts {
+.chat-item:has(.chat-block.is-photos) .chat-reacts,
+.chat-item:has(.chat-block.is-clips) .chat-reacts {
   margin-top: 1px;
 }
 
@@ -804,6 +805,8 @@ input.chat-reply-draft-text {
 
 .chat-item .chat-block.is-photos,
 .chat-item .chat-block.is-photos.is-mine,
+.chat-item .chat-block.is-clips,
+.chat-item .chat-block.is-clips.is-mine,
 .chat-item .chat-block.is-video,
 .chat-item .chat-block.is-video.is-mine {
   align-self: flex-start;
@@ -817,11 +820,13 @@ input.chat-reply-draft-text {
 }
 
 .chat-item.is-mine .chat-block.is-photos,
+.chat-item.is-mine .chat-block.is-clips,
 .chat-item.is-mine .chat-block.is-video {
   align-self: flex-end;
 }
 
-.chat-block.is-photos .chat-block-main {
+.chat-block.is-photos .chat-block-main,
+.chat-block.is-clips .chat-block-main {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -829,7 +834,8 @@ input.chat-reply-draft-text {
   max-width: 100%;
 }
 
-.chat-block.is-photos .chat-send-status {
+.chat-block.is-photos .chat-send-status,
+.chat-block.is-clips .chat-send-status {
   float: none;
   margin: 4px 0 0;
 }
@@ -1435,7 +1441,9 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
 .chat-hold-bubble .chat-block.is-gif,
 .chat-hold-bubble .chat-block.is-gif.is-mine,
 .chat-hold-bubble .chat-block.is-photos,
-.chat-hold-bubble .chat-block.is-photos.is-mine {
+.chat-hold-bubble .chat-block.is-photos.is-mine,
+.chat-hold-bubble .chat-block.is-clips,
+.chat-hold-bubble .chat-block.is-clips.is-mine {
   background: transparent;
   padding: 0;
   overflow: visible;

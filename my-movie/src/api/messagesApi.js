@@ -62,6 +62,25 @@ export const sendChatMessage = async (userId, text, replyTo = null, animationId 
   return parseJson(response);
 };
 
+export const sendChatClips = async (userId, clips) => {
+  const list = (Array.isArray(clips) ? clips : [])
+    .map((item) => ({
+      url: String(item?.url || '').trim(),
+      poster: String(item?.poster || '').trim(),
+      width: Math.round(Number(item?.width) || 0),
+      height: Math.round(Number(item?.height) || 0),
+      duration: Number(item?.duration) || 0,
+    }))
+    .filter((item) => item.url && item.poster);
+  const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: '', clips: list }),
+  });
+  return parseJson(response);
+};
+
 export const fetchChatBackgrounds = async () => {
   const response = await fetch(`${API_BASE_URL}/messages/backgrounds`, {
     credentials: 'include',
