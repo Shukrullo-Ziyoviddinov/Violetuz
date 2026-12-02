@@ -2,7 +2,7 @@
 
 const mongoose = require('mongoose');
 const { ChatMessage } = require('./models');
-const { isUserId } = require('./thread');
+const { isUserId, pinPreview } = require('./thread');
 const { publishPin } = require('./live');
 const { badRequest, notFound } = require('../utils/errors');
 
@@ -20,6 +20,7 @@ const pinPayload = (row, at, pinned) => ({
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
+  ...(pinPreview(row) ? { media: pinPreview(row) } : {}),
 });
 
 const loadOwnMessage = async (meId, messageId) => {

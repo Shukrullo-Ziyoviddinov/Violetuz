@@ -26,6 +26,16 @@
 .chat-pin-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.chat-pin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .chat-pin-label {
@@ -40,9 +50,18 @@
 }
 
 .chat-pin-body {
-  display: block;
+  flex: 1;
   min-width: 0;
-  margin: 3px 0 0;
+  margin: 0;
+}
+
+.chat-pin-media {
+  display: block;
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #2a2a32;
 }
 
 .chat-pin-text {
@@ -75,8 +94,9 @@
 .chat-pin-dots {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 5px;
-  margin: 6px 0 0;
+  margin: 0 0 0 auto;
 }
 
 .chat-pin-dot {

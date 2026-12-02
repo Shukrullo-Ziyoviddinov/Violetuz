@@ -153,12 +153,23 @@ const pinMoment = (row, meId) => {
   return hit?.at || null;
 };
 
+const pinPreview = (row) => {
+  const photo = (Array.isArray(row?.photos) ? row.photos : [])
+    .map((item) => String(item?.url || item || '').trim())
+    .find(Boolean) || '';
+  if (photo) return photo;
+  return (Array.isArray(row?.clips) ? row.clips : [])
+    .map((item) => String(item?.poster || '').trim())
+    .find(Boolean) || '';
+};
+
 const toPin = (row, meId) => ({
   id: String(row._id),
   text: String(row.text || (row.voice?.duration ? 'Ovozli xabar' : row.photos?.length ? 'Rasm' : row.clips?.length ? 'Video' : '')),
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
+  ...(pinPreview(row) ? { media: pinPreview(row) } : {}),
   at: pinMoment(row, meId),
 });
 
@@ -263,4 +274,5 @@ module.exports = {
   listInbox,
   cleanText,
   toReply,
+  pinPreview,
 };

@@ -772,6 +772,7 @@ const Chat = ({ userId }) => {
               animated: item.animated === true,
               ...(item.animationId ? { animationId: item.animationId } : {}),
               ...(item.gif ? { gif: item.gif } : {}),
+              ...(item.media ? { media: String(item.media) } : {}),
               at: item.at || new Date().toISOString(),
             },
             ...current.filter((row) => !sameId(row.id, item.id)),
@@ -1116,12 +1117,21 @@ const Chat = ({ userId }) => {
     const item = hold;
     if (!item?.id || pinBusy) return;
     const previous = pins;
+    const source = messages.find((row) => sameId(row.id, item.id));
+    const media = String(
+      source?.clips?.[0]?.poster
+      || item.clips?.[0]?.poster
+      || (Array.isArray(source?.photos) ? source.photos : []).find((url) => url && !String(url).startsWith('blob:'))
+      || (Array.isArray(item.photos) ? item.photos : []).find((url) => url && !String(url).startsWith('blob:'))
+      || ''
+    ).trim();
     const next = {
       id: item.id,
-      text: String(item.text || (item.clips?.length ? 'Video' : '')),
+      text: String(item.text || (item.clips?.length ? 'Video' : item.photos?.length ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')),
       animated: item.animated === true,
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
+      ...(media ? { media } : {}),
       at: new Date().toISOString(),
     };
     setPins((current) => [next, ...current.filter((row) => !sameId(row.id, next.id))]

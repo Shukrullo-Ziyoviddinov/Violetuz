@@ -5,6 +5,7 @@ import { emojiOnlyCount } from './chatEmojis';
 import './ChatPinnedBar.css';
 
 const previewOf = (item) => {
+  if (item?.media) return 'media';
   if (item?.gif) return 'gif';
   if (item?.animationId) return 'anim';
   if (emojiOnlyCount(item?.text)) return 'emoji';
@@ -44,24 +45,29 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
       </svg>
       <span className="chat-pin-main">
         <strong className="chat-pin-label">{label}</strong>
-        <span className="chat-pin-body">
-        {kind === 'gif' ? (
-          <ChatGif className="chat-pin-gif" file={current.gif} label={text} fit max={40} />
-        ) : null}
-        {kind === 'anim' ? (
-          <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
-        ) : null}
-        {kind === 'emoji' || kind === 'text' ? (
-          <span className={`chat-pin-text${kind === 'emoji' ? ' is-emoji' : ''}`}>{text}</span>
-        ) : null}
-      </span>
-        {items.length > 1 ? (
-          <span className="chat-pin-dots" aria-hidden="true">
-            {items.map((item, dot) => (
-              <span key={item.id} className={`chat-pin-dot${dot === index ? ' is-active' : ''}`} />
-            ))}
+        <span className="chat-pin-row">
+          <span className="chat-pin-body">
+            {kind === 'media' ? (
+              <img className="chat-pin-media" src={current.media} alt="" />
+            ) : null}
+            {kind === 'gif' ? (
+              <ChatGif className="chat-pin-gif" file={current.gif} label={text} fit max={40} />
+            ) : null}
+            {kind === 'anim' ? (
+              <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
+            ) : null}
+            {kind === 'emoji' || kind === 'text' ? (
+              <span className={`chat-pin-text${kind === 'emoji' ? ' is-emoji' : ''}`}>{text}</span>
+            ) : null}
           </span>
-        ) : null}
+          {items.length > 1 ? (
+            <span className="chat-pin-dots" aria-hidden="true">
+              {items.map((item, dot) => (
+                <span key={item.id} className={`chat-pin-dot${dot === index ? ' is-active' : ''}`} />
+              ))}
+            </span>
+          ) : null}
+        </span>
       </span>
     </button>
   );
