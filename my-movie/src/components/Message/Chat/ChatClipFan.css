@@ -55,8 +55,8 @@
 
 .chat-clip-one.is-compact,
 .chat-clip-fan.is-compact {
-  --clip-w: 64px;
-  --clip-h: 80px;
+  --clip-w: 50px;
+  --clip-h: 70px;
 }
 
 .chat-clip-one.is-wide.is-compact,
@@ -73,8 +73,8 @@
 }
 
 .chat-clip-fan.is-compact {
-  width: calc(var(--clip-w) + 28px);
-  height: calc(var(--clip-h) + 16px);
+  width: calc(var(--clip-w) + 22px);
+  height: calc(var(--clip-h) + 12px);
 }
 
 .chat-clip-fan.is-wide.is-compact {

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AnimationEmojModal from './AnimationEmojModal';
 import { ChatReplyVideo } from './ChatMessageBlock';
-import ChatClipFan from './ChatClipFan';
 import VoiceRecorderPanel from './Microphone/VoiceRecorderPanel';
 import VoiceIcon from './Microphone/VoiceIcons';
 import useVoiceRecorder from './Microphone/useVoiceRecorder';
@@ -164,7 +163,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
         </div>
       ) : null}
       {!edit?.id && reply?.text ? (
-        <div className={`chat-reply-draft${reply.clips?.length ? ' is-clips' : ''}`}>
+        <div className="chat-reply-draft">
           <div className="chat-reply-draft-main">
             <p className="chat-reply-draft-who">
               {replyMine ? (
@@ -178,8 +177,10 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
             </p>
             <div className="chat-reply-draft-body">
               <span className="chat-reply-film" aria-hidden="true" />
-              {reply.clips?.length ? (
-                <ChatClipFan clips={reply.clips} compact />
+              {reply.clips?.[0]?.poster || reply.clips?.[0]?.url ? (
+                <span className="chat-reply-video is-draft">
+                  <img src={reply.clips[0].poster || reply.clips[0].url} alt="" />
+                </span>
               ) : reply.video?.url ? (
                 <ChatReplyVideo video={reply.video} draft />
               ) : reply.photo ? (

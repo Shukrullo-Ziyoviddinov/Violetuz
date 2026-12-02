@@ -2089,11 +2089,11 @@ const Chat = ({ userId }) => {
             releaseAll();
           }}
           onDelete={() => setDeleteOpen(true)}
-          onPick={hold.clips?.length ? undefined : (emoji) => {
+          onPick={(emoji) => {
             reactToHold(emoji);
             releaseAll();
           }}
-          onMore={hold.clips?.length ? undefined : () => setReactionOpen(true)}
+          onMore={() => setReactionOpen(true)}
         />
       ) : null}
       {(hold && reactionOpen) || videoEmojiOpen ? (

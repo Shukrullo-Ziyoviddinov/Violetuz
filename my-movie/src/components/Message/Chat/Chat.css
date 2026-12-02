@@ -689,11 +689,6 @@ button.chat-react.is-self {
   overflow: hidden;
 }
 
-.chat-reply-draft.is-clips .chat-reply-draft-body {
-  overflow: visible;
-  align-items: flex-end;
-}
-
 .chat-reply-draft .chat-reply-film {
   height: 28px;
 }

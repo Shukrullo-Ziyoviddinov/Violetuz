@@ -4,7 +4,7 @@ import './ChatClipFan.css';
 const SIZE = {
   tall: { w: 128, h: 160, pad: 56, shift: 1.83 },
   wide: { w: 176, h: 112, pad: 48, shift: 1.55 },
-  tallCompact: { w: 64, h: 80, pad: 28, shift: 0.92 },
+  tallCompact: { w: 50, h: 70, pad: 22, shift: 0.72 },
   wideCompact: { w: 88, h: 56, pad: 24, shift: 0.78 },
 };
 
