@@ -109,7 +109,6 @@ const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) =>
 
   const choose = (action) => {
     onSelectRef.current?.(action);
-    onCloseRef.current?.();
   };
 
   return (

@@ -18,14 +18,19 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const peerKey = peer?.id || peer?.username || '';
-  const { releaseAll } = useModalHardwareBack({
+  const { releaseAll, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetChatHeaderMenu',
     isOpen: menuOpen,
     onCloseFromHardware: () => setMenuOpen(false),
   });
 
+  const closeMenuSoft = () => {
+    abandonHistory();
+    setMenuOpen(false);
+  };
+
   useEffect(() => {
-    releaseAll();
+    closeMenuSoft();
   }, [peerKey]);
 
   return (
@@ -80,7 +85,10 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
           lang={lang}
           filmCount={filmCount}
           onClose={() => releaseAll()}
-          onSelect={onMenuSelect}
+          onSelect={(action) => {
+            closeMenuSoft();
+            onMenuSelect?.(action);
+          }}
         />
       ) : null}
     </header>
