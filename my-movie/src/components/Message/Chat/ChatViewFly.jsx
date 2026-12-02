@@ -371,9 +371,13 @@ const ChatViewFly = forwardRef(({
       }
       const hero = heroRef.current;
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const slideImg = stageRef?.current?.querySelectorAll('.chat-photo-view-slide')[indexRef.current]?.querySelector('img');
+      const slide = stageRef?.current?.querySelectorAll('.chat-photo-view-slide')[indexRef.current];
+      const media = slide?.querySelector('img, video');
       const back = frameOf(sourceShot(messageIdRef.current, indexRef.current, originRef.current));
-      const from = slideImg?.getBoundingClientRect();
+      const mediaBox = media?.getBoundingClientRect();
+      const from = mediaBox && mediaBox.width >= 2 && mediaBox.height >= 2
+        ? mediaBox
+        : (hero ? hero.getBoundingClientRect() : null);
       const backup = window.setTimeout(() => onDone?.(), HERO_MS + 120);
       backupRef.current = backup;
       if (reduce || !hero || !from || from.width < 2 || from.height < 2) {
