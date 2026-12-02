@@ -13,14 +13,27 @@ const SLIDE_GAP = 16;
 const HERO_MS = 340;
 const HERO_EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
 
-const sourceShot = (id, index) => {
+const mediaTile = (id, index, origin) => {
+  if (typeof CSS === 'undefined' || !CSS.escape) return null;
+  if (id != null) {
+    const tile = document.querySelector(`[data-media-photo="${CSS.escape(`${id}:${index}`)}"]`);
+    if (tile) return tile;
+  }
+  const key = origin?.mediaKey;
+  if (!key || String(origin?.mediaIndex) !== String(index)) return null;
+  return document.querySelector(`[data-media-photo="${CSS.escape(String(key))}"]`);
+};
+
+const sourceShot = (id, index, origin) => {
+  const tile = mediaTile(id, index, origin);
+  if (tile) return tile;
   if (id == null || typeof CSS === 'undefined' || !CSS.escape) return null;
   const row = document.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`);
   return row?.querySelector(`[data-photo-index="${index}"]`) || null;
 };
 
 const clearLifted = () => {
-  document.querySelectorAll('.chat-photo-shot.is-lifted').forEach((node) => node.classList.remove('is-lifted'));
+  document.querySelectorAll('.chat-photo-shot.is-lifted, .chat-media-tile.is-lifted').forEach((node) => node.classList.remove('is-lifted'));
 };
 
 const frameOf = (shot) => {
@@ -213,7 +226,7 @@ const ChatPhotoViewer = forwardRef(({
     const hero = heroRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const slideImg = stageRef.current?.querySelectorAll('.chat-photo-view-slide')[activeRef.current]?.querySelector('img');
-    const back = frameOf(sourceShot(messageIdRef.current, activeRef.current));
+    const back = frameOf(sourceShot(messageIdRef.current, activeRef.current, originRef.current));
     const from = slideImg?.getBoundingClientRect();
     const backup = window.setTimeout(finishClose, HERO_MS + 120);
     if (reduce || !hero || !from || from.width < 2 || from.height < 2) {
@@ -367,7 +380,7 @@ const ChatPhotoViewer = forwardRef(({
 
   useLayoutEffect(() => {
     clearLifted();
-    sourceShot(messageId, active)?.classList.add('is-lifted');
+    sourceShot(messageId, active, originRef.current)?.classList.add('is-lifted');
     return () => clearLifted();
   }, [messageId, active]);
 

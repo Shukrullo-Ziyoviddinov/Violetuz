@@ -179,6 +179,22 @@
   background: #2a2438;
 }
 
+button.chat-media-tile {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.chat-media-tile.is-lifted img {
+  visibility: hidden;
+}
+
 .chat-media-tile:nth-child(3n + 2) {
   background: #243428;
 }

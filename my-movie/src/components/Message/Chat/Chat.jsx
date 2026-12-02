@@ -878,6 +878,29 @@ const Chat = ({ userId }) => {
     };
   };
 
+  const openPhotoView = (item, index, origin, fallbackUrl = '') => {
+    const shots = item ? viewablePhotos(item) : [];
+    const fallback = String(fallbackUrl || '').trim();
+    const photos = shots.length ? shots : (fallback ? [fallback] : []);
+    if (!photos.length) return;
+    const at = shots.length
+      ? Math.min(Math.max(0, index), photos.length - 1)
+      : 0;
+    setPhotoView({
+      id: item?.id,
+      index: at,
+      photos,
+      mine: item ? sameId(item.senderId, profile?.id) : false,
+      sentAt: item?.createdAt || '',
+      origin: origin ? { ...origin, mediaIndex: at } : null,
+      remotePhotos: shots.length
+        ? (Array.isArray(item?.photos) ? item.photos : [])
+          .map((url) => String(url || '').trim())
+          .filter((url) => url && !url.startsWith('blob:'))
+        : (fallback && !fallback.startsWith('blob:') ? [fallback] : []),
+    });
+  };
+
   const beginReply = (item) => {
     const reply = replyFrom(item);
     if (!reply) return false;
@@ -1728,6 +1751,10 @@ const Chat = ({ userId }) => {
           messages={shownMessages}
           closing={mediaClosing}
           onClose={releaseMedia}
+          onOpenPhoto={(messageId, index, origin, url) => {
+            const item = shownMessages.find((row) => sameId(row.id, messageId));
+            openPhotoView(item, index, origin, url);
+          }}
           onExited={() => {
             setMediaClosing(false);
             setShowMedia(false);
@@ -1768,21 +1795,7 @@ const Chat = ({ userId }) => {
         onClearReaction={clearReaction}
         onCancelUpload={cancelVideo}
         onDownloadVideo={downloadVideo}
-        onOpenPhoto={(item, index, origin) => {
-          const shots = viewablePhotos(item);
-          if (!shots.length) return;
-          setPhotoView({
-            id: item.id,
-            index: Math.min(Math.max(0, index), shots.length - 1),
-            photos: shots,
-            mine: sameId(item.senderId, profile?.id),
-            sentAt: item.createdAt || '',
-            origin: origin || null,
-            remotePhotos: (Array.isArray(item.photos) ? item.photos : [])
-              .map((url) => String(url || '').trim())
-              .filter((url) => url && !url.startsWith('blob:')),
-          });
-        }}
+        onOpenPhoto={(item, index, origin) => openPhotoView(item, index, origin)}
         onOpenVideo={(item) => {
           const source = item?.video?.playback || item?.video?.url;
           const mine = sameId(item?.senderId, profile?.id);

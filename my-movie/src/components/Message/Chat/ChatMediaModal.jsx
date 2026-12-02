@@ -88,6 +88,8 @@ const collectMedia = (messages, selfId) => {
         rows.push({
           ...base,
           id: `image:${item.id}:${index}`,
+          messageId: item.id,
+          photoIndex: index,
           url,
           preview: url,
           local: inMemory(url),
@@ -105,6 +107,8 @@ const collectMedia = (messages, selfId) => {
       rows.push({
         ...base,
         id: `${kind}:${item.id}:${index}`,
+        messageId: item.id,
+        photoIndex: index,
         url,
         preview: picture ? url : '',
         local: inMemory(url),
@@ -287,7 +291,7 @@ const EmptyIcon = ({ kind }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited, onOpenPhoto }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -297,8 +301,11 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   const [missed, setMissed] = useState(() => new Set());
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
+  const onOpenPhotoRef = useRef(onOpenPhoto);
+  const pressRef = useRef(null);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
+  onOpenPhotoRef.current = onOpenPhoto;
 
   const items = useMemo(() => collectMedia(messages, selfId), [messages, selfId]);
   const counts = useMemo(() => ({
@@ -452,12 +459,52 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
                 </div>
               ) : (
                 <div className="chat-media-grid">
-                  {group.items.map((item) => (
-                    <div key={item.id} className={`chat-media-tile is-${item.kind}`}>
-                      <MediaFace item={item} onMiss={miss} />
-                      {item.duration ? <span className="chat-media-time">{clockOf(item.duration)}</span> : null}
-                    </div>
-                  ))}
+                  {group.items.map((item) => {
+                    const face = (
+                      <>
+                        <MediaFace item={item} onMiss={miss} />
+                        {item.duration ? <span className="chat-media-time">{clockOf(item.duration)}</span> : null}
+                      </>
+                    );
+                    if (item.kind !== 'image') {
+                      return (
+                        <div key={item.id} className={`chat-media-tile is-${item.kind}`}>
+                          {face}
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`chat-media-tile is-${item.kind}`}
+                        data-media-photo={`${item.messageId}:${item.photoIndex}`}
+                        onPointerDown={(event) => {
+                          pressRef.current = { x: event.clientX, y: event.clientY };
+                        }}
+                        onClick={(event) => {
+                          const start = pressRef.current;
+                          pressRef.current = null;
+                          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+                          const img = event.currentTarget.querySelector('img');
+                          const box = img?.getBoundingClientRect();
+                          const origin = box && box.width > 2 && box.height > 2 ? {
+                            left: box.left,
+                            top: box.top,
+                            width: box.width,
+                            height: box.height,
+                            tilt: 0,
+                            radius: parseFloat(window.getComputedStyle(img).borderRadius) || 12,
+                            mediaKey: `${item.messageId}:${item.photoIndex}`,
+                            mediaIndex: item.photoIndex,
+                          } : null;
+                          onOpenPhotoRef.current?.(item.messageId, item.photoIndex, origin, item.url);
+                        }}
+                      >
+                        {face}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </section>
