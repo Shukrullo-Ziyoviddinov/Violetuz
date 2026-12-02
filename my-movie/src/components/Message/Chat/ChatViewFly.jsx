@@ -2,8 +2,9 @@ import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 
 
 const HERO_MS = 340;
 const HERO_EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
-const CLIP_RELEASE_MS = 220;
-const OPEN_BG = '#0e0b12';
+const SLIDE_AT = 0.34;
+const COVER_AT = 0.62;
+const OPEN_CLEAR = 'rgba(14, 11, 18, 0)';
 
 const mediaTile = (id, index, origin) => {
   if (typeof CSS === 'undefined' || !CSS.escape) return null;
@@ -87,17 +88,12 @@ const laneInset = (lane) => {
   return `inset(${top}px 0px ${bottom}px 0px)`;
 };
 
-const nearBox = (a, b) => Boolean(
-  a && b
-  && Math.abs(a.left - b.left) < 0.5
-  && Math.abs(a.top - b.top) < 0.5
-  && Math.abs(a.width - b.width) < 0.5
-  && Math.abs(a.height - b.height) < 0.5
-);
-
-const fitLane = (rect, lane) => {
-  const room = lane.bottom - lane.top;
-  if (!rect || room < 80 || !rect.width || !rect.height) return rect;
+const slideClear = (rect, lane) => {
+  const gap = 8;
+  const minTop = lane.top + gap;
+  const maxBottom = lane.bottom - gap;
+  const room = maxBottom - minTop;
+  if (!rect || room < 48 || !rect.width || !rect.height) return rect;
   let width = rect.width;
   let height = rect.height;
   let left = rect.left;
@@ -108,8 +104,8 @@ const fitLane = (rect, lane) => {
     height = room;
     left += (rect.width - width) / 2;
   }
-  if (top < lane.top) top = lane.top;
-  if (top + height > lane.bottom) top = Math.max(lane.top, lane.bottom - height);
+  if (top < minTop) top = minTop;
+  if (top + height > maxBottom) top = Math.max(minTop, maxBottom - height);
   return { ...rect, left, top, width, height };
 };
 
@@ -145,7 +141,7 @@ const ChatViewFly = forwardRef(({
   const clipRef = useRef(null);
   const motionRef = useRef(null);
   const clipAnimRef = useRef([]);
-  const followStopRef = useRef(() => {});
+  const coverRef = useRef(0);
   const backupRef = useRef(0);
   const closingRef = useRef(false);
   const originRef = useRef(origin);
@@ -165,10 +161,14 @@ const ChatViewFly = forwardRef(({
     clipAnimRef.current = [];
   };
 
+  const stopCover = () => {
+    if (coverRef.current) cancelAnimationFrame(coverRef.current);
+    coverRef.current = 0;
+  };
+
   const clearClip = () => {
     stopClipAnim();
-    followStopRef.current();
-    followStopRef.current = () => {};
+    stopCover();
     const shell = shellOf();
     if (shell) {
       shell.style.clipPath = '';
@@ -218,72 +218,6 @@ const ChatViewFly = forwardRef(({
       clearClip();
       onFlyingRef.current?.(false);
     };
-    const followOpen = (lane, end, card) => {
-      const shell = shellOf();
-      const clip = clipRef.current;
-      if (!shell || !clip) return () => {};
-      const waitTop = card.top < lane.top - 0.5;
-      const waitBottom = bottomOf(card) > lane.bottom + 0.5;
-      let topInset = Math.max(0, Math.floor(lane.top));
-      let bottomInset = Math.max(0, Math.ceil(window.innerHeight - lane.bottom));
-      let topClear = !waitTop;
-      let bottomClear = !waitBottom;
-      let opened = false;
-      let watch = 0;
-      let live = true;
-      const frames = new Set();
-      const paint = () => {
-        if (!live) return;
-        const edge = `inset(${Math.max(0, topInset)}px 0px ${Math.max(0, bottomInset)}px 0px)`;
-        shell.style.clipPath = edge;
-        clip.style.clipPath = edge;
-      };
-      const glide = (which) => {
-        const fromInset = which === 'top' ? topInset : bottomInset;
-        const started = performance.now();
-        const step = (now) => {
-          if (!live) return;
-          const p = Math.min(1, (now - started) / CLIP_RELEASE_MS);
-          const left = fromInset * (1 - (1 - (1 - p) ** 3));
-          if (which === 'top') topInset = left;
-          else bottomInset = left;
-          paint();
-          if (p < 1) {
-            const id = requestAnimationFrame(step);
-            frames.add(id);
-          }
-        };
-        const id = requestAnimationFrame(step);
-        frames.add(id);
-      };
-      const openChrome = () => {
-        if (opened) return;
-        opened = true;
-        shell.style.transition = 'none';
-        shell.style.backgroundColor = OPEN_BG;
-        glide('top');
-        glide('bottom');
-      };
-      const tick = () => {
-        if (!live || cancelled || closingRef.current) return;
-        const motion = motionRef.current;
-        const box = hero.getBoundingClientRect();
-        const early = (motion?.currentTime || 0) < 40;
-        const stillParked = early && end && Math.abs(box.top - end.top) < 1 && Math.abs(box.height - end.height) < 1;
-        if (!stillParked && box.width > 2 && box.height > 2 && (motion?.currentTime || 0) > 0) {
-          if (!topClear && box.top >= lane.top - 0.5) topClear = true;
-          if (!bottomClear && box.bottom <= lane.bottom + 0.5) bottomClear = true;
-          if (topClear && bottomClear) openChrome();
-        }
-        if (!opened) watch = requestAnimationFrame(tick);
-      };
-      watch = requestAnimationFrame(tick);
-      return () => {
-        live = false;
-        cancelAnimationFrame(watch);
-        frames.forEach((id) => cancelAnimationFrame(id));
-      };
-    };
     const run = () => {
       if (cancelled || closingRef.current) return;
       const end = fittedBox(hero, stage);
@@ -294,7 +228,6 @@ const ChatViewFly = forwardRef(({
       const shot = sourceShot(messageIdRef.current, indexRef.current, originRef.current);
       const lane = threadLane(shot);
       const clipped = Boolean(lane && coversLane(from, lane));
-      const mid = clipped ? fitLane(end, lane) : end;
       const shift = (box, tilt = 0) => {
         const dx = (box.left + box.width / 2) - (end.left + end.width / 2);
         const dy = (box.top + box.height / 2) - (end.top + end.height / 2);
@@ -311,25 +244,48 @@ const ChatViewFly = forwardRef(({
       hero.style.transformOrigin = 'center center';
       hero.style.borderRadius = '4px';
       onFlyingRef.current?.(true);
+      const out = clipped ? slideClear(from, lane) : from;
       if (clipped) {
         holdClip(lane);
-        followStopRef.current();
-        followStopRef.current = followOpen(lane, end, from);
+        const shell = shellOf();
+        const clip = clipRef.current;
+        const topFull = Math.max(0, Math.floor(lane.top));
+        const bottomFull = Math.max(0, Math.ceil(window.innerHeight - lane.bottom));
+        const started = performance.now();
+        if (shell) {
+          shell.style.transition = 'none';
+          shell.style.backgroundColor = OPEN_CLEAR;
+        }
+        const paintCover = (now) => {
+          if (cancelled || closingRef.current) return;
+          const t = Math.min(1, (now - started) / HERO_MS);
+          const tone = t >= SLIDE_AT ? 1 : t / SLIDE_AT;
+          const span = Math.max(0.001, COVER_AT - SLIDE_AT);
+          const raw = t <= SLIDE_AT ? 0 : Math.min(1, (t - SLIDE_AT) / span);
+          const open = 1 - (1 - raw) ** 3;
+          const edge = `inset(${topFull * (1 - open)}px 0px ${bottomFull * (1 - open)}px 0px)`;
+          if (shell) {
+            shell.style.backgroundColor = `rgba(14, 11, 18, ${tone})`;
+            shell.style.clipPath = edge;
+          }
+          if (clip) clip.style.clipPath = edge;
+          if (t < 1) coverRef.current = requestAnimationFrame(paintCover);
+        };
+        coverRef.current = requestAnimationFrame(paintCover);
       } else {
         clearClip();
       }
-      const staged = clipped && !nearBox(mid, end);
-      const frames = staged
+      const frames = clipped
         ? [
           { transform: shift(from, from.tilt || 0), offset: 0 },
-          { transform: shift(mid), offset: 0.68, easing: HERO_EASE },
-          { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)', offset: 1, easing: 'linear' },
+          { transform: shift(out), offset: SLIDE_AT, easing: HERO_EASE },
+          { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)', offset: 1, easing: HERO_EASE },
         ]
         : [
           { transform: shift(from, from.tilt || 0) },
           { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
         ];
-      const motion = hero.animate(frames, { duration: HERO_MS, easing: staged ? 'linear' : HERO_EASE, fill: 'forwards' });
+      const motion = hero.animate(frames, { duration: HERO_MS, easing: clipped ? 'linear' : HERO_EASE, fill: 'forwards' });
       motionRef.current = motion;
       motion.onfinish = reveal;
     };
@@ -370,8 +326,8 @@ const ChatViewFly = forwardRef(({
     release,
     close: (onDone) => {
       closingRef.current = true;
-      followStopRef.current();
-      followStopRef.current = () => {};
+      stopClipAnim();
+      stopCover();
       const shell = shellOf();
       if (shell) {
         shell.style.backgroundColor = '';
