@@ -15,6 +15,7 @@ export const clipCards = (list) => (Array.isArray(list) ? list : [])
     poster: String(item?.poster || item?.url || '').trim(),
     width: Number(item?.width) || 0,
     height: Number(item?.height) || 0,
+    duration: Number(item?.duration) || 0,
   }))
   .filter((item) => item.poster);
 

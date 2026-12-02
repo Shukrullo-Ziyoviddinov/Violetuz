@@ -5,6 +5,7 @@ import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import ShareButton from '../../ShareButton/ShareButton';
 import ChatPhotoViewMenu from './ChatPhotoViewMenu';
 import ChatViewFly from './ChatViewFly';
+import VoiceIcon from './Microphone/VoiceIcons';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import { clipCards } from './ChatClipFan';
@@ -12,6 +13,13 @@ import './ChatPhotoViewer.css';
 import './ChatClipViewer.css';
 
 const SLIDE_GAP = 16;
+
+const clipClock = (value) => {
+  const total = Math.max(0, Math.floor(Number(value) || 0));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+};
 
 const initialsOf = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -64,6 +72,7 @@ const ChatClipViewer = ({
   const stripRef = useRef(null);
   const stageRef = useRef(null);
   const flyRef = useRef(null);
+  const videosRef = useRef([]);
   const dragRef = useRef(null);
   const closingRef = useRef(false);
   const heroOnRef = useRef(false);
@@ -75,6 +84,9 @@ const ChatClipViewer = ({
   const [slideWidth, setSlideWidth] = useState(0);
   const [heroOn, setHeroOn] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [now, setNow] = useState(0);
+  const [length, setLength] = useState(0);
   onCloseRef.current = onClose;
   onMediaRef.current = onMedia;
   onReplyRef.current = onReply;
@@ -139,6 +151,8 @@ const ChatClipViewer = ({
     }
     closingRef.current = true;
     closingAtRef.current = Date.now();
+    videosRef.current.forEach((node) => node?.pause?.());
+    setPlaying(false);
     setMenuOpen(false);
     setClosing(true);
     if (!flyRef.current) {
@@ -189,8 +203,64 @@ const ChatClipViewer = ({
     return () => observer.disconnect();
   }, [shots.length]);
 
+  const pauseOthers = (keep) => {
+    videosRef.current.forEach((node, shot) => {
+      if (shot !== keep) node?.pause?.();
+    });
+  };
+
+  const togglePlay = (event) => {
+    event.stopPropagation();
+    if (heroOnRef.current || closingRef.current) return;
+    const node = videosRef.current[active];
+    if (!node) return;
+    if (node.paused) {
+      pauseOthers(active);
+      node.muted = false;
+      const start = node.play();
+      if (start && typeof start.catch === 'function') start.catch(() => {});
+      return;
+    }
+    node.pause();
+  };
+
+  useEffect(() => {
+    const node = videosRef.current[active];
+    const known = Number(shots[active]?.duration) || 0;
+    pauseOthers(active);
+    if (!node) {
+      setPlaying(false);
+      setNow(0);
+      setLength(known);
+      return undefined;
+    }
+    const sync = () => {
+      setPlaying(!node.paused);
+      setNow(node.currentTime || 0);
+      setLength(Number.isFinite(node.duration) && node.duration > 0 ? node.duration : known);
+    };
+    const onEnd = () => {
+      setPlaying(false);
+      setNow(node.duration || node.currentTime || 0);
+    };
+    sync();
+    node.addEventListener('timeupdate', sync);
+    node.addEventListener('loadedmetadata', sync);
+    node.addEventListener('play', sync);
+    node.addEventListener('pause', sync);
+    node.addEventListener('ended', onEnd);
+    return () => {
+      node.removeEventListener('timeupdate', sync);
+      node.removeEventListener('loadedmetadata', sync);
+      node.removeEventListener('play', sync);
+      node.removeEventListener('pause', sync);
+      node.removeEventListener('ended', onEnd);
+    };
+  }, [active]);
+
   const onPointerDown = (event) => {
     if (heroOnRef.current || closingRef.current) return;
+    if (event.target?.closest?.('.chat-clip-view-toggle, .chat-clip-view-bar')) return;
     if (shots.length < 2) return;
     if (event.button != null && event.button !== 0) return;
     const stage = stageRef.current;
@@ -345,7 +415,36 @@ const ChatClipViewer = ({
               key={`${shot}-${clip.url || clip.poster}`}
               style={slideWidth ? { width: slideWidth, flexBasis: slideWidth } : undefined}
             >
-              <video src={clip.url} poster={clip.poster} playsInline muted preload="metadata" draggable={false} />
+              <div className="chat-clip-view-film">
+                <video
+                  ref={(node) => { videosRef.current[shot] = node; }}
+                  src={clip.url}
+                  poster={clip.poster}
+                  playsInline
+                  preload="metadata"
+                  draggable={false}
+                />
+                {shot === active ? (
+                  <>
+                    <button
+                      type="button"
+                      className="chat-clip-view-toggle"
+                      aria-label={playing ? (ru ? 'Пауза' : 'Pauza') : (ru ? 'Смотреть' : 'Ijro etish')}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={togglePlay}
+                    >
+                      <VoiceIcon name={playing ? 'pause' : 'play'} size={26} />
+                    </button>
+                    <div className="chat-clip-view-bar">
+                      <span>{clipClock(length || clip.duration)}</span>
+                      <span className="chat-clip-view-track" aria-hidden="true">
+                        <i style={{ width: `${Math.max(0, Math.min(100, ((now || 0) / Math.max(0.001, length || clip.duration || 1)) * 100))}%` }} />
+                      </span>
+                      <span>{clipClock(now)}</span>
+                    </div>
+                  </>
+                ) : null}
+              </div>
             </div>
           ))}
         </div>
