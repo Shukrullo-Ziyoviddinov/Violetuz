@@ -1073,7 +1073,7 @@ input.chat-reply-draft-text {
   display: flex;
   align-items: center;
   margin: 0;
-  transition: opacity 0.28s cubic-bezier(0.22, 0.8, 0.24, 1), transform 0.28s cubic-bezier(0.22, 0.8, 0.24, 1);
+  transition: opacity 0.28s ease;
 }
 
 .chat-composer-field {

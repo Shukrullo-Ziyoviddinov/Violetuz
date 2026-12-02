@@ -31,34 +31,41 @@ function VoicePreview({ src }) {
 
 export default function VoiceRecorderPanel({ recorder }) {
   const { phase, seconds, level, drag, preview, pause, resume, reset, send } = recorder;
-  if (phase === 'idle') {
+  const viewRef = useRef(null);
+  if (phase !== 'idle') {
+    viewRef.current = { phase, seconds, level, drag, preview };
+  }
+  const view = phase === 'idle' ? viewRef.current : { phase, seconds, level, drag, preview };
+  if (!view) {
     return <div className="voice-recorder is-idle" aria-hidden="true" />;
   }
-  if (phase === 'starting' || phase === 'hold') {
-    return <div className="voice-recorder voice-hold" key="hold">
+  const frozen = phase === 'idle';
+  const shown = view.phase;
+  if (shown === 'starting' || shown === 'hold') {
+    return <div className="voice-recorder voice-hold" aria-hidden={frozen || undefined}>
       <div className="voice-pill">
         <i className="voice-dot" />
-        <b>{voiceTime(seconds)}</b>
-        <VoiceBars level={level} />
-        <span className="voice-hint">‹ {phase === 'starting' ? 'Mikrofon ochilmoqda' : 'Bekor qilish uchun suring'}</span>
+        <b>{voiceTime(view.seconds)}</b>
+        <VoiceBars level={view.level} />
+        <span className="voice-hint"><i className="voice-hint-arrow" aria-hidden="true">‹</i> {shown === 'starting' ? 'Mikrofon ochilmoqda' : 'Bekor qilish uchun suring'}</span>
       </div>
       <div className="voice-hold-action" aria-hidden="true">
         <span className="voice-lock-guide"><VoiceIcon name="up" size={18} /><VoiceIcon name="lock" size={20} /></span>
-        <span className="voice-red" style={{ transform: 'translateY(' + -drag + 'px)' }}><VoiceIcon name="mic" size={28} /></span>
+        <span className="voice-red" style={{ transform: 'translateY(' + -view.drag + 'px)' }}><VoiceIcon name="mic" size={28} /></span>
       </div>
     </div>;
   }
-  const review = phase === 'review';
-  const busy = phase === 'pausing' || phase === 'resuming';
-  const locked = phase === 'locked';
-  return <div className="voice-recorder" key={review ? 'review' : 'locked'}>
+  const review = shown === 'review';
+  const busy = frozen || shown === 'pausing' || shown === 'resuming';
+  const locked = shown === 'locked';
+  return <div className="voice-recorder" aria-hidden={frozen || undefined}>
     <div className="voice-pill">
-      <VoiceButton icon="trash" label="Yozuvni o‘chirish" className="voice-delete" onClick={reset} />
-      {review ? <VoicePreview key={preview} src={preview} /> : <i className="voice-dot" />}
-      {!review ? <b>{voiceTime(seconds)}</b> : null}
-      <VoiceBars level={review ? 0.45 : level} />
-      {review ? <b>{voiceTime(seconds)}</b> : null}
-      <VoiceButton icon={review ? 'mic' : 'pause'} label={review ? 'Yozishni davom ettirish' : 'Yozishni pauza qilish'} onClick={review ? resume : pause} disabled={busy || (review && seconds >= VOICE_MAX_SECONDS)} />
+      <VoiceButton icon="trash" label="Yozuvni o‘chirish" className="voice-delete" onClick={reset} disabled={frozen} />
+      {review ? <VoicePreview key={view.preview} src={view.preview} /> : <i className="voice-dot" />}
+      {!review ? <b>{voiceTime(view.seconds)}</b> : null}
+      <VoiceBars level={review ? 0.45 : view.level} />
+      {review ? <b>{voiceTime(view.seconds)}</b> : null}
+      <VoiceButton icon={review ? 'mic' : 'pause'} label={review ? 'Yozishni davom ettirish' : 'Yozishni pauza qilish'} onClick={review ? resume : pause} disabled={busy || (review && view.seconds >= VOICE_MAX_SECONDS)} />
     </div>
     <VoiceButton icon="send" label="Ovozli xabarni yuborish" className="voice-primary voice-send" disabled={busy} onClick={locked ? recorder.pauseAndSend : send} />
   </div>;
