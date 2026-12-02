@@ -1128,10 +1128,10 @@ const Chat = ({ userId }) => {
       .find(Boolean) || '';
     const photos = source?.photos?.length ? source.photos : item.photos;
     const clips = source?.clips?.length ? source.clips : item.clips;
-    const video = source?.video?.poster || source?.video?.url ? source.video : item.video;
+    const video = source?.video?.poster || source?.video?.url || source?.video?.still ? source.video : item.video;
     const photo = firstStored(photos, (entry) => entry);
     const poster = firstStored(clips, (entry) => entry?.poster);
-    const note = stored(video?.poster);
+    const note = stored(video?.poster) || String(video?.still || '').trim();
     const ru = lang === 'ru';
     const draft = photo
       ? { kind: 'photo', media: photo, text: ru ? 'Фото' : 'Rasm' }
