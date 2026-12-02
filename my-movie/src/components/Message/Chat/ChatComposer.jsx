@@ -212,6 +212,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
         </div>
       ) : null}
       {recorder.error ? <p role="status" className="chat-composer-error">{recorder.error}</p> : null}
+      <div className="chat-composer-lane">
       <VoiceRecorderPanel recorder={recorder} />
       <form aria-hidden={recording || undefined} className={`chat-composer${open ? ' is-open' : ''}`} onSubmit={submit}>
         <div className={`chat-composer-field${canSend ? ' has-text' : ''}`} onPointerDown={openComposer}>
@@ -348,6 +349,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
           </div>
         </div>
       </form>
+      </div>
       {emojiOpen ? (
         <AnimationEmojModal
           ref={emojiRef}

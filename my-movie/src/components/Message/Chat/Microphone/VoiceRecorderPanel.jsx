@@ -31,7 +31,9 @@ function VoicePreview({ src }) {
 
 export default function VoiceRecorderPanel({ recorder }) {
   const { phase, seconds, level, drag, preview, pause, resume, reset, send } = recorder;
-  if (phase === 'idle') return null;
+  if (phase === 'idle') {
+    return <div className="voice-recorder is-idle" aria-hidden="true" />;
+  }
   if (phase === 'starting' || phase === 'hold') {
     return <div className="voice-recorder voice-hold" key="hold">
       <div className="voice-pill">
