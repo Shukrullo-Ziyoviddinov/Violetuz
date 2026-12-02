@@ -174,6 +174,57 @@ export const dropChatPhotoFiles = (id) => {
   }).catch(() => {});
 };
 
+const CLIP_SLOTS = 10;
+const clipFileKey = (id, index) => `clip:${id}:${index}`;
+
+export const saveChatClipFiles = (id, blobs) => {
+  const key = String(id || '').trim();
+  const list = (Array.isArray(blobs) ? blobs : []).filter((blob) => blob instanceof Blob && blob.size);
+  if (!key || !list.length) return Promise.resolve();
+  return run('readwrite', (store) => {
+    list.slice(0, CLIP_SLOTS).forEach((blob, index) => store.put(blob, clipFileKey(key, index)));
+  }).catch(() => {});
+};
+
+export const readChatClipFiles = async (id, count) => {
+  const key = String(id || '').trim();
+  const total = Math.min(CLIP_SLOTS, Math.max(0, Number(count) || 0));
+  if (!key || !total) return null;
+  try {
+    const db = await openDb();
+    try {
+      const blobs = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const store = tx.objectStore(STORE);
+        const found = new Array(total);
+        let left = total;
+        for (let index = 0; index < total; index += 1) {
+          const request = store.get(clipFileKey(key, index));
+          request.onsuccess = () => {
+            found[index] = request.result instanceof Blob && request.result.size ? request.result : null;
+            left -= 1;
+            if (!left) resolve(found);
+          };
+          request.onerror = () => reject(request.error);
+        }
+      });
+      return blobs.every(Boolean) ? blobs : null;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+};
+
+export const dropChatClipFiles = (id) => {
+  const key = String(id || '').trim();
+  if (!key) return Promise.resolve();
+  return run('readwrite', (store) => {
+    for (let index = 0; index < CLIP_SLOTS; index += 1) store.delete(clipFileKey(key, index));
+  }).catch(() => {});
+};
+
 export const stillWasMissed = (id) => {
   try {
     const list = JSON.parse(localStorage.getItem(MISS_KEY) || '[]');

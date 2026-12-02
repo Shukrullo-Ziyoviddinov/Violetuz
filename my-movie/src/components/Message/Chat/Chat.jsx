@@ -28,7 +28,7 @@ import ChatPhotoViewer from './ChatPhotoViewer';
 import ChatClipViewer from './ChatClipViewer';
 import { gifByFile } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
-import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles } from './chatVideoFile';
+import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
 import { clipCards } from './ChatClipFan';
 import './Chat.css';
@@ -40,6 +40,15 @@ const HEADER_PILL_ALPHA = 0.92;
 const HEADER_SHADOW_ALPHA = 0.34;
 
 const sameId = (left, right) => String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
+
+const viewableClips = (item) => {
+  const cards = clipCards(item?.clips);
+  const local = Array.isArray(item?.clipLocal) ? item.clipLocal : [];
+  return cards.map((clip, index) => ({
+    ...clip,
+    url: String(local[index] || '').trim() || clip.url,
+  }));
+};
 
 const viewablePhotos = (item) => {
   const remote = (Array.isArray(item?.photos) ? item.photos : [])
@@ -101,6 +110,9 @@ const upsertMessage = (current, item) => {
       photoLocal: item.photoLocal?.length ? item.photoLocal : current[index].photoLocal,
       photoCaching: false,
     } : item.photos?.length ? { photoCaching: true } : {}),
+    ...((item.clipLocal?.length || current[index].clipLocal?.length) ? {
+      clipLocal: item.clipLocal?.length ? item.clipLocal : current[index].clipLocal,
+    } : {}),
   };
   return next;
 };
@@ -221,6 +233,8 @@ const Chat = ({ userId }) => {
   const videoFetchesRef = useRef(new Set());
   const videoHydrateRef = useRef(new Set());
   const photoHydrateRef = useRef(new Set());
+  const clipHydrateRef = useRef(new Set());
+  const clipSendFilesRef = useRef(new Map());
   const repliesRef = useRef(new Map());
   const holdRef = useRef(null);
   const holdUiRef = useRef(null);
@@ -427,6 +441,60 @@ const Chat = ({ userId }) => {
     putVideoLocal(key, 'still', URL.createObjectURL(shot));
   };
 
+  const putClipLocal = (id, urls) => {
+    setMessages((current) => current.map((row) => {
+      if (row.id !== id) return row;
+      const previous = Array.isArray(row.clipLocal) ? row.clipLocal : [];
+      if (previous.length === urls.length && previous.every((url, index) => url === urls[index])) return row;
+      previous.forEach((url) => {
+        if (!urls.includes(url) && String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      return { ...row, clipLocal: urls };
+    }));
+  };
+
+  const forgetClipLocal = (item) => {
+    const id = item?.id || item;
+    const row = item && typeof item === 'object' ? item : messagesRef.current.find((entry) => entry.id === id);
+    (row?.clipLocal || []).forEach((url) => {
+      if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+    });
+    clipHydrateRef.current.delete(id);
+    void dropChatClipFiles(id);
+  };
+
+  const attachSavedClips = async (item) => {
+    const id = String(item?.id || '').trim();
+    const remote = clipCards(item?.clips)
+      .map((clip) => String(clip?.url || '').trim())
+      .filter((url) => url && !url.startsWith('blob:'));
+    const known = messagesRef.current.find((row) => row.id === id);
+    if (!id || !remote.length || item.clipLocal?.length === remote.length || known?.clipLocal?.length === remote.length) return;
+    if (clipHydrateRef.current.has(id)) return;
+    clipHydrateRef.current.add(id);
+    try {
+      const owned = clipSendFilesRef.current.get(remote.join('|'));
+      let blobs = owned?.length === remote.length ? owned : await readChatClipFiles(id, remote.length);
+      if (!blobs) {
+        blobs = await Promise.all(remote.map((url) => downloadRemoteFile(url)));
+        if (blobs.some((blob) => !(blob instanceof Blob) || !blob.size)) throw new Error('Video yo‘q');
+      }
+      clipSendFilesRef.current.delete(remote.join('|'));
+      await saveChatClipFiles(id, blobs);
+      putClipLocal(id, blobs.map((blob) => URL.createObjectURL(blob)));
+    } catch {
+      clipHydrateRef.current.delete(id);
+    }
+  };
+
+  const keepLocalClips = async (id, files) => {
+    const list = (Array.isArray(files) ? files : []).filter((blob) => blob instanceof Blob && blob.size);
+    if (!id || !list.length) return [];
+    clipHydrateRef.current.add(id);
+    await saveChatClipFiles(id, list);
+    return list.map((blob) => URL.createObjectURL(blob));
+  };
+
   const putPhotoLocal = (id, urls) => {
     setMessages((current) => current.map((row) => {
       if (row.id !== id) return row;
@@ -497,14 +565,17 @@ const Chat = ({ userId }) => {
               }
               : withGif;
             const blob = voiceFilesRef.current.get(item.id) || previous?.voice?.blob;
-            const withVoice = keepReply(withLocalVoice(withVideo, blob), local);
-            if (previous?.photoLocal?.length) return { ...withVoice, photoLocal: previous.photoLocal };
-            return withVoice.photos?.length ? { ...withVoice, photoCaching: true } : withVoice;
+            let next = keepReply(withLocalVoice(withVideo, blob), local);
+            if (previous?.photoLocal?.length) next = { ...next, photoLocal: previous.photoLocal };
+            else if (next.photos?.length) next = { ...next, photoCaching: true };
+            if (previous?.clipLocal?.length) next = { ...next, clipLocal: previous.clipLocal };
+            return next;
           });
           setMessages(kept);
           kept.forEach((item) => {
             if (item.video?.url && !item.video.playback) attachSavedVideo(item.id);
             if (item.photos?.length && !item.photoLocal?.length) attachSavedPhotos(item);
+            if (item.clips?.length && !item.clipLocal?.length) attachSavedClips(item);
           });
           setPins(Array.isArray(data?.pins) ? data.pins : []);
           setPending((current) => {
@@ -575,8 +646,13 @@ const Chat = ({ userId }) => {
         (row.photoLocal || []).forEach((url) => {
           if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
         });
+        (row.clipLocal || []).forEach((url) => {
+          if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+        });
       });
       photoHydrateRef.current.clear();
+      clipHydrateRef.current.clear();
+      clipSendFilesRef.current.clear();
     };
   }, [userId, isLoggedIn]);
 
@@ -742,6 +818,7 @@ const Chat = ({ userId }) => {
           setMessages((current) => upsertMessage(current, item));
           attachSavedVideo(item.id);
           if (item.photos?.length) attachSavedPhotos(item);
+          if (item.clips?.length) attachSavedClips(item);
           load().catch(() => {});
           return;
         }
@@ -764,6 +841,7 @@ const Chat = ({ userId }) => {
         setMessages((current) => upsertMessage(current, shown));
         if (shown.video?.url && !shown.video.playback) attachSavedVideo(shown.id);
         if (shown.photos?.length) attachSavedPhotos(shown);
+        if (shown.clips?.length) attachSavedClips(shown);
       },
       onEdit: (item) => {
         if (closed || !item?.id) return;
@@ -819,6 +897,7 @@ const Chat = ({ userId }) => {
         });
         photoHydrateRef.current.delete(item.id);
         void dropChatPhotoFiles(item.id);
+        forgetClipLocal(kept);
         voiceFilesRef.current.delete(item.id);
         void dropChatVoiceFile(item.id);
         const id = item.id;
@@ -916,7 +995,7 @@ const Chat = ({ userId }) => {
   };
 
   const openClipView = (item, index, origin) => {
-    const clips = clipCards(item?.clips);
+    const clips = viewableClips(item);
     if (!clips.length) return;
     const at = Math.min(Math.max(0, Number(index) || 0), clips.length - 1);
     setClipView({
@@ -1214,6 +1293,7 @@ const Chat = ({ userId }) => {
           dropChatVideoFile(id);
           photoHydrateRef.current.delete(id);
           void dropChatPhotoFiles(id);
+          forgetClipLocal(kept);
           voiceFilesRef.current.delete(id);
           void dropChatVoiceFile(id);
           return;
@@ -1262,6 +1342,7 @@ const Chat = ({ userId }) => {
           dropChatVideoFile(id);
           photoHydrateRef.current.delete(id);
           void dropChatPhotoFiles(id);
+          forgetClipLocal(kept);
           voiceFilesRef.current.delete(id);
           void dropChatVoiceFile(id);
           return;
@@ -1290,6 +1371,7 @@ const Chat = ({ userId }) => {
             dropChatVideoFile(id);
             photoHydrateRef.current.delete(id);
             void dropChatPhotoFiles(id);
+            forgetClipLocal(kept);
             voiceFilesRef.current.delete(id);
             void dropChatVoiceFile(id);
             return;
@@ -1329,7 +1411,10 @@ const Chat = ({ userId }) => {
     setPending((current) => current.filter((item) => item.id !== id));
     setPins((current) => current.filter((item) => !sameId(item.id, id)));
     request.then(() => {
-      if (!failed) return;
+      if (!failed) {
+        forgetClipLocal(kept);
+        return;
+      }
       if (!kept) return;
       setMessages((current) => {
         const restored = current.some((item) => item.id === id)
@@ -1745,6 +1830,13 @@ const Chat = ({ userId }) => {
       messagesRef,
       setMessages,
       upsertMessage,
+      keepLocalClips,
+      stashClipFiles: (key, files) => {
+        if (key && files?.length) clipSendFilesRef.current.set(key, files);
+      },
+      onClipSaved: (localId, savedId) => {
+        setClipView((current) => (current?.id === localId ? { ...current, id: savedId } : current));
+      },
       nextId: () => {
         localSeq.current += 1;
         return `local-${Date.now()}-${localSeq.current}`;
@@ -1759,6 +1851,13 @@ const Chat = ({ userId }) => {
       messagesRef,
       setMessages,
       upsertMessage,
+      keepLocalClips,
+      stashClipFiles: (key, files) => {
+        if (key && files?.length) clipSendFilesRef.current.set(key, files);
+      },
+      onClipSaved: (localId, savedId) => {
+        setClipView((current) => (current?.id === localId ? { ...current, id: savedId } : current));
+      },
     })) return;
     const row = pendingRef.current.find((item) => item.id === localId);
     if (row?.voice) {
@@ -1811,7 +1910,7 @@ const Chat = ({ userId }) => {
   const viewedClip = clipView
     ? shownMessages.find((row) => sameId(row.id, clipView.id)) || pending.find((row) => sameId(row.id, clipView.id))
     : null;
-  const viewedClips = clipCards(viewedClip?.clips?.length ? viewedClip.clips : clipView?.clips);
+  const viewedClips = viewableClips(viewedClip || clipView);
   const viewedClipMine = viewedClip ? sameId(viewedClip.senderId, profile?.id) : clipView?.mine === true;
 
   const reportTyping = (active) => {

@@ -256,7 +256,7 @@ const ChatClipViewer = ({
       node.removeEventListener('pause', sync);
       node.removeEventListener('ended', onEnd);
     };
-  }, [active]);
+  }, [active, shots[active]?.url]);
 
   const onPointerDown = (event) => {
     if (heroOnRef.current || closingRef.current) return;
@@ -412,7 +412,7 @@ const ChatClipViewer = ({
           {shots.map((clip, shot) => (
             <div
               className="chat-photo-view-slide"
-              key={`${shot}-${clip.url || clip.poster}`}
+              key={shot}
               style={slideWidth ? { width: slideWidth, flexBasis: slideWidth } : undefined}
             >
               <div className="chat-clip-view-film">
@@ -421,7 +421,7 @@ const ChatClipViewer = ({
                   src={clip.url}
                   poster={clip.poster}
                   playsInline
-                  preload="metadata"
+                  preload={String(clip.url || '').startsWith('blob:') ? 'auto' : 'metadata'}
                   draggable={false}
                 />
                 {shot === active ? (

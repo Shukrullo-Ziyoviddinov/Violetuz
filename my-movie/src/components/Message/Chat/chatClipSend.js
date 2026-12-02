@@ -24,9 +24,25 @@ const dropJob = (localId) => {
   const job = jobs.get(localId);
   if (!job) return;
   jobs.delete(localId);
-  (job.previews || []).forEach((url) => {
+  [...(job.previews || []), ...(job.playbacks || [])].forEach((url) => {
     if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
   });
+};
+
+const clipPreview = (group, localId) => {
+  const existing = jobs.get(localId);
+  const playbacks = existing?.playbacks?.length === group.length
+    ? existing.playbacks
+    : group.map((clip) => URL.createObjectURL(clip.file));
+  const previews = group.map((clip) => clip.posterUrl);
+  const clips = group.map((clip, index) => ({
+    url: playbacks[index],
+    poster: clip.posterUrl,
+    width: clip.width,
+    height: clip.height,
+    duration: clip.duration,
+  }));
+  return { playbacks, previews, clips };
 };
 
 const deliverGroup = async ({
@@ -39,20 +55,17 @@ const deliverGroup = async ({
   messagesRef,
   setMessages,
   upsertMessage,
+  keepLocalClips,
+  stashClipFiles,
+  onClipSaved,
 }) => {
-  const previews = group.map((clip) => clip.posterUrl);
-  const clips = group.map((clip) => ({
-    url: clip.posterUrl,
-    poster: clip.posterUrl,
-    width: clip.width,
-    height: clip.height,
-    duration: clip.duration,
-  }));
-  jobs.set(localId, { group, previews, userId, senderId });
+  const { playbacks, previews, clips } = clipPreview(group, localId);
+  jobs.set(localId, { group, previews, playbacks, userId, senderId });
   if (pendingRef.current.some((item) => item.id === localId)) {
     remember(setPending, pendingRef, localId, { status: 'sending', sendError: '', clips });
   }
   const uploaded = [];
+  const files = group.map((clip) => clip.file).filter((blob) => blob instanceof Blob && blob.size);
   let handedOff = false;
   try {
     for (const clip of group) {
@@ -61,15 +74,19 @@ const deliverGroup = async ({
     const key = clipKey(uploaded);
     remember(setPending, pendingRef, localId, { remoteClipKey: key, remoteClips: uploaded });
     handedOff = true;
+    stashClipFiles?.(key, files);
     const saved = await sendChatClips(userId, uploaded);
     if (!saved?.id) throw new Error('Video saqlanmadi');
-    const already = messagesRef.current.some((item) => clipKey(item.clips) === key);
-    if (!already) {
-      setMessages((current) => upsertMessage(current, {
-        ...saved,
-        clips: saved.clips?.length ? saved.clips : uploaded,
-      }));
+    let clipLocal = messagesRef.current.find((item) => item.id === saved.id)?.clipLocal;
+    if (!clipLocal?.length && keepLocalClips) {
+      clipLocal = await keepLocalClips(saved.id, files);
     }
+    setMessages((current) => upsertMessage(current, {
+      ...saved,
+      clips: saved.clips?.length ? saved.clips : uploaded,
+      ...(clipLocal?.length ? { clipLocal } : {}),
+    }));
+    onClipSaved?.(localId, saved.id);
     setPending((current) => {
       const left = current.filter((item) => item.id !== localId);
       pendingRef.current = left;
@@ -80,6 +97,13 @@ const deliverGroup = async ({
     const key = clipKey(uploaded);
     const savedAlready = key && messagesRef.current.some((item) => clipKey(item.clips) === key);
     if (savedAlready) {
+      const saved = messagesRef.current.find((item) => clipKey(item.clips) === key);
+      if (saved?.id && files?.length && keepLocalClips && !saved.clipLocal?.length) {
+        const clipLocal = await keepLocalClips(saved.id, files);
+        if (clipLocal?.length) {
+          setMessages((current) => upsertMessage(current, { ...saved, clipLocal }));
+        }
+      }
       setPending((current) => {
         const left = current.filter((item) => item.id !== localId);
         pendingRef.current = left;
@@ -113,6 +137,9 @@ export const deliverChatClips = async ({
   setMessages,
   upsertMessage,
   nextId,
+  keepLocalClips,
+  stashClipFiles,
+  onClipSaved,
 }) => {
   const picked = Array.from(files || []).filter(Boolean).slice(0, CLIP_MAX);
   if (!picked.length || !userId || !senderId) return;
@@ -133,14 +160,8 @@ export const deliverChatClips = async ({
     const createdAt = new Date(stamp).toISOString();
     stamp += 1;
     const localId = nextId();
-    const clips = group.map((clip) => ({
-      url: clip.posterUrl,
-      poster: clip.posterUrl,
-      width: clip.width,
-      height: clip.height,
-      duration: clip.duration,
-    }));
-    jobs.set(localId, { group, previews: clips.map((item) => item.poster), userId, senderId });
+    const preview = clipPreview(group, localId);
+    jobs.set(localId, { group, previews: preview.previews, playbacks: preview.playbacks, userId, senderId });
     return {
       group,
       localId,
@@ -150,7 +171,7 @@ export const deliverChatClips = async ({
         senderId,
         recipientId: userId,
         text: '',
-        clips,
+        clips: preview.clips,
         createdAt,
         status: 'sending',
       },
@@ -182,6 +203,9 @@ export const deliverChatClips = async ({
       messagesRef,
       setMessages,
       upsertMessage,
+      keepLocalClips,
+      stashClipFiles,
+      onClipSaved,
     });
   }
 };
@@ -213,7 +237,16 @@ export const retryChatClip = (localId, hooks) => {
         const found = (Array.isArray(data?.messages) ? data.messages : [])
           .find((item) => savedClipKey(item) === key);
         if (found?.id) {
-          hooks.setMessages((current) => hooks.upsertMessage(current, found));
+          const files = (job.group || []).map((clip) => clip.file).filter((blob) => blob instanceof Blob && blob.size);
+          hooks.stashClipFiles?.(savedClipKey(found), files);
+          let clipLocal = found.clipLocal;
+          if (!clipLocal?.length && hooks.keepLocalClips) {
+            clipLocal = await hooks.keepLocalClips(found.id, files);
+          }
+          hooks.setMessages((current) => hooks.upsertMessage(current, {
+            ...found,
+            ...(clipLocal?.length ? { clipLocal } : {}),
+          }));
           dropPending(hooks.setPending, hooks.pendingRef, localId);
           return;
         }
