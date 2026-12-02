@@ -10,7 +10,6 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
   const player = useRef(null);
   const downloadRef = useRef(null);
   const playAfterRef = useRef(false);
-  const wantPlayRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [heard, setHeard] = useState(false);
   const [position, setPosition] = useState(0);
@@ -25,12 +24,12 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
   const label = ru ? 'голосовое' : 'ovozli xabar';
   const publicUrl = /^https?:\/\//i.test(String(url || '').trim()) ? String(url).trim() : '';
   const apiUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
-  const playSrc = localUrl || publicUrl || undefined;
+  const playSrc = localUrl || undefined;
 
   useEffect(() => {
     if (blob) return undefined;
     let active = true;
-    void readChatVoiceFile(id).then((file) => {
+    void readChatVoiceFile(id, publicUrl).then((file) => {
       if (active) setCached({ id, file });
     });
     return () => {
@@ -38,7 +37,7 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
       downloadRef.current?.abort();
       downloadRef.current = null;
     };
-  }, [blob, id]);
+  }, [blob, id, publicUrl]);
 
   useEffect(() => {
     if (!file) return undefined;
@@ -82,7 +81,7 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
       }
       if (!(next instanceof Blob) || !next.size) throw new Error('Empty voice file');
       if (controller.signal.aborted) return;
-      await saveChatVoiceFile(id, next);
+      await saveChatVoiceFile(id, next, publicUrl);
       if (!controller.signal.aborted) setCached({ id, file: next });
     } catch {
       playAfterRef.current = false;
@@ -100,22 +99,15 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
   const toggle = () => {
     const audio = player.current;
     if (!audio) return;
-    if (!audio.paused) {
+    if (playing || !audio.paused) {
       audio.pause();
+      setPlaying(false);
       return;
     }
-    wantPlayRef.current = true;
     if (localUrl) {
       if (audio.error) audio.load();
       setError('');
       audio.play().catch(() => setError('Ijro ochilmadi'));
-      return;
-    }
-    if (publicUrl) {
-      setError('');
-      audio.play().catch(() => {
-        void download(true);
-      });
       return;
     }
     void download(true);
@@ -127,22 +119,17 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
       onPause={() => setPlaying(false)}
       onError={() => {
         setPlaying(false);
-        if (localUrl) {
-          setError('Ijro ochilmadi');
-          return;
-        }
-        if (!wantPlayRef.current) return;
-        void download(true);
+        setError('Ijro ochilmadi');
       }}
       onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
       onEnded={() => { setPlaying(false); setPosition(0); }}
     />
     <div className="voice-ticket-stub">
       <button type="button" className="voice-button voice-ticket-play"
-        aria-label={progress != null ? `${progress}%` : playSrc ? (playing ? 'Pauza' : 'Ovozli xabarni eshitish') : 'Yuklab olish'}
-        disabled={progress != null || (file ? !localUrl : cached?.id !== id && !publicUrl)}
-        onPointerDown={(event) => event.stopPropagation()} onClick={playSrc ? toggle : () => download(true)}>
-        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={playSrc ? (playing ? 'pause' : 'play') : 'download'} size={25} />}
+        aria-label={progress != null ? `${progress}%` : playing ? 'Pauza' : 'Ovozli xabarni eshitish'}
+        disabled={progress != null || (file ? !localUrl : false)}
+        onPointerDown={(event) => event.stopPropagation()} onClick={toggle}>
+        {progress != null ? <span className="voice-ticket-download-progress">{progress}%</span> : <VoiceIcon name={playing ? 'pause' : 'play'} size={25} />}
       </button>
     </div>
     <div className="voice-ticket-info">

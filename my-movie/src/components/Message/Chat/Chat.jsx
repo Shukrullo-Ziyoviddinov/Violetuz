@@ -836,7 +836,7 @@ const Chat = ({ userId }) => {
         }
         const local = videoLocal || pendingRef.current.find((row) => pendingMatch(row, item));
         const voiceBlob = voiceFilesRef.current.get(item.id);
-        if (voiceBlob) void saveChatVoiceFile(item.id, voiceBlob);
+        if (voiceBlob) void saveChatVoiceFile(item.id, voiceBlob, item.voice?.url);
         const shown = keepReply(withLocalVoice(item, voiceBlob), local);
         setPending((current) => {
           const left = dropMatchedPending(current, [shown]);
@@ -1166,7 +1166,7 @@ const Chat = ({ userId }) => {
     const animationId = String(item.animationId || '').trim();
     const text = String(item.text || '').trim();
     const voiceUrl = remoteHttp(item.voice?.url);
-    const voiceBlob = item.voice?.blob || (item.voice?.duration ? await readChatVoiceFile(item.id) : null);
+    const voiceBlob = item.voice?.blob || (item.voice?.duration ? await readChatVoiceFile(item.id, item.voice?.url) : null);
     await Promise.all(list.map((id) => {
       if (photos.length) return sendChatMessage(id, '', null, '', '', null, photos);
       if (clips.length) return sendChatClips(id, clips);
@@ -1734,7 +1734,7 @@ const Chat = ({ userId }) => {
       setPending((current) => current.map((item) => item.id === id ? { ...item, voiceMessageId } : item));
       const saved = await sendVoiceMessage(userId, voice.blob, draftId, replyTo?.id, controller.signal);
       if (controller.signal.aborted || !voiceFilesRef.current.has(voiceMessageId)) return;
-      void saveChatVoiceFile(saved.id, voice.blob);
+      void saveChatVoiceFile(saved.id, voice.blob, saved.voice?.url);
       setMessages((current) => upsertMessage(current, keepReply(withLocalVoice(saved, voice.blob), row)));
       setPending((current) => current.filter((item) => item.id !== id));
     } catch (error) {

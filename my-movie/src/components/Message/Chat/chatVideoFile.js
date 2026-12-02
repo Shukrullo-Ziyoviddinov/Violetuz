@@ -119,8 +119,30 @@ export const dropChatVideoFile = (id) => {
   }).catch(() => {});
 };
 
-export const saveChatVoiceFile = (id, blob) => saveChatVideoFile(`voice:${id}`, blob);
-export const readChatVoiceFile = (id) => readChatVideoFile(`voice:${id}`);
+export const saveChatVoiceFile = (id, blob, url = '') => {
+  const key = String(id || '').trim();
+  const href = String(url || '').trim();
+  if (key && href) {
+    return run('readwrite', (store) => {
+      store.put(blob, `voice:${key}`);
+      store.put(blob, `voice-url:${href}`);
+    }).catch(() => {});
+  }
+  if (href) return saveChatVideoFile(`voice-url:${href}`, blob);
+  return saveChatVideoFile(`voice:${key}`, blob);
+};
+
+export const readChatVoiceFile = async (id, url = '') => {
+  const key = String(id || '').trim();
+  const href = String(url || '').trim();
+  if (key) {
+    const byId = await readChatVideoFile(`voice:${key}`);
+    if (byId) return byId;
+  }
+  if (href) return readChatVideoFile(`voice-url:${href}`);
+  return null;
+};
+
 export const dropChatVoiceFile = (id) => dropChatVideoFile(`voice:${id}`);
 
 const photoKey = (id, index) => `photo:${id}:${index}`;
