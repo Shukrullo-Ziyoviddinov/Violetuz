@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
+import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import ChatHeaderMenu from './ChatHeaderMenu';
 
 const initialsOf = (name) => {
@@ -17,9 +18,14 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const peerKey = peer?.id || peer?.username || '';
+  const { releaseAll } = useModalHardwareBack({
+    historyKey: 'violetChatHeaderMenu',
+    isOpen: menuOpen,
+    onCloseFromHardware: () => setMenuOpen(false),
+  });
 
   useEffect(() => {
-    setMenuOpen(false);
+    releaseAll();
   }, [peerKey]);
 
   return (
@@ -61,7 +67,7 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
             aria-label={lang === 'ru' ? 'Ещё' : 'Yana'}
             aria-expanded={menuOpen}
             aria-controls={menuId}
-            onClick={() => setMenuOpen((open) => !open)}
+            onClick={() => (menuOpen ? releaseAll() : setMenuOpen(true))}
           >
             <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
           </button>
@@ -73,7 +79,7 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
           open={menuOpen}
           lang={lang}
           filmCount={filmCount}
-          onClose={() => setMenuOpen(false)}
+          onClose={() => releaseAll()}
           onSelect={onMenuSelect}
         />
       ) : null}
