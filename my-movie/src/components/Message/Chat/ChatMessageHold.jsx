@@ -1,7 +1,9 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { emojiFromId, emojiOnlyCount } from './chatEmojis';
 import ChatMessageBlock from './ChatMessageBlock';
+import ShareButton from '../../ShareButton/ShareButton';
+import { useFollowingItems } from '../../../context/FollowingContext';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 
 const QUICK = ['1f44d', '2764', '1f602', '1f62e', '1f37f', '1f525'];
@@ -26,10 +28,36 @@ const mediaMessage = (message) => Boolean(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, showReply = true, showCopy = true }, ref) => {
+const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true }, ref) => {
   const ru = lang === 'ru';
   const mine = message.mine === true;
-  const canEdit = mine && !message.gif && !message.photos?.length && !message.clips?.length && !message.video?.url && !message.animationId && message.animated !== true && String(message.text || '').trim();
+  const textOnly = Boolean(String(message.text || '').trim())
+    && !message.gif
+    && !message.photos?.length
+    && !message.clips?.length
+    && !message.video?.url
+    && !message.voice
+    && !message.animationId
+    && message.animated !== true;
+  const canEdit = mine && textOnly;
+  const canCopy = textOnly;
+  const shareSocial = Boolean(
+    (Array.isArray(message.photos) && message.photos.length)
+    || (Array.isArray(message.clips) && message.clips.length)
+  );
+  const shareRef = useRef(null);
+  const following = useFollowingItems();
+  const sharePeople = useMemo(() => (
+    (Array.isArray(following) ? following : [])
+      .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== String(selfId || ''))
+      .map((row) => {
+        const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
+        const name = String(snap.name || '').trim();
+        if (!name) return null;
+        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim() };
+      })
+      .filter(Boolean)
+  ), [following, selfId]);
   const quick = QUICK.map((id) => emojiFromId(id)).filter(Boolean);
   const stageRef = useRef(null);
   const closingRef = useRef(false);
@@ -280,7 +308,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
               <span>{ru ? 'Изменить' : 'Tahrirlash'}</span>
             </button>
           ) : null}
-          {showCopy ? (
+          {canCopy ? (
           <button type="button" role="menuitem" onClick={() => settle(onCopy)}>
             <MenuIcon>
               <rect x="8" y="8" width="12" height="12" rx="2.2" />
@@ -289,6 +317,13 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
             <span>{ru ? 'Копировать' : 'Nusxa olish'}</span>
           </button>
           ) : null}
+          <button type="button" role="menuitem" onClick={() => shareRef.current?.open()}>
+            <MenuIcon>
+              <path d="m22 2-7 20-4-9-9-4 20-7Z" />
+              <path d="M15 13 22 2" />
+            </MenuIcon>
+            <span>{ru ? 'Отправить' : 'Yuborish'}</span>
+          </button>
           {message.pinned ? (
             <button type="button" role="menuitem" onClick={() => settle(onUnpin)}>
               <MenuIcon>
@@ -318,6 +353,16 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', onCl
           </button>
         </div>
       </div>
+      <ShareButton
+        ref={shareRef}
+        hideTrigger
+        hideSocial={!shareSocial}
+        dropdownInPortal
+        movie={{ title: peerName || (ru ? 'Сообщение' : 'Xabar') }}
+        absoluteUrl={shareSocial ? shareUrl : ''}
+        people={sharePeople}
+        onSendPeople={onSharePeople || null}
+      />
     </div>,
     document.body
   );

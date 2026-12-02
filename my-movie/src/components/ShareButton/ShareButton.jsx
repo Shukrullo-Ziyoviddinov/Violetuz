@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { forwardRef, useState, useRef, useEffect, useCallback, useImperativeHandle } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -35,7 +35,7 @@ const personInitials = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const ShareButton = ({
+const ShareButton = forwardRef(({
   movie,
   dropdownInPortal = false,
   portalTarget = null,
@@ -47,7 +47,9 @@ const ShareButton = ({
   absoluteUrl = null, // ixtiyoriy: to'liq URL (OG card va h.k.)
   people = null,
   onSendPeople = null,
-}) => {
+  hideSocial = false,
+  hideTrigger = false,
+}, ref) => {
   const { t, i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
   const location = useLocation();
@@ -252,6 +254,11 @@ const ShareButton = ({
     onCloseFromHardware: () => closeModal(true),
   });
   releaseRef.current = releaseHistory;
+
+  useImperativeHandle(ref, () => ({
+    open: () => setIsOpen(true),
+    close: () => closeModal(),
+  }));
 
   useEffect(() => {
     if (!isOpen || !isMobileView) {
@@ -546,7 +553,7 @@ const ShareButton = ({
     else setIsOpen(true);
   };
 
-  if (!movie && !sharePeople.length) return null;
+  if (!hideTrigger && !movie && !sharePeople.length && !onSendPeople) return null;
 
   const sendLabel = String(i18n.language || '').startsWith('ru') ? 'Отправить' : 'Yuborish';
 
@@ -630,7 +637,9 @@ const ShareButton = ({
           )}
         </div>
       ) : null}
-      <div className={`share-modal-dock${picked.length && onSendPeople ? ' is-send' : ''}`}>
+      {hideSocial && !(picked.length && onSendPeople) ? null : (
+      <div className={`share-modal-dock${picked.length && onSendPeople ? ' is-send' : ''}${hideSocial ? ' is-people-only' : ''}`}>
+        {hideSocial ? null : (
         <div
           className="share-modal-nav"
           onTouchStart={(event) => event.stopPropagation()}
@@ -649,6 +658,7 @@ const ShareButton = ({
             ))}
           </ScrollTouch>
         </div>
+        )}
         {onSendPeople ? (
           <div className="share-modal-send">
             <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
@@ -657,6 +667,7 @@ const ShareButton = ({
           </div>
         ) : null}
       </div>
+      )}
     </>
   );
 
@@ -681,6 +692,7 @@ const ShareButton = ({
 
   return (
     <div className={`share-button-wrapper ${className}`.trim()} ref={dropdownRef}>
+      {hideTrigger ? null : (
       <button
         type="button"
         className={`share-button ${label ? 'share-button--labeled' : ''} ${useSendIcon ? 'share-button--send' : ''} ${buttonClassName}`.trim()}
@@ -692,6 +704,7 @@ const ShareButton = ({
         ) : useSendIcon ? sendIcon : nodesIcon}
         {label ? <span className="share-button-label">{label}</span> : null}
       </button>
+      )}
 
       {isOpen && (
         <>
@@ -760,6 +773,6 @@ const ShareButton = ({
       )}
     </div>
   );
-};
+});
 
 export default ShareButton;

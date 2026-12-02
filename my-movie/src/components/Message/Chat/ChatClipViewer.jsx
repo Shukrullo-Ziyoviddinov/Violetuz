@@ -131,9 +131,11 @@ const ChatClipViewer = ({
       })
       .filter(Boolean)
   ), [following, selfId]);
-  const shareFiles = shots
-    .map((item) => String(item?.url || '').trim())
-    .filter((url) => url && !url.startsWith('blob:'));
+  const shareFiles = shots.filter((item) => {
+    const url = String(item?.url || '').trim();
+    const poster = String(item?.poster || '').trim();
+    return url && !url.startsWith('blob:') && poster && !poster.startsWith('blob:');
+  });
 
   const finishedRef = useRef(false);
   const closingAtRef = useRef(0);
@@ -395,7 +397,7 @@ const ChatClipViewer = ({
           className="chat-photo-view-share"
           icon="fa-share"
           movie={{ title }}
-          absoluteUrl={shareFiles.find((url) => /^https?:\/\//i.test(url)) || ''}
+          absoluteUrl={shareFiles.find((item) => /^https?:\/\//i.test(item.url))?.url || ''}
           dropdownInPortal
           people={sharePeople}
           onSendPeople={shareFiles.length && onShareClips ? (ids) => onShareClips(ids, shareFiles) : null}

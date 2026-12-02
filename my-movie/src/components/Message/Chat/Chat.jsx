@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, signalChatTyping, deleteChatMessage, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo } from '../../../api/messagesApi';
+import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo } from '../../../api/messagesApi';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { getDominantColor } from '../../../utils/dominantColor';
@@ -40,6 +40,11 @@ const HEADER_PILL_ALPHA = 0.92;
 const HEADER_SHADOW_ALPHA = 0.34;
 
 const sameId = (left, right) => String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
+
+const remoteHttp = (value) => {
+  const url = String(value || '').trim();
+  return url && /^https?:\/\//i.test(url) ? url : '';
+};
 
 const viewableClips = (item) => {
   const cards = clipCards(item?.clips);
@@ -1150,6 +1155,36 @@ const Chat = ({ userId }) => {
     dismissHoldRef.current(releaseAll);
   };
 
+  const shareHoldToPeople = async (ids) => {
+    const list = (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
+    const item = messagesRef.current.find((row) => sameId(row.id, holdRef.current?.id)) || holdRef.current;
+    if (!list.length || !item) return;
+    const photos = (Array.isArray(item.photos) ? item.photos : []).map((url) => remoteHttp(url?.url || url)).filter(Boolean);
+    const clips = clipCards(item.clips).filter((clip) => remoteHttp(clip.url) && (remoteHttp(clip.poster) || clip.poster));
+    const videoUrl = remoteHttp(item.video?.url);
+    const gif = String(item.gif || '').trim();
+    const animationId = String(item.animationId || '').trim();
+    const text = String(item.text || '').trim();
+    const voiceBlob = item.voice?.blob || (item.voice?.duration ? await readChatVoiceFile(item.id) : null);
+    await Promise.all(list.map((id) => {
+      if (photos.length) return sendChatMessage(id, '', null, '', '', null, photos);
+      if (clips.length) return sendChatClips(id, clips);
+      if (videoUrl) {
+        return sendChatMessage(id, '', null, '', '', {
+          url: videoUrl,
+          duration: Number(item.video?.duration) || 0,
+          start: Number(item.video?.start) || 0,
+          viewOnce: item.video?.viewOnce === true,
+          ...(remoteHttp(item.video?.poster) ? { poster: remoteHttp(item.video.poster) } : {}),
+        });
+      }
+      if (gif) return sendChatMessage(id, '', null, '', gif);
+      if (animationId) return sendChatMessage(id, '', null, animationId);
+      if (voiceBlob) return sendVoiceMessage(id, voiceBlob, `fwd-${Date.now()}-${id}`);
+      return sendChatMessage(id, text);
+    }));
+  };
+
   const reactToMessage = (id, emoji) => {
     const char = String(emoji?.char || '').trim();
     if (!id || !char || String(id).startsWith('local-')) return;
@@ -2188,6 +2223,9 @@ const Chat = ({ userId }) => {
             setMediaClosing(false);
             setShowMedia(true);
           }}
+          onShareClips={(ids, clips) => Promise.all(
+            ids.map((id) => sendChatClips(id, clips))
+          )}
           onReply={() => {
             if (!viewedClip) return false;
             return beginReply(viewedClip);
@@ -2291,14 +2329,21 @@ const Chat = ({ userId }) => {
           anchor={hold.anchor}
           lang={lang}
           peerName={peer?.name || ''}
+          selfId={profile?.id}
+          shareUrl={(() => {
+            const live = messages.find((row) => sameId(row.id, hold.id)) || hold;
+            const photo = (Array.isArray(live.photos) ? live.photos : []).map((url) => remoteHttp(url?.url || url)).find(Boolean);
+            if (photo) return photo;
+            return remoteHttp(clipCards(live.clips)[0]?.url);
+          })()}
+          onSharePeople={shareHoldToPeople}
           onClose={releaseAll}
           onDownloadVideo={downloadVideo}
-          showCopy={!hold.clips?.length}
           onReply={() => {
             beginReply(hold);
             releaseAll();
           }}
-          onCopy={hold.clips?.length ? undefined : copyHold}
+          onCopy={copyHold}
           onPin={() => setPinOpen(true)}
           onUnpin={unpinHold}
           onEdit={() => {
