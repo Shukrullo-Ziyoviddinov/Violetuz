@@ -71,11 +71,23 @@ const laneOf = () => {
   return { top, bottom };
 };
 
+const LANE_GAP = 18;
+
 const coversLane = (rect, lane) => Boolean(
   rect && lane && (rect.top < lane.top - 0.5 || rect.bottom > lane.bottom + 0.5)
 );
 
-const laneInset = (lane) => `inset(${Math.max(0, lane.top)}px 0px ${Math.max(0, window.innerHeight - lane.bottom)}px 0px)`;
+const laneInset = (lane) => `inset(${Math.max(0, lane.top + LANE_GAP)}px 0px ${Math.max(0, window.innerHeight - lane.bottom + LANE_GAP)}px 0px)`;
+
+const tuck = (rect, lane) => {
+  if (!rect || !lane || !coversLane(rect, lane)) return rect;
+  const minTop = lane.top + LANE_GAP;
+  const maxBottom = lane.bottom - LANE_GAP;
+  let top = rect.top;
+  if (top < minTop) top = minTop;
+  if (top + rect.height > maxBottom) top = Math.max(minTop, maxBottom - rect.height);
+  return { ...rect, top };
+};
 
 const fittedBox = (img, stage) => {
   const host = stage.getBoundingClientRect();
@@ -108,7 +120,6 @@ const ChatViewFly = forwardRef(({
   const heroRef = useRef(null);
   const clipRef = useRef(null);
   const motionRef = useRef(null);
-  const clipMotionRef = useRef(null);
   const backupRef = useRef(0);
   const closingRef = useRef(false);
   const originRef = useRef(origin);
@@ -124,8 +135,6 @@ const ChatViewFly = forwardRef(({
   const shellOf = () => clipRef.current?.closest('.chat-photo-view') || null;
 
   const clearClip = () => {
-    clipMotionRef.current?.cancel();
-    clipMotionRef.current = null;
     const shell = shellOf();
     if (shell) shell.style.clipPath = '';
     if (clipRef.current) {
@@ -134,32 +143,19 @@ const ChatViewFly = forwardRef(({
     }
   };
 
-  const flyClip = (shot, towardLane) => {
+  const park = (rect, shot) => {
     const clip = clipRef.current;
     const shell = shellOf();
     const lane = shot?.closest('.chat-thread') ? laneOf() : null;
-    const frame = frameOf(shot);
-    if (!clip || !shell || !lane || !coversLane(frame, lane)) {
+    if (!clip || !shell || !lane || !coversLane(rect, lane)) {
       clearClip();
-      return;
+      return rect;
     }
     const edge = laneInset(lane);
-    const open = 'inset(0px 0px 0px 0px)';
-    const from = towardLane ? open : edge;
-    const to = towardLane ? edge : open;
-    clipMotionRef.current?.cancel();
-    shell.style.clipPath = from;
-    clip.style.clipPath = from;
+    shell.style.clipPath = edge;
+    clip.style.clipPath = edge;
     clip.style.transform = 'translateZ(0)';
-    const motion = shell.animate(
-      [{ clipPath: from }, { clipPath: to }],
-      { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' }
-    );
-    clip.animate(
-      [{ clipPath: from }, { clipPath: to }],
-      { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' }
-    );
-    clipMotionRef.current = motion;
+    return tuck(rect, lane);
   };
 
   const release = () => {
@@ -192,10 +188,12 @@ const ChatViewFly = forwardRef(({
         reveal();
         return;
       }
-      const dx = (from.left + from.width / 2) - (end.left + end.width / 2);
-      const dy = (from.top + from.height / 2) - (end.top + end.height / 2);
-      const sx = from.width / end.width;
-      const sy = from.height / end.height;
+      const shot = sourceShot(messageIdRef.current, indexRef.current, originRef.current);
+      const parked = park(from, shot);
+      const dx = (parked.left + parked.width / 2) - (end.left + end.width / 2);
+      const dy = (parked.top + parked.height / 2) - (end.top + end.height / 2);
+      const sx = parked.width / end.width;
+      const sy = parked.height / end.height;
       hero.style.visibility = 'visible';
       hero.style.zIndex = '4';
       hero.style.left = `${end.left}px`;
@@ -205,9 +203,8 @@ const ChatViewFly = forwardRef(({
       hero.style.transformOrigin = 'center center';
       hero.style.borderRadius = '4px';
       onFlyingRef.current?.(true);
-      flyClip(sourceShot(messageIdRef.current, indexRef.current, originRef.current), false);
       const motion = hero.animate([
-        { transform: `translate(${dx}px, ${dy}px) rotate(${from.tilt || 0}deg) scale(${sx}, ${sy})` },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${parked.tilt || 0}deg) scale(${sx}, ${sy})` },
         { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
       ], { duration: HERO_MS, easing: HERO_EASE, fill: 'forwards' });
       motionRef.current = motion;
@@ -263,7 +260,8 @@ const ChatViewFly = forwardRef(({
         return;
       }
       motionRef.current?.cancel();
-      const end = back && !back.off ? back : null;
+      const shot = sourceShot(messageIdRef.current, indexRef.current, originRef.current);
+      const end = back && !back.off ? park(back, shot) : null;
       hero.style.visibility = 'visible';
       hero.style.zIndex = '4';
       hero.style.left = `${from.left}px`;
@@ -273,7 +271,6 @@ const ChatViewFly = forwardRef(({
       hero.style.transformOrigin = 'center center';
       hero.style.transform = 'none';
       onFlyingRef.current?.(true);
-      flyClip(sourceShot(messageIdRef.current, indexRef.current, originRef.current), true);
       const dx = end ? (end.left + end.width / 2) - (from.left + from.width / 2) : 0;
       const dy = end ? (end.top + end.height / 2) - (from.top + from.height / 2) : 0;
       const sx = end ? end.width / from.width : 0.84;
