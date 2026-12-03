@@ -148,16 +148,22 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.7rem;
-  padding: 1.35rem 1rem 1rem;
+  gap: 6px;
+  padding: 22px 1rem 12px;
+}
+
+.message-search-loading .semicircle-loader {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
 }
 
 .message-search-loading-text {
   margin: 0;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .message-search-history-title {
