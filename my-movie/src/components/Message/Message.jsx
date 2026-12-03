@@ -6,6 +6,7 @@ import { setChatGifCdn } from './Chat/chatGifs';
 import { setChatStickerCdn } from './Chat/chatStickers';
 import MessageFilter from './MessageFilter';
 import MessageInbox from './MessageInbox';
+import MessageSearch from './MessageSearch';
 import RomLiveUser from './RomLiveUser';
 import {
   getNotificationUnread,
@@ -18,6 +19,7 @@ const Message = () => {
   const { t } = useTranslation();
   const { isLoggedIn, authReady } = useAuth();
   const [filter, setFilter] = useState('chats');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [self, setSelf] = useState(null);
   const [unread, setUnread] = useState(getNotificationUnread);
   const badge = unread > 99 ? '99+' : String(unread);
@@ -58,7 +60,12 @@ const Message = () => {
           {t('navbar.messages', 'Xabarlar')}
         </h1>
         <div className="message-actions">
-          <button type="button" className="message-icon-btn" aria-label={t('navbar.search', 'Qidirish')}>
+          <button
+            type="button"
+            className="message-icon-btn"
+            aria-label={t('navbar.search', 'Qidirish')}
+            onClick={() => setSearchOpen(true)}
+          >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
@@ -78,6 +85,7 @@ const Message = () => {
       <RomLiveUser self={self} />
       <MessageFilter active={filter} onChange={setFilter} />
       {filter === 'chats' ? <MessageInbox /> : null}
+      {searchOpen ? <MessageSearch onClose={() => setSearchOpen(false)} /> : null}
     </section>
   );
 };

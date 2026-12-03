@@ -1,0 +1,147 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
+import './MessageSearch.css';
+
+const MOBILE_QUERY = '(max-width: 768px)';
+const OPEN_MS = 20;
+const DESKTOP_CLOSE_MS = 280;
+const MOBILE_CLOSE_MS = 320;
+
+const LupaIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+  </svg>
+);
+
+const MessageSearch = ({ onClose }) => {
+  const { i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
+  const placeholder = ru ? 'Поиск каналов и людей' : 'Kanal va odamlarni qidirish';
+  const inputRef = useRef(null);
+  const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  const mobileRef = useRef(
+    typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
+  );
+  const [mobile, setMobile] = useState(mobileRef.current);
+  const [ready, setReady] = useState(false);
+  const [exiting, setExiting] = useState(false);
+  const [query, setQuery] = useState('');
+  onCloseRef.current = onClose;
+  mobileRef.current = mobile;
+
+  const finishClose = () => {
+    closingRef.current = false;
+    onCloseRef.current?.();
+  };
+
+  const beginClose = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setExiting(true);
+  };
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetMessageSearch',
+    isOpen: true,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = () => {
+    if (closingRef.current) return;
+    beginClose();
+    releaseHistory();
+  };
+
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_QUERY);
+    const sync = () => {
+      const next = media.matches;
+      mobileRef.current = next;
+      setMobile(next);
+    };
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setReady(true), OPEN_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    if (!exiting) return undefined;
+    const ms = mobileRef.current ? MOBILE_CLOSE_MS : DESKTOP_CLOSE_MS;
+    const id = window.setTimeout(finishClose, ms);
+    return () => window.clearTimeout(id);
+  }, [exiting]);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event) => {
+      if (event.key === 'Escape') requestClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || exiting) return undefined;
+    const id = window.setTimeout(() => inputRef.current?.focus(), 50);
+    return () => window.clearTimeout(id);
+  }, [ready, exiting]);
+
+  const overlayClass = [
+    'message-search-overlay',
+    ready && !exiting ? 'is-open' : '',
+    exiting ? 'is-closing' : '',
+  ].filter(Boolean).join(' ');
+
+  const sheetClass = [
+    'message-search-sheet',
+    ready && !exiting ? 'is-open' : '',
+    exiting ? 'is-closing' : '',
+  ].filter(Boolean).join(' ');
+
+  return createPortal(
+    <div className={overlayClass} onClick={requestClose} role="presentation">
+      <div
+        className={sheetClass}
+        role="dialog"
+        aria-modal="true"
+        aria-label={placeholder}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="message-search-top">
+          <label className="message-search-field">
+            <input
+              ref={inputRef}
+              type="search"
+              className="message-search-input"
+              placeholder={placeholder}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+              enterKeyHint="search"
+              aria-label={placeholder}
+            />
+            <span className="message-search-lupa" aria-hidden="true">
+              <LupaIcon />
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
+export default MessageSearch;
