@@ -25,7 +25,7 @@ const typeLabel = (kind, ru) => {
   return '';
 };
 
-const MessageSearchCard = ({ item, lang = 'uz' }) => {
+const MessageSearchCard = ({ item, lang = 'uz', onOpen }) => {
   const ru = lang === 'ru';
   const name = String(item?.name || '').trim();
   const kind = String(item?.kind || '');
@@ -33,9 +33,10 @@ const MessageSearchCard = ({ item, lang = 'uz' }) => {
   const sub = kind === 'user'
     ? (username ? `@${username}` : '')
     : typeLabel(kind, ru);
+  const verifiedSrc = kind === 'actor' ? '/img/galichka2.png' : kind === 'artist' ? '/img/galichka.png' : '';
 
   return (
-    <div className="message-search-card">
+    <button type="button" className="message-search-card" onClick={onOpen}>
       <span className="message-search-card-avatar" style={{ background: colorFor(item?.id) }}>
         <UserAvatar
           src={item?.avatar}
@@ -44,10 +45,15 @@ const MessageSearchCard = ({ item, lang = 'uz' }) => {
         />
       </span>
       <span className="message-search-card-copy">
-        <span className="message-search-card-name">{name}</span>
+        <span className="message-search-card-name-row">
+          <span className="message-search-card-name">{name}</span>
+          {verifiedSrc ? (
+            <img src={verifiedSrc} alt="" className="message-search-card-verified" aria-hidden="true" />
+          ) : null}
+        </span>
         {sub ? <span className="message-search-card-sub">{sub}</span> : null}
       </span>
-    </div>
+    </button>
   );
 };
 

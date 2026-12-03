@@ -3,8 +3,15 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
+  margin: 0;
   padding: 0.55rem 0.15rem;
   box-sizing: border-box;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .message-search-card-avatar {
@@ -36,7 +43,15 @@
   gap: 0.12rem;
 }
 
+.message-search-card-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
 .message-search-card-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -44,6 +59,13 @@
   font-size: 0.98rem;
   font-weight: 700;
   line-height: 1.25;
+}
+
+.message-search-card-verified {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .message-search-card-sub {

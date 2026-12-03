@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import { searchMessagePeople } from '../../api/messagesApi';
@@ -11,6 +12,16 @@ const OPEN_MS = 20;
 const DESKTOP_CLOSE_MS = 280;
 const MOBILE_CLOSE_MS = 320;
 
+const pathOf = (item) => {
+  const id = String(item?.id || '').trim();
+  if (!id) return '';
+  if (item.kind === 'user') return `/user/${encodeURIComponent(id)}`;
+  if (item.kind === 'channel') return `/channel/${encodeURIComponent(id)}`;
+  if (item.kind === 'actor') return `/actor/${encodeURIComponent(id)}`;
+  if (item.kind === 'artist') return `/music/artist/${encodeURIComponent(id)}`;
+  return '';
+};
+
 const LupaIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
     <circle cx="11" cy="11" r="7" />
@@ -19,6 +30,7 @@ const LupaIcon = () => (
 );
 
 const MessageSearch = ({ onClose }) => {
+  const navigate = useNavigate();
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const placeholder = ru ? 'Поиск каналов и людей' : 'Kanal va odamlarni qidirish';
@@ -48,7 +60,7 @@ const MessageSearch = ({ onClose }) => {
     setExiting(true);
   };
 
-  const { releaseHistory } = useModalHardwareBack({
+  const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetMessageSearch',
     isOpen: true,
     onCloseFromHardware: beginClose,
@@ -58,6 +70,14 @@ const MessageSearch = ({ onClose }) => {
     if (closingRef.current) return;
     beginClose();
     releaseHistory();
+  };
+
+  const openItem = (item) => {
+    const path = pathOf(item);
+    if (!path) return;
+    abandonHistory();
+    onCloseRef.current?.();
+    navigate(path);
   };
 
   useEffect(() => {
@@ -179,6 +199,7 @@ const MessageSearch = ({ onClose }) => {
                 key={`${item.kind}-${item.id}`}
                 item={item}
                 lang={ru ? 'ru' : 'uz'}
+                onOpen={() => openItem(item)}
               />
             ))}
           </div>
