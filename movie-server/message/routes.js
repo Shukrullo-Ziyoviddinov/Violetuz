@@ -7,7 +7,7 @@ const { sendSuccess } = require('../utils/response');
 const { toMessageSelf } = require('./self');
 const { listInbox, openThread, isUserId, loadPeer, pinInboxThread } = require('./thread');
 const { searchMessagePeople } = require('./search');
-const { listSearchHistory, recordSearchHistory, removeSearchHistory } = require('./searchHistory');
+const { listSearchHistory, recordSearchHistory, removeSearchHistory, clearSearchHistory } = require('./searchHistory');
 const { sendChatMessage } = require('./send');
 const { removeChatMessage, removeChatThread } = require('./remove');
 const { editChatMessage } = require('./edit');
@@ -68,6 +68,11 @@ router.get('/search-history', asyncHandler(async (req, res) => {
 router.post('/search-history', asyncHandler(async (req, res) => {
   const item = await recordSearchHistory(req.authUser._id, req.body);
   return sendSuccess(res, { data: item });
+}));
+
+router.delete('/search-history/all', asyncHandler(async (req, res) => {
+  const result = await clearSearchHistory(req.authUser._id);
+  return sendSuccess(res, { data: result });
 }));
 
 router.delete('/search-history', asyncHandler(async (req, res) => {

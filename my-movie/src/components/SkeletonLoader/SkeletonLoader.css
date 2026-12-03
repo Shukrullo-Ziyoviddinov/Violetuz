@@ -1896,3 +1896,21 @@
     height: 15px;
   }
 }
+
+.skeleton-loader--message-search-card-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.skeleton-loader--message-search-card-name {
+  width: 42%;
+  height: 1.1rem;
+  border-radius: 6px;
+}
+
+.skeleton-loader--message-search-card-sub {
+  width: 28%;
+  height: 0.82rem;
+  border-radius: 6px;
+}

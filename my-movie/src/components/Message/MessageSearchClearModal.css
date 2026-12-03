@@ -1,0 +1,57 @@
+.message-search-clear-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  box-sizing: border-box;
+  background: rgba(8, 6, 16, 0.55);
+}
+
+.message-search-clear-card {
+  width: min(100%, 360px);
+  padding: 1.15rem 1.15rem 1rem;
+  border-radius: 18px;
+  background: #161616;
+  color: #fff;
+  box-sizing: border-box;
+}
+
+.message-search-clear-card h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+}
+
+.message-search-clear-card p {
+  margin: 0 0 1rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.4;
+}
+
+.message-search-clear-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.message-search-clear-actions button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.message-search-clear-actions button.is-danger {
+  background: #be123c;
+  color: #fff;
+}
+
+.message-search-clear-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -60,6 +60,14 @@ export const removeMessageSearchHistory = async (item) => {
   return parseJson(response);
 };
 
+export const clearMessageSearchHistory = async () => {
+  const response = await fetch(`${API_BASE_URL}/messages/search-history/all`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  return parseJson(response);
+};
+
 export const searchMessagePeople = async (query, lang = 'uz') => {
   const q = String(query || '').trim();
   const response = await fetch(

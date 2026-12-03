@@ -84,8 +84,16 @@ const removeSearchHistory = async (userId, payload) => {
   return toCard(deleted);
 };
 
+const clearSearchHistory = async (userId) => {
+  const owner = String(userId || '').trim();
+  if (!isUserId(owner)) throw badRequest('Hisob topilmadi');
+  const result = await MessageSearchHistory.deleteMany({ userId: owner });
+  return { deletedCount: result.deletedCount || 0 };
+};
+
 module.exports = {
   listSearchHistory,
   recordSearchHistory,
   removeSearchHistory,
+  clearSearchHistory,
 };

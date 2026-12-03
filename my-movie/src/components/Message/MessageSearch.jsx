@@ -8,8 +8,10 @@ import {
   fetchMessageSearchHistory,
   saveMessageSearchHistory,
   removeMessageSearchHistory,
+  clearMessageSearchHistory,
 } from '../../api/messagesApi';
 import MessageSearchCard from './MessageSearchCard';
+import MessageSearchClearModal from './MessageSearchClearModal';
 import SemicircleLoader from '../SemicircleLoader/SemicircleLoader';
 import './MessageSearch.css';
 
@@ -54,9 +56,13 @@ const MessageSearch = ({ onClose }) => {
   const [history, setHistory] = useState([]);
   const [historyReady, setHistoryReady] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearBusy, setClearBusy] = useState(false);
   const searchToken = useRef(0);
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
+  const clearOpenRef = useRef(false);
+  clearOpenRef.current = clearOpen;
 
   const finishClose = () => {
     closingRef.current = false;
@@ -72,7 +78,10 @@ const MessageSearch = ({ onClose }) => {
   const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetMessageSearch',
     isOpen: true,
-    onCloseFromHardware: beginClose,
+    onCloseFromHardware: () => {
+      if (clearOpenRef.current) return;
+      beginClose();
+    },
   });
 
   const requestClose = () => {
@@ -99,6 +108,18 @@ const MessageSearch = ({ onClose }) => {
         .then((data) => setHistory(Array.isArray(data?.items) ? data.items : []))
         .catch(() => {});
     });
+  };
+
+  const confirmClear = () => {
+    if (clearBusy) return;
+    setClearBusy(true);
+    clearMessageSearchHistory()
+      .then(() => {
+        setHistory([]);
+        setClearOpen(false);
+      })
+      .catch(() => {})
+      .finally(() => setClearBusy(false));
   };
 
   useEffect(() => {
@@ -244,20 +265,35 @@ const MessageSearch = ({ onClose }) => {
             </p>
           </div>
         ) : null}
-        {query.trim().length < 2 && history.length ? (
+        {query.trim().length < 2 && (!historyReady || history.length) ? (
           <div className="message-search-results">
-            <h2 className="message-search-history-title">
-              {ru ? 'История поиска' : 'Qidiruv tarixi'}
-            </h2>
-            {history.map((item) => (
-              <MessageSearchCard
-                key={`h-${item.kind}-${item.id}`}
-                item={item}
-                lang={ru ? 'ru' : 'uz'}
-                onOpen={() => openItem(item)}
-                onRemove={dropHistory}
-              />
-            ))}
+            <div className="message-search-history-head">
+              <h2 className="message-search-history-title">
+                {ru ? 'История поиска' : 'Qidiruv tarixi'}
+              </h2>
+              {historyReady && history.length ? (
+                <button
+                  type="button"
+                  className="message-search-history-clear"
+                  onClick={() => setClearOpen(true)}
+                >
+                  {ru ? 'Очистить всё' : 'Barchasini tozalash'}
+                </button>
+              ) : null}
+            </div>
+            {!historyReady
+              ? [0, 1, 2, 3].map((slot) => (
+                <MessageSearchCard key={`sk-${slot}`} skeleton lang={ru ? 'ru' : 'uz'} />
+              ))
+              : history.map((item) => (
+                <MessageSearchCard
+                  key={`h-${item.kind}-${item.id}`}
+                  item={item}
+                  lang={ru ? 'ru' : 'uz'}
+                  onOpen={() => openItem(item)}
+                  onRemove={dropHistory}
+                />
+              ))}
           </div>
         ) : null}
         {searching ? (
@@ -281,6 +317,17 @@ const MessageSearch = ({ onClose }) => {
           </div>
         ) : null}
       </div>
+      {clearOpen ? (
+        <MessageSearchClearModal
+          lang={ru ? 'ru' : 'uz'}
+          busy={clearBusy}
+          onClose={() => {
+            if (clearBusy) return;
+            setClearOpen(false);
+          }}
+          onConfirm={confirmClear}
+        />
+      ) : null}
     </div>,
     document.body
   );
