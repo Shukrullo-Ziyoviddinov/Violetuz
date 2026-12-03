@@ -180,9 +180,11 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   const photos = clips ? null : photosOf(rawPhotos);
   const video = clips || photos ? null : videoOf(rawVideo);
   const voice = clips || photos || video ? null : voiceOf(rawVoice);
-  const text = (clips || photos || video || voice) && !String(rawText || '').trim() ? '' : cleanText(rawText);
   const animationId = clips || photos || video || voice ? '' : animationIdOf(rawAnimationId);
   const gif = animationId || clips || photos || video || voice ? '' : gifOf(rawGif);
+  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId);
+  const rawBody = String(rawText || '').trim();
+  const text = hasMedia ? (rawBody ? cleanText(rawText) : '') : cleanText(rawText);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
   const conversation = await ensureConversation(me, peer);
   const replyTo = await loadReply(conversation._id, rawReply);

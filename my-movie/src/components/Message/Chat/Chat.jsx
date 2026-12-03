@@ -1197,7 +1197,8 @@ const Chat = ({ userId }) => {
     const photos = (Array.isArray(item.photos) ? item.photos : []).map((url) => remoteHttp(url?.url || url)).filter(Boolean);
     const clips = clipCards(item.clips).filter((clip) => remoteHttp(clip.url) && (remoteHttp(clip.poster) || clip.poster));
     const videoUrl = remoteHttp(item.video?.url);
-    const gif = String(item.gif || '').trim();
+    const gifRaw = String(item.gif || '').trim();
+    const gif = chatGifUrls(gifRaw).find((url) => /^https?:\/\//i.test(url)) || gifRaw;
     const animationId = String(item.animationId || '').trim();
     const text = String(item.text || '').trim();
     const voiceUrl = remoteHttp(item.voice?.url);
@@ -2400,7 +2401,9 @@ const Chat = ({ userId }) => {
             const live = messages.find((row) => sameId(row.id, hold.id)) || hold;
             const photo = (Array.isArray(live.photos) ? live.photos : []).map((url) => remoteHttp(url?.url || url)).find(Boolean);
             if (photo) return photo;
-            return remoteHttp(clipCards(live.clips)[0]?.url);
+            const clip = remoteHttp(clipCards(live.clips)[0]?.url);
+            if (clip) return clip;
+            return chatGifUrls(live.gif || '').find((url) => /^https?:\/\//i.test(url)) || '';
           })()}
           onSharePeople={shareHoldToPeople}
           onClose={releaseAll}
