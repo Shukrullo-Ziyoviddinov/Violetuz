@@ -1100,7 +1100,41 @@ export const CHAT_GIFS = [
 
 const byFile = new Map(CHAT_GIFS.map((item) => [item.file, item]));
 
-export const gifByFile = (file) => byFile.get(String(file || '')) || null;
+let gifCdn = '';
+
+export const setChatGifCdn = (value) => {
+  const next = String(value || '').trim().replace(/\/+$/, '');
+  if (next && /^https?:\/\//i.test(next)) gifCdn = next;
+};
+
+export const gifId = (file) => {
+  const raw = String(file || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const name = decodeURIComponent(new URL(raw).pathname.split('/').pop() || '');
+      return name && /\.(mp4|mov)$/i.test(name) ? name : '';
+    } catch {
+      return '';
+    }
+  }
+  if (raw.includes('/') || raw.includes('\\') || raw.includes('..')) return '';
+  return /\.(mp4|mov)$/i.test(raw) ? raw : '';
+};
+
+export const chatGifUrls = (file) => {
+  const raw = String(file || '').trim();
+  const name = gifId(raw);
+  if (!name) return [];
+  const part = encodeURIComponent(name);
+  const urls = [];
+  if (/^https?:\/\//i.test(raw)) urls.push(raw.split('?')[0]);
+  if (gifCdn) urls.push(`${gifCdn}/chatGifs/${part}`);
+  urls.push(`/Gif/${part}`);
+  return [...new Set(urls)];
+};
+
+export const gifByFile = (file) => byFile.get(gifId(file) || String(file || '')) || null;
 
 export const gifMatches = (item, query) => emojiMatches({ char: '', q: `${item.name} ${item.q}` }, query);
 

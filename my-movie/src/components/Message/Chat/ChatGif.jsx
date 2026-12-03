@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import SkeletonLoader from '../../SkeletonLoader/SkeletonLoader';
+import { chatGifUrls, gifId } from './chatGifs';
 
 const hexByte = (value) => Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0');
 
@@ -51,13 +52,7 @@ export const colorFromVideo = (video) => {
   }
 };
 
-const safeGifFile = (file) => {
-  const name = String(file || '').trim();
-  if (!name || name.length > 180) return '';
-  if (name.includes('/') || name.includes('\\') || name.includes('..')) return '';
-  if (!/\.(mp4|mov)$/i.test(name)) return '';
-  return name;
-};
+const safeGifFile = (file) => gifId(file);
 
 const blobUrls = new Map();
 const blobJobs = new Map();
@@ -66,17 +61,32 @@ const wantedPosters = new Set();
 const posterListeners = new Map();
 let posterBusy = false;
 
+const pullGifBlob = async (file) => {
+  let lastError = new Error('gif');
+  for (const href of chatGifUrls(file)) {
+    try {
+      const res = await fetch(href, {
+        cache: 'force-cache',
+        mode: href.startsWith('http') ? 'cors' : 'same-origin',
+      });
+      if (!res.ok) throw new Error('gif');
+      const type = res.headers.get('content-type') || '';
+      if (type.includes('text/html')) throw new Error('gif');
+      const blob = await res.blob();
+      if (!blob.size) throw new Error('gif');
+      return blob;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+};
+
 const gifBlobUrl = (file) => {
   if (blobUrls.has(file)) return Promise.resolve(blobUrls.get(file));
   const pending = blobJobs.get(file);
   if (pending) return pending;
-  const job = fetch(`/Gif/${encodeURIComponent(file)}`, { cache: 'force-cache' })
-    .then((res) => {
-      if (!res.ok) throw new Error('gif');
-      const type = res.headers.get('content-type') || '';
-      if (type.includes('text/html')) throw new Error('gif');
-      return res.blob();
-    })
+  const job = pullGifBlob(file)
     .then((blob) => {
       const url = URL.createObjectURL(blob);
       blobUrls.set(file, url);

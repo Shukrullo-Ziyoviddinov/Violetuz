@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { fetchMessageSelf } from '../../api/messagesApi';
+import { setChatGifCdn } from './Chat/chatGifs';
 import MessageFilter from './MessageFilter';
 import MessageInbox from './MessageInbox';
 import RomLiveUser from './RomLiveUser';
@@ -35,7 +36,10 @@ const Message = () => {
     let cancelled = false;
     fetchMessageSelf()
       .then((card) => {
-        if (!cancelled) setSelf(card?.id && card?.name ? card : null);
+        if (!cancelled) {
+          setChatGifCdn(card?.cdn);
+          setSelf(card?.id && card?.name ? card : null);
+        }
       })
       .catch(() => {
         if (!cancelled) setSelf(null);

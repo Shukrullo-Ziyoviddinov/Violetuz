@@ -120,6 +120,9 @@ const MessageInbox = () => {
       onReconnect: () => {
         load();
       },
+      onThreadGone: () => {
+        load();
+      },
     });
     const onVisible = () => {
       if (document.visibilityState === 'visible') load();

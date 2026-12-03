@@ -135,6 +135,16 @@ export const viewChatVideo = async (messageId) => {
   return parseJson(response);
 };
 
+export const hideChatThread = async (userId, forPeer = false) => {
+  const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/hide-thread`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ forPeer: forPeer === true }),
+  });
+  return parseJson(response);
+};
+
 export const deleteChatMessage = async (messageId, forPeer = false) => {
   const response = await fetch(`${API_BASE_URL}/messages/${encodeURIComponent(messageId)}/hide`, {
     method: 'POST',
@@ -195,7 +205,7 @@ export const reactChatMessage = async (messageId, emoji, emojiId = '') => {
   return parseJson(response);
 };
 
-export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onPin, onReact, onReconnect }) => {
+export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onPin, onReact, onReconnect, onThreadGone }) => {
   const source = new EventSource(`${API_BASE_URL}/messages/stream`, { withCredentials: true });
   source.onopen = () => {
     onReconnect?.();
@@ -244,6 +254,14 @@ export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onP
     try {
       const item = JSON.parse(event.data);
       if (item?.id) onDelete?.(item);
+    } catch {
+      // Buzilgan qator tushib qoladi, ulanish ochiq qoladi.
+    }
+  });
+  source.addEventListener('threadGone', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.peerId) onThreadGone?.(item);
     } catch {
       // Buzilgan qator tushib qoladi, ulanish ochiq qoladi.
     }

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo } from '../../../api/messagesApi';
+import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, hideChatThread, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo } from '../../../api/messagesApi';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { getDominantColor } from '../../../utils/dominantColor';
@@ -26,7 +26,7 @@ import ChatVideoRecorder from './ChatVideoRecorder';
 import ChatVideoPlayer from './ChatVideoPlayer';
 import ChatPhotoViewer from './ChatPhotoViewer';
 import ChatClipViewer from './ChatClipViewer';
-import { gifByFile } from './chatGifs';
+import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
@@ -206,6 +206,8 @@ const Chat = ({ userId }) => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [photoDeleteOpen, setPhotoDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [threadDeleteOpen, setThreadDeleteOpen] = useState(false);
+  const [threadDeleteBusy, setThreadDeleteBusy] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
@@ -317,6 +319,15 @@ const Chat = ({ userId }) => {
     historyKey: 'violetChatMedia',
     isOpen: showMedia,
     onCloseFromHardware: () => setMediaClosing(true),
+  });
+
+  const { releaseAll: releaseThreadDelete } = useModalHardwareBack({
+    historyKey: 'violetChatDeleteThread',
+    isOpen: threadDeleteOpen,
+    onCloseFromHardware: () => {
+      if (threadDeleteBusy) return;
+      setThreadDeleteOpen(false);
+    },
   });
 
   const rememberReply = (messageId, replyTo) => {
@@ -468,6 +479,24 @@ const Chat = ({ userId }) => {
     void dropChatClipFiles(id);
   };
 
+  const forgetThreadLocal = (rows) => {
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      const id = String(row?.id || '').trim();
+      if (!id) return;
+      if (String(row?.video?.playback || '').startsWith('blob:')) URL.revokeObjectURL(row.video.playback);
+      if (String(row?.video?.still || '').startsWith('blob:')) URL.revokeObjectURL(row.video.still);
+      void dropChatVideoFile(id);
+      (row?.photoLocal || []).forEach((url) => {
+        if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      photoHydrateRef.current.delete(id);
+      void dropChatPhotoFiles(id);
+      forgetClipLocal(row);
+      voiceFilesRef.current.delete(id);
+      void dropChatVoiceFile(id, row?.voice?.url);
+    });
+  };
+
   const attachSavedClips = async (item) => {
     const id = String(item?.id || '').trim();
     const remote = clipCards(item?.clips)
@@ -545,6 +574,7 @@ const Chat = ({ userId }) => {
       (data) => {
         const stale = token !== loadToken.current;
         if (!stale) {
+          setChatGifCdn(data?.cdn);
           setPeer(data?.peer || null);
           const incoming = Array.isArray(data?.messages) ? data.messages : [];
           const kept = incoming.map((item) => {
@@ -915,6 +945,11 @@ const Chat = ({ userId }) => {
       onReconnect: () => {
         if (!closed) load().catch(() => {});
       },
+      onThreadGone: (item) => {
+        if (closed || !sameId(item?.peerId, userId)) return;
+        forgetThreadLocal([...messagesRef.current, ...pendingRef.current]);
+        navigate('/messages');
+      },
     });
     const onVisible = () => {
       if (document.visibilityState === 'visible') load().catch(() => {});
@@ -926,7 +961,7 @@ const Chat = ({ userId }) => {
       close();
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authReady, isLoggedIn, load, userId]);
+  }, [authReady, isLoggedIn, load, navigate, userId]);
 
   const deliver = (localId, text, replyTo = null, animationId = '', gif = '') => {
     sendChatMessage(userId, text, replyTo, animationId, gif)
@@ -1314,6 +1349,21 @@ const Chat = ({ userId }) => {
     releaseAll();
   };
 
+  const confirmThreadDelete = (forPeer) => {
+    const id = String(userId || peer?.id || '').trim();
+    if (!id || threadDeleteBusy) return;
+    setThreadDeleteBusy(true);
+    hideChatThread(id, forPeer === true)
+      .then(() => {
+        forgetThreadLocal([...messagesRef.current, ...pendingRef.current]);
+        releaseThreadDelete();
+        setThreadDeleteOpen(false);
+        navigate('/messages');
+      })
+      .catch(() => {})
+      .finally(() => setThreadDeleteBusy(false));
+  };
+
   const confirmDelete = (forPeer) => {
     const id = hold?.id;
     if (!id || deleteBusy) return;
@@ -1538,6 +1588,7 @@ const Chat = ({ userId }) => {
     const known = gifByFile(file);
     const name = String(known?.name || item?.name || '').trim();
     if (!known || !name) return;
+    const gif = chatGifUrls(file)[0] || file;
     const replyTo = replyTarget;
     const localId = `local-${Date.now()}-${localSeq.current + 1}`;
     localSeq.current += 1;
@@ -1547,12 +1598,12 @@ const Chat = ({ userId }) => {
       senderId: profile?.id,
       recipientId: userId,
       text: name,
-      gif: file,
+      gif,
       createdAt: new Date().toISOString(),
       status: 'sending',
       replyTo: replyTo ? { ...replyTo } : null,
     }]);
-    deliver(localId, name, replyTo, '', file);
+    deliver(localId, name, replyTo, '', gif);
   };
 
   const downloadVideo = async (item) => {
@@ -2014,6 +2065,13 @@ const Chat = ({ userId }) => {
             releaseMute();
             return;
           }
+          if (threadDeleteOpen) {
+            if (!threadDeleteBusy) {
+              releaseThreadDelete();
+              setThreadDeleteOpen(false);
+            }
+            return;
+          }
           navigate(-1);
         }}
         online={peerOnline}
@@ -2033,6 +2091,7 @@ const Chat = ({ userId }) => {
             setMediaClosing(false);
             setShowMedia(true);
           }
+          if (action === 'clear') setThreadDeleteOpen(true);
         }}
       />
       {showMedia ? (
@@ -2434,6 +2493,21 @@ const Chat = ({ userId }) => {
           front
           onClose={() => setClipDeleteOpen(false)}
           onConfirm={confirmClipDelete}
+        />
+      ) : null}
+      {threadDeleteOpen ? (
+        <ChatDeleteMessageModal
+          peerName={peer?.name}
+          lang={lang}
+          busy={threadDeleteBusy}
+          title={lang === 'ru' ? 'Удалить чат' : 'Chatni o‘chirish'}
+          question={lang === 'ru' ? 'Вы действительно хотите удалить чат?' : 'Haqiqatdan ham chatni o‘chirmoqchimisiz?'}
+          onClose={() => {
+            if (threadDeleteBusy) return;
+            releaseThreadDelete();
+            setThreadDeleteOpen(false);
+          }}
+          onConfirm={confirmThreadDelete}
         />
       ) : null}
     </section>

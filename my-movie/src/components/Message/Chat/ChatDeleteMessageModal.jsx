@@ -2,10 +2,21 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import './ChatDeleteMessageModal.css';
 
-const ChatDeleteMessageModal = ({ peerName, lang, busy, front = false, onClose, onConfirm }) => {
+const ChatDeleteMessageModal = ({
+  peerName,
+  lang,
+  busy,
+  front = false,
+  title,
+  question,
+  onClose,
+  onConfirm,
+}) => {
   const ru = lang === 'ru';
   const [forPeer, setForPeer] = useState(false);
   const name = String(peerName || '').trim() || (ru ? 'собеседника' : 'suhbatdosh');
+  const heading = title || (ru ? 'Удалить сообщение' : 'Xabarni o‘chirish');
+  const body = question || (ru ? 'Вы действительно хотите удалить сообщение?' : 'Haqiqatdan ham xabarni o‘chermoqchimisiz?');
 
   return createPortal(
       <div className={`chat-delete-modal${front ? ' is-front' : ''}`} role="presentation" onClick={onClose}>
@@ -16,8 +27,8 @@ const ChatDeleteMessageModal = ({ peerName, lang, busy, front = false, onClose, 
         aria-labelledby="chat-delete-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="chat-delete-title">{ru ? 'Удалить сообщение' : 'Xabarni o‘chirish'}</h2>
-        <p>{ru ? 'Вы действительно хотите удалить сообщение?' : 'Haqiqatdan ham xabarni o‘chermoqchimisiz?'}</p>
+        <h2 id="chat-delete-title">{heading}</h2>
+        <p>{body}</p>
         <label className="chat-delete-check">
           <input
             type="checkbox"

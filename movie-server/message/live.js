@@ -191,6 +191,25 @@ const publishReact = (userId, payload) => {
   return sent;
 };
 
+const publishThreadGone = (userId, payload) => {
+  const key = streamKey(userId);
+  const bucket = clients.get(key);
+  const peerId = String(payload?.peerId || '').trim();
+  if (!bucket?.size || !peerId) return 0;
+  const data = `event: threadGone\ndata: ${JSON.stringify({ peerId })}\n\n`;
+  let sent = 0;
+  for (const res of [...bucket]) {
+    try {
+      res.write(data);
+      sent += 1;
+    } catch (_err) {
+      bucket.delete(res);
+    }
+  }
+  if (!bucket.size) clients.delete(key);
+  return sent;
+};
+
 const publishDelete = (userId, payload) => {
   const key = streamKey(userId);
   const bucket = clients.get(key);
@@ -269,5 +288,6 @@ module.exports = {
   publishPin,
   publishReact,
   publishDelete,
+  publishThreadGone,
   attachStream,
 };

@@ -86,7 +86,7 @@ const menuRows = (ru, filmCount) => {
     { id: 'rule-report', rule: true },
     { id: 'report', label: ru ? 'Пожаловаться' : 'Shikoyat qilish', icon: 'flag' },
     { id: 'block', label: ru ? 'Заблокировать' : 'Bloklash', icon: 'ban', danger: true },
-    { id: 'clear', label: ru ? 'Очистить чат' : 'Chatni tozalash', icon: 'trash', danger: true },
+    { id: 'clear', label: ru ? 'Удалить чат' : 'Chatni o‘chirish', icon: 'trash', danger: true },
   ];
 };
 

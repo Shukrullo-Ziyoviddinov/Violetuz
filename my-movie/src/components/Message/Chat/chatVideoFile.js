@@ -143,7 +143,12 @@ export const readChatVoiceFile = async (id, url = '') => {
   return null;
 };
 
-export const dropChatVoiceFile = (id) => dropChatVideoFile(`voice:${id}`);
+export const dropChatVoiceFile = (id, url = '') => {
+  const jobs = [dropChatVideoFile(`voice:${id}`)];
+  const href = String(url || '').trim();
+  if (href) jobs.push(dropChatVideoFile(`voice-url:${href}`));
+  return Promise.all(jobs);
+};
 
 const photoKey = (id, index) => `photo:${id}:${index}`;
 const PHOTO_SLOTS = 10;

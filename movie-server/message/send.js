@@ -47,12 +47,33 @@ const animationIdOf = (value) => {
   return ANIMATION_ID_RE.test(id) ? id : '';
 };
 
-const gifOf = (value) => {
+const gifNameOf = (value) => {
   const name = String(value || '').trim();
   if (!name || name.length > 180) return '';
   if (name.includes('/') || name.includes('\\') || name.includes('..')) return '';
   if (!/\.(mp4|mov)$/i.test(name)) return '';
   return name;
+};
+
+const gifOf = (value) => {
+  const raw = String(value || '').trim();
+  const base = String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
+  const nameFromUrl = () => {
+    if (!base || !raw.startsWith(`${base}/`) || raw.includes('?')) return '';
+    try {
+      const key = decodeURIComponent(raw.slice(base.length + 1));
+      if (!key.startsWith('chatGifs/') || key.includes('..') || key.includes('\\') || key.includes('//')) return '';
+      const name = key.slice('chatGifs/'.length);
+      return gifNameOf(name) ? raw.slice(0, 500) : '';
+    } catch {
+      return '';
+    }
+  };
+  if (/^https?:\/\//i.test(raw)) return nameFromUrl();
+  const name = gifNameOf(raw);
+  if (!name) return '';
+  if (!base) return name;
+  return `${base}/chatGifs/${encodeURIComponent(name)}`.slice(0, 500);
 };
 
 const VIDEO_MAX_SECONDS = 60;

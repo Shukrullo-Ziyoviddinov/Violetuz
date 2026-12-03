@@ -18,6 +18,7 @@ test('message self keeps the public card and drops secrets', () => {
     name: 'Shokhruz',
     username: 'Shokhruz',
     avatar: 'https://cdn.example/avatar.jpg',
+    cdn: String(process.env.R2_PUBLIC_URL || '').replace(/\/+$/, ''),
   });
   assert.equal(JSON.stringify(card).includes('secret'), false);
   assert.equal(JSON.stringify(card).includes('admin'), false);

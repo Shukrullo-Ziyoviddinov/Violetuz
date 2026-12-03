@@ -64,9 +64,14 @@ const dropVoice = async (id) => {
   }
 };
 
+const voiceObjectKeyFromUrl = (url) => {
+  const key = resolveObjectKey(url);
+  return key && key.startsWith('chatVoice/') && /\.mp3$/i.test(key) ? key : '';
+};
+
 const dropStoredVoice = async (voice, id) => {
-  const key = resolveObjectKey(voice?.url);
-  if (key && key === publicVoiceKey(id)) {
+  const key = voiceObjectKeyFromUrl(voice?.url);
+  if (key) {
     try {
       await deleteObject(key);
     } catch {
@@ -78,11 +83,6 @@ const dropStoredVoice = async (voice, id) => {
   } catch {
     /* Yopiq bucket bo‘lmasa yangi ovozlar ochiq CDN da. */
   }
-};
-
-const voiceObjectKeyFromUrl = (url) => {
-  const key = resolveObjectKey(url);
-  return key && key.startsWith('chatVoice/') && /\.mp3$/i.test(key) ? key : '';
 };
 
 module.exports = {

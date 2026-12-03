@@ -3,9 +3,12 @@
 const mongoose = require('mongoose');
 const User = require('../models/User.model');
 const { ChatConversation, ChatMessage } = require('./models');
+const { R2_PUBLIC_URL } = require('../config/env');
 const { badRequest, notFound } = require('../utils/errors');
 const { clipList } = require('./clips');
 const { publishRead } = require('./live');
+
+const publicCdn = () => String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 const TEXT_MAX = 2000;
@@ -92,10 +95,25 @@ const findConversation = (meId, peerId) => ChatConversation.findOne({
   pairKey: pairKeyFor(meId, peerId),
 }).lean();
 
+const revealConversation = async (conversationId, userId) => {
+  const id = normalizeId(userId);
+  if (!conversationId || !isUserId(id)) return;
+  await ChatConversation.updateOne(
+    { _id: conversationId },
+    { $pull: { hiddenFor: new mongoose.Types.ObjectId(id) } }
+  );
+};
+
 const ensureConversation = async (meId, peerId) => {
   const pairKey = pairKeyFor(meId, peerId);
   const existing = await ChatConversation.findOne({ pairKey }).lean();
-  if (existing) return existing;
+  if (existing) {
+    await ChatConversation.updateOne(
+      { _id: existing._id },
+      { $pull: { hiddenFor: { $in: [meId, peerId].filter(isUserId).map((id) => new mongoose.Types.ObjectId(normalizeId(id))) } } }
+    );
+    return existing;
+  }
   try {
     const created = await ChatConversation.create({
       pairKey,
@@ -106,6 +124,10 @@ const ensureConversation = async (meId, peerId) => {
     if (err?.code !== 11000) throw err;
     const again = await ChatConversation.findOne({ pairKey }).lean();
     if (!again) throw err;
+    await ChatConversation.updateOne(
+      { _id: again._id },
+      { $pull: { hiddenFor: { $in: [meId, peerId].filter(isUserId).map((id) => new mongoose.Types.ObjectId(normalizeId(id))) } } }
+    );
     return again;
   }
 };
@@ -214,6 +236,15 @@ const openThread = async (meId, peerId) => {
   if (me === peer) throw badRequest('O‘zingiz bilan suhbat ochilmaydi');
   const person = await loadPeer(peer);
   const conversation = await findConversation(me, peer);
+  const hidden = (conversation?.hiddenFor || []).some((id) => normalizeId(id) === me);
+  if (hidden) {
+    return {
+      peer: toPublicPeer(person),
+      messages: [],
+      pins: [],
+      cdn: publicCdn(),
+    };
+  }
   const messages = await listMessages(conversation?._id, me);
   const pins = await listPins(conversation?._id, me);
   const seen = new Set(messages.map((item) => item.id));
@@ -231,6 +262,7 @@ const openThread = async (meId, peerId) => {
     peer: toPublicPeer(person),
     messages,
     pins,
+    cdn: publicCdn(),
   };
 };
 
@@ -252,6 +284,8 @@ const listInbox = async (meId) => {
       .map((id) => normalizeId(id))
       .find((id) => id && id !== me);
     if (!peerId) continue;
+    const hidden = (conversation.hiddenFor || []).some((id) => normalizeId(id) === me);
+    if (hidden) continue;
     const person = await User.findById(peerId).select('name username avatar').lean();
     if (!person) continue;
     const last = await ChatMessage.findOne({
@@ -287,7 +321,9 @@ module.exports = {
   toPublicPeer,
   toClientMessage,
   loadPeer,
+  findConversation,
   ensureConversation,
+  revealConversation,
   listMessages,
   markThreadRead,
   openThread,
