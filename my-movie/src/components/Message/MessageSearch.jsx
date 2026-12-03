@@ -10,6 +10,7 @@ import {
   removeMessageSearchHistory,
 } from '../../api/messagesApi';
 import MessageSearchCard from './MessageSearchCard';
+import SemicircleLoader from '../SemicircleLoader/SemicircleLoader';
 import './MessageSearch.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -51,6 +52,8 @@ const MessageSearch = ({ onClose }) => {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState([]);
   const [history, setHistory] = useState([]);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [searching, setSearching] = useState(false);
   const searchToken = useRef(0);
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
@@ -145,10 +148,14 @@ const MessageSearch = ({ onClose }) => {
     let cancelled = false;
     fetchMessageSearchHistory()
       .then((data) => {
-        if (!cancelled) setHistory(Array.isArray(data?.items) ? data.items : []);
+        if (cancelled) return;
+        setHistory(Array.isArray(data?.items) ? data.items : []);
+        setHistoryReady(true);
       })
       .catch(() => {
-        if (!cancelled) setHistory([]);
+        if (cancelled) return;
+        setHistory([]);
+        setHistoryReady(true);
       });
     return () => {
       cancelled = true;
@@ -159,19 +166,24 @@ const MessageSearch = ({ onClose }) => {
     const q = query.trim();
     if (q.length < 2) {
       searchToken.current += 1;
+      setSearching(false);
       setItems([]);
       return undefined;
     }
     const token = ++searchToken.current;
+    setSearching(true);
+    setItems([]);
     const timer = window.setTimeout(() => {
       searchMessagePeople(q, ru ? 'ru' : 'uz')
         .then((data) => {
           if (token !== searchToken.current) return;
           setItems(Array.isArray(data?.items) ? data.items : []);
+          setSearching(false);
         })
         .catch(() => {
           if (token !== searchToken.current) return;
           setItems([]);
+          setSearching(false);
         });
     }, 250);
     return () => window.clearTimeout(timer);
@@ -224,6 +236,14 @@ const MessageSearch = ({ onClose }) => {
             </span>
           </label>
         </div>
+        {query.trim().length < 2 && historyReady && !history.length ? (
+          <div className="message-search-empty">
+            <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" />
+            <p className="message-search-empty-text">
+              {ru ? 'История поиска пуста' : 'Qidiruv tarixi bo‘sh'}
+            </p>
+          </div>
+        ) : null}
         {query.trim().length < 2 && history.length ? (
           <div className="message-search-results">
             <h2 className="message-search-history-title">
@@ -240,7 +260,15 @@ const MessageSearch = ({ onClose }) => {
             ))}
           </div>
         ) : null}
-        {items.length ? (
+        {searching ? (
+          <div className="message-search-loading">
+            <SemicircleLoader label={ru ? 'Идёт поиск' : 'Qidirilmoqda'} />
+            <p className="message-search-loading-text">
+              {ru ? 'Идёт поиск' : 'Qidirilmoqda'}
+            </p>
+          </div>
+        ) : null}
+        {!searching && items.length ? (
           <div className="message-search-results">
             {items.map((item) => (
               <MessageSearchCard
