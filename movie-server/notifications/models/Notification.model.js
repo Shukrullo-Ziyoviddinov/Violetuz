@@ -3,7 +3,7 @@ const { NOTIFICATION_TYPES } = require('../constants');
 
 /**
  * Qo‘ng‘iroqchadagi bitta xabar.
- * actor — yozilgan paytdagi obunachi. Keyin qayta qidirilmaydi.
+ * actor — yozilganda saqlanadi. Ro‘yxatda avatar/ism hozirgi User dan olinadi.
  */
 const notificationSchema = new mongoose.Schema(
   {

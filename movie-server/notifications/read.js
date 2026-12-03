@@ -5,6 +5,7 @@
 
 'use strict';
 
+const User = require('../models/User.model');
 const { Notification } = require('./models');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
@@ -34,18 +35,44 @@ const ownIds = (ids) => {
   return unique;
 };
 
-const toClientItem = (row) => ({
-  id: String(row._id),
-  type: row.type,
-  actor: {
-    id: String(row.actor?.id || ''),
-    name: String(row.actor?.name || ''),
-    username: String(row.actor?.username || ''),
-    avatar: String(row.actor?.avatar || ''),
-  },
-  readAt: row.readAt || null,
-  createdAt: row.createdAt,
-});
+const toClientItem = (row, live) => {
+  const id = String(row.actor?.id || row.actorId || '');
+  const now = live.get(id);
+  return {
+    id: String(row._id),
+    type: row.type,
+    actor: {
+      id,
+      name: String(now?.name || row.actor?.name || ''),
+      username: String(now?.username || row.actor?.username || ''),
+      avatar: now ? String(now.avatar || '') : String(row.actor?.avatar || ''),
+    },
+    readAt: row.readAt || null,
+    createdAt: row.createdAt,
+  };
+};
+
+async function liveActors(rows) {
+  const ids = [];
+  const seen = new Set();
+  for (const row of rows) {
+    const id = String(row.actor?.id || row.actorId || '').trim();
+    if (!isUserId(id) || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  if (!ids.length) return new Map();
+  const people = await User.find({ _id: { $in: ids } }).select('name username avatar').lean();
+  const map = new Map();
+  for (const person of people) {
+    map.set(String(person._id), {
+      name: String(person.name || '').trim(),
+      username: String(person.username || '').trim(),
+      avatar: String(person.avatar || '').trim(),
+    });
+  }
+  return map;
+}
 
 async function listNotifications(userId, { limit } = {}) {
   const ownerId = String(userId || '').trim();
@@ -53,9 +80,10 @@ async function listNotifications(userId, { limit } = {}) {
   const rows = await Notification.find({ userId: ownerId })
     .sort({ createdAt: -1 })
     .limit(parseLimit(limit))
-    .select('type actor readAt createdAt')
+    .select('type actor actorId readAt createdAt')
     .lean();
-  return rows.map(toClientItem);
+  const live = await liveActors(rows);
+  return rows.map((row) => toClientItem(row, live));
 }
 
 async function unreadCount(userId) {
