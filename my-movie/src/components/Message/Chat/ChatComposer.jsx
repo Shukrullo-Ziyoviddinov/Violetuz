@@ -17,7 +17,7 @@ const videoFile = (file) => {
   return /\.(mp4|mov|webm|m4v)$/i.test(String(file?.name || ''));
 };
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
   const recorder = useVoiceRecorder(onSendVoice);
   const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
@@ -363,6 +363,10 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onTyping, disa
           onSendGif={(item) => {
             setEmojiOpen(false);
             onSendGif?.(item);
+          }}
+          onSendSticker={(item) => {
+            setEmojiOpen(false);
+            onSendSticker?.(item);
           }}
         />
       ) : null}

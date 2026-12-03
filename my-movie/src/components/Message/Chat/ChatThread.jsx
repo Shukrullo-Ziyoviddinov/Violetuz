@@ -351,6 +351,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 animated={item.animated === true}
                 animationId={item.animationId || ''}
                 gif={item.gif || ''}
+                sticker={item.sticker || ''}
                 photos={item.photos}
                 clips={item.clips}
                 localPhotos={item.photoLocal}
@@ -372,6 +373,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 quoteAnimated={item.replyTo?.animated === true}
                 quoteAnimationId={item.replyTo?.animationId || ''}
                 quoteGif={item.replyTo?.gif || ''}
+                quoteSticker={item.replyTo?.sticker || ''}
                 quoteVideo={messages.find((row) => sameId(row.id, item.replyTo?.id))?.video || item.replyTo?.video || null}
                 quotePhotos={(() => {
                   const source = messages.find((row) => sameId(row.id, item.replyTo?.id));

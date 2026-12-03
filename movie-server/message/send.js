@@ -18,11 +18,12 @@ const loadReply = async (conversationId, rawReply) => {
   const source = await ChatMessage.findOne({
     _id: replyId,
     conversationId,
-  }).select('senderId text animated animationId gif video voice photos clips').lean();
-  const sourceText = clip(source?.text, 2000) || (source?.gif ? 'GIF' : source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
+  }).select('senderId text animated animationId gif sticker video voice photos clips').lean();
+  const sourceText = clip(source?.text, 2000) || (source?.sticker ? 'Stiker' : source?.gif ? 'GIF' : source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);
+  const sourceSticker = stickerOf(source?.sticker);
   const sourceClips = clipList(source).map((item) => ({
     url: item.url,
     poster: item.poster,
@@ -36,6 +37,7 @@ const loadReply = async (conversationId, rawReply) => {
     ...(source.animated || sourceAnimationId ? { animated: true } : {}),
     ...(sourceAnimationId ? { animationId: sourceAnimationId } : {}),
     ...(sourceGif ? { gif: sourceGif } : {}),
+    ...(sourceSticker ? { sticker: sourceSticker } : {}),
     ...(sourceClips.length ? { clips: sourceClips } : {}),
   };
 };
@@ -45,6 +47,14 @@ const ANIMATION_ID_RE = /^[0-9]{1,12}$/;
 const animationIdOf = (value) => {
   const id = String(value || '').trim();
   return ANIMATION_ID_RE.test(id) ? id : '';
+};
+
+const stickerOf = (value) => {
+  const name = String(value || '').trim();
+  if (!name || name.length > 180) return '';
+  if (name.includes('/') || name.includes('\\') || name.includes('..')) return '';
+  if (!/\.tgs$/i.test(name)) return '';
+  return name;
 };
 
 const gifNameOf = (value) => {
@@ -170,7 +180,7 @@ const videoOf = (raw) => {
   };
 };
 
-const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null) => {
+const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null, rawSticker = '') => {
   const me = String(meId || '').trim().toLowerCase();
   const peer = String(peerId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
@@ -182,7 +192,8 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   const voice = clips || photos || video ? null : voiceOf(rawVoice);
   const animationId = clips || photos || video || voice ? '' : animationIdOf(rawAnimationId);
   const gif = animationId || clips || photos || video || voice ? '' : gifOf(rawGif);
-  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId);
+  const sticker = animationId || gif || clips || photos || video || voice ? '' : stickerOf(rawSticker);
+  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId || sticker);
   const rawBody = String(rawText || '').trim();
   const text = hasMedia ? (rawBody ? cleanText(rawText) : '') : cleanText(rawText);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
@@ -196,6 +207,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     ...(animated ? { animated: true } : {}),
     ...(animationId ? { animationId } : {}),
     ...(gif ? { gif } : {}),
+    ...(sticker ? { sticker } : {}),
     ...(photos ? { photos } : {}),
     ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),

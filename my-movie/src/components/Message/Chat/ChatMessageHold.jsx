@@ -18,6 +18,7 @@ const MenuIcon = ({ children }) => (
 
 const mediaMessage = (message) => Boolean(
   message?.gif
+  || message?.sticker
   || message?.photos?.length
   || message?.clips?.length
   || message?.video?.url
@@ -33,6 +34,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
   const mine = message.mine === true;
   const textOnly = Boolean(String(message.text || '').trim())
     && !message.gif
+    && !message.sticker
     && !message.photos?.length
     && !message.clips?.length
     && !message.video?.url
@@ -270,6 +272,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
             animated={message.animated === true}
             animationId={message.animationId || ''}
             gif={message.gif || ''}
+            sticker={message.sticker || ''}
             photos={message.photos}
             clips={message.clips}
             video={message.video?.url ? message.video : null}

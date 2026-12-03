@@ -87,7 +87,9 @@
 
 .chat-pin-anim,
 .chat-pin-thumb .chat-lottie,
-.chat-pin-thumb .chat-lottie-host {
+.chat-pin-thumb .chat-lottie-host,
+.chat-pin-thumb .chat-tgs,
+.chat-pin-thumb .chat-tgs-host {
   display: block;
   width: 30px;
   height: 30px;

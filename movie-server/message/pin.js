@@ -21,6 +21,7 @@ const pinPayload = (row, at, pinned) => ({
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
+  ...(row.sticker ? { sticker: String(row.sticker) } : {}),
   ...(pinPreview(row) ? { media: pinPreview(row) } : {}),
 });
 

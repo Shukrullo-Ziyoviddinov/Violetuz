@@ -82,6 +82,12 @@ const chatMessageSchema = new mongoose.Schema(
       maxlength: 500,
       default: '',
     },
+    sticker: {
+      type: String,
+      trim: true,
+      maxlength: 180,
+      default: '',
+    },
     photos: [{
       type: String,
       trim: true,
@@ -140,6 +146,7 @@ const chatMessageSchema = new mongoose.Schema(
       animated: { type: Boolean, default: false },
       animationId: { type: String, trim: true, maxlength: 16, default: '' },
       gif: { type: String, trim: true, maxlength: 500, default: '' },
+      sticker: { type: String, trim: true, maxlength: 180, default: '' },
       clips: [{
         url: { type: String, trim: true, maxlength: 500 },
         poster: { type: String, trim: true, maxlength: 500 },

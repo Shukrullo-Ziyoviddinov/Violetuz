@@ -31,9 +31,10 @@ export const fetchChatInbox = async () => {
   return parseJson(response);
 };
 
-export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null, voice = null) => {
+export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null, voice = null, sticker = '') => {
   const id = String(animationId || '').trim();
   const gifFile = String(gif || '').trim();
+  const stickerFile = String(sticker || '').trim();
   const videoUrl = String(video?.url || '').trim();
   const voiceUrl = String(voice?.url || '').trim();
   const photoList = (Array.isArray(photos) ? photos : [])
@@ -47,6 +48,7 @@ export const sendChatMessage = async (userId, text, replyTo = null, animationId 
       text,
       ...(id ? { animationId: id, animated: true } : {}),
       ...(gifFile ? { gif: gifFile } : {}),
+      ...(stickerFile ? { sticker: stickerFile } : {}),
       ...(photoList.length ? { photos: photoList } : {}),
       ...(videoUrl ? {
         video: {

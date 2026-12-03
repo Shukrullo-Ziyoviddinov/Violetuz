@@ -25,6 +25,7 @@ const toLiveReply = (value) => {
     ...(value.animated || value.animationId ? { animated: true } : {}),
     ...(value.animationId ? { animationId: String(value.animationId) } : {}),
     ...(value.gif ? { gif: String(value.gif) } : {}),
+    ...(value.sticker ? { sticker: String(value.sticker) } : {}),
     ...(clips.length ? { clips } : {}),
   };
 };
@@ -38,6 +39,7 @@ const toLiveMessage = (row) => ({
   animated: row.animated === true || Boolean(row.animationId),
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
+  ...(row.sticker ? { sticker: String(row.sticker) } : {}),
   ...(Array.isArray(row.photos) && row.photos.length ? {
     photos: row.photos.map((item) => String(item?.url || item || '').trim()).filter(Boolean),
   } : {}),

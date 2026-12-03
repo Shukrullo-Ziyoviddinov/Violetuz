@@ -19,6 +19,7 @@ import {
 } from './chatAnimations';
 import ChatLottie from './ChatLottie';
 import ChatGif from './ChatGif';
+import ChatTgs from './ChatTgs';
 import {
   CHAT_GIFS,
   gifByFile,
@@ -26,6 +27,13 @@ import {
   readRecentGifIds,
   rememberGif,
 } from './chatGifs';
+import {
+  CHAT_STICKERS,
+  stickerByFile,
+  stickerMatches,
+  readRecentStickerIds,
+  rememberSticker,
+} from './chatStickers';
 import './AnimationEmojModal.css';
 
 const CLOSE_MS = 340;
@@ -43,11 +51,13 @@ const copy = (lang) => {
     tabs: [
       { id: 'emoji', label: ru ? 'Эмодзи' : 'Emoji' },
       { id: 'animation', label: ru ? 'Анимация' : 'Animatsiya' },
+      { id: 'sticker', label: ru ? 'Стикер' : 'Stiker' },
       { id: 'gif', label: 'GIF' },
     ],
     search: {
       emoji: ru ? 'Поиск эмодзи' : 'Emoji qidirish',
       animation: ru ? 'Поиск анимаций' : 'Animatsion emoji qidirish',
+      sticker: ru ? 'Поиск стикеров' : 'Stiker qidirish',
       gif: ru ? 'Поиск GIF' : 'GIF qidirish',
     },
     recent: ru ? 'Недавние' : 'So‘nggi',
@@ -276,7 +286,7 @@ const SearchIcon = () => (
   </svg>
 );
 
-const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation, onSendGif }, ref) => {
+const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation, onSendGif, onSendSticker }, ref) => {
   const text = copy(lang);
   const [tab, setTab] = useState('animation');
   const [query, setQuery] = useState('');
@@ -287,6 +297,7 @@ const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation,
   const [gifChip, setGifChip] = useState('shock');
   const [animRecent, setAnimRecent] = useState(readRecentAnimationIds);
   const [gifRecent, setGifRecent] = useState(readRecentGifIds);
+  const [stickerRecent, setStickerRecent] = useState(readRecentStickerIds);
   const [stage, setStage] = useState(null);
   const [liveTint, setLiveTint] = useState('');
   const stageAtRef = useRef(0);
@@ -316,7 +327,7 @@ const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation,
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if ((tab === 'animation' || tab === 'gif') && bodyRef.current) bodyRef.current.scrollTop = 0;
+    if ((tab === 'animation' || tab === 'gif' || tab === 'sticker') && bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [chip, gifChip, query, tab]);
 
   const finishClose = useCallback(() => {
@@ -540,6 +551,9 @@ const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation,
     ? gifRecent.map((file) => gifByFile(file)).filter(Boolean)
     : CHAT_GIFS.filter((item) => item.cat === gifChip);
   const shownGif = gifPool.filter((item) => gifMatches(item, query));
+  const shownSticker = CHAT_STICKERS
+    .filter((item) => stickerMatches(item, query))
+    .filter((item) => stickerByFile(item.file));
 
   const openStage = (item) => {
     stageAtRef.current = Date.now();
@@ -552,6 +566,9 @@ const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation,
     if (stage.kind === 'gif') {
       setGifRecent(rememberGif(stage.file));
       onSendGif?.(stage);
+    } else if (stage.kind === 'sticker') {
+      setStickerRecent(rememberSticker(stage.file));
+      onSendSticker?.(stage);
     } else {
       setAnimRecent(rememberAnimation(stage.id));
       onSendAnimation?.(stage);
@@ -705,6 +722,22 @@ const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation,
             </div>
           ) : tab === 'animation' ? (
             <p className="anim-emoji-empty">{query.trim() ? text.empty : text.emptyRecent}</p>
+          ) : tab === 'sticker' && shownSticker.length ? (
+            <div className="anim-emoji-grid is-large">
+              {shownSticker.map((item) => (
+                <button
+                  key={item.file}
+                  type="button"
+                  className="anim-emoji-cell is-motion"
+                  aria-label={item.name}
+                  onClick={() => openStage({ ...item, kind: 'sticker', tint: '#7c3aed' })}
+                >
+                  <ChatTgs file={item.file} className="anim-lottie" label={item.name} root={scrollRoot} armed={sheetSettled} />
+                </button>
+              ))}
+            </div>
+          ) : tab === 'sticker' ? (
+            <p className="anim-emoji-empty">{query.trim() ? text.empty : text.emptyRecent}</p>
           ) : tab === 'gif' && shownGif.length ? (
             <div className="anim-emoji-grid is-large">
               {shownGif.map((item) => (
@@ -731,7 +764,9 @@ const AnimationEmojModal = forwardRef(({ lang, onClose, onPick, onSendAnimation,
         >
           {stage.kind === 'gif'
             ? <ChatGif file={stage.file} className="anim-stage-art" label={stage.name} onColor={setLiveTint} />
-            : <ChatLottie id={stage.id} className="anim-stage-art" label={stage.name} />}
+            : stage.kind === 'sticker'
+              ? <ChatTgs file={stage.file} className="anim-stage-art" label={stage.name} />
+              : <ChatLottie id={stage.id} className="anim-stage-art" label={stage.name} />}
           <div className="anim-stage-actions">
             <button type="button" className="anim-stage-cancel" aria-label={text.cancel} onClick={() => setStage(null)}>
               ×

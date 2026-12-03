@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ChatLottie from './ChatLottie';
+import ChatTgs from './ChatTgs';
 import { emojiOnlyCount } from './chatEmojis';
 import './ChatPinnedBar.css';
 
 const captionOf = (item, lang) => {
   const ru = lang === 'ru';
   if (item?.gif || item?.kind === 'gif') return 'GIF';
+  if (item?.sticker || item?.kind === 'sticker') return ru ? 'Стикер' : 'Stiker';
   if (item?.animationId || item?.kind === 'anim') return ru ? 'Анимация' : 'Animatsiya';
   if (item?.kind === 'emoji' || emojiOnlyCount(item?.text)) return ru ? 'Эмодзи' : 'Emoji';
   if (item?.kind === 'voice') return ru ? 'Голосовое сообщение' : 'Ovozli xabar';
@@ -30,9 +32,10 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   const index = ((active % items.length) + items.length) % items.length;
   const current = items[index];
   const isAnim = Boolean(current.animationId || current.kind === 'anim');
-  const isEmoji = !isAnim && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
+  const isSticker = Boolean(current.sticker || current.kind === 'sticker');
+  const isEmoji = !isAnim && !isSticker && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
   const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note';
-  const side = isShot || isAnim || isEmoji;
+  const side = isShot || isAnim || isSticker || isEmoji;
   const label = lang === 'ru' ? 'Закреплённое сообщение' : 'Qadalgan xabar';
   const text = captionOf(current, lang);
   const emojiFace = String(current.text || '').trim();
@@ -55,6 +58,11 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
         {isAnim ? (
           <span className="chat-pin-media chat-pin-thumb">
             <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
+          </span>
+        ) : null}
+        {isSticker ? (
+          <span className="chat-pin-media chat-pin-thumb">
+            <ChatTgs className="chat-pin-anim" file={current.sticker} label={text} />
           </span>
         ) : null}
         {isEmoji && emojiFace ? (

@@ -27,6 +27,7 @@ import ChatVideoPlayer from './ChatVideoPlayer';
 import ChatPhotoViewer from './ChatPhotoViewer';
 import ChatClipViewer from './ChatClipViewer';
 import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
+import { stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
@@ -143,6 +144,15 @@ const pendingMatch = (row, item) => {
   const local = remotePhotoKey(row);
   if (saved || local || (Array.isArray(row.photos) && row.photos.length)) {
     return row.status === 'sending' && Boolean(local) && local === saved && sameId(row.senderId, item.senderId);
+  }
+  if (row.sticker || item.sticker) {
+    return row.status === 'sending' && row.sticker && row.sticker === item.sticker && sameId(row.senderId, item.senderId);
+  }
+  if (row.gif || item.gif) {
+    return row.status === 'sending' && row.gif && row.gif === item.gif && sameId(row.senderId, item.senderId);
+  }
+  if (row.animationId || item.animationId) {
+    return row.status === 'sending' && row.animationId && row.animationId === item.animationId && sameId(row.senderId, item.senderId);
   }
   return !row.voice && row.status === 'sending'
     && row.text === item.text && sameId(row.senderId, item.senderId);
@@ -607,20 +617,23 @@ const Chat = ({ userId }) => {
             const withGif = withAnim.gif || !local?.gif
               ? withAnim
               : { ...withAnim, gif: local.gif };
+            const withSticker = withGif.sticker || !local?.sticker
+              ? withGif
+              : { ...withGif, sticker: local.sticker };
             const previous = messagesRef.current.find((row) => row.id === item.id);
             const playback = previous?.video?.playback;
             const still = previous?.video?.still;
-            const withVideo = withGif.video?.url
+            const withVideo = withSticker.video?.url
               ? {
-                ...withGif,
+                ...withSticker,
                 ...(previous?.downloadProgress != null ? { downloadProgress: previous.downloadProgress } : {}),
                 video: {
-                  ...withGif.video,
+                  ...withSticker.video,
                   ...(playback ? { playback } : {}),
                   ...(still ? { still } : {}),
                 },
               }
-              : withGif;
+              : withSticker;
             const blob = voiceFilesRef.current.get(item.id) || previous?.voice?.blob;
             let next = keepReply(withLocalVoice(withVideo, blob), local);
             if (previous?.photoLocal?.length) next = { ...next, photoLocal: previous.photoLocal };
@@ -915,6 +928,7 @@ const Chat = ({ userId }) => {
               animated: item.animated === true,
               ...(item.animationId ? { animationId: item.animationId } : {}),
               ...(item.gif ? { gif: item.gif } : {}),
+              ...(item.sticker ? { sticker: item.sticker } : {}),
               ...(item.media ? { media: String(item.media) } : {}),
               at: item.at || new Date().toISOString(),
             },
@@ -984,8 +998,8 @@ const Chat = ({ userId }) => {
     };
   }, [authReady, isLoggedIn, leaveDeletedThread, load, navigate, userId]);
 
-  const deliver = (localId, text, replyTo = null, animationId = '', gif = '') => {
-    sendChatMessage(userId, text, replyTo, animationId, gif)
+  const deliver = (localId, text, replyTo = null, animationId = '', gif = '', sticker = '') => {
+    sendChatMessage(userId, text, replyTo, animationId, gif, null, null, null, sticker)
       .then((saved) => {
         if (!saved?.id) {
           setPending((current) => current.map((row) => (
@@ -995,9 +1009,11 @@ const Chat = ({ userId }) => {
         }
         const sentId = String(animationId || '').trim();
         const sentGif = String(gif || '').trim();
+        const sentSticker = String(sticker || '').trim();
         let mergedBase = saved;
         if (sentId && !mergedBase.animationId) mergedBase = { ...mergedBase, animationId: sentId, animated: true };
         if (sentGif && !mergedBase.gif) mergedBase = { ...mergedBase, gif: sentGif };
+        if (sentSticker && !mergedBase.sticker) mergedBase = { ...mergedBase, sticker: sentSticker };
         if (mergedBase.replyTo && replyTo?.animationId && !mergedBase.replyTo.animationId) {
           mergedBase = { ...mergedBase, replyTo: { ...mergedBase.replyTo, animationId: replyTo.animationId, animated: true } };
         }
@@ -1040,7 +1056,7 @@ const Chat = ({ userId }) => {
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
-    const text = String(item.text || '').trim() || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    const text = String(item.text || '').trim() || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '') || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
@@ -1051,6 +1067,7 @@ const Chat = ({ userId }) => {
       ...(video && !clips.length ? { video } : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
+      ...(item.sticker ? { sticker: item.sticker } : {}),
       ...(item.animated || item.animationId ? { animated: true } : {}),
     };
   };
@@ -1171,6 +1188,7 @@ const Chat = ({ userId }) => {
       animated: item.animated === true,
       animationId: item.animationId || '',
       gif: item.gif || '',
+      sticker: item.sticker || '',
       photos: item.photoLocal?.length ? item.photoLocal : (Array.isArray(item.photos) ? item.photos : []),
       clips: Array.isArray(item.clips) ? item.clips : [],
       video: item.video?.url ? item.video : null,
@@ -1237,6 +1255,7 @@ const Chat = ({ userId }) => {
         });
       }
       if (gif) return sendChatMessage(id, '', null, '', gif);
+      if (stickerId(item.sticker)) return sendChatMessage(id, '', null, '', '', null, null, null, stickerId(item.sticker));
       if (animationId) return sendChatMessage(id, '', null, animationId);
       if (voiceUrl) {
         return sendChatMessage(id, '', null, '', '', null, null, {
@@ -1341,6 +1360,8 @@ const Chat = ({ userId }) => {
           ? { kind: 'note', ...(note ? { media: note } : {}), text: ru ? 'Видеосообщение' : 'Video xabar' }
           : (source?.voice?.duration || item.voice?.duration)
             ? { kind: 'voice', text: ru ? 'Голосовое сообщение' : 'Ovozli xabar' }
+            : (source?.sticker || item.sticker)
+              ? { kind: 'sticker', text: ru ? 'Стикер' : 'Stiker' }
             : item.animationId
               ? { kind: 'anim', text: ru ? 'Анимация' : 'Animatsiya' }
               : { kind: 'text', text: String(item.text || source?.text || '') };
@@ -1351,6 +1372,7 @@ const Chat = ({ userId }) => {
       animated: item.animated === true,
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
+      ...(item.sticker ? { sticker: item.sticker } : {}),
       ...(draft.media ? { media: draft.media } : {}),
       at: new Date().toISOString(),
     };
@@ -1626,6 +1648,27 @@ const Chat = ({ userId }) => {
       replyTo: replyTo ? { ...replyTo } : null,
     }]);
     deliver(localId, '', replyTo, '', gif);
+  };
+
+  const sendSticker = (item) => {
+    const file = stickerId(item?.file);
+    const known = stickerByFile(file);
+    if (!known || !file) return;
+    const replyTo = replyTarget;
+    const localId = `local-${Date.now()}-${localSeq.current + 1}`;
+    localSeq.current += 1;
+    setReplyTarget(null);
+    setPending((current) => [...current, {
+      id: localId,
+      senderId: profile?.id,
+      recipientId: userId,
+      text: '',
+      sticker: file,
+      createdAt: new Date().toISOString(),
+      status: 'sending',
+      replyTo: replyTo ? { ...replyTo } : null,
+    }]);
+    deliver(localId, '', replyTo, '', '', file);
   };
 
   const downloadVideo = async (item) => {
@@ -2228,6 +2271,7 @@ const Chat = ({ userId }) => {
         onSendVoice={queueVoice}
         onSendAnimation={sendAnimation}
         onSendGif={sendGif}
+        onSendSticker={sendSticker}
         reply={editTarget ? null : replyTarget}
         edit={editTarget}
         selfId={profile?.id}
