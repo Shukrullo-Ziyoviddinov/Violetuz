@@ -1,7 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
+import UserAvatar from '../UserAvatar/UserAvatar';
 import './MessageInboxHoldModal.css';
+
+const FACE_COLORS = ['#7c3aed', '#0f766e', '#ea580c', '#db2777', '#64748b', '#2563eb'];
+
+const colorFor = (id) => {
+  const raw = String(id || '');
+  let sum = 0;
+  for (let i = 0; i < raw.length; i += 1) sum += raw.charCodeAt(i);
+  return FACE_COLORS[sum % FACE_COLORS.length];
+};
+
+const initialsOf = (name) => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
 
 const CLOSE_MS = 280;
 
@@ -47,8 +64,9 @@ const ROWS = (ru, pinned) => [
   },
 ];
 
-const MessageInboxHoldModal = ({ lang, pinned = false, onClose, onSelect }) => {
+const MessageInboxHoldModal = ({ lang, peer = null, pinned = false, onClose, onSelect }) => {
   const ru = lang === 'ru';
+  const name = String(peer?.name || '').trim();
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
@@ -99,9 +117,21 @@ const MessageInboxHoldModal = ({ lang, pinned = false, onClose, onSelect }) => {
       <div
         className={`message-inbox-hold-sheet${open ? ' is-open' : ''}${closing ? ' is-closing' : ''}`}
         role="menu"
-        aria-label={ru ? 'Действия чата' : 'Chat amallari'}
+        aria-label={name || (ru ? 'Действия чата' : 'Chat amallari')}
         onClick={(event) => event.stopPropagation()}
       >
+        {peer ? (
+          <div className="message-inbox-hold-head">
+            <span className="message-inbox-hold-avatar" style={{ background: colorFor(peer?.id) }}>
+              <UserAvatar
+                src={peer?.avatar}
+                className="message-inbox-hold-avatar-img"
+                fallback={<span>{initialsOf(name)}</span>}
+              />
+            </span>
+            <span className="message-inbox-hold-name">{name}</span>
+          </div>
+        ) : null}
         {ROWS(ru, pinned).map((row) => (
           <button
             key={row.id}

@@ -369,6 +369,7 @@ const MessageInbox = () => {
     {hold ? (
       <MessageInboxHoldModal
         lang={lang}
+        peer={hold.peer}
         pinned={hold.pinned === true}
         onClose={() => setHold(null)}
         onSelect={pickHold}
