@@ -1,6 +1,13 @@
 /**
- * Chat GIF kutubxonasi. Bir marta: my-movie/public/Gif → R2 chatGifs/
- * Yuborishda qayta yuklanmaydi. Bor fayl qayta yozilmaydi.
+ * YUKLASH (faqat GIF). Stiker / animatsiya / chat yuborish emas.
+ *
+ * Yangi GIF (mp4/mov/webm) qo‘shilsa:
+ *   1) faylni my-movie/public/Gif ga qo‘ying
+ *   2) chatGifs.js katalogiga nomini yozing
+ *   3) movie-server da: node scripts/uploadChatGifsToR2.js
+ *
+ * R2 papka: chatGifs/  (alohida, chatStickers emas)
+ * Bor obyekt qayta yozilmaydi. Chatga yuborishda qayta yuklanmaydi.
  *
  *   node scripts/uploadChatGifsToR2.js --dry-run
  *   node scripts/uploadChatGifsToR2.js

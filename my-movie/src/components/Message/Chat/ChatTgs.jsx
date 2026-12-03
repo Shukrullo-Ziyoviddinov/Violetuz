@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import lottie from 'lottie-web/build/player/lottie_svg';
 import SkeletonLoader from '../../SkeletonLoader/SkeletonLoader';
-import { stickerId, stickerSrc } from './chatStickers';
+import { stickerId, stickerUrls } from './chatStickers';
 import './ChatTgs.css';
 
 const dataCache = new Map();
@@ -16,12 +16,19 @@ const loadTgs = async (file) => {
   const id = stickerId(file);
   if (!id) throw new Error('tgs');
   if (dataCache.has(id)) return dataCache.get(id);
-  const href = stickerSrc(id);
-  const res = await fetch(href, { cache: 'force-cache' });
-  if (!res.ok) throw new Error('tgs');
-  const data = await unzipGzip(await res.arrayBuffer());
-  dataCache.set(id, data);
-  return data;
+  let lastError = new Error('tgs');
+  for (const href of stickerUrls(id)) {
+    try {
+      const res = await fetch(href, { cache: 'force-cache' });
+      if (!res.ok) throw new Error('tgs');
+      const data = await unzipGzip(await res.arrayBuffer());
+      dataCache.set(id, data);
+      return data;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
 };
 
 const ChatTgs = ({ file, className = '', label = '', root = null, armed = true }) => {

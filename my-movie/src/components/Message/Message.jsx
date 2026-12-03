@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { fetchMessageSelf } from '../../api/messagesApi';
 import { setChatGifCdn } from './Chat/chatGifs';
+import { setChatStickerCdn } from './Chat/chatStickers';
 import MessageFilter from './MessageFilter';
 import MessageInbox from './MessageInbox';
 import RomLiveUser from './RomLiveUser';
@@ -38,6 +39,7 @@ const Message = () => {
       .then((card) => {
         if (!cancelled) {
           setChatGifCdn(card?.cdn);
+          setChatStickerCdn(card?.cdn);
           setSelf(card?.id && card?.name ? card : null);
         }
       })

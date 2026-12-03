@@ -27,7 +27,7 @@ import ChatVideoPlayer from './ChatVideoPlayer';
 import ChatPhotoViewer from './ChatPhotoViewer';
 import ChatClipViewer from './ChatClipViewer';
 import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
-import { stickerByFile, stickerId } from './chatStickers';
+import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
@@ -607,6 +607,7 @@ const Chat = ({ userId }) => {
         const stale = token !== loadToken.current;
         if (!stale) {
           setChatGifCdn(data?.cdn);
+          setChatStickerCdn(data?.cdn);
           setPeer(data?.peer || null);
           const incoming = Array.isArray(data?.messages) ? data.messages : [];
           const kept = incoming.map((item) => {
