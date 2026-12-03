@@ -25,7 +25,7 @@ const typeLabel = (kind, ru) => {
   return '';
 };
 
-const MessageSearchCard = ({ item, lang = 'uz', onOpen }) => {
+const MessageSearchCard = ({ item, lang = 'uz', onOpen, onRemove }) => {
   const ru = lang === 'ru';
   const name = String(item?.name || '').trim();
   const kind = String(item?.kind || '');
@@ -36,24 +36,36 @@ const MessageSearchCard = ({ item, lang = 'uz', onOpen }) => {
   const verifiedSrc = kind === 'actor' ? '/img/galichka2.png' : kind === 'artist' ? '/img/galichka.png' : '';
 
   return (
-    <button type="button" className="message-search-card" onClick={onOpen}>
-      <span className="message-search-card-avatar" style={{ background: colorFor(item?.id) }}>
-        <UserAvatar
-          src={item?.avatar}
-          className="message-search-card-avatar-img"
-          fallback={<span>{initialsOf(name)}</span>}
-        />
-      </span>
-      <span className="message-search-card-copy">
-        <span className="message-search-card-name-row">
-          <span className="message-search-card-name">{name}</span>
-          {verifiedSrc ? (
-            <img src={verifiedSrc} alt="" className="message-search-card-verified" aria-hidden="true" />
-          ) : null}
+    <div className="message-search-card">
+      <button type="button" className="message-search-card-main" onClick={onOpen}>
+        <span className="message-search-card-avatar" style={{ background: colorFor(item?.id) }}>
+          <UserAvatar
+            src={item?.avatar}
+            className="message-search-card-avatar-img"
+            fallback={<span>{initialsOf(name)}</span>}
+          />
         </span>
-        {sub ? <span className="message-search-card-sub">{sub}</span> : null}
-      </span>
-    </button>
+        <span className="message-search-card-copy">
+          <span className="message-search-card-name-row">
+            <span className="message-search-card-name">{name}</span>
+            {verifiedSrc ? (
+              <img src={verifiedSrc} alt="" className="message-search-card-verified" aria-hidden="true" />
+            ) : null}
+          </span>
+          {sub ? <span className="message-search-card-sub">{sub}</span> : null}
+        </span>
+      </button>
+      {onRemove ? (
+        <button
+          type="button"
+          className="message-search-card-remove"
+          aria-label={ru ? 'Удалить' : 'O‘chirish'}
+          onClick={() => onRemove(item)}
+        >
+          ×
+        </button>
+      ) : null}
+    </div>
   );
 };
 

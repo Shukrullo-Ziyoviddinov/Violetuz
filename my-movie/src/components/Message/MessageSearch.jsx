@@ -3,7 +3,12 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
-import { searchMessagePeople } from '../../api/messagesApi';
+import {
+  searchMessagePeople,
+  fetchMessageSearchHistory,
+  saveMessageSearchHistory,
+  removeMessageSearchHistory,
+} from '../../api/messagesApi';
 import MessageSearchCard from './MessageSearchCard';
 import './MessageSearch.css';
 
@@ -45,6 +50,7 @@ const MessageSearch = ({ onClose }) => {
   const [exiting, setExiting] = useState(false);
   const [query, setQuery] = useState('');
   const [items, setItems] = useState([]);
+  const [history, setHistory] = useState([]);
   const searchToken = useRef(0);
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
@@ -75,9 +81,21 @@ const MessageSearch = ({ onClose }) => {
   const openItem = (item) => {
     const path = pathOf(item);
     if (!path) return;
+    saveMessageSearchHistory(item).catch(() => {});
     abandonHistory();
     onCloseRef.current?.();
     navigate(path);
+  };
+
+  const dropHistory = (item) => {
+    const kind = String(item?.kind || '');
+    const id = String(item?.id || '');
+    setHistory((current) => current.filter((row) => String(row.kind) !== kind || String(row.id) !== id));
+    removeMessageSearchHistory(item).catch(() => {
+      fetchMessageSearchHistory()
+        .then((data) => setHistory(Array.isArray(data?.items) ? data.items : []))
+        .catch(() => {});
+    });
   };
 
   useEffect(() => {
@@ -122,6 +140,20 @@ const MessageSearch = ({ onClose }) => {
     const id = window.setTimeout(() => inputRef.current?.focus(), 50);
     return () => window.clearTimeout(id);
   }, [ready, exiting]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchMessageSearchHistory()
+      .then((data) => {
+        if (!cancelled) setHistory(Array.isArray(data?.items) ? data.items : []);
+      })
+      .catch(() => {
+        if (!cancelled) setHistory([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const q = query.trim();
@@ -192,6 +224,22 @@ const MessageSearch = ({ onClose }) => {
             </span>
           </label>
         </div>
+        {query.trim().length < 2 && history.length ? (
+          <div className="message-search-results">
+            <h2 className="message-search-history-title">
+              {ru ? 'История поиска' : 'Qidiruv tarixi'}
+            </h2>
+            {history.map((item) => (
+              <MessageSearchCard
+                key={`h-${item.kind}-${item.id}`}
+                item={item}
+                lang={ru ? 'ru' : 'uz'}
+                onOpen={() => openItem(item)}
+                onRemove={dropHistory}
+              />
+            ))}
+          </div>
+        ) : null}
         {items.length ? (
           <div className="message-search-results">
             {items.map((item) => (

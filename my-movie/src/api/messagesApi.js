@@ -24,6 +24,42 @@ export const fetchMessageSelf = async () => {
   return parseJson(response);
 };
 
+export const fetchMessageSearchHistory = async () => {
+  const response = await fetch(`${API_BASE_URL}/messages/search-history`, {
+    credentials: 'include',
+  });
+  return parseJson(response);
+};
+
+export const saveMessageSearchHistory = async (item) => {
+  const response = await fetch(`${API_BASE_URL}/messages/search-history`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kind: item?.kind,
+      id: item?.id,
+      name: item?.name || '',
+      username: item?.username || '',
+      avatar: item?.avatar || '',
+    }),
+  });
+  return parseJson(response);
+};
+
+export const removeMessageSearchHistory = async (item) => {
+  const response = await fetch(`${API_BASE_URL}/messages/search-history`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kind: item?.kind,
+      id: item?.id,
+    }),
+  });
+  return parseJson(response);
+};
+
 export const searchMessagePeople = async (query, lang = 'uz') => {
   const q = String(query || '').trim();
   const response = await fetch(

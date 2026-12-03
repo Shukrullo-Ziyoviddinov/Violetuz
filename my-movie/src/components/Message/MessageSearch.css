@@ -119,6 +119,15 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.message-search-history-title {
+  margin: 0 0 0.35rem;
+  padding: 0 0.15rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
 .message-search-lupa {
   flex-shrink: 0;
   width: 34px;
