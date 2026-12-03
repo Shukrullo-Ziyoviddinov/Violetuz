@@ -6,6 +6,7 @@ const { requireAuth } = require('../middleware/auth.middleware');
 const { sendSuccess } = require('../utils/response');
 const { toMessageSelf } = require('./self');
 const { listInbox, openThread, isUserId, loadPeer, pinInboxThread } = require('./thread');
+const { searchMessagePeople } = require('./search');
 const { sendChatMessage } = require('./send');
 const { removeChatMessage, removeChatThread } = require('./remove');
 const { editChatMessage } = require('./edit');
@@ -47,6 +48,15 @@ router.put('/background', asyncHandler(async (req, res) => {
 router.get('/inbox', asyncHandler(async (req, res) => {
   const items = await listInbox(req.authUser._id);
   return sendSuccess(res, { data: { items } });
+}));
+
+router.get('/search', asyncHandler(async (req, res) => {
+  const lang = String(req.query?.lang || '').startsWith('ru') ? 'ru' : 'uz';
+  const result = await searchMessagePeople(req.query?.q, {
+    lang,
+    excludeUserId: req.authUser._id,
+  });
+  return sendSuccess(res, { data: result });
 }));
 
 router.get('/stream', (req, res) => {

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
+import { searchMessagePeople } from '../../api/messagesApi';
+import MessageSearchCard from './MessageSearchCard';
 import './MessageSearch.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -30,6 +32,8 @@ const MessageSearch = ({ onClose }) => {
   const [ready, setReady] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [query, setQuery] = useState('');
+  const [items, setItems] = useState([]);
+  const searchToken = useRef(0);
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
 
@@ -99,6 +103,28 @@ const MessageSearch = ({ onClose }) => {
     return () => window.clearTimeout(id);
   }, [ready, exiting]);
 
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      searchToken.current += 1;
+      setItems([]);
+      return undefined;
+    }
+    const token = ++searchToken.current;
+    const timer = window.setTimeout(() => {
+      searchMessagePeople(q, ru ? 'ru' : 'uz')
+        .then((data) => {
+          if (token !== searchToken.current) return;
+          setItems(Array.isArray(data?.items) ? data.items : []);
+        })
+        .catch(() => {
+          if (token !== searchToken.current) return;
+          setItems([]);
+        });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query, ru]);
+
   const overlayClass = [
     'message-search-overlay',
     ready && !exiting ? 'is-open' : '',
@@ -138,6 +164,17 @@ const MessageSearch = ({ onClose }) => {
             </span>
           </label>
         </div>
+        {items.length ? (
+          <div className="message-search-results">
+            {items.map((item) => (
+              <MessageSearchCard
+                key={`${item.kind}-${item.id}`}
+                item={item}
+                lang={ru ? 'ru' : 'uz'}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body

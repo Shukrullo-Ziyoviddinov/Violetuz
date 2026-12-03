@@ -24,6 +24,15 @@ export const fetchMessageSelf = async () => {
   return parseJson(response);
 };
 
+export const searchMessagePeople = async (query, lang = 'uz') => {
+  const q = String(query || '').trim();
+  const response = await fetch(
+    `${API_BASE_URL}/messages/search?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(lang)}`,
+    { credentials: 'include' }
+  );
+  return parseJson(response);
+};
+
 export const fetchChatInbox = async () => {
   const response = await fetch(`${API_BASE_URL}/messages/inbox`, {
     credentials: 'include',
