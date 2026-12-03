@@ -42,7 +42,7 @@ const ChatHeader = ({ peer, onBack, lang, online = false, blockedMe = false, blo
       {name ? (
         <span className="chat-header-person">
           <span className="chat-header-avatar" aria-hidden="true">
-            <span className="chat-header-avatar-face">
+            <span className={`chat-header-avatar-face${peer?.hideAvatar ? ' is-blocked-face' : ''}`}>
               <UserAvatar
                 src={peer?.hideAvatar ? '' : peer?.avatar}
                 className="chat-header-avatar-img"

@@ -343,7 +343,7 @@ const MessageInbox = () => {
                 navigate(`/chats/${item.peer.id}`);
               }}
             >
-              <span className="message-inbox-avatar" style={{ background: colorFor(item.peer?.id) }}>
+              <span className={`message-inbox-avatar${item.peer?.hideAvatar ? ' is-blocked-face' : ''}`} style={{ background: colorFor(item.peer?.id) }}>
                 <UserAvatar
                   src={item.peer?.hideAvatar ? '' : item.peer?.avatar}
                   className="message-inbox-avatar-img"

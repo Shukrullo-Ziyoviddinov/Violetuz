@@ -40,6 +40,11 @@
   overflow: visible;
 }
 
+.message-inbox-avatar.is-blocked-face {
+  font-size: 22px;
+  font-weight: 800;
+}
+
 .message-inbox-avatar-img,
 .message-inbox-avatar img {
   width: 100%;

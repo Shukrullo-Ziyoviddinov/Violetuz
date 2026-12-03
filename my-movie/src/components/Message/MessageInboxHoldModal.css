@@ -95,6 +95,11 @@
   font-weight: 700;
 }
 
+.message-inbox-hold-avatar.is-blocked-face {
+  font-size: 15px;
+  font-weight: 800;
+}
+
 .message-inbox-hold-avatar-img,
 .message-inbox-hold-avatar img {
   width: 100%;

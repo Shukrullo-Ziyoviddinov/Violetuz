@@ -103,6 +103,11 @@
   font-weight: 700;
 }
 
+.chat-header-avatar-face.is-blocked-face {
+  font-size: 18px;
+  font-weight: 800;
+}
+
 .chat-header-avatar-img,
 .chat-header-avatar-face img {
   width: 100%;
@@ -1081,15 +1086,17 @@ input.chat-reply-draft-text {
 }
 
 .chat-composer.is-blocked {
+  width: 100%;
   justify-content: center;
   gap: 0.55rem;
-  min-height: 48px;
-  padding: 0.7rem 1.05rem;
+  height: 52px;
+  min-height: 52px;
+  padding: 0 1.05rem;
   border-radius: 999px;
   background: #9b4fe7;
   color: #fff;
   font-size: 0.9rem;
-  line-height: 1.25;
+  line-height: 1;
   text-align: center;
   box-sizing: border-box;
 }
@@ -1111,6 +1118,7 @@ input.chat-reply-draft-text {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
+  height: 52px;
   min-height: 52px;
   padding: 0 1rem;
   border: none;
@@ -1119,6 +1127,7 @@ input.chat-reply-draft-text {
   color: #fff;
   font: inherit;
   font-size: 0.9rem;
+  line-height: 1;
   cursor: pointer;
   box-sizing: border-box;
 }
@@ -1138,10 +1147,12 @@ input.chat-reply-draft-text {
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  height: 52px;
   min-height: 52px;
   padding: 0 0.75rem 0 1rem;
   border-radius: 999px;
   background: var(--chat-header-pill, rgba(20, 16, 31, 0.92));
+  box-sizing: border-box;
 }
 
 .chat-composer-input {

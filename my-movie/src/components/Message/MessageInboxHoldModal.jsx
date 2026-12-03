@@ -134,7 +134,7 @@ const MessageInboxHoldModal = ({ lang, peer = null, pinned = false, onClose, onS
         >
         {peer ? (
           <div className="message-inbox-hold-head">
-            <span className="message-inbox-hold-avatar" style={{ background: colorFor(peer?.id) }}>
+            <span className={`message-inbox-hold-avatar${peer?.hideAvatar ? ' is-blocked-face' : ''}`} style={{ background: colorFor(peer?.id) }}>
               <UserAvatar
                 src={peer?.hideAvatar ? '' : peer?.avatar}
                 className="message-inbox-hold-avatar-img"
