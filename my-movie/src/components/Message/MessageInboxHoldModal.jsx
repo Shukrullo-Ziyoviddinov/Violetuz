@@ -11,10 +11,10 @@ const Icon = ({ children }) => (
   </svg>
 );
 
-const ROWS = (ru) => [
+const ROWS = (ru, pinned) => [
   {
     id: 'pin',
-    label: ru ? 'Закрепить' : 'Qadash',
+    label: pinned ? (ru ? 'Открепить' : 'Yechib olish') : (ru ? 'Закрепить' : 'Qadash'),
     icon: (
       <>
         <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
@@ -47,7 +47,7 @@ const ROWS = (ru) => [
   },
 ];
 
-const MessageInboxHoldModal = ({ lang, onClose, onSelect }) => {
+const MessageInboxHoldModal = ({ lang, pinned = false, onClose, onSelect }) => {
   const ru = lang === 'ru';
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -102,14 +102,13 @@ const MessageInboxHoldModal = ({ lang, onClose, onSelect }) => {
         aria-label={ru ? 'Действия чата' : 'Chat amallari'}
         onClick={(event) => event.stopPropagation()}
       >
-        {ROWS(ru).map((row) => (
+        {ROWS(ru, pinned).map((row) => (
           <button
             key={row.id}
             type="button"
             role="menuitem"
             className={`message-inbox-hold-item${row.danger ? ' is-danger' : ''}`}
             onClick={() => {
-              if (row.id === 'pin') return;
               abandonHistory();
               onSelectRef.current?.(row.id);
             }}

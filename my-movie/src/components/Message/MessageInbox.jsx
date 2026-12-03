@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { fetchChatInbox, hideChatThread, openChatStream } from '../../api/messagesApi';
+import { fetchChatInbox, hideChatThread, openChatStream, pinInboxThread } from '../../api/messagesApi';
 import { unwatchPresence, watchPresence } from '../../api/presenceApi';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import UserAvatar from '../UserAvatar/UserAvatar';
@@ -12,6 +12,13 @@ import ChatDeleteMessageModal from './Chat/ChatDeleteMessageModal';
 import './MessageInbox.css';
 
 const HOLD_MS = 420;
+const FLIP_MS = 380;
+
+const sortInbox = (rows) => [...(Array.isArray(rows) ? rows : [])].sort((left, right) => {
+  const pin = Number(Boolean(right.pinned)) - Number(Boolean(left.pinned));
+  if (pin) return pin;
+  return new Date(right.createdAt || 0) - new Date(left.createdAt || 0);
+});
 
 const FACE_COLORS = ['#7c3aed', '#0f766e', '#ea580c', '#db2777', '#64748b', '#2563eb'];
 
@@ -75,6 +82,8 @@ const MessageInbox = () => {
   const [deletePeer, setDeletePeer] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const skipClickRef = useRef(false);
+  const listRef = useRef(null);
+  const flipRef = useRef(null);
 
   const { releaseAll: releaseMute } = useModalHardwareBack({
     historyKey: 'violetInboxMute',
@@ -128,12 +137,33 @@ const MessageInbox = () => {
     const item = hold;
     setHold(null);
     if (!item) return;
+    if (action === 'pin') {
+      const peerId = String(item.peer?.id || '').trim();
+      if (!peerId) return;
+      const nextPinned = item.pinned !== true;
+      captureFlip();
+      setItems((current) => sortInbox(current.map((row) => (
+        String(row.id) === String(item.id) ? { ...row, pinned: nextPinned } : row
+      ))));
+      pinInboxThread(peerId, nextPinned).catch(() => load());
+      return;
+    }
     if (action === 'notify') {
       setMuteClosing(false);
       setMutePeer(item);
       return;
     }
     if (action === 'delete') setDeletePeer(item);
+  };
+
+  const captureFlip = () => {
+    const map = new Map();
+    listRef.current?.querySelectorAll('[data-inbox-id]').forEach((node) => {
+      node.getAnimations?.().forEach((run) => run.cancel());
+      node.style.zIndex = '';
+      map.set(node.getAttribute('data-inbox-id'), node.getBoundingClientRect());
+    });
+    flipRef.current = map;
   };
 
   const confirmInboxDelete = (forPeer) => {
@@ -160,7 +190,8 @@ const MessageInbox = () => {
     return fetchChatInbox()
       .then((data) => {
         if (token !== loadToken.current) return;
-        setItems(Array.isArray(data?.items) ? data.items : []);
+        captureFlip();
+        setItems(sortInbox(Array.isArray(data?.items) ? data.items : []));
       })
       .catch(() => {
         if (token !== loadToken.current) return;
@@ -220,6 +251,33 @@ const MessageInbox = () => {
     };
   }, [authReady, isLoggedIn, load]);
 
+  useLayoutEffect(() => {
+    const prev = flipRef.current;
+    flipRef.current = null;
+    if (!prev || !prev.size) return undefined;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    listRef.current?.querySelectorAll('[data-inbox-id]').forEach((node) => {
+      const first = prev.get(node.getAttribute('data-inbox-id'));
+      if (!first) return;
+      const last = node.getBoundingClientRect();
+      const dy = first.top - last.top;
+      if (Math.abs(dy) < 1) return;
+      if (reduced) return;
+      node.style.zIndex = '2';
+      const run = node.animate(
+        [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }],
+        { duration: FLIP_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      run.finished.then(() => {
+        run.cancel();
+        node.style.zIndex = '';
+      }).catch(() => {
+        node.style.zIndex = '';
+      });
+    });
+    return undefined;
+  }, [items]);
+
   useEffect(() => {
     if (!authReady || !isLoggedIn || !peerKey) {
       setOnlineIds({});
@@ -257,7 +315,7 @@ const MessageInbox = () => {
 
   return (
     <>
-    <ul className="message-inbox">
+    <ul className="message-inbox" ref={listRef}>
       {items.map((item) => {
         const name = item.peer?.name || '';
         const unread = Number(item.unread) || 0;
@@ -268,7 +326,8 @@ const MessageInbox = () => {
           <li key={item.id}>
             <button
               type="button"
-              className={`message-inbox-card${hold?.id === item.id ? ' is-held' : ''}`}
+              data-inbox-id={item.id}
+              className={`message-inbox-card${hold?.id === item.id ? ' is-held' : ''}${item.pinned ? ' is-pinned' : ''}`}
               onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => beginHold(event, item)}
               onClick={() => {
@@ -310,6 +369,7 @@ const MessageInbox = () => {
     {hold ? (
       <MessageInboxHoldModal
         lang={lang}
+        pinned={hold.pinned === true}
         onClose={() => setHold(null)}
         onSelect={pickHold}
       />

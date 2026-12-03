@@ -275,12 +275,13 @@ const openThread = async (meId, peerId) => {
   };
 };
 
-const toInboxCard = (conversation, peer, last, unread) => ({
+const toInboxCard = (conversation, peer, last, unread, meId) => ({
   id: String(conversation._id),
   peer: toPublicPeer(peer),
   text: String(last?.sticker ? 'Stiker' : last?.gif ? 'GIF' : last?.text || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : '')),
   createdAt: last?.createdAt || null,
   unread: Number(unread) || 0,
+  pinned: (conversation.pinnedFor || []).some((id) => normalizeId(id) === meId),
 });
 
 const listInbox = async (meId) => {
@@ -310,10 +311,30 @@ const listInbox = async (meId) => {
       readAt: null,
       hiddenFor: { $nin: [me] },
     });
-    cards.push(toInboxCard(conversation, person, last, unread));
+    cards.push(toInboxCard(conversation, person, last, unread, me));
   }
-  cards.sort((left, right) => new Date(right.createdAt || 0) - new Date(left.createdAt || 0));
+  cards.sort((left, right) => {
+    const pin = Number(Boolean(right.pinned)) - Number(Boolean(left.pinned));
+    if (pin) return pin;
+    return new Date(right.createdAt || 0) - new Date(left.createdAt || 0);
+  });
   return cards;
+};
+
+const pinInboxThread = async (meId, peerId, pinned) => {
+  const me = normalizeId(meId);
+  const peer = normalizeId(peerId);
+  if (!isUserId(me)) throw badRequest('Hisob topilmadi');
+  if (!isUserId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
+  const conversation = await findConversation(me, peer);
+  if (!conversation) throw badRequest('Suhbat topilmadi');
+  const oid = new mongoose.Types.ObjectId(me);
+  if (pinned) {
+    await ChatConversation.updateOne({ _id: conversation._id }, { $addToSet: { pinnedFor: oid } });
+  } else {
+    await ChatConversation.updateOne({ _id: conversation._id }, { $pull: { pinnedFor: oid } });
+  }
+  return { pinned: pinned === true };
 };
 
 const cleanText = (value) => {
@@ -338,6 +359,7 @@ module.exports = {
   openThread,
   toInboxCard,
   listInbox,
+  pinInboxThread,
   cleanText,
   toReply,
   pinPreview,

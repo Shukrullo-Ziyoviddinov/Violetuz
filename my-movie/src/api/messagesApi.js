@@ -137,6 +137,16 @@ export const viewChatVideo = async (messageId) => {
   return parseJson(response);
 };
 
+export const pinInboxThread = async (userId, pinned = true) => {
+  const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/pin-inbox`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pinned: pinned !== false }),
+  });
+  return parseJson(response);
+};
+
 export const hideChatThread = async (userId, forPeer = false) => {
   const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/hide-thread`, {
     method: 'POST',

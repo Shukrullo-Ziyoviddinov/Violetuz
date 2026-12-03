@@ -5,7 +5,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { requireAuth } = require('../middleware/auth.middleware');
 const { sendSuccess } = require('../utils/response');
 const { toMessageSelf } = require('./self');
-const { listInbox, openThread, isUserId, loadPeer } = require('./thread');
+const { listInbox, openThread, isUserId, loadPeer, pinInboxThread } = require('./thread');
 const { sendChatMessage } = require('./send');
 const { removeChatMessage, removeChatThread } = require('./remove');
 const { editChatMessage } = require('./edit');
@@ -56,6 +56,15 @@ router.get('/stream', (req, res) => {
 router.get('/with/:userId', asyncHandler(async (req, res) => {
   const thread = await openThread(req.authUser._id, req.params.userId);
   return sendSuccess(res, { data: thread });
+}));
+
+router.post('/with/:userId/pin-inbox', asyncHandler(async (req, res) => {
+  const result = await pinInboxThread(
+    req.authUser._id,
+    req.params.userId,
+    req.body?.pinned !== false
+  );
+  return sendSuccess(res, { data: result });
 }));
 
 router.post('/with/:userId/hide-thread', asyncHandler(async (req, res) => {
