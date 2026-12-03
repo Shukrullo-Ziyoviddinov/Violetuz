@@ -4,14 +4,15 @@ import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import ChatHeaderMenu from './ChatHeaderMenu';
 
-const initialsOf = (name) => {
+const initialsOf = (name, firstOnly = false) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '';
+  if (firstOnly) return parts[0][0].toUpperCase();
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuSelect }) => {
+const ChatHeader = ({ peer, onBack, lang, online = false, blockedMe = false, blockedByMe = false, filmCount = 0, onMenuSelect }) => {
   const name = peer?.name || '';
   const username = normalizeUsername(peer?.username);
   const usernameLabel = username ? `@${username}` : '';
@@ -43,12 +44,16 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
           <span className="chat-header-avatar" aria-hidden="true">
             <span className="chat-header-avatar-face">
               <UserAvatar
-                src={peer?.avatar}
+                src={peer?.hideAvatar ? '' : peer?.avatar}
                 className="chat-header-avatar-img"
-                fallback={<span>{initialsOf(name)}</span>}
+                fallback={<span>{initialsOf(name, peer?.hideAvatar === true)}</span>}
               />
             </span>
-            {online ? <span className="chat-header-dot" /> : null}
+            {blockedMe || peer?.hideAvatar ? (
+              <span className="chat-header-dot is-blocked" />
+            ) : online ? (
+              <span className="chat-header-dot" />
+            ) : null}
           </span>
           <span className="chat-header-text">
             <span className="chat-header-name">{name}</span>
@@ -84,6 +89,7 @@ const ChatHeader = ({ peer, onBack, lang, online = false, filmCount = 0, onMenuS
           open={menuOpen}
           lang={lang}
           filmCount={filmCount}
+          blockedByMe={blockedByMe}
           onClose={() => releaseAll()}
           onSelect={(action) => {
             closeMenuSoft();

@@ -122,6 +122,10 @@
   box-shadow: 0 0 0 2px var(--chat-header-ring, #14101f);
 }
 
+.chat-header-dot.is-blocked {
+  background: #ef4444;
+}
+
 .chat-header-tools {
   display: flex;
   align-items: center;
@@ -1074,6 +1078,58 @@ input.chat-reply-draft-text {
   align-items: center;
   margin: 0;
   transition: opacity 0.28s ease;
+}
+
+.chat-composer.is-blocked {
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 48px;
+  padding: 0.7rem 1.05rem;
+  border-radius: 999px;
+  background: #9b4fe7;
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.chat-composer.is-blocked i {
+  flex-shrink: 0;
+}
+
+.chat-composer.is-blocked-actions {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.chat-composer-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 52px;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--chat-header-pill, rgba(20, 16, 31, 0.92));
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.chat-composer-action.is-danger {
+  background: #be123c;
+}
+
+.chat-composer-action:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .chat-composer-field {

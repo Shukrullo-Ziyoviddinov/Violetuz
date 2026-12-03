@@ -59,6 +59,10 @@
   box-shadow: 0 0 0 2px #0a0a0a;
 }
 
+.message-inbox-avatar .chat-header-dot.is-blocked {
+  background: #ef4444;
+}
+
 .message-inbox-badge {
   position: absolute;
   top: -4px;

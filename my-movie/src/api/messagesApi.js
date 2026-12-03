@@ -190,6 +190,26 @@ export const viewChatVideo = async (messageId) => {
   return parseJson(response);
 };
 
+export const blockChatUser = async (userId) => {
+  const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/block`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  return parseJson(response);
+};
+
+export const unblockChatUser = async (userId) => {
+  const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/unblock`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  return parseJson(response);
+};
+
 export const pinInboxThread = async (userId, pinned = true) => {
   const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/pin-inbox`, {
     method: 'POST',
@@ -270,7 +290,7 @@ export const reactChatMessage = async (messageId, emoji, emojiId = '') => {
   return parseJson(response);
 };
 
-export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onPin, onReact, onReconnect, onThreadGone }) => {
+export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onPin, onReact, onReconnect, onThreadGone, onBlock }) => {
   const source = new EventSource(`${API_BASE_URL}/messages/stream`, { withCredentials: true });
   source.onopen = () => {
     onReconnect?.();
@@ -319,6 +339,14 @@ export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onP
     try {
       const item = JSON.parse(event.data);
       if (item?.id) onDelete?.(item);
+    } catch {
+      // Buzilgan qator tushib qoladi, ulanish ochiq qoladi.
+    }
+  });
+  source.addEventListener('block', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.userId) onBlock?.(item);
     } catch {
       // Buzilgan qator tushib qoladi, ulanish ochiq qoladi.
     }

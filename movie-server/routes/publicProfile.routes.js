@@ -1,5 +1,6 @@
 const { Router } = require('express');
 const publicProfileController = require('../controllers/publicProfile.controller');
+const { optionalAuth } = require('../middleware/auth.middleware');
 
 /**
  * Ochiq profil o‘qish. Login shart emas.
@@ -8,6 +9,6 @@ const publicProfileController = require('../controllers/publicProfile.controller
 const router = Router();
 
 router.get('/:id/share', publicProfileController.getPublicProfileShare);
-router.get('/:id', publicProfileController.getPublicProfile);
+router.get('/:id', optionalAuth, publicProfileController.getPublicProfile);
 
 module.exports = router;

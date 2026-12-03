@@ -29,8 +29,10 @@ const writeEvent = (res, payload) => {
 const publish = (targetId, online) => {
   const watchers = subscribers.get(targetId);
   if (!watchers?.size) return;
+  const { hidesPresenceFrom } = require('../message/block');
   const payload = { userId: targetId, online: online === true };
   for (const watcherId of [...watchers]) {
+    if (hidesPresenceFrom(targetId, watcherId)) continue;
     const bucket = connections.get(watcherId);
     if (!bucket?.size) continue;
     for (const res of [...bucket]) {
@@ -39,6 +41,21 @@ const publish = (targetId, online) => {
       } catch (_err) {
         bucket.delete(res);
       }
+    }
+  }
+};
+
+const notifyWatcher = (watcherId, targetId, online) => {
+  const watcher = keyOf(watcherId);
+  const target = keyOf(targetId);
+  const bucket = connections.get(watcher);
+  if (!bucket?.size || !isPresenceId(target)) return;
+  const payload = { userId: target, online: online === true };
+  for (const res of [...bucket]) {
+    try {
+      writeEvent(res, payload);
+    } catch (_err) {
+      bucket.delete(res);
     }
   }
 };
@@ -154,5 +171,6 @@ module.exports = {
   isOnline,
   watchPresence,
   unwatchPresence,
+  notifyWatcher,
   attachPresenceStream,
 };

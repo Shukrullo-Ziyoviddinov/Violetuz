@@ -9,6 +9,7 @@ const { sendSuccess } = require('../../utils/response');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { ChatMessage } = require('../models');
 const { ensureConversation, isUserId, loadPeer, toClientMessage } = require('../thread');
+const { isEitherBlocked } = require('../block');
 const { loadReply } = require('../send');
 const { publishChatMessage, toLiveMessage } = require('../live');
 const { MAX_BYTES, inspectVoice, encodeVoice } = require('./voiceAudio');
@@ -33,6 +34,7 @@ router.post('/with/:userId/voice/:draftId', limitVoiceUploads, raw({ type: 'audi
   if (existing) return sendSuccess(res, { data: toLiveMessage(toClientMessage(existing)) });
 
   await loadPeer(peer);
+  if (await isEitherBlocked(me, peer)) throw badRequest('Xabar yozib bo‘lmaydi');
   const conversation = await ensureConversation(me, peer);
   const replyTo = await loadReply(conversation._id, { id: req.query.replyTo });
   const audio = await encodeVoice(req.body).catch((cause) => {

@@ -2,6 +2,7 @@
 
 const { ChatMessage } = require('./models');
 const { cleanText, ensureConversation, isUserId, loadPeer, toClientMessage } = require('./thread');
+const { isEitherBlocked } = require('./block');
 const { publishChatMessage, toLiveMessage } = require('./live');
 const { badRequest } = require('../utils/errors');
 const { clipsOf, clipList } = require('./clips');
@@ -186,6 +187,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (me === peer) throw badRequest('O‘zingizga xabar yozilmaydi');
   await loadPeer(peer);
+  if (await isEitherBlocked(me, peer)) throw badRequest('Xabar yozib bo‘lmaydi');
   const clips = clipsOf(rawClips);
   const photos = clips ? null : photosOf(rawPhotos);
   const video = clips || photos ? null : videoOf(rawVideo);

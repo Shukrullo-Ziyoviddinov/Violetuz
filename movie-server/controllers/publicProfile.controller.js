@@ -6,7 +6,7 @@ const { buildUserSharePage } = require('../utils/userSharePage');
 const siteUrl = () => process.env.PUBLIC_SITE_URL || 'https://www.violetplay.uz';
 
 const getPublicProfile = asyncHandler(async (req, res) => {
-  const profile = await publicProfileService.getPublicProfile(req.params.id);
+  const profile = await publicProfileService.getPublicProfile(req.params.id, req.authUser?._id);
   return sendSuccess(res, { data: profile });
 });
 

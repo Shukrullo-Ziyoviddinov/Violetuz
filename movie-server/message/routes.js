@@ -1,6 +1,7 @@
 'use strict';
 
 const { Router } = require('express');
+const { rateLimit } = require('express-rate-limit');
 const asyncHandler = require('../middleware/asyncHandler');
 const { requireAuth } = require('../middleware/auth.middleware');
 const { sendSuccess } = require('../utils/response');
@@ -14,15 +15,26 @@ const { editChatMessage } = require('./edit');
 const { pinChatMessage, unpinChatMessage } = require('./pin');
 const { reactChatMessage } = require('./react');
 const { viewChatVideo } = require('./view');
-const { attachStream, publishTyping } = require('./live');
-const { badRequest } = require('../utils/errors');
+const { attachStream, publishTyping, publishBlock } = require('./live');
+const { blockPeer, unblockPeer, isEitherBlocked, primeBlocks } = require('./block');
+const { isOnline, unwatchPresence, notifyWatcher } = require('../presence/live');
 const { listBackgrounds, getMyBackground, saveMyBackground } = require('./background');
+const { badRequest } = require('../utils/errors');
+
+primeBlocks().catch(() => {});
 
 /**
  * Xabarlar. Base: /api/messages
  * O‘z kartasi, suhbatni o‘qish va ochiq sahifaga jonli xabar.
  */
 const router = Router();
+
+const limitBlocks = rateLimit({
+  windowMs: 60_000,
+  limit: 12,
+  keyGenerator: (req) => String(req.authUser._id),
+  message: { success: false, message: 'Juda ko‘p so‘rov. Bir daqiqadan keyin urinib ko‘ring.' },
+});
 
 router.use(requireAuth);
 router.use(require('./microphone/routes'));
@@ -89,6 +101,25 @@ router.get('/with/:userId', asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: thread });
 }));
 
+router.post('/with/:userId/block', limitBlocks, asyncHandler(async (req, res) => {
+  const me = String(req.authUser._id || '').trim().toLowerCase();
+  const peer = String(req.params.userId || '').trim().toLowerCase();
+  const result = await blockPeer(me, peer);
+  unwatchPresence(peer, me);
+  notifyWatcher(peer, me, false);
+  publishBlock(peer, { userId: me, blocked: true });
+  return sendSuccess(res, { data: result });
+}));
+
+router.post('/with/:userId/unblock', limitBlocks, asyncHandler(async (req, res) => {
+  const me = String(req.authUser._id || '').trim().toLowerCase();
+  const peer = String(req.params.userId || '').trim().toLowerCase();
+  const result = await unblockPeer(me, peer);
+  notifyWatcher(peer, me, isOnline(me));
+  publishBlock(peer, { userId: me, blocked: false });
+  return sendSuccess(res, { data: result });
+}));
+
 router.post('/with/:userId/pin-inbox', asyncHandler(async (req, res) => {
   const result = await pinInboxThread(
     req.authUser._id,
@@ -113,6 +144,9 @@ router.post('/with/:userId/typing', asyncHandler(async (req, res) => {
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (!isUserId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
   await loadPeer(peer);
+  if (await isEitherBlocked(me, peer)) {
+    return sendSuccess(res, { data: { typing: false } });
+  }
   const typing = req.body?.typing === true;
   publishTyping(peer, { userId: me, typing });
   return sendSuccess(res, { data: { typing } });

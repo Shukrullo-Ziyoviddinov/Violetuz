@@ -29,9 +29,10 @@ const colorFor = (id) => {
   return FACE_COLORS[sum % FACE_COLORS.length];
 };
 
-const initialsOf = (name) => {
+const initialsOf = (name, firstOnly = false) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '';
+  if (firstOnly) return parts[0][0].toUpperCase();
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
@@ -239,6 +240,9 @@ const MessageInbox = () => {
       onThreadGone: () => {
         load();
       },
+      onBlock: () => {
+        load();
+      },
     });
     const onVisible = () => {
       if (document.visibilityState === 'visible') load();
@@ -341,14 +345,16 @@ const MessageInbox = () => {
             >
               <span className="message-inbox-avatar" style={{ background: colorFor(item.peer?.id) }}>
                 <UserAvatar
-                  src={item.peer?.avatar}
+                  src={item.peer?.hideAvatar ? '' : item.peer?.avatar}
                   className="message-inbox-avatar-img"
-                  fallback={<span>{initialsOf(name)}</span>}
+                  fallback={<span>{initialsOf(name, item.peer?.hideAvatar === true)}</span>}
                 />
                 {unread > 0 ? (
                   <span className="message-inbox-badge">{unread > 99 ? '99+' : unread}</span>
                 ) : null}
-                {onlineIds[peerId] ? (
+                {item.peer?.hideAvatar ? (
+                  <span className="chat-header-dot is-blocked" />
+                ) : onlineIds[peerId] ? (
                   <span className="chat-header-dot" />
                 ) : null}
               </span>

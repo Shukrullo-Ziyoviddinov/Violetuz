@@ -7,6 +7,7 @@ const { R2_PUBLIC_URL } = require('../config/env');
 const { badRequest, notFound } = require('../utils/errors');
 const { clipList } = require('./clips');
 const { publishRead } = require('./live');
+const { blockRelation, blockMapFor } = require('./block');
 
 const publicCdn = () => String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
 
@@ -20,12 +21,16 @@ const isUserId = (value) => USER_ID_RE.test(normalizeId(value))
 
 const pairKeyFor = (leftId, rightId) => [normalizeId(leftId), normalizeId(rightId)].sort().join(':');
 
-const toPublicPeer = (user) => ({
-  id: String(user._id),
-  name: String(user.name || '').trim(),
-  username: String(user.username || '').trim(),
-  avatar: String(user.avatar || '').trim(),
-});
+const toPublicPeer = (user, options = {}) => {
+  const hideAvatar = options.hideAvatar === true;
+  return {
+    id: String(user._id),
+    name: String(user.name || '').trim(),
+    username: String(user.username || '').trim(),
+    avatar: hideAvatar ? '' : String(user.avatar || '').trim(),
+    ...(hideAvatar ? { hideAvatar: true } : {}),
+  };
+};
 
 const toReply = (value) => {
   const text = String(value?.text || '').trim();
@@ -244,14 +249,17 @@ const openThread = async (meId, peerId) => {
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (me === peer) throw badRequest('O‘zingiz bilan suhbat ochilmaydi');
   const person = await loadPeer(peer);
+  const { blockedByMe, blockedMe } = await blockRelation(me, peer);
   const conversation = await findConversation(me, peer);
   const hidden = (conversation?.hiddenFor || []).some((id) => normalizeId(id) === me);
   if (hidden) {
     return {
-      peer: toPublicPeer(person),
+      peer: toPublicPeer(person, { hideAvatar: blockedMe }),
       messages: [],
       pins: [],
       cdn: publicCdn(),
+      blockedByMe,
+      blockedMe,
     };
   }
   const messages = await listMessages(conversation?._id, me);
@@ -268,26 +276,30 @@ const openThread = async (meId, peerId) => {
   const readAt = await markThreadRead(me, conversation?._id);
   if (readAt) publishRead(peer, { userId: me, readAt });
   return {
-    peer: toPublicPeer(person),
+    peer: toPublicPeer(person, { hideAvatar: blockedMe }),
     messages,
     pins,
     cdn: publicCdn(),
+    blockedByMe,
+    blockedMe,
   };
 };
 
-const toInboxCard = (conversation, peer, last, unread, meId) => ({
+const toInboxCard = (conversation, peer, last, unread, meId, flags = {}) => ({
   id: String(conversation._id),
-  peer: toPublicPeer(peer),
+  peer: toPublicPeer(peer, { hideAvatar: flags.hideAvatar === true }),
   text: String(last?.sticker ? 'Stiker' : last?.gif ? 'GIF' : last?.text || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : '')),
   createdAt: last?.createdAt || null,
   unread: Number(unread) || 0,
   pinned: (conversation.pinnedFor || []).some((id) => normalizeId(id) === meId),
+  blockedByMe: flags.blockedByMe === true,
 });
 
 const listInbox = async (meId) => {
   const me = normalizeId(meId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   const conversations = await ChatConversation.find({ members: me }).lean();
+  const { blockedByMe, blockedMe } = await blockMapFor(me);
   const cards = [];
   for (const conversation of conversations) {
     const peerId = (conversation.members || [])
@@ -311,7 +323,10 @@ const listInbox = async (meId) => {
       readAt: null,
       hiddenFor: { $nin: [me] },
     });
-    cards.push(toInboxCard(conversation, person, last, unread, me));
+    cards.push(toInboxCard(conversation, person, last, unread, me, {
+      hideAvatar: blockedMe.has(peerId),
+      blockedByMe: blockedByMe.has(peerId),
+    }));
   }
   cards.sort((left, right) => {
     const pin = Number(Boolean(right.pinned)) - Number(Boolean(left.pinned));

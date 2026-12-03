@@ -14,6 +14,8 @@ const {
   pickLangName,
 } = require('./searchRank');
 
+const { otherIdsFor } = require('./block');
+
 const PER_KIND = 12;
 const MAX_ITEMS = 24;
 
@@ -93,8 +95,13 @@ const searchMessagePeople = async (rawQuery, { lang = 'uz', excludeUserId = '' }
   const byTitle = titleFilter(query);
   if (!byHandle && !byTitle) return { items: [] };
 
+  const blockedIds = excludeUserId ? await otherIdsFor(excludeUserId) : [];
+  const skipIds = [
+    ...(excludeUserId ? [excludeUserId] : []),
+    ...blockedIds,
+  ].filter(Boolean);
   const userQuery = byHandle
-    ? (excludeUserId ? { $and: [byHandle, { _id: { $ne: excludeUserId } }] } : byHandle)
+    ? (skipIds.length ? { $and: [byHandle, { _id: { $nin: skipIds } }] } : byHandle)
     : null;
   const empty = [];
 

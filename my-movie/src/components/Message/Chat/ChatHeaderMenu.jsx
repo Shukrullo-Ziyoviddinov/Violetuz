@@ -58,6 +58,12 @@ const ICONS = {
       <path d="m7.2 7.2 9.6 9.6" />
     </>
   ),
+  unlock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 7.5-2" />
+    </>
+  ),
   trash: (
     <>
       <path d="M4.5 7h15" />
@@ -68,7 +74,7 @@ const ICONS = {
   ),
 };
 
-const menuRows = (ru, filmCount) => {
+const menuRows = (ru, filmCount, blockedByMe) => {
   const count = Number(filmCount) || 0;
   return [
     { id: 'profile', label: ru ? 'Посмотреть профиль' : 'Profilni ko‘rish', icon: 'user' },
@@ -85,12 +91,14 @@ const menuRows = (ru, filmCount) => {
     { id: 'background', label: ru ? 'Изменить фон чата' : 'Chat fonini o‘zgartirish', icon: 'wallpaper' },
     { id: 'rule-report', rule: true },
     { id: 'report', label: ru ? 'Пожаловаться' : 'Shikoyat qilish', icon: 'flag' },
-    { id: 'block', label: ru ? 'Заблокировать' : 'Bloklash', icon: 'ban', danger: true },
+    blockedByMe
+      ? { id: 'unblock', label: ru ? 'Разблокировать' : 'Blokdan ochish', icon: 'unlock' }
+      : { id: 'block', label: ru ? 'Заблокировать' : 'Bloklash', icon: 'ban', danger: true },
     { id: 'clear', label: ru ? 'Удалить чат' : 'Chatni o‘chirish', icon: 'trash', danger: true },
   ];
 };
 
-const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) => {
+const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, blockedByMe = false, onClose, onSelect }) => {
   const ru = lang === 'ru';
   const rootRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -128,7 +136,7 @@ const ChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) =>
     >
       <div className="chat-header-menu">
         <div className="chat-header-menu-body" role="menu" aria-label={ru ? 'Действия чата' : 'Chat amallari'}>
-        {menuRows(ru, filmCount).map((row) => (
+        {menuRows(ru, filmCount, blockedByMe).map((row) => (
           row.rule ? (
             <div key={row.id} className="chat-header-menu-rule" role="separator" />
           ) : (

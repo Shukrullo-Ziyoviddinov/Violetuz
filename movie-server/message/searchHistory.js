@@ -1,6 +1,7 @@
 'use strict';
 
 const MessageSearchHistory = require('./models/SearchHistory.model');
+const { otherIdsFor } = require('./block');
 const { KINDS } = MessageSearchHistory;
 const { badRequest, notFound } = require('../utils/errors');
 
@@ -46,7 +47,10 @@ const listSearchHistory = async (userId) => {
     .sort({ clickedAt: -1 })
     .limit(MAX_HISTORY)
     .lean();
-  return { items: rows.map(toCard) };
+  const blocked = new Set(await otherIdsFor(owner));
+  return {
+    items: rows.map(toCard).filter((item) => item.kind !== 'user' || !blocked.has(String(item.id).toLowerCase())),
+  };
 };
 
 const recordSearchHistory = async (userId, payload) => {

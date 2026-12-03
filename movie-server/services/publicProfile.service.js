@@ -7,11 +7,11 @@ const { notFound } = require('../utils/errors');
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 const PUBLIC_USER_FIELDS = 'name username avatar bio';
 
-const toPublicUser = (user) => ({
+const toPublicUser = (user, hideAvatar = false) => ({
   id: String(user._id),
   name: user.name || '',
   username: user.username || '',
-  avatar: user.avatar || '',
+  avatar: hideAvatar ? '' : user.avatar || '',
   bio: user.bio || '',
 });
 
@@ -35,7 +35,7 @@ const loadPublicUser = async (rawId) => {
 
 const getPublicUserCard = async (rawId) => toPublicUser(await loadPublicUser(rawId));
 
-const getPublicProfile = async (rawId) => {
+const getPublicProfile = async (rawId, viewerId) => {
   const user = await loadPublicUser(rawId);
 
   const userId = user._id;
@@ -45,8 +45,15 @@ const getPublicProfile = async (rawId) => {
     followingService.listUserFollowers(userId),
   ]);
 
+  let hideAvatar = false;
+  const viewer = String(viewerId || '').trim();
+  if (viewer && viewer !== String(userId)) {
+    const { isBlocked } = require('../message/block');
+    hideAvatar = await isBlocked(userId, viewer);
+  }
+
   return {
-    user: toPublicUser(user),
+    user: toPublicUser(user, hideAvatar),
     reposts,
     following,
     followers,

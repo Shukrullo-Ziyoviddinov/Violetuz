@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, hideChatThread, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo } from '../../../api/messagesApi';
+import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, hideChatThread, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo, blockChatUser, unblockChatUser } from '../../../api/messagesApi';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { getDominantColor } from '../../../utils/dominantColor';
@@ -17,6 +17,7 @@ import { sendVoiceMessage } from './Microphone/voiceApi';
 import ChatMessageHold from './ChatMessageHold';
 import ChatReactionModal from './ChatReactionModal';
 import ChatDeleteMessageModal from './ChatDeleteMessageModal';
+import ChatBlockModal from './ChatBlockModal';
 import ChatPinMessageModal from './ChatPinMessageModal';
 import ChatPinnedBar from './ChatPinnedBar';
 import ChatSettingsModal from './ChatSettingsModal';
@@ -218,6 +219,10 @@ const Chat = ({ userId }) => {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [threadDeleteOpen, setThreadDeleteOpen] = useState(false);
   const [threadDeleteBusy, setThreadDeleteBusy] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
+  const [blockedMe, setBlockedMe] = useState(false);
+  const [blockedByMe, setBlockedByMe] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
@@ -609,6 +614,8 @@ const Chat = ({ userId }) => {
           setChatGifCdn(data?.cdn);
           setChatStickerCdn(data?.cdn);
           setPeer(data?.peer || null);
+          setBlockedMe(data?.blockedMe === true);
+          setBlockedByMe(data?.blockedByMe === true);
           const incoming = Array.isArray(data?.messages) ? data.messages : [];
           const kept = incoming.map((item) => {
             const local = pendingRef.current.find((row) => pendingMatch(row, item));
@@ -691,6 +698,9 @@ const Chat = ({ userId }) => {
     setPhotoView(null);
     setClipView(null);
     setClipDeleteOpen(false);
+    setBlockOpen(false);
+    setBlockedMe(false);
+    setBlockedByMe(false);
     setReady(false);
     load()
       .catch((err) => {
@@ -767,7 +777,7 @@ const Chat = ({ userId }) => {
   }, [backgroundImage]);
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !userId) {
+    if (!authReady || !isLoggedIn || !userId || blockedMe) {
       setPeerOnline(false);
       return undefined;
     }
@@ -790,7 +800,7 @@ const Chat = ({ userId }) => {
       window.removeEventListener('violet-presence', onPresence);
       unwatchPresence(userId).catch(() => {});
     };
-  }, [authReady, isLoggedIn, userId]);
+  }, [authReady, isLoggedIn, userId, blockedMe]);
 
   useEffect(() => {
     const onBubbles = (event) => {
@@ -985,6 +995,18 @@ const Chat = ({ userId }) => {
       onThreadGone: (item) => {
         if (closed || !sameId(item?.peerId, userId)) return;
         leaveDeletedThread();
+      },
+      onBlock: (item) => {
+        if (closed || !sameId(item?.userId, userId)) return;
+        if (item.blocked === false) {
+          setBlockedMe(false);
+          load().catch(() => {});
+          return;
+        }
+        setBlockedMe(true);
+        setPeerTyping(false);
+        setPeerOnline(false);
+        setPeer((current) => (current ? { ...current, avatar: '', hideAvatar: true } : current));
       },
     });
     const onVisible = () => {
@@ -2074,7 +2096,7 @@ const Chat = ({ userId }) => {
   const viewedClipMine = viewedClip ? sameId(viewedClip.senderId, profile?.id) : clipView?.mine === true;
 
   const reportTyping = (active) => {
-    if (!isLoggedIn || !userId) return;
+    if (!isLoggedIn || !userId || blockedMe) return;
     const now = Date.now();
     if (active) {
       if (typingSentRef.current && now - typingPingRef.current < 1200) return;
@@ -2138,9 +2160,15 @@ const Chat = ({ userId }) => {
             }
             return;
           }
+          if (blockOpen) {
+            if (!blockBusy) setBlockOpen(false);
+            return;
+          }
           navigate(-1);
         }}
-        online={peerOnline}
+        online={peerOnline && !blockedMe}
+        blockedMe={blockedMe}
+        blockedByMe={blockedByMe}
         onMenuSelect={(action) => {
           if (action === 'profile') {
             const id = String(peer?.id || userId || '').trim();
@@ -2158,6 +2186,18 @@ const Chat = ({ userId }) => {
             setShowMedia(true);
           }
           if (action === 'clear') setThreadDeleteOpen(true);
+          if (action === 'block') setBlockOpen(true);
+          if (action === 'unblock') {
+            if (blockBusy || !userId) return;
+            setBlockBusy(true);
+            unblockChatUser(userId)
+              .then((data) => {
+                setBlockedByMe(false);
+                setBlockedMe(data?.blockedMe === true);
+                return load();
+              })
+              .finally(() => setBlockBusy(false));
+          }
         }}
       />
       {showMedia ? (
@@ -2256,36 +2296,88 @@ const Chat = ({ userId }) => {
           });
         }}
       />
-      {peerTyping ? (
+      {peerTyping && !blockedMe ? (
         <div className="chat-typing" role="status" aria-label={lang === 'ru' ? 'Печатает' : 'Yozmoqda'}>
           <span className="chat-typing-dot" />
           <span className="chat-typing-dot" />
           <span className="chat-typing-dot" />
         </div>
       ) : null}
-      <ChatComposer
-        key={userId}
-        lang={lang}
-        disabled={!isLoggedIn || !peer}
-        onTyping={reportTyping}
-        onSend={sendNow}
-        onSendVoice={queueVoice}
-        onSendAnimation={sendAnimation}
-        onSendGif={sendGif}
-        onSendSticker={sendSticker}
-        reply={editTarget ? null : replyTarget}
-        edit={editTarget}
-        selfId={profile?.id}
-        peerName={peer?.name}
-        onCancelReply={() => setReplyTarget(null)}
-        onCancelEdit={() => setEditTarget(null)}
-        onCommitEdit={commitEdit}
-        onOpenVideo={() => setVideoOpen(true)}
-        onPickPhotos={(files) => {
-          void sendPhotos(files);
-        }}
-        onPickClips={sendClips}
-      />
+      {!ready ? (
+        <div className="chat-composer-wrap" />
+      ) : blockedByMe ? (
+        <div className="chat-composer-wrap">
+          <div className="chat-composer-lane">
+            <div className="chat-composer is-blocked-actions">
+              <button
+                type="button"
+                className="chat-composer-action"
+                disabled={blockBusy}
+                onClick={() => {
+                  if (blockBusy || !userId) return;
+                  setBlockBusy(true);
+                  unblockChatUser(userId)
+                    .then((data) => {
+                      setBlockedByMe(false);
+                      setBlockedMe(data?.blockedMe === true);
+                      return load();
+                    })
+                    .finally(() => setBlockBusy(false));
+                }}
+              >
+                <i className="fa-solid fa-lock-open" aria-hidden="true" />
+                {lang === 'ru' ? 'Разблокировать' : 'Blokdan ochish'}
+              </button>
+              <button
+                type="button"
+                className="chat-composer-action is-danger"
+                disabled={threadDeleteBusy}
+                onClick={() => setThreadDeleteOpen(true)}
+              >
+                <i className="fa-solid fa-trash" aria-hidden="true" />
+                {lang === 'ru' ? 'Удалить' : 'O‘chirish'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : blockedMe ? (
+        <div className="chat-composer-wrap">
+          <div className="chat-composer-lane">
+            <div className="chat-composer is-blocked" role="status">
+              <i className="fa-solid fa-ban" aria-hidden="true" />
+              <span>
+                {lang === 'ru'
+                  ? 'Этот пользователь вас заблокировал'
+                  : 'Bu foydalanuvchi sizni bloklagan'}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <ChatComposer
+          key={userId}
+          lang={lang}
+          disabled={!isLoggedIn || !peer}
+          onTyping={reportTyping}
+          onSend={sendNow}
+          onSendVoice={queueVoice}
+          onSendAnimation={sendAnimation}
+          onSendGif={sendGif}
+          onSendSticker={sendSticker}
+          reply={editTarget ? null : replyTarget}
+          edit={editTarget}
+          selfId={profile?.id}
+          peerName={peer?.name}
+          onCancelReply={() => setReplyTarget(null)}
+          onCancelEdit={() => setEditTarget(null)}
+          onCommitEdit={commitEdit}
+          onOpenVideo={() => setVideoOpen(true)}
+          onPickPhotos={(files) => {
+            void sendPhotos(files);
+          }}
+          onPickClips={sendClips}
+        />
+      )}
       {viewedShots.length ? (
         <ChatPhotoViewer
           ref={photoUiRef}
@@ -2562,6 +2654,28 @@ const Chat = ({ userId }) => {
           front
           onClose={() => setClipDeleteOpen(false)}
           onConfirm={confirmClipDelete}
+        />
+      ) : null}
+      {blockOpen ? (
+        <ChatBlockModal
+          lang={lang}
+          name={peer?.name}
+          busy={blockBusy}
+          onClose={() => {
+            if (blockBusy) return;
+            setBlockOpen(false);
+          }}
+          onConfirm={() => {
+            if (blockBusy || !userId) return;
+            setBlockBusy(true);
+            blockChatUser(userId)
+              .then((data) => {
+                setBlockedByMe(true);
+                setBlockedMe(data?.blockedMe === true);
+                setBlockOpen(false);
+              })
+              .finally(() => setBlockBusy(false));
+          }}
         />
       ) : null}
       {threadDeleteOpen ? (

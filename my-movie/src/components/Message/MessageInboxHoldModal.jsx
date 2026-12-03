@@ -13,9 +13,10 @@ const colorFor = (id) => {
   return FACE_COLORS[sum % FACE_COLORS.length];
 };
 
-const initialsOf = (name) => {
+const initialsOf = (name, firstOnly = false) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '';
+  if (firstOnly) return parts[0][0].toUpperCase();
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
@@ -135,9 +136,9 @@ const MessageInboxHoldModal = ({ lang, peer = null, pinned = false, onClose, onS
           <div className="message-inbox-hold-head">
             <span className="message-inbox-hold-avatar" style={{ background: colorFor(peer?.id) }}>
               <UserAvatar
-                src={peer?.avatar}
+                src={peer?.hideAvatar ? '' : peer?.avatar}
                 className="message-inbox-hold-avatar-img"
-                fallback={<span>{initialsOf(name)}</span>}
+                fallback={<span>{initialsOf(name, peer?.hideAvatar === true)}</span>}
               />
             </span>
             <span className="message-inbox-hold-name">{name}</span>
