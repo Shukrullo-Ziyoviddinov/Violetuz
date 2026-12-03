@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import ChatGif from './ChatGif';
 import ChatLottie from './ChatLottie';
 import { emojiOnlyCount } from './chatEmojis';
 import './ChatPinnedBar.css';
 
 const previewOf = (item) => {
-  if (item?.gif) return 'gif';
+  if (item?.gif || item?.kind === 'gif') return 'text';
   if (item?.animationId) return 'anim';
   if (emojiOnlyCount(item?.text)) return 'emoji';
   return 'text';
@@ -13,6 +12,7 @@ const previewOf = (item) => {
 
 const captionOf = (item, lang) => {
   const ru = lang === 'ru';
+  if (item?.gif || item?.kind === 'gif') return 'GIF';
   if (item?.kind === 'voice') return ru ? 'Голосовое сообщение' : 'Ovozli xabar';
   if (item?.kind === 'photo') return ru ? 'Фото' : 'Rasm';
   if (item?.kind === 'video') return ru ? 'Видео' : 'Video';
@@ -60,9 +60,6 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
             <span className="chat-pin-text">{text}</span>
           ) : (
             <span className="chat-pin-body">
-              {kind === 'gif' ? (
-                <ChatGif className="chat-pin-gif" file={current.gif} label={text} fit max={40} />
-              ) : null}
               {kind === 'anim' ? (
                 <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
               ) : null}

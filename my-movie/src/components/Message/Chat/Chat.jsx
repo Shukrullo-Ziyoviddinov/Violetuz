@@ -1598,13 +1598,13 @@ const Chat = ({ userId }) => {
       id: localId,
       senderId: profile?.id,
       recipientId: userId,
-      text: name,
+      text: '',
       gif,
       createdAt: new Date().toISOString(),
       status: 'sending',
       replyTo: replyTo ? { ...replyTo } : null,
     }]);
-    deliver(localId, name, replyTo, '', gif);
+    deliver(localId, '', replyTo, '', gif);
   };
 
   const downloadVideo = async (item) => {

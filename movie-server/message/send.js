@@ -19,7 +19,7 @@ const loadReply = async (conversationId, rawReply) => {
     _id: replyId,
     conversationId,
   }).select('senderId text animated animationId gif video voice photos clips').lean();
-  const sourceText = clip(source?.text, 2000) || (source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
+  const sourceText = clip(source?.text, 2000) || (source?.gif ? 'GIF' : source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);

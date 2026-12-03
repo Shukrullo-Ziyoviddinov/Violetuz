@@ -193,6 +193,7 @@ const pinKind = (row) => {
   if (firstFilled(row?.clips, (item) => item?.poster)) return 'video';
   if (String(row?.video?.poster || row?.video?.url || '').trim()) return 'note';
   if (row?.voice?.duration) return 'voice';
+  if (row?.gif) return 'gif';
   return 'text';
 };
 
@@ -202,6 +203,7 @@ const pinText = (row) => {
   if (kind === 'photo') return 'Rasm';
   if (kind === 'video') return 'Video';
   if (kind === 'note') return 'Video xabar';
+  if (kind === 'gif') return 'GIF';
   return String(row?.text || '');
 };
 
@@ -269,7 +271,7 @@ const openThread = async (meId, peerId) => {
 const toInboxCard = (conversation, peer, last, unread) => ({
   id: String(conversation._id),
   peer: toPublicPeer(peer),
-  text: String(last?.text || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : '')),
+  text: String(last?.gif ? 'GIF' : last?.text || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : '')),
   createdAt: last?.createdAt || null,
   unread: Number(unread) || 0,
 });
@@ -293,7 +295,7 @@ const listInbox = async (meId) => {
       hiddenFor: { $nin: [me] },
     })
       .sort({ createdAt: -1 })
-      .select('text voice photos clips createdAt')
+      .select('text voice photos clips gif createdAt')
       .lean();
     const unread = await ChatMessage.countDocuments({
       conversationId: conversation._id,
