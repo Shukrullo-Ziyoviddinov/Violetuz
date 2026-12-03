@@ -30,6 +30,28 @@ const ChatHeader = ({ peer, onBack, lang, online = false, blockedMe = false, blo
     setMenuOpen(false);
   };
 
+  const closeMenuThen = (after) => {
+    const finish = () => {
+      setMenuOpen(false);
+      after?.();
+    };
+    if (window.history.state?.violetChatHeaderMenu) {
+      let done = false;
+      const onPop = () => {
+        if (done) return;
+        done = true;
+        window.removeEventListener('popstate', onPop);
+        finish();
+      };
+      window.addEventListener('popstate', onPop);
+      abandonHistory();
+      window.history.back();
+      return;
+    }
+    abandonHistory();
+    finish();
+  };
+
   useEffect(() => {
     closeMenuSoft();
   }, [peerKey]);
@@ -92,8 +114,7 @@ const ChatHeader = ({ peer, onBack, lang, online = false, blockedMe = false, blo
           blockedByMe={blockedByMe}
           onClose={() => releaseAll()}
           onSelect={(action) => {
-            closeMenuSoft();
-            onMenuSelect?.(action);
+            closeMenuThen(() => onMenuSelect?.(action));
           }}
         />
       ) : null}
