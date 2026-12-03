@@ -85,7 +85,7 @@ const MessageSearch = ({ onClose }) => {
   });
 
   const requestClose = () => {
-    if (closingRef.current) return;
+    if (closingRef.current || clearOpenRef.current) return;
     beginClose();
     releaseHistory();
   };
@@ -223,6 +223,7 @@ const MessageSearch = ({ onClose }) => {
   ].filter(Boolean).join(' ');
 
   return createPortal(
+    <>
     <div className={overlayClass} onClick={requestClose} role="presentation">
       <div
         className={sheetClass}
@@ -317,18 +318,19 @@ const MessageSearch = ({ onClose }) => {
           </div>
         ) : null}
       </div>
-      {clearOpen ? (
-        <MessageSearchClearModal
-          lang={ru ? 'ru' : 'uz'}
-          busy={clearBusy}
-          onClose={() => {
-            if (clearBusy) return;
-            setClearOpen(false);
-          }}
-          onConfirm={confirmClear}
-        />
-      ) : null}
-    </div>,
+    </div>
+    {clearOpen ? (
+      <MessageSearchClearModal
+        lang={ru ? 'ru' : 'uz'}
+        busy={clearBusy}
+        onClose={() => {
+          if (clearBusy) return;
+          setClearOpen(false);
+        }}
+        onConfirm={confirmClear}
+      />
+    ) : null}
+    </>,
     document.body
   );
 };

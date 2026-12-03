@@ -25,7 +25,14 @@ const MessageSearchClearModal = ({ lang = 'uz', busy = false, onClose, onConfirm
   };
 
   return createPortal(
-    <div className="message-search-clear-overlay" role="presentation" onClick={closeFromUi}>
+    <div
+      className="message-search-clear-overlay"
+      role="presentation"
+      onClick={(event) => {
+        event.stopPropagation();
+        closeFromUi();
+      }}
+    >
       <div
         className="message-search-clear-card"
         role="dialog"
