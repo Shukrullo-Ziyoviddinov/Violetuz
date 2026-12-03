@@ -47,14 +47,16 @@ const ROWS = (ru) => [
   },
 ];
 
-const MessageInboxHoldModal = ({ lang, onClose }) => {
+const MessageInboxHoldModal = ({ lang, onClose, onSelect }) => {
   const ru = lang === 'ru';
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const closeTimerRef = useRef(0);
   const onCloseRef = useRef(onClose);
+  const onSelectRef = useRef(onSelect);
   onCloseRef.current = onClose;
+  onSelectRef.current = onSelect;
 
   const finish = () => {
     onCloseRef.current?.();
@@ -68,7 +70,7 @@ const MessageInboxHoldModal = ({ lang, onClose }) => {
     closeTimerRef.current = window.setTimeout(finish, CLOSE_MS);
   };
 
-  const { releaseAll } = useModalHardwareBack({
+  const { releaseAll, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetInboxHold',
     isOpen: true,
     onCloseFromHardware: requestClose,
@@ -106,8 +108,10 @@ const MessageInboxHoldModal = ({ lang, onClose }) => {
             type="button"
             role="menuitem"
             className={`message-inbox-hold-item${row.danger ? ' is-danger' : ''}`}
-            onClick={(event) => {
-              event.preventDefault();
+            onClick={() => {
+              if (row.id === 'pin') return;
+              abandonHistory();
+              onSelectRef.current?.(row.id);
             }}
           >
             <Icon>{row.icon}</Icon>

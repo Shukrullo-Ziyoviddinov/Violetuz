@@ -2,10 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { fetchChatInbox, openChatStream } from '../../api/messagesApi';
+import { fetchChatInbox, hideChatThread, openChatStream } from '../../api/messagesApi';
 import { unwatchPresence, watchPresence } from '../../api/presenceApi';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import MessageInboxHoldModal from './MessageInboxHoldModal';
+import ChatMuteModal from './Chat/ChatMuteModal';
+import ChatDeleteMessageModal from './Chat/ChatDeleteMessageModal';
 import './MessageInbox.css';
 
 const HOLD_MS = 420;
@@ -67,7 +70,26 @@ const MessageInbox = () => {
   const [onlineIds, setOnlineIds] = useState({});
   const [typingIds, setTypingIds] = useState({});
   const [hold, setHold] = useState(null);
+  const [mutePeer, setMutePeer] = useState(null);
+  const [muteClosing, setMuteClosing] = useState(false);
+  const [deletePeer, setDeletePeer] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const skipClickRef = useRef(false);
+
+  const { releaseAll: releaseMute } = useModalHardwareBack({
+    historyKey: 'violetInboxMute',
+    isOpen: Boolean(mutePeer),
+    onCloseFromHardware: () => setMuteClosing(true),
+  });
+
+  const { releaseAll: releaseDelete, abandonHistory: abandonDelete } = useModalHardwareBack({
+    historyKey: 'violetInboxDeleteThread',
+    isOpen: Boolean(deletePeer),
+    onCloseFromHardware: () => {
+      if (deleteBusy) return;
+      setDeletePeer(null);
+    },
+  });
   const loadToken = useRef(0);
   const peerKey = peerIdsOf(items).join(',');
 
@@ -100,6 +122,33 @@ const MessageInbox = () => {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
+  };
+
+  const pickHold = (action) => {
+    const item = hold;
+    setHold(null);
+    if (!item) return;
+    if (action === 'notify') {
+      setMuteClosing(false);
+      setMutePeer(item);
+      return;
+    }
+    if (action === 'delete') setDeletePeer(item);
+  };
+
+  const confirmInboxDelete = (forPeer) => {
+    const id = String(deletePeer?.peer?.id || '').trim();
+    if (!id || deleteBusy) return;
+    setDeleteBusy(true);
+    hideChatThread(id, forPeer === true)
+      .then(() => {
+        const gone = String(deletePeer?.id || '');
+        setItems((current) => current.filter((row) => String(row.id) !== gone && String(row.peer?.id || '') !== id));
+        abandonDelete();
+        setDeletePeer(null);
+      })
+      .catch(() => {})
+      .finally(() => setDeleteBusy(false));
   };
 
   const load = useCallback(() => {
@@ -259,7 +308,38 @@ const MessageInbox = () => {
       })}
     </ul>
     {hold ? (
-      <MessageInboxHoldModal lang={lang} onClose={() => setHold(null)} />
+      <MessageInboxHoldModal
+        lang={lang}
+        onClose={() => setHold(null)}
+        onSelect={pickHold}
+      />
+    ) : null}
+    {mutePeer ? (
+      <ChatMuteModal
+        lang={lang}
+        peerName={mutePeer.peer?.name || ''}
+        closing={muteClosing}
+        onClose={releaseMute}
+        onExited={() => {
+          setMuteClosing(false);
+          setMutePeer(null);
+        }}
+      />
+    ) : null}
+    {deletePeer ? (
+      <ChatDeleteMessageModal
+        peerName={deletePeer.peer?.name}
+        lang={lang}
+        busy={deleteBusy}
+        title={lang === 'ru' ? 'Удалить чат' : 'Chatni o‘chirish'}
+        question={lang === 'ru' ? 'Вы действительно хотите удалить чат?' : 'Haqiqatdan ham chatni o‘chirmoqchimisiz?'}
+        onClose={() => {
+          if (deleteBusy) return;
+          releaseDelete();
+          setDeletePeer(null);
+        }}
+        onConfirm={confirmInboxDelete}
+      />
     ) : null}
     </>
   );
