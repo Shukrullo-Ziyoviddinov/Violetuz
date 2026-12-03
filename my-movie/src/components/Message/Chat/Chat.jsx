@@ -321,7 +321,7 @@ const Chat = ({ userId }) => {
     onCloseFromHardware: () => setMediaClosing(true),
   });
 
-  const { releaseAll: releaseThreadDelete } = useModalHardwareBack({
+  const { releaseAll: releaseThreadDelete, abandonHistory: abandonThreadDelete } = useModalHardwareBack({
     historyKey: 'violetChatDeleteThread',
     isOpen: threadDeleteOpen,
     onCloseFromHardware: () => {
@@ -329,6 +329,28 @@ const Chat = ({ userId }) => {
       setThreadDeleteOpen(false);
     },
   });
+
+  const leaveDeletedThread = useCallback(() => {
+    forgetThreadLocal([...messagesRef.current, ...pendingRef.current]);
+    abandonThreadDelete();
+    setThreadDeleteOpen(false);
+    setThreadDeleteBusy(false);
+    const goInbox = () => navigate('/messages', { replace: true });
+    if (window.history.state?.violetChatDeleteThread) {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        window.removeEventListener('popstate', finish);
+        goInbox();
+      };
+      window.addEventListener('popstate', finish);
+      window.history.back();
+      window.setTimeout(finish, 120);
+      return;
+    }
+    goInbox();
+  }, [abandonThreadDelete, navigate]);
 
   const rememberReply = (messageId, replyTo) => {
     if (messageId && replyTo?.text) repliesRef.current.set(messageId, replyTo);
@@ -947,8 +969,7 @@ const Chat = ({ userId }) => {
       },
       onThreadGone: (item) => {
         if (closed || !sameId(item?.peerId, userId)) return;
-        forgetThreadLocal([...messagesRef.current, ...pendingRef.current]);
-        navigate('/messages');
+        leaveDeletedThread();
       },
     });
     const onVisible = () => {
@@ -961,7 +982,7 @@ const Chat = ({ userId }) => {
       close();
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authReady, isLoggedIn, load, navigate, userId]);
+  }, [authReady, isLoggedIn, leaveDeletedThread, load, navigate, userId]);
 
   const deliver = (localId, text, replyTo = null, animationId = '', gif = '') => {
     sendChatMessage(userId, text, replyTo, animationId, gif)
@@ -1356,13 +1377,11 @@ const Chat = ({ userId }) => {
     setThreadDeleteBusy(true);
     hideChatThread(id, forPeer === true)
       .then(() => {
-        forgetThreadLocal([...messagesRef.current, ...pendingRef.current]);
-        releaseThreadDelete();
-        setThreadDeleteOpen(false);
-        navigate('/messages');
+        leaveDeletedThread();
       })
-      .catch(() => {})
-      .finally(() => setThreadDeleteBusy(false));
+      .catch(() => {
+        setThreadDeleteBusy(false);
+      });
   };
 
   const confirmDelete = (forPeer) => {
