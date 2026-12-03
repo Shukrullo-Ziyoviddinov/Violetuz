@@ -56,12 +56,6 @@
   text-overflow: ellipsis;
 }
 
-.chat-pin-body {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-
 .chat-pin-media {
   display: block;
   width: 30px;
@@ -69,6 +63,16 @@
   object-fit: cover;
   border-radius: 6px;
   background: #2a2a32;
+  flex-shrink: 0;
+}
+
+.chat-pin-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .chat-pin-text {
@@ -81,21 +85,12 @@
   text-overflow: ellipsis;
 }
 
-.chat-pin-text.is-emoji {
-  font-size: 1.35rem;
-  line-height: 1.2;
-}
-
-.chat-pin .chat-gif.is-fit {
-  width: max-content;
-  max-width: 72px;
-  border-radius: 8px;
-}
-
-.chat-pin-anim {
+.chat-pin-anim,
+.chat-pin-thumb .chat-lottie,
+.chat-pin-thumb .chat-lottie-host {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
 }
 
 .chat-pin-dots {

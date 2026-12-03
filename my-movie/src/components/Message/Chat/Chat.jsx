@@ -1341,7 +1341,9 @@ const Chat = ({ userId }) => {
           ? { kind: 'note', ...(note ? { media: note } : {}), text: ru ? 'Видеосообщение' : 'Video xabar' }
           : (source?.voice?.duration || item.voice?.duration)
             ? { kind: 'voice', text: ru ? 'Голосовое сообщение' : 'Ovozli xabar' }
-            : { kind: 'text', text: String(item.text || source?.text || '') };
+            : item.animationId
+              ? { kind: 'anim', text: ru ? 'Анимация' : 'Animatsiya' }
+              : { kind: 'text', text: String(item.text || source?.text || '') };
     const next = {
       id: item.id,
       kind: draft.kind,

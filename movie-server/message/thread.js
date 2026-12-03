@@ -194,6 +194,7 @@ const pinKind = (row) => {
   if (String(row?.video?.poster || row?.video?.url || '').trim()) return 'note';
   if (row?.voice?.duration) return 'voice';
   if (row?.gif) return 'gif';
+  if (row?.animationId) return 'anim';
   return 'text';
 };
 
@@ -204,6 +205,7 @@ const pinText = (row) => {
   if (kind === 'video') return 'Video';
   if (kind === 'note') return 'Video xabar';
   if (kind === 'gif') return 'GIF';
+  if (kind === 'anim') return 'Animatsiya';
   return String(row?.text || '');
 };
 

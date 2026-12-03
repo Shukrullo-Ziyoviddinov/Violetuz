@@ -3,16 +3,11 @@ import ChatLottie from './ChatLottie';
 import { emojiOnlyCount } from './chatEmojis';
 import './ChatPinnedBar.css';
 
-const previewOf = (item) => {
-  if (item?.gif || item?.kind === 'gif') return 'text';
-  if (item?.animationId) return 'anim';
-  if (emojiOnlyCount(item?.text)) return 'emoji';
-  return 'text';
-};
-
 const captionOf = (item, lang) => {
   const ru = lang === 'ru';
   if (item?.gif || item?.kind === 'gif') return 'GIF';
+  if (item?.animationId || item?.kind === 'anim') return ru ? 'Анимация' : 'Animatsiya';
+  if (item?.kind === 'emoji' || emojiOnlyCount(item?.text)) return ru ? 'Эмодзи' : 'Emoji';
   if (item?.kind === 'voice') return ru ? 'Голосовое сообщение' : 'Ovozli xabar';
   if (item?.kind === 'photo') return ru ? 'Фото' : 'Rasm';
   if (item?.kind === 'video') return ru ? 'Видео' : 'Video';
@@ -34,10 +29,13 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   if (!items.length) return null;
   const index = ((active % items.length) + items.length) % items.length;
   const current = items[index];
-  const side = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note';
-  const kind = side ? 'text' : previewOf(current);
+  const isAnim = Boolean(current.animationId || current.kind === 'anim');
+  const isEmoji = !isAnim && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
+  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note';
+  const side = isShot || isAnim || isEmoji;
   const label = lang === 'ru' ? 'Закреплённое сообщение' : 'Qadalgan xabar';
   const text = captionOf(current, lang);
+  const emojiFace = String(current.text || '').trim();
 
   const jump = () => {
     const next = advanceRef.current ? (index + 1) % items.length : index;
@@ -53,21 +51,18 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
         <path d="M12 11.8V20" strokeLinecap="round" />
       </svg>
       <span className={`chat-pin-main${side ? ' is-media' : ''}`}>
-        {side && current.media ? <img className="chat-pin-media" src={current.media} alt="" /> : null}
+        {isShot && current.media ? <img className="chat-pin-media" src={current.media} alt="" /> : null}
+        {isAnim ? (
+          <span className="chat-pin-media chat-pin-thumb">
+            <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
+          </span>
+        ) : null}
+        {isEmoji && emojiFace ? (
+          <span className="chat-pin-media chat-pin-thumb" aria-hidden="true">{emojiFace}</span>
+        ) : null}
         <span className="chat-pin-copy">
           <strong className="chat-pin-label">{label}</strong>
-          {side ? (
-            <span className="chat-pin-text">{text}</span>
-          ) : (
-            <span className="chat-pin-body">
-              {kind === 'anim' ? (
-                <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />
-              ) : null}
-              {kind === 'emoji' || kind === 'text' ? (
-                <span className={`chat-pin-text${kind === 'emoji' ? ' is-emoji' : ''}`}>{text}</span>
-              ) : null}
-            </span>
-          )}
+          <span className="chat-pin-text">{text}</span>
         </span>
       </span>
       {items.length > 1 ? (
