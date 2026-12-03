@@ -5,7 +5,10 @@ import { useAuth } from '../../context/AuthContext';
 import { fetchChatInbox, openChatStream } from '../../api/messagesApi';
 import { unwatchPresence, watchPresence } from '../../api/presenceApi';
 import UserAvatar from '../UserAvatar/UserAvatar';
+import MessageInboxHoldModal from './MessageInboxHoldModal';
 import './MessageInbox.css';
+
+const HOLD_MS = 420;
 
 const FACE_COLORS = ['#7c3aed', '#0f766e', '#ea580c', '#db2777', '#64748b', '#2563eb'];
 
@@ -63,8 +66,41 @@ const MessageInbox = () => {
   const [items, setItems] = useState([]);
   const [onlineIds, setOnlineIds] = useState({});
   const [typingIds, setTypingIds] = useState({});
+  const [hold, setHold] = useState(null);
+  const skipClickRef = useRef(false);
   const loadToken = useRef(0);
   const peerKey = peerIdsOf(items).join(',');
+
+  const beginHold = (event, item) => {
+    if (event.button != null && event.button !== 0) return;
+    const node = event.currentTarget;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const timer = window.setTimeout(() => {
+      if (!node.isConnected) return;
+      try {
+        navigator.vibrate?.(18);
+      } catch (_err) {
+        // Qurilma tebranishni qo‘llamasa modal baribir ochiladi.
+      }
+      skipClickRef.current = true;
+      setHold(item);
+    }, HOLD_MS);
+    const move = (ev) => {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) <= 10) return;
+      window.clearTimeout(timer);
+      end();
+    };
+    const end = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
 
   const load = useCallback(() => {
     const token = ++loadToken.current;
@@ -171,6 +207,7 @@ const MessageInbox = () => {
   if (!isLoggedIn || items.length === 0) return null;
 
   return (
+    <>
     <ul className="message-inbox">
       {items.map((item) => {
         const name = item.peer?.name || '';
@@ -182,8 +219,14 @@ const MessageInbox = () => {
           <li key={item.id}>
             <button
               type="button"
-              className="message-inbox-card"
+              className={`message-inbox-card${hold?.id === item.id ? ' is-held' : ''}`}
+              onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => beginHold(event, item)}
               onClick={() => {
+                if (skipClickRef.current) {
+                  skipClickRef.current = false;
+                  return;
+                }
                 if (!item.peer?.id) return;
                 navigate(`/chats/${item.peer.id}`);
               }}
@@ -215,6 +258,10 @@ const MessageInbox = () => {
         );
       })}
     </ul>
+    {hold ? (
+      <MessageInboxHoldModal lang={lang} onClose={() => setHold(null)} />
+    ) : null}
+    </>
   );
 };
 
