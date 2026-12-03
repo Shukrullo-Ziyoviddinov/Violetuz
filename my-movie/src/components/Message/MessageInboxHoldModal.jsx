@@ -115,11 +115,22 @@ const MessageInboxHoldModal = ({ lang, peer = null, pinned = false, onClose, onS
       onClick={closeFromUi}
     >
       <div
-        className={`message-inbox-hold-sheet${open ? ' is-open' : ''}${closing ? ' is-closing' : ''}`}
-        role="menu"
-        aria-label={name || (ru ? 'Действия чата' : 'Chat amallari')}
+        className={`message-inbox-hold-cluster${open ? ' is-open' : ''}${closing ? ' is-closing' : ''}`}
         onClick={(event) => event.stopPropagation()}
       >
+        {pinned ? (
+          <span className="message-inbox-hold-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" />
+              <path d="M12 11.8V20" />
+            </svg>
+          </span>
+        ) : null}
+        <div
+          className="message-inbox-hold-sheet"
+          role="menu"
+          aria-label={name || (ru ? 'Действия чата' : 'Chat amallari')}
+        >
         {peer ? (
           <div className="message-inbox-hold-head">
             <span className="message-inbox-hold-avatar" style={{ background: colorFor(peer?.id) }}>
@@ -147,6 +158,7 @@ const MessageInboxHoldModal = ({ lang, peer = null, pinned = false, onClose, onS
             <span>{row.label}</span>
           </button>
         ))}
+        </div>
       </div>
     </div>,
     document.body

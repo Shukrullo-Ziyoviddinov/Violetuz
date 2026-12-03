@@ -21,12 +21,11 @@
   pointer-events: none;
 }
 
-.message-inbox-hold-sheet {
-  width: min(320px, 100%);
-  padding: 0.35rem 0;
-  border-radius: 20px;
-  background: #161616;
-  box-shadow: 0 16px 40px rgba(8, 4, 22, 0.46);
+.message-inbox-hold-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
   transform: scale(0.92) translateY(10px);
   opacity: 0;
   transition:
@@ -34,14 +33,44 @@
     opacity 0.28s ease;
 }
 
-.message-inbox-hold-sheet.is-open {
+.message-inbox-hold-cluster.is-open {
   transform: scale(1) translateY(0);
   opacity: 1;
 }
 
-.message-inbox-hold-sheet.is-closing {
+.message-inbox-hold-cluster.is-closing {
   transform: scale(0.94) translateY(8px);
   opacity: 0;
+}
+
+.message-inbox-hold-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #9b4fe7;
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(155, 79, 231, 0.38);
+}
+
+.message-inbox-hold-mark svg {
+  display: block;
+}
+
+.message-inbox-hold-sheet {
+  width: min(320px, 100%);
+  min-width: 0;
+  padding: 0.35rem 0;
+  border-radius: 20px;
+  background: #161616;
+  box-shadow: 0 16px 40px rgba(8, 4, 22, 0.46);
+}
+
+.message-inbox-hold-cluster:has(.message-inbox-hold-mark) .message-inbox-hold-sheet {
+  width: min(320px, calc(100% - 62px));
 }
 
 .message-inbox-hold-head {
@@ -116,7 +145,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .message-inbox-hold-overlay,
-  .message-inbox-hold-sheet {
+  .message-inbox-hold-cluster {
     transition: none;
   }
 }
