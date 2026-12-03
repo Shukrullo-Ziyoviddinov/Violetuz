@@ -147,6 +147,14 @@ const MessageSearch = ({ onClose }) => {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="message-search-top">
+          <button
+            type="button"
+            className="message-search-back"
+            aria-label={ru ? 'Назад' : 'Orqaga'}
+            onClick={requestClose}
+          >
+            ‹
+          </button>
           <label className="message-search-field">
             <input
               ref={inputRef}
