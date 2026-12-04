@@ -399,7 +399,7 @@
   padding: 0;
   border: none;
   border-radius: 8px;
-  background: #9b4fe7;
+  background: #7F00FF;
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -497,7 +497,7 @@
 }
 
 .chat-video-send {
-  background: #9b4fe7;
+  background: #7F00FF;
 }
 
 .chat-video-again svg,

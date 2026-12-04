@@ -55,8 +55,8 @@
 }
 
 .chat-delete-check input:checked {
-  border-color: #9b4fe7;
-  background-color: #9b4fe7;
+  border-color: #7F00FF;
+  background-color: #7F00FF;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17.5 19 7'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;

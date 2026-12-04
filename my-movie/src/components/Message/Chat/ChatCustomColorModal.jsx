@@ -230,7 +230,7 @@ const ChatCustomColorModal = ({
           <div className="chat-custom-color-header">
             <div className="chat-custom-color-heading">
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2.2s6.2 6.4 6.2 10.6a6.2 6.2 0 1 1-12.4 0C5.8 8.6 12 2.2 12 2.2z" fill="#9b4fe7" />
+                <path d="M12 2.2s6.2 6.4 6.2 10.6a6.2 6.2 0 1 1-12.4 0C5.8 8.6 12 2.2 12 2.2z" fill="#7F00FF" />
               </svg>
               <h2 id="chat-custom-color-title">Maxsus rang tanlash</h2>
             </div>

@@ -75,11 +75,11 @@
 }
 
 .voice-button:disabled, .chat-composer-mic:disabled { opacity: .55; cursor: default; }
-.voice-primary { background: #9b4fe7; }
+.voice-primary { background: #7F00FF; }
 .voice-send {
   width: 40px;
   height: 40px;
-  background: #9b4fe7;
+  background: #7F00FF;
 }
 .voice-delete { background: transparent; color: #ff999f; }
 .voice-hint { min-width: 0; color: #c7b5e2; font-size: 0.8rem; }

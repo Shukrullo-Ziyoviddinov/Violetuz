@@ -178,7 +178,7 @@
 
 .chat-text-font-swatch.is-on,
 .chat-text-font-look.is-on .chat-text-font-look-card {
-  border-color: #9b4fe7;
+  border-color: #7F00FF;
 }
 
 .chat-text-font-check {
@@ -191,7 +191,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #9b4fe7;
+  background: #7F00FF;
 }
 
 .chat-text-font-hex {
@@ -281,7 +281,7 @@
   height: 52px;
   border: none;
   border-radius: 16px;
-  background: #9b4fe7;
+  background: #7F00FF;
   color: #fff;
   font: inherit;
   font-size: 1.05rem;

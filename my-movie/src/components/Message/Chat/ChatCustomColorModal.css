@@ -218,7 +218,7 @@
 }
 
 .chat-custom-color-recent.is-on {
-  border-color: #9b4fe7;
+  border-color: #7F00FF;
 }
 
 .chat-custom-color-footer {
@@ -235,7 +235,7 @@
   height: 52px;
   border: none;
   border-radius: 16px;
-  background: #9b4fe7;
+  background: #7F00FF;
   color: #fff;
   font: inherit;
   font-size: 1.05rem;
