@@ -16,8 +16,8 @@
 }
 
 .like-history-filter-btn.active {
-  border-color: #9b4fe7;
-  background: rgba(155, 79, 231, 0.22);
+  border-color: #7F00FF;
+  background: rgba(127, 0, 255, 0.22);
 }
 
 @media (max-width: 768px) {

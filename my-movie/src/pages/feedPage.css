@@ -52,8 +52,8 @@
   width: 28px;
   height: 28px;
   box-sizing: border-box;
-  border: 3px solid rgba(184, 127, 247, 0.22);
-  border-top-color: #b87ff7;
+  border: 3px solid rgba(127, 0, 255, 0.22);
+  border-top-color: #7F00FF;
   border-radius: 50%;
   animation: feed-page-load-spin 0.7s linear infinite;
 }

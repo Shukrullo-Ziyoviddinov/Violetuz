@@ -108,8 +108,8 @@
 }
 
 .profile-sheet-modal-link:hover {
-  background: #9b4fe73a ;
-  border-color: #9b4fe7 ;
+  background: #7F00FF3a ;
+  border-color: #7F00FF ;
 }
 
 .profile-sheet-modal-icon {
@@ -125,7 +125,7 @@
 }
 
 .profile-sheet-modal-email-link {
-  color: #9b4fe7;
+  color: #7A39EA;
   text-decoration: none;
   word-break: break-all;
 }
