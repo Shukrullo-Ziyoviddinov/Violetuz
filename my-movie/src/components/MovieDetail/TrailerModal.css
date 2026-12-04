@@ -277,7 +277,7 @@
   font-weight: 700;
   color: #ffffff;
   margin: 0;
-  background: linear-gradient(135deg, #ffffff 0%, #e0aaff 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #7A39EA 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -587,7 +587,7 @@ button.trailer-modal-controls-dislike {
   position: absolute;
   top: -50px;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
+  background: #7F00FF;
   backdrop-filter: blur(10px);
   padding: 0.6rem 1rem;
   border-radius: 10px;
@@ -611,7 +611,7 @@ button.trailer-modal-controls-dislike {
   height: 0;
   border-left: 8px solid transparent;
   border-right: 8px solid transparent;
-  border-top: 8px solid #bd02bd;
+  border-top: 8px solid #7F00FF;
 }
 
 /* Controls Bar Layout */
@@ -784,11 +784,11 @@ button.trailer-modal-controls-dislike {
 }
 
 .trailer-modal-speed-option:hover {
-  background: linear-gradient(135deg, rgba(127, 0, 255, 0.3), rgba(184, 127, 247, 0.3));
+  background: #6800D6;
 }
 
 .trailer-modal-speed-option.active {
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%); 
+  background: #7F00FF; 
   font-weight: 700;
 }
 
@@ -823,7 +823,7 @@ button.trailer-modal-controls-dislike {
   font-weight: 700;
   color: #ffffff;
   margin: 0 0 1rem 0;
-  background: linear-gradient(135deg, #ffffff 0%, #c77dff 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #7A39EA 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

@@ -883,7 +883,7 @@
 .movie-detail-btn-primary {
   flex: 1.7 1 0;
   width: auto;
-  background: linear-gradient(135deg, #b87ff7, #7F00FF);
+  background: #7F00FF;
   border-color: transparent;
   color: #ffffff;
 }
@@ -943,7 +943,7 @@
 
 .movie-detail-btn-primary:hover {
   transform: translateY(-1px);
-  background: linear-gradient(135deg, #c18ff9, #a55ff0);
+  background: #6800D6;
 }
 
 .movie-detail-btn-secondary:hover {
@@ -2069,7 +2069,7 @@
 }
 
 .movie-detail-error button:hover {
-  background-color: #c77dff;
+  background-color: #6800D6;
   transform: translateY(-2px);
 }
 

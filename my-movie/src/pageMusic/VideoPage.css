@@ -514,7 +514,7 @@ body.video-detail-page-active {
 
 .video-detail-actions .like-button-like.active .like-button-icon-wrap,
 .video-detail-actions .like-button-like.active .like-button-count {
-  color: #c084fc;
+  color: #7A39EA;
 }
 
 .video-detail-actions .like-button-dislike.active .like-button-icon-wrap,
@@ -523,11 +523,11 @@ body.video-detail-page-active {
 }
 
 .video-detail-actions .video-detail-save-btn.active {
-  color: #c084fc;
+  color: #7A39EA;
 }
 
 .video-detail-actions .video-detail-repost-btn.active {
-  color: #c084fc;
+  color: #7A39EA;
 }
 
 .video-detail-actions .like-button-icon-wrap {
@@ -903,7 +903,7 @@ body.video-detail-page-active {
 .video-detail-trend-card-likes .like-button-like.active,
 .video-detail-trend-card-likes .like-button-like.active .like-button-icon-wrap,
 .video-detail-trend-card-likes .like-button-like.active .like-button-count {
-  color: #c084fc;
+  color: #7A39EA;
 }
 
 .video-detail-trend-card-likes .like-button-dislike.active,

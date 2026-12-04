@@ -219,7 +219,7 @@
 .music-vp-progress-container:hover .music-vp-progress-thumb {
   width: 18px;
   height: 18px;
-  box-shadow: 0 0 20px rgba(189, 2, 189, 1),
+  box-shadow: 0 0 20px rgba(127, 0, 255, 1),
               0 2px 12px rgba(0, 0, 0, 0.7);
 }
 
@@ -251,7 +251,7 @@
   height: 0;
   border-left: 8px solid transparent;
   border-right: 8px solid transparent;
-  border-top: 8px solid rgba(151, 17, 168, 0.98);
+  border-top: 8px solid rgba(127, 0, 255, 0.98);
 }
 
 /* Controls Bar Layout */

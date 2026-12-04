@@ -48,7 +48,7 @@
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: linear-gradient(135deg, #b87ff7 0%, #7F00FF 100%);
+  background: #7F00FF;
   color: #fff;
   cursor: pointer;
   display: flex;
@@ -524,7 +524,7 @@
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: linear-gradient(135deg, #b87ff7 0%, #7F00FF 100%);
+  background: #7F00FF;
   color: #fff;
   cursor: pointer;
   display: flex;

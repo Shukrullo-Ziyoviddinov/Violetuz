@@ -126,7 +126,7 @@
 
 .wishlist-music-item-wishlist-btn:hover {
   background-color: rgba(0, 0, 0, 0.8);
-  color: #b87ff7;
+  color: #7A39EA;
 }
 
 .wishlist-music-item-image {
@@ -306,7 +306,7 @@
   font-size: 1rem;
   font-weight: 500;
   color: #ffffff;
-  background: linear-gradient(135deg, #b87ff7 0%, #7F00FF 100%);
+  background: #7F00FF;
   border: none;
   border-radius: 50px;
   cursor: pointer;

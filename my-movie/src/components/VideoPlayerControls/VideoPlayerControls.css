@@ -207,7 +207,7 @@
   position: absolute;
   top: -50px;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
+  background: #7F00FF;
   backdrop-filter: blur(10px);
   padding: 0.6rem 1rem;
   border-radius: 10px;
@@ -231,7 +231,7 @@
   height: 0;
   border-left: 8px solid transparent;
   border-right: 8px solid transparent;
-  border-top: 8px solid #bd02bd;
+  border-top: 8px solid #7F00FF;
 }
 
 .trailer-modal-controls-bar {
@@ -394,12 +394,12 @@
 }
 
 .trailer-modal-speed-option:hover {
-  background: rgba(189, 2, 189, 0.25);
+  background: #6800D6;
 }
 
 .trailer-modal-speed-option.active {
-  color: #e0aaff;
-  background: rgba(189, 2, 189, 0.35);
+  color: #ffffff;
+  background: #7F00FF;
 }
 
 .trailer-modal-video-wrapper:fullscreen,

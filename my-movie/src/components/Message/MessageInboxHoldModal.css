@@ -51,9 +51,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #9b4fe7;
+  background: #7F00FF;
   color: #fff;
-  box-shadow: 0 10px 24px rgba(155, 79, 231, 0.38);
+  box-shadow: 0 10px 24px rgba(127, 0, 255, 0.38);
 }
 
 .message-inbox-hold-mark svg {

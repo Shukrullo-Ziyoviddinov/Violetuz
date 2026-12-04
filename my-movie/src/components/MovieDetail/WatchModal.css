@@ -171,7 +171,7 @@
   color: #ffffff;
   margin: 0 0 1rem 0;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-  background: linear-gradient(135deg, #ffffff 0%, #e0aaff 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #7A39EA 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -361,7 +361,7 @@
 
 .watch-modal-progress-filled {
   height: 100%;
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
+  background: #7F00FF;
   border-radius: 8px;
   transition: width 0.1s linear;
   position: relative;
@@ -374,7 +374,7 @@
   transform: translateY(-50%);
   width: 16px;
   height: 16px;
-  background: linear-gradient(135deg, #bd02bd 0%, #6604b0 50%, #7F00FF 100%);
+  background: #7F00FF;
   border-radius: 50%;
   border: 3px solid #ffffff;
   transition: all 0.2s ease;
@@ -383,7 +383,7 @@
 .watch-modal-progress-container:hover .watch-modal-progress-thumb {
   width: 18px;
   height: 18px;
-  box-shadow: 0 0 20px rgba(189, 2, 189, 1),
+  box-shadow: 0 0 20px rgba(127, 0, 255, 1),
               0 2px 12px rgba(0, 0, 0, 0.7);
 }
 
@@ -391,7 +391,7 @@
   position: absolute;
   top: -50px;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
+  background: #7F00FF;
   backdrop-filter: blur(10px);
   padding: 0.6rem 1rem;
   border-radius: 10px;
@@ -415,7 +415,7 @@
   height: 0;
   border-left: 8px solid transparent;
   border-right: 8px solid transparent;
-  border-top: 8px solid rgba(151, 17, 168, 0.98);
+  border-top: 8px solid rgba(127, 0, 255, 0.98);
 }
 
 /* Controls Bar Layout */
@@ -500,10 +500,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #7F00FF);
+  background: #7F00FF;
   cursor: pointer;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
+  box-shadow: 0 0 10px rgba(127, 0, 255, 0.7);
   margin-top: -5px;
 }
 
@@ -518,10 +518,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #7F00FF);
+  background: #7F00FF;
   cursor: pointer;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
+  box-shadow: 0 0 10px rgba(127, 0, 255, 0.7);
 }
 
 /* Time Display */
@@ -540,9 +540,9 @@
 }
 
 .watch-modal-time-current {
-  color: #cd28c4;
+  color: #7F00FF;
   font-weight: 700;
-  text-shadow: 0 0 10px rgba(205, 40, 196, 0.6);
+  text-shadow: 0 0 10px rgba(127, 0, 255, 0.6);
 }
 
 .watch-modal-time-separator {
@@ -593,12 +593,12 @@
 }
 
 .watch-modal-speed-option:hover {
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
+  background: #6800D6;
   transform: translateX(5px);
 }
 
 .watch-modal-speed-option.active {
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
+  background: #7F00FF;
   font-weight: 700;
   color: #ffffff;
 }

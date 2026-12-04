@@ -44,7 +44,7 @@
   background: #000;
   border-radius: 50%;
   box-shadow:
-    0 0 0 1px rgba(155, 79, 231, 0.25),
+    0 0 0 1px rgba(127, 0, 255, 0.25),
     0 6px 20px rgba(0, 0, 0, 0.5);
 }
 
@@ -74,18 +74,18 @@
 .ptr-movie-reel-hub,
 .ptr-movie-reel-hole {
   fill: none;
-  stroke: #9b4fe7;
+  stroke: #7F00FF;
   stroke-width: 1.8;
 }
 
 .ptr-movie-reel-hub {
-  fill: #9b4fe7;
+  fill: #7F00FF;
   stroke: none;
 }
 
 .ptr-movie-clapper-top {
-  fill: #c77dff;
-  stroke: #e0b3ff;
+  fill: #7F00FF;
+  stroke: #7A39EA;
   stroke-width: 1.2;
   stroke-linejoin: round;
   transform-origin: 24px 14px;
@@ -94,13 +94,13 @@
 }
 
 .ptr-movie-clapper-base {
-  fill: rgba(155, 79, 231, 0.15);
-  stroke: #9b4fe7;
+  fill: rgba(127, 0, 255, 0.15);
+  stroke: #7F00FF;
   stroke-width: 1.8;
 }
 
 .ptr-movie-clapper-line {
-  stroke: rgba(199, 125, 255, 0.7);
+  stroke: rgba(127, 0, 255), 0.7);
   stroke-width: 1.5;
   stroke-linecap: round;
 }
@@ -123,30 +123,30 @@
 /* ===== MUSIQA — vinil + ekvalayzer ===== */
 .ptr-music-vinyl {
   fill: rgba(20, 10, 30, 0.95);
-  stroke: #9b4fe7;
+  stroke: #7F00FF;
   stroke-width: 1.8;
 }
 
 .ptr-music-vinyl-groove {
   fill: none;
-  stroke: rgba(155, 79, 231, 0.35);
+  stroke: rgba(127, 0, 255, 0.35);
   stroke-width: 1;
 }
 
 .ptr-music-vinyl-center {
-  fill: #c77dff;
+  fill: #7F00FF;
   stroke: none;
 }
 
 .ptr-music-note {
-  fill: #e0b3ff;
+  fill: #7A39EA;
   transform-origin: 24px 20px;
   transform: scale(calc(0.85 + var(--ptr-progress, 0) * 0.2));
   transition: transform 0.06s linear;
 }
 
 .ptr-music-eq-bar {
-  fill: #9b4fe7;
+  fill: #7F00FF;
   transform-box: fill-box;
   transform-origin: bottom;
   transform: scaleY(calc(0.4 + var(--ptr-progress, 0) * 0.6));
@@ -197,19 +197,19 @@
 /* ===== Keyframes ===== */
 @keyframes ptr-inner-glow {
   0%, 100% {
-    box-shadow: 0 0 0 1px rgba(155, 79, 231, 0.25), 0 6px 20px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 0 1px rgba(127, 0, 255, 0.25), 0 6px 20px rgba(0, 0, 0, 0.5);
   }
   50% {
-    box-shadow: 0 0 0 2px rgba(199, 125, 255, 0.55), 0 8px 28px rgba(155, 79, 231, 0.35);
+    box-shadow: 0 0 0 2px rgba(127, 0, 255), 0.55), 0 8px 28px rgba(127, 0, 255, 0.35);
   }
 }
 
 @keyframes ptr-inner-glow-music {
   0%, 100% {
-    box-shadow: 0 0 0 1px rgba(155, 79, 231, 0.3), 0 6px 22px rgba(155, 79, 231, 0.15);
+    box-shadow: 0 0 0 1px rgba(127, 0, 255, 0.3), 0 6px 22px rgba(127, 0, 255, 0.15);
   }
   50% {
-    box-shadow: 0 0 0 2px rgba(199, 125, 255, 0.6), 0 10px 30px rgba(155, 79, 231, 0.4);
+    box-shadow: 0 0 0 2px rgba(127, 0, 255), 0.6), 0 10px 30px rgba(127, 0, 255, 0.4);
   }
 }
 

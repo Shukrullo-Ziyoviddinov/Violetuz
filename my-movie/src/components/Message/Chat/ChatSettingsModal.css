@@ -120,7 +120,7 @@
 }
 
 .chat-settings-bubble--out .chat-settings-bubble-card {
-  background: #7c3aed;
+  background: #7F00FF;
 }
 
 .chat-settings-bubble-time {
@@ -167,7 +167,7 @@ button.chat-settings-row {
   justify-content: center;
   flex-shrink: 0;
   background: #1e03d24d;
-  color: #c4b5fd;
+  color: #7A39EA;
 }
 
 .chat-settings-row-copy {
@@ -195,7 +195,7 @@ button.chat-settings-row {
   height: 26px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: radial-gradient(circle at 35% 35%, #c4b5fd, #7c3aed 58%, #5b21b6);
+  background: #7F00FF;
 }
 
 .chat-settings-swatch--text {

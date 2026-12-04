@@ -393,7 +393,7 @@
   width: 3px;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+  background: #7F00FF;
   transform-origin: center bottom;
   transform: scaleY(0.25);
   transition: transform 0.05s linear;

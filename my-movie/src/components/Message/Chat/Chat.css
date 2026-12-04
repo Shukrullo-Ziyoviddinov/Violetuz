@@ -273,7 +273,7 @@
   overflow: visible;
   background:
     linear-gradient(#140e22, #140e22) padding-box,
-    linear-gradient(120deg, #8b5cf6, #e879f9) border-box;
+    linear-gradient(120deg, #7F00FF, #7A39EA) border-box;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
 }
 
@@ -296,7 +296,7 @@ button.chat-react.is-self {
 .chat-item.is-mine .chat-react {
   background:
     linear-gradient(#140e22, #140e22) padding-box,
-    linear-gradient(120deg, #22d3ee, #a78bfa) border-box;
+    linear-gradient(120deg, #7F00FF, #7A39EA) border-box;
 }
 
 .chat-react-avatar {
@@ -442,7 +442,7 @@ button.chat-react.is-self {
 .chat-block.is-mine {
   align-self: flex-end;
   border-radius: 20px 20px 6px 20px;
-  background: var(--chat-bubble-out-fill, #7c3aed);
+  background: var(--chat-bubble-out-fill, #7F00FF);
 }
 
 .chat-block.has-status {
@@ -549,7 +549,7 @@ button.chat-react.is-self {
 }
 
 .chat-block.is-mine .chat-reply-quote .chat-reply-film {
-  background-color: var(--chat-bubble-out-color, #7c3aed);
+  background-color: var(--chat-bubble-out-color, #7F00FF);
 }
 
 .chat-reply-quote-text {
@@ -963,7 +963,7 @@ input.chat-reply-draft-text {
 }
 
 .chat-block.is-mine.is-emoji .chat-reply-quote {
-  background: color-mix(in srgb, var(--chat-bubble-out-color, #7c3aed) 34%, #000);
+  background: color-mix(in srgb, var(--chat-bubble-out-color, #7F00FF) 34%, #000);
   color: #fff;
 }
 

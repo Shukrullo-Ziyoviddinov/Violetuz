@@ -42,17 +42,17 @@
   top: 0;
   width: 100%;
   min-height: 20px;
-  background: linear-gradient(135deg, #d73ed7, #bd02bd);
+  background: #7F00FF;
   border-radius: 10px;
   cursor: grab;
   transition: background 0.2s ease;
 }
 
 .vertical-scrollbar-thumb:hover {
-  background: linear-gradient(135deg, #cc5dcc, #e35ae3);
+  background: #6800D6;
 }
 
 .vertical-scrollbar-thumb:active {
   cursor: grabbing;
-  background: linear-gradient(135deg, #d73ed7, #bd02bd);
+  background: #7F00FF;
 }
