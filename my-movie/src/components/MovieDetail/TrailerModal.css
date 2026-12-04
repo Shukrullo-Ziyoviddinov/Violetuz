@@ -559,7 +559,7 @@ button.trailer-modal-controls-dislike {
 
 .trailer-modal-progress-filled {
   height: 100%;
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%); 
+  background: #7F00FF; 
   border-radius: 6px;
   transition: width 0.1s linear;
   position: relative;
@@ -572,7 +572,7 @@ button.trailer-modal-controls-dislike {
   transform: translateY(-50%);
   width: 16px;
   height: 16px;
-  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%); 
+  background: #7F00FF;
   border-radius: 50%;
   border: 3px solid #ffffff;
   transition: all 0.2s ease;

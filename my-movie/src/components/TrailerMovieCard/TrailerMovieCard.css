@@ -58,9 +58,13 @@
 }
 
 .trailer-movie-card-btn--primary {
-  background: linear-gradient(180deg, #c084fc 0%, #9333ea 100%);
+  background: #7F00FF;
   color: #fff;
   font-weight: 700;
+}
+
+.trailer-movie-card-btn--primary:hover {
+  background: #6800D6;
 }
 
 .trailer-movie-card-btn--ghost {
@@ -149,8 +153,26 @@
 }
 
 .trailer-movie-card-save.is-saved {
-  color: #c084fc;
-  border-color: rgba(192, 132, 252, 0.55);
+  color: #7F00FF;
+  border-color: #7F00FF;
+}
+
+.trailer-movie-card-row .trailer-movie-card-btn--primary {
+  background: #7F00FF;
+}
+
+.trailer-movie-card-row .trailer-movie-card-btn--primary:hover {
+  background: #6800D6;
+}
+
+.trailer-movie-card-row .trailer-movie-card-save.is-saved {
+  color: #7F00FF;
+  border-color: #7F00FF;
+}
+
+.trailer-movie-card-row .trailer-movie-card-save.is-saved svg {
+  fill: currentColor;
+  color: #7F00FF;
 }
 
 .trailer-movie-card-rating {

@@ -14,7 +14,7 @@
   box-sizing: border-box;
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #bd02bd;
+  border-top-color: #7F00FF;
   animation: video-loader-spin 0.7s linear infinite;
 }
 
