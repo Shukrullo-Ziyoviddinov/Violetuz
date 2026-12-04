@@ -28,9 +28,17 @@ const isPicture = (url) => /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(url);
 
 const inMemory = (value) => String(value || '').startsWith('blob:');
 
+const clipList = (item) => (Array.isArray(item?.clips) ? item.clips : [])
+  .map((clip) => ({
+    url: String(clip?.url || '').trim(),
+    poster: String(clip?.poster || '').trim(),
+    duration: Number(clip?.duration) || 0,
+  }))
+  .filter((clip) => clip.url || clip.poster);
+
 const kindOf = (item) => {
   if (item?.voice?.duration) return 'voice';
-  if (item?.video?.url) return 'video';
+  if (clipList(item).length || item?.video?.url) return 'video';
   if (Array.isArray(item?.photos) && item.photos.some(Boolean)) return 'image';
   const text = String(item?.text || '');
   const urls = text.match(LINK_RE);
@@ -62,18 +70,46 @@ const collectMedia = (messages, selfId) => {
       return;
     }
     if (kind === 'video') {
-      const still = item.video.still || '';
-      const poster = item.video.poster || '';
-      const remote = String(item.video.url || '');
-      const playback = item.video.playback || (inMemory(remote) ? remote : '');
+      const clips = clipList(item);
+      if (clips.length) {
+        const local = Array.isArray(item.clipLocal) ? item.clipLocal : [];
+        clips.forEach((clip, index) => {
+          const blob = String(local[index] || '').trim();
+          const poster = clip.poster;
+          const remote = clip.url;
+          const preview = poster || blob || remote;
+          if (!preview) return;
+          rows.push({
+            ...base,
+            id: `clip:${item.id}:${index}`,
+            variant: 'clip',
+            messageId: item.id,
+            clipIndex: index,
+            duration: clip.duration,
+            poster,
+            url: blob || remote,
+            preview: poster || (inMemory(blob) ? blob : ''),
+            videoSrc: poster ? '' : (blob || remote),
+            local: inMemory(blob) || inMemory(poster),
+          });
+        });
+        return;
+      }
+      const still = item.video?.still || '';
+      const poster = item.video?.poster || '';
+      const remote = String(item.video?.url || '');
+      const playback = item.video?.playback || (inMemory(remote) ? remote : '');
       const shot = still || poster;
       rows.push({
         ...base,
         id: `video:${item.id}`,
-        duration: item.video.duration,
-        start: item.video.start,
-        poster: playback ? '' : shot,
-        preview: playback ? '' : shot,
+        variant: 'note',
+        messageId: item.id,
+        duration: item.video?.duration,
+        start: item.video?.start,
+        poster: shot,
+        url: playback || remote,
+        preview: shot,
         videoSrc: playback || (shot ? '' : remote),
         local: Boolean(playback) || inMemory(shot),
       });
@@ -296,7 +332,7 @@ const EmptyIcon = ({ kind }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited, onOpenPhoto }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited, onOpenPhoto, onOpenVideo }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -307,10 +343,12 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   const onOpenPhotoRef = useRef(onOpenPhoto);
+  const onOpenVideoRef = useRef(onOpenVideo);
   const pressRef = useRef(null);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
   onOpenPhotoRef.current = onOpenPhoto;
+  onOpenVideoRef.current = onOpenVideo;
 
   const items = useMemo(() => collectMedia(messages, selfId), [messages, selfId]);
   const counts = useMemo(() => ({
@@ -471,6 +509,38 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
                         {item.duration ? <span className="chat-media-time">{clockOf(item.duration)}</span> : null}
                       </>
                     );
+                    if (item.kind === 'video') {
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`chat-media-tile is-${item.kind}`}
+                          onPointerDown={(event) => {
+                            pressRef.current = { x: event.clientX, y: event.clientY };
+                          }}
+                          onClick={(event) => {
+                            const start = pressRef.current;
+                            pressRef.current = null;
+                            if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+                            const faceNode = event.currentTarget.querySelector('img, video');
+                            const box = faceNode?.getBoundingClientRect();
+                            const origin = box && box.width > 2 && box.height > 2 ? {
+                              left: box.left,
+                              top: box.top,
+                              width: box.width,
+                              height: box.height,
+                              tilt: 0,
+                              radius: parseFloat(window.getComputedStyle(faceNode).borderRadius) || 12,
+                            } : null;
+                            const gallery = groups.flatMap((group) => group.items)
+                              .filter((row) => row.kind === 'video');
+                            onOpenVideoRef.current?.(item, origin, gallery);
+                          }}
+                        >
+                          {face}
+                        </button>
+                      );
+                    }
                     if (item.kind !== 'image') {
                       return (
                         <div key={item.id} className={`chat-media-tile is-${item.kind}`}>

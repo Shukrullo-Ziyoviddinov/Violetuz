@@ -55,7 +55,6 @@ const ChatClipViewer = ({
   onClose,
   selfId,
   onShareClips,
-  onMedia,
   onReply,
   onDelete,
   deleteOpen = false,
@@ -64,7 +63,6 @@ const ChatClipViewer = ({
   origin = null,
 }) => {
   const onCloseRef = useRef(onClose);
-  const onMediaRef = useRef(onMedia);
   const onReplyRef = useRef(onReply);
   const onDeleteRef = useRef(onDelete);
   const onDeleteCloseRef = useRef(onDeleteClose);
@@ -89,7 +87,6 @@ const ChatClipViewer = ({
   const [now, setNow] = useState(0);
   const [length, setLength] = useState(0);
   onCloseRef.current = onClose;
-  onMediaRef.current = onMedia;
   onReplyRef.current = onReply;
   onDeleteRef.current = onDelete;
   onDeleteCloseRef.current = onDeleteClose;
@@ -176,13 +173,6 @@ const ChatClipViewer = ({
   const close = () => {
     releaseRef.current();
     beginCloseRef.current?.();
-  };
-
-  const openMedia = () => {
-    setMenuOpen(false);
-    window.history.replaceState({ violetChatMedia: true }, '');
-    abandonRef.current();
-    dismiss();
   };
 
   const openReply = () => {
@@ -419,7 +409,6 @@ const ChatClipViewer = ({
           imageUrl={shots[active]?.url || src}
           kind="video"
           onClose={() => setMenuOpen(false)}
-          onMedia={openMedia}
           onReply={openReply}
           onDelete={openDelete}
         />

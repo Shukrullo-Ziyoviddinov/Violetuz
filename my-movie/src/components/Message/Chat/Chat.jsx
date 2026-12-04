@@ -2089,11 +2089,26 @@ const Chat = ({ userId }) => {
   const viewedRemote = gallery
     ? (gallery[galleryAt].remotePhotos || [])
     : (Array.isArray(viewedPhoto?.photos) && viewedPhoto.photos.length ? viewedPhoto.photos : (photoView?.remotePhotos || []));
+  const clipGallery = Array.isArray(clipView?.gallery) && clipView.gallery.length ? clipView.gallery : null;
+  const clipGalleryAt = clipGallery
+    ? Math.min(Math.max(0, Number(clipView.index) || 0), clipGallery.length - 1)
+    : 0;
   const viewedClip = clipView
-    ? shownMessages.find((row) => sameId(row.id, clipView.id)) || pending.find((row) => sameId(row.id, clipView.id))
+    ? shownMessages.find((row) => sameId(row.id, clipGallery ? clipGallery[clipGalleryAt].messageId : clipView.id))
+      || pending.find((row) => sameId(row.id, clipGallery ? clipGallery[clipGalleryAt].messageId : clipView.id))
     : null;
-  const viewedClips = viewableClips(viewedClip || clipView);
-  const viewedClipMine = viewedClip ? sameId(viewedClip.senderId, profile?.id) : clipView?.mine === true;
+  const viewedClips = clipGallery
+    ? clipGallery.map((shot) => ({
+      url: shot.url,
+      poster: shot.poster || shot.preview || shot.url,
+      duration: shot.duration,
+      width: 0,
+      height: 0,
+    }))
+    : viewableClips(viewedClip || clipView);
+  const viewedClipMine = viewedClip
+    ? sameId(viewedClip.senderId, profile?.id)
+    : (clipGallery ? clipGallery[clipGalleryAt].mine === true : clipView?.mine === true);
 
   const reportTyping = (active) => {
     if (!isLoggedIn || !userId || blockedMe) return;
@@ -2209,6 +2224,50 @@ const Chat = ({ userId }) => {
           messages={shownMessages}
           closing={mediaClosing}
           onClose={releaseMedia}
+          onOpenVideo={(item, origin, gallery) => {
+            if (item?.variant === 'note') {
+              const row = shownMessages.find((message) => sameId(message.id, item.messageId));
+              const source = row?.video?.playback || row?.video?.url || item.url;
+              const local = String(source || '').startsWith('blob:');
+              if (!source || row?.uploading || row?.downloadProgress != null) return;
+              if (row && !sameId(row.senderId, profile?.id) && !row.video?.playback && !local) return;
+              setVideoBurst(null);
+              setPlaying({
+                id: item.messageId,
+                url: source,
+                start: Number(row?.video?.start || item.start) || 0,
+                duration: Number(row?.video?.duration || item.duration) || 0,
+                viewOnce: row?.video?.viewOnce === true,
+                mine: item.mine === true,
+                text: row?.text || '',
+                senderId: row?.senderId,
+              });
+              return;
+            }
+            const list = (Array.isArray(gallery) ? gallery : [])
+              .filter((row) => row?.variant === 'clip' && (row.url || row.poster));
+            if (!list.length) return;
+            const at = Math.max(0, list.findIndex((row) => row.id === item.id));
+            const shot = list[at] || list[0];
+            setClipView({
+              id: shot.messageId,
+              index: at,
+              clips: list.map((row) => ({
+                url: row.url,
+                poster: row.poster || row.preview || row.url,
+                duration: row.duration,
+              })),
+              gallery: list,
+              mine: shot.mine === true,
+              sentAt: shot.createdAt || '',
+              origin: origin ? {
+                ...origin,
+                mediaIndex: at,
+                mediaKey: shot.id,
+                mediaKeys: list.map((row) => row.id),
+              } : null,
+            });
+          }}
           onOpenPhoto={(messageId, index, origin, url, shots) => {
             const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];
             if (list.length) {
@@ -2412,10 +2471,6 @@ const Chat = ({ userId }) => {
             setPhotoDeleteOpen(false);
             setPhotoView(null);
           }}
-          onMedia={() => {
-            setMediaClosing(false);
-            setShowMedia(true);
-          }}
           onReply={() => {
             const source = viewedPhoto;
             if (!source) return false;
@@ -2433,7 +2488,16 @@ const Chat = ({ userId }) => {
           index={clipView.index}
           messageId={clipView.id}
           origin={clipView.origin || null}
-          onIndex={(index) => setClipView((current) => (current ? { ...current, index } : current))}
+          onIndex={(index) => setClipView((current) => {
+            if (!current) return current;
+            const next = current.gallery?.[index];
+            return {
+              ...current,
+              index,
+              id: next?.messageId || current.id,
+              mine: next ? next.mine === true : current.mine,
+            };
+          })}
           mine={viewedClipMine}
           personName={viewedClipMine ? (profile?.name || '') : (peer?.name || '')}
           avatar={viewedClipMine ? (profile?.avatar || '') : (peer?.avatar || '')}
@@ -2443,10 +2507,6 @@ const Chat = ({ userId }) => {
           onClose={() => {
             setClipDeleteOpen(false);
             setClipView(null);
-          }}
-          onMedia={() => {
-            setMediaClosing(false);
-            setShowMedia(true);
           }}
           onShareClips={(ids, clips) => Promise.all(
             ids.map((id) => sendChatClips(id, clips))

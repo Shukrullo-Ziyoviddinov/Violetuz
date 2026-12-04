@@ -59,9 +59,8 @@ const saveImage = async (url, onProgress, kind) => {
   window.setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
 };
 
-const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, onDelete, imageUrl, kind, lang }) => {
+const ChatPhotoViewMenu = ({ id, open, onClose, onReply, onDelete, imageUrl, kind, lang }) => {
   const onCloseRef = useRef(onClose);
-  const onMediaRef = useRef(onMedia);
   const onReplyRef = useRef(onReply);
   const onDeleteRef = useRef(onDelete);
   const busyRef = useRef(false);
@@ -69,7 +68,6 @@ const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, onDelete, imag
   const [progress, setProgress] = useState(0);
   const timersRef = useRef([]);
   onCloseRef.current = onClose;
-  onMediaRef.current = onMedia;
   onReplyRef.current = onReply;
   onDeleteRef.current = onDelete;
   const ru = lang === 'ru';
@@ -165,23 +163,6 @@ const ChatPhotoViewMenu = ({ id, open, onClose, onMedia, onReply, onDelete, imag
             </span>
             <span className="chat-photo-view-menu-label">
               {ru ? 'Сохранить в галерею' : 'Galeriyaga saqlash'}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="chat-photo-view-menu-item"
-            onClick={() => onMediaRef.current?.()}
-          >
-            <span className="chat-photo-view-menu-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <rect x="3.5" y="5" width="17" height="14" rx="2" />
-                <circle cx="8.5" cy="10" r="1.3" />
-                <path d="m3.5 16 4.6-4 3.2 3 2.2-2 6 5" />
-              </svg>
-            </span>
-            <span className="chat-photo-view-menu-label">
-              {ru ? 'Медиа, ссылки и файлы' : 'Media, havola va fayllar'}
             </span>
           </button>
           <button

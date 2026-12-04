@@ -47,7 +47,6 @@ const ChatPhotoViewer = forwardRef(({
   selfId,
   remotePhotos,
   onSharePhotos,
-  onMedia,
   onReply,
   onDelete,
   deleteOpen = false,
@@ -56,7 +55,6 @@ const ChatPhotoViewer = forwardRef(({
   origin = null,
 }, ref) => {
   const onCloseRef = useRef(onClose);
-  const onMediaRef = useRef(onMedia);
   const onReplyRef = useRef(onReply);
   const onDeleteRef = useRef(onDelete);
   const onDeleteCloseRef = useRef(onDeleteClose);
@@ -79,7 +77,6 @@ const ChatPhotoViewer = forwardRef(({
   const [heroOn, setHeroOn] = useState(false);
   const [closing, setClosing] = useState(false);
   onCloseRef.current = onClose;
-  onMediaRef.current = onMedia;
   onReplyRef.current = onReply;
   onDeleteRef.current = onDelete;
   onDeleteCloseRef.current = onDeleteClose;
@@ -166,13 +163,6 @@ const ChatPhotoViewer = forwardRef(({
   const close = () => {
     releaseRef.current();
     beginCloseRef.current?.();
-  };
-
-  const openMedia = () => {
-    setMenuOpen(false);
-    window.history.replaceState({ violetChatMedia: true }, '');
-    abandonRef.current();
-    dismiss();
   };
 
   const openReply = () => {
@@ -352,7 +342,6 @@ const ChatPhotoViewer = forwardRef(({
           lang={lang}
           imageUrl={src}
           onClose={() => setMenuOpen(false)}
-          onMedia={openMedia}
           onReply={openReply}
           onDelete={openDelete}
         />
