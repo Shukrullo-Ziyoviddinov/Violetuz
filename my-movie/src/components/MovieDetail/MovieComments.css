@@ -167,7 +167,7 @@
 }
 
 .movie-detail-comment-reply-btn:hover {
-  color: #7A39EA;
+  color: #6800D6;
 }
 
 .movie-detail-comment-like-wrap {
@@ -379,7 +379,7 @@
 }
 
 .movie-detail-comment-more-replies:hover:not(:disabled) {
-  color: #7A39EA;
+  color: #6800D6;
 }
 
 .movie-detail-comment-more-replies:disabled {

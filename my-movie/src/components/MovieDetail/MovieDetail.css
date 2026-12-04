@@ -1137,6 +1137,10 @@
   transition: color 0.2s ease;
 }
 
+.movie-detail-description-more-btn:hover {
+  color: #6800D6;
+}
+
 .movie-detail-description-more-btn-skeleton,
 .skeleton-loader--movie-detail-desc-more {
   display: block;
