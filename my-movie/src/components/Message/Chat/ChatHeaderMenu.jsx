@@ -14,12 +14,6 @@ const ICONS = {
       <path d="M5.2 19.2c1.3-3.1 3.6-4.6 6.8-4.6s5.5 1.5 6.8 4.6" />
     </>
   ),
-  search: (
-    <>
-      <circle cx="11" cy="11" r="6" />
-      <path d="m16 16 4 4" />
-    </>
-  ),
   film: (
     <>
       <rect x="3" y="7" width="18" height="13" rx="2" />
@@ -78,7 +72,6 @@ const menuRows = (ru, filmCount, blockedByMe) => {
   const count = Number(filmCount) || 0;
   return [
     { id: 'profile', label: ru ? 'Посмотреть профиль' : 'Profilni ko‘rish', icon: 'user' },
-    { id: 'search', label: ru ? 'Поиск в чате' : 'Chatda qidirish', icon: 'search' },
     {
       id: 'films',
       label: ru ? 'Фильмы вместе' : 'Birga ko‘rilgan filmlar',
