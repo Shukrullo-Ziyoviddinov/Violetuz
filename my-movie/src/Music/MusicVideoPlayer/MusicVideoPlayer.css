@@ -11,14 +11,14 @@
   overflow: hidden;
   cursor: pointer;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8),
-              0 0 80px rgba(155, 79, 231, 0.2);
-  border: 1px solid rgba(155, 79, 231, 0.3);
+              0 0 80px rgba(127, 0, 255, 0.2);
+  border: 1px solid rgba(127, 0, 255, 0.3);
   transition: all 0.3s ease;
 }
 
 .music-vp-video-wrapper:hover {
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.9),
-              0 0 100px rgba(155, 79, 231, 0.3);
+              0 0 100px rgba(127, 0, 255, 0.3);
 }
 
 .music-vp-media-slot {
@@ -88,9 +88,9 @@
 .music-vp-control-btn {
   width: 50px;
   height: 50px;
-  background: linear-gradient(135deg, rgba(187, 42, 201, 0.3), rgba(214, 88, 234, 0.3));
+  background: rgba(127, 0, 255, 0.3);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(155, 79, 231, 0.8);
+  border: 1px solid #7F00FF;
   border-radius: 50%;
   color: #ffffff;
   cursor: pointer;
@@ -102,7 +102,8 @@
 }
 
 .music-vp-control-btn:hover {
-  border-color: #9b4fe7;
+  background: #7A39EA;
+  border-color: #7F00FF;
   transform: scale(1.1);
 }
 
@@ -113,11 +114,12 @@
 .music-vp-control-btn-play {
   width: 60px;
   height: 60px;
-  background: linear-gradient(135deg, rgba(187, 42, 201, 0.5), rgba(214, 88, 234, 0.5));
-  border: 2px solid #9b4fe7;
+  background: rgba(127, 0, 255, 0.5);
+  border: 2px solid #7F00FF;
 }
 
 .music-vp-control-btn-play:hover {
+  background: #7A39EA;
   transform: scale(1.1);
 }
 
@@ -195,7 +197,7 @@
 
 .music-vp-progress-filled {
   height: 100%;
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%);
+  background: #7F00FF;
   border-radius: 8px;
   transition: width 0.1s linear;
   position: relative;
@@ -208,7 +210,7 @@
   transform: translateY(-50%);
   width: 16px;
   height: 16px;
-  background: linear-gradient(135deg, #bd02bd 0%, #6604b0 50%, #9b4fe7 100%);
+  background: #7F00FF;
   border-radius: 50%;
   border: 3px solid #ffffff;
   transition: all 0.2s ease;
@@ -225,7 +227,7 @@
   position: absolute;
   top: -50px;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%);
+  background: #7F00FF;
   backdrop-filter: blur(10px);
   padding: 0.6rem 1rem;
   border-radius: 10px;
@@ -359,7 +361,7 @@
   width: 100px;
   height: 6px;
   cursor: pointer;
-  accent-color: #9b4fe7;
+  accent-color: #7F00FF;
   background: transparent;
   outline: none;
   display: block;
@@ -378,10 +380,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #9b4fe7);
+  background: #7F00FF;
   cursor: pointer;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
+  box-shadow: 0 0 10px rgba(127, 0, 255, 0.7);
   margin-top: -5px;
 }
 
@@ -396,10 +398,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #9b4fe7);
+  background: #7F00FF;
   cursor: pointer;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
+  box-shadow: 0 0 10px rgba(127, 0, 255, 0.7);
 }
 
 /* Time Display Wrap */
@@ -425,9 +427,8 @@
 }
 
 .music-vp-time-current {
-  color: #cd28c4;
+  color: #7F00FF;
   font-weight: 700;
-  text-shadow: 0 0 10px rgba(205, 40, 196, 0.6);
 }
 
 .music-vp-time-separator {
@@ -513,12 +514,12 @@
 }
 
 .music-vp-speed-option:hover {
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%);
+  background: #7A39EA;
   transform: translateX(5px);
 }
 
 .music-vp-speed-option.active {
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%);
+  background: #7F00FF;
   font-weight: 700;
   color: #ffffff;
 }

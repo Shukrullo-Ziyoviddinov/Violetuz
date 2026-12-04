@@ -47,8 +47,8 @@
 
 .music-filter-btn.open,
 .music-filter-btn.has-value {
-  background: rgba(155, 79, 231, 0.3);
-  border-color: rgba(155, 79, 231, 0.6);
+  background: rgba(127, 0, 255, 0.3);
+  border-color: rgba(127, 0, 255, 0.6);
   color: #fff;
 }
 
@@ -259,7 +259,7 @@
 }
 
 .music-filter-modal-option.active {
-  background: rgba(155, 79, 231, 0.35);
+  background: rgba(127, 0, 255, 0.35);
   color: #fff;
   font-weight: 600;
 }
@@ -359,7 +359,7 @@
 }
 
 .music-filter-select.is-open .music-filter-select-trigger {
-  border-color: rgba(155, 79, 231, 0.55);
+  border-color: rgba(127, 0, 255, 0.55);
   background: rgba(255, 255, 255, 0.09);
 }
 
@@ -506,7 +506,7 @@
 }
 
 .music-filter-select-option.is-active {
-  background: rgba(155, 79, 231, 0.22);
+  background: rgba(127, 0, 255, 0.22);
   color: #fff;
   font-weight: 600;
 }
@@ -525,8 +525,8 @@
 }
 
 .music-filter-select-check.is-on {
-  border-color: #9b4fe7;
-  background: #9b4fe7;
+  border-color: #7F00FF;
+  background: #7F00FF;
 }
 
 .music-filter-select-option-text {
@@ -556,7 +556,7 @@
   font-weight: 700;
   color: #fff;
   cursor: pointer;
-  background: linear-gradient(135deg, #b87ff7, #9b4fe7);
+  background: #7F00FF;
 }
 
 .music-filter-modal-apply:hover {
@@ -651,7 +651,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #6b3fd4;
+    background: #7F00FF;
     flex-shrink: 0;
   }
 

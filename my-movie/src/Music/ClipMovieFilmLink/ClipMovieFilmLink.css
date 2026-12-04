@@ -6,7 +6,7 @@
   border-radius: 5px;
   overflow: hidden;
   flex-shrink: 0;
-  background: rgba(155, 79, 231, 0.35);
+  background: rgba(127, 0, 255, 0.35);
 }
 
 .video-detail-actions .clip-movie-film-btn-poster img {
@@ -21,15 +21,15 @@
 }
 
 .video-detail-actions .video-detail-action-btn.clip-movie-film-btn.is-open {
-  background: rgba(155, 79, 231, 0.22);
+  background: rgba(127, 0, 255, 0.22);
   color: #fff;
-  border: 1px solid #9b4fe7;
+  border: 1px solid #7F00FF;
 }
 
 .video-detail-actions .video-detail-action-btn.clip-movie-film-btn.is-open:hover {
-  background: rgba(155, 79, 231, 0.32);
+  background: rgba(127, 0, 255, 0.32);
   color: #fff;
-  border: 1px solid #b07af0;
+  border: 1px solid #7F00FF;
 }
 
 .video-detail-actions:has(.clip-movie-film-btn.is-pulse),
@@ -69,7 +69,7 @@
 @keyframes clip-movie-film-btn-glow {
   0% {
     box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.8);
-    color: #d8b4fe;
+    color: #7A39EA;
   }
   40% {
     color: #f3e8ff;
@@ -79,7 +79,7 @@
   }
   100% {
     box-shadow: 0 0 0 14px rgba(168, 85, 247, 0);
-    color: #d8b4fe;
+    color: #7A39EA;
   }
 }
 
@@ -191,8 +191,8 @@
 }
 
 .clip-movie-film-modal-close:hover {
-  border-color: #9b4fe7;
-  background: rgba(155, 79, 231, 0.2);
+  border-color: #7F00FF;
+  background: rgba(127, 0, 255, 0.2);
 }
 
 .clip-movie-film-card-kicker {
@@ -213,7 +213,7 @@
 }
 
 .clip-movie-film-card-poster {
-  background: #9b4fe759;
+  background: #7F00FF59;
   border-radius: 12px;
   flex-shrink: 0;
   height: 70px;
@@ -288,11 +288,11 @@
 .clip-movie-film-card-watch {
   border: none;
   color: #fff;
-  background: #9b4fe7;
+  background: #7F00FF;
 }
 
 .clip-movie-film-card-watch:hover {
-  background: #a862f0;
+  background: #7A39EA;
 }
 
 .clip-movie-film-card-trailer {

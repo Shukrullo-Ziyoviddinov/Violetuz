@@ -149,7 +149,7 @@
   justify-content: center;
   border: none;
   border-radius: 50%;
-  background: #9b4fe7;
+  background: #7F00FF;
   color: #fff;
   cursor: pointer;
   padding: 0;
@@ -158,7 +158,7 @@
 }
 
 .top-music-chart-play:hover {
-  background: #8a3fd6;
+  background: #7A39EA;
   transform: scale(1.05);
 }
 

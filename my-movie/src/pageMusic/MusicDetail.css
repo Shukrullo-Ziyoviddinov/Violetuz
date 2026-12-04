@@ -210,7 +210,7 @@
 }
 
 .music-detail-trend-card-wishlist.active {
-  color: rgba(155, 79, 231, 1);
+  color: rgba(127, 0, 255, 1);
 }
 
 .music-detail-trend-card-play {
@@ -222,7 +222,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(155, 79, 231, 0.9);
+  background: rgba(127, 0, 255, 0.9);
   border-radius: 50%;
   color: #fff;
   z-index: 2;
@@ -615,7 +615,7 @@
   height: 48px;
   object-fit: cover;
   border-radius: 50%;
-  border: 2px solid rgba(155, 79, 231, 0.5);
+  border: 2px solid rgba(127, 0, 255, 0.5);
 }
 
 .music-detail-artist-info {
@@ -787,7 +787,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(155, 79, 231, 0.9);
+  background: rgba(127, 0, 255, 0.9);
   border: none;
   border-radius: 50%;
   color: #fff;
@@ -796,7 +796,7 @@
 }
 
 .music-detail-play-btn:hover {
-  background: rgba(155, 79, 231, 1);
+  background: rgba(127, 0, 255, 1);
   transform: scale(1.05);
 }
 
@@ -822,11 +822,11 @@
 }
 
 .music-detail-save-btn.active {
-  color: rgba(155, 79, 231, 1);
+  color: rgba(127, 0, 255, 1);
 }
 
 .music-detail-save-btn.active:hover {
-  color: rgba(155, 79, 231, 0.9);
+  color: rgba(127, 0, 255, 0.9);
 }
 
 .music-detail-share-wrap {
@@ -1033,7 +1033,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: rgba(155, 79, 231, 0.2);
+  background: rgba(127, 0, 255, 0.2);
   border-radius: 8px;
   flex-shrink: 0;
 }
@@ -1041,7 +1041,7 @@
 .load-more-lyrics-icon svg {
   width: 16px;
   height: 16px;
-  color: rgba(155, 79, 231, 0.9);
+  color: rgba(127, 0, 255, 0.9);
 }
 
 /* Lyrics modal */
@@ -1076,7 +1076,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(155, 79, 231, 0.4);
+  background: rgba(127, 0, 255, 0.4);
   border: none;
   border-radius: 50%;
   color: #fff;
@@ -1088,7 +1088,7 @@
 }
 
 .music-detail-lyrics-modal-back:hover {
-  background: rgba(155, 79, 231, 0.7);
+  background: rgba(127, 0, 255, 0.7);
   color: #fff;
 }
 

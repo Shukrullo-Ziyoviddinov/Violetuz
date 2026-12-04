@@ -28,7 +28,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: #b07cff;
+  color: #7A39EA;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -36,7 +36,7 @@
 }
 
 .search-modal-foryou-more:hover {
-  color: #c9a6ff;
+  color: #7A39EA;
 }
 
 .search-modal-foryou-list {

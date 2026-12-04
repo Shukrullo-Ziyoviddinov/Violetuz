@@ -727,7 +727,7 @@
     overflow: hidden;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.08);
-    border: 1px solid #9b4fe78f;
+    border: 1px solid #7F00FF8f;
 }
 
 .artist-detail-tracks-title,
@@ -965,7 +965,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(155, 79, 231, 0.9);
+  background: rgba(127, 0, 255, 0.9);
   border: none;
   border-radius: 50%;
   color: #fff;
@@ -990,7 +990,7 @@
 }
 
 .artist-detail-play-btn:hover {
-  background: rgba(155, 79, 231, 1);
+  background: rgba(127, 0, 255, 1);
   transform: scale(1.05);
 }
 

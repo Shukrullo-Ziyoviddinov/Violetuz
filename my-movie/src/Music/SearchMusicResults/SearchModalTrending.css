@@ -35,7 +35,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: #b07cff;
+  color: #7A39EA;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -43,7 +43,7 @@
 }
 
 .search-modal-trending-more:hover {
-  color: #c9a6ff;
+  color: #7A39EA;
 }
 
 .search-modal-trending-list {
@@ -68,7 +68,7 @@
 }
 
 .search-modal-trending-row--active {
-  background: rgba(155, 79, 231, 0.16);
+  background: rgba(127, 0, 255, 0.16);
 }
 
 .search-modal-trending-row--skeleton {

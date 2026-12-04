@@ -97,7 +97,7 @@
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
-  background: rgba(155, 79, 231, 0.35);
+  background: rgba(127, 0, 255, 0.35);
 }
 
 .clip-movie-overlay-poster img {
@@ -144,11 +144,11 @@
   font-size: 0.78rem;
   font-weight: 700;
   color: #fff;
-  background: #9b4fe7;
+  background: #7F00FF;
 }
 
 .clip-movie-overlay-watch:hover {
-  background: #a862f0;
+  background: #7A39EA;
 }
 
 .clip-movie-overlay-save {
@@ -171,8 +171,8 @@
 }
 
 .clip-movie-overlay-save.is-saved {
-  color: #9b4fe7;
-  background: rgba(155, 79, 231, 0.22);
+  color: #7F00FF;
+  background: rgba(127, 0, 255, 0.22);
 }
 
 .clip-movie-overlay-save:disabled {

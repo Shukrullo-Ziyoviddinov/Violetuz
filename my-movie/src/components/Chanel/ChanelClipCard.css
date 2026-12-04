@@ -82,7 +82,7 @@
 }
 
 .chanel-clip-card-wish.is-active {
-  color: #9b4fe7;
+  color: #7F00FF;
 }
 
 .chanel-clip-card-play {
@@ -90,7 +90,7 @@
   bottom: 0.5rem;
   width: 32px;
   height: 32px;
-  background: rgba(155, 79, 231, 0.9);
+  background: rgba(127, 0, 255, 0.9);
   color: #fff;
 }
 

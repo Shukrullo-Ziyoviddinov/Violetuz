@@ -94,7 +94,7 @@
 }
 
 .similar-songs-item-wishlist-btn.active {
-  color: #9b4fe7;
+  color: #7F00FF;
 }
 
 .similar-songs-item-image {
@@ -120,7 +120,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(155, 79, 231, 0.9);
+  background: rgba(127, 0, 255, 0.9);
   border-radius: 50%;
   color: #fff;
   z-index: 2;

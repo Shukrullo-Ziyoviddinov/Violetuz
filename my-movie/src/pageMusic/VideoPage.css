@@ -399,7 +399,7 @@ body.video-detail-page-active {
 }
 
 .video-detail-artist-name:hover {
-  color: rgba(155, 79, 231, 1);
+  color: rgba(127, 0, 255, 1);
 }
 
 .video-detail-info-sep {
@@ -409,7 +409,7 @@ body.video-detail-page-active {
 }
 
 .video-detail-artist-name:hover {
-  color: rgba(155, 79, 231, 1);
+  color: rgba(127, 0, 255, 1);
 }
 
 .video-detail-top-row {
@@ -691,7 +691,7 @@ body.video-detail-page-active {
   height: 48px;
   object-fit: cover;
   border-radius: 50%;
-  border: 2px solid rgba(155, 79, 231, 0.5);
+  border: 2px solid rgba(127, 0, 255, 0.5);
 }
 
 .video-detail-artist-info {
@@ -1143,7 +1143,7 @@ body.video-detail-page-active {
     padding: 0.15rem 0.7rem;
     box-sizing: border-box;
     background: #000;
-    border-bottom: 2px solid rgba(155, 79, 231, 0.3);
+    border-bottom: 2px solid rgba(127, 0, 255, 0.3);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.95);
     min-height: 2.1rem;
     overflow: visible;
