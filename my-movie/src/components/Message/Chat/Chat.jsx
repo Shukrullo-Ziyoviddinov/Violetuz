@@ -2223,6 +2223,7 @@ const Chat = ({ userId }) => {
           selfId={profile?.id || ''}
           messages={shownMessages}
           closing={mediaClosing}
+          covered={Boolean(photoView || clipView || playing?.url)}
           onClose={releaseMedia}
           onOpenVideo={(item, origin, gallery) => {
             if (item?.variant === 'note') {

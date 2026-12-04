@@ -112,7 +112,7 @@ const ChatClipViewer = ({
   abandonRef.current = abandonHistory;
   const shots = clipCards(clips);
   const active = Math.min(Math.max(0, Number(index) || 0), Math.max(0, shots.length - 1));
-  const src = shots[active]?.poster || '';
+  const src = shots[active]?.poster || shots[active]?.url || '';
   const ru = lang === 'ru';
   const title = mine ? (ru ? 'Видео от вас' : 'Sizdan video') : (personName || '');
   const sent = sentClock(sentAt, ru);
@@ -353,7 +353,7 @@ const ChatClipViewer = ({
     strip.scrollLeft += delta;
   }, [active, shots.length]);
 
-  if (!src) return null;
+  if (!shots.length) return null;
 
   return createPortal(
     <div className={`chat-photo-view is-clips${heroOn || closing ? ' is-hero' : ''}${closing ? ' is-closing' : ''} is-shown`} role="dialog" aria-modal="true" aria-label={title}>

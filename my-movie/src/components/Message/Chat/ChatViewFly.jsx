@@ -19,10 +19,6 @@ const mediaTile = (id, index, origin) => {
     const tile = document.querySelector(`[data-media-photo="${CSS.escape(String(keyed))}"]`);
     if (tile) return tile;
   }
-  if (id != null) {
-    const tile = document.querySelector(`[data-media-photo="${CSS.escape(`${id}:${index}`)}"]`);
-    if (tile) return tile;
-  }
   const key = origin?.mediaKey;
   if (!key || String(origin?.mediaIndex) !== String(index)) return null;
   return document.querySelector(`[data-media-photo="${CSS.escape(String(key))}"]`);
@@ -227,7 +223,11 @@ const ChatViewFly = forwardRef(({
     return edge;
   };
 
-  const threadLane = (shot) => (shot?.closest('.chat-thread') ? laneOf() : null);
+  const threadLane = (shot) => {
+    if (!shot?.closest?.('.chat-thread')) return null;
+    if (document.querySelector('.chat-media-overlay')) return null;
+    return laneOf();
+  };
 
   const release = () => {
     window.clearTimeout(backupRef.current);

@@ -332,7 +332,7 @@ const EmptyIcon = ({ kind }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, onClose, onExited, onOpenPhoto, onOpenVideo }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, covered = false, onClose, onExited, onOpenPhoto, onOpenVideo }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -436,7 +436,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
 
   return createPortal(
     <div
-      className={`chat-media-overlay${opened ? ' is-open' : ''}${closing ? ' is-closing' : ''}${mobile ? '' : ' chat-media-overlay--desktop'}`}
+      className={`chat-media-overlay${opened ? ' is-open' : ''}${closing ? ' is-closing' : ''}${covered ? ' is-covered' : ''}${mobile ? '' : ' chat-media-overlay--desktop'}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current?.();
       }}
