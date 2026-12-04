@@ -3,6 +3,7 @@
 const { ChatMessage } = require('./models');
 const { isUserId, cleanText, toReply } = require('./thread');
 const { publishEdit } = require('./live');
+const { queueLinkPreview } = require('./link');
 const { badRequest, notFound } = require('../utils/errors');
 
 const normalizeId = (value) => String(value || '').trim().toLowerCase();
@@ -54,6 +55,7 @@ const editChatMessage = async (meId, messageId, rawText, rawQuote) => {
   await ChatMessage.updateOne({ _id: row._id }, { $set: { text } });
   await ChatMessage.updateMany(plainQuotesOf(String(row._id)), { $set: { 'replyTo.text': text } });
   const saved = await ChatMessage.findById(row._id).lean();
+  queueLinkPreview(saved);
   const payload = {
     id: String(row._id),
     text: String(saved?.text || text),

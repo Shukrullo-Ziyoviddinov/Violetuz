@@ -5,6 +5,8 @@
  * Sahifa yangilanmaydi.
  */
 
+const { toClientLink } = require('./link/parse');
+
 const clients = new Map();
 
 const toLiveReply = (value) => {
@@ -69,6 +71,7 @@ const toLiveMessage = (row) => ({
   } : {}),
   createdAt: row.createdAt || null,
   readAt: row.readAt || null,
+  ...(toClientLink(row.link) ? { link: toClientLink(row.link) } : {}),
   replyTo: toLiveReply(row.replyTo),
 });
 

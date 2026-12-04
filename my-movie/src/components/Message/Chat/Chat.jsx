@@ -1214,6 +1214,7 @@ const Chat = ({ userId }) => {
       sticker: item.sticker || '',
       photos: item.photoLocal?.length ? item.photoLocal : (Array.isArray(item.photos) ? item.photos : []),
       clips: Array.isArray(item.clips) ? item.clips : [],
+      link: item.link || null,
       video: item.video?.url ? item.video : null,
       voice: item.voice,
       voiceId: item.id,
@@ -2506,6 +2507,7 @@ const Chat = ({ userId }) => {
         onDownloadVideo={downloadVideo}
         onOpenPhoto={(item, index, origin) => openPhotoView(item, index, origin)}
         onOpenClip={(item, index, origin) => openClipView(item, index, origin)}
+        onOpenLinkImage={(url, origin) => openPhotoView(null, 0, origin, url)}
         onOpenVideo={(item) => {
           const source = item?.video?.playback || item?.video?.url;
           const mine = sameId(item?.senderId, profile?.id);

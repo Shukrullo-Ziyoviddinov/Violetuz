@@ -1,0 +1,87 @@
+.chat-link-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chat-link-wrap .chat-block-text a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.chat-link-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  color: inherit;
+  text-decoration: none;
+}
+
+.chat-item.is-mine .chat-link-card {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.chat-link-card-shot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.chat-link-card.is-image .chat-link-card-shot {
+  aspect-ratio: 1;
+}
+
+.chat-link-card-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chat-link-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 9px;
+  min-width: 0;
+}
+
+.chat-link-card-site {
+  color: inherit;
+  opacity: 0.72;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-link-card-copy strong {
+  font-size: 0.88rem;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.chat-block.is-link .chat-block-main {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(260px, 100%);
+  max-width: 100%;
+}

@@ -6,6 +6,7 @@ const { isEitherBlocked } = require('./block');
 const { publishChatMessage, toLiveMessage } = require('./live');
 const { badRequest } = require('../utils/errors');
 const { clipsOf, clipList } = require('./clips');
+const { queueLinkPreview } = require('./link');
 const { R2_PUBLIC_URL } = require('../config/env');
 
 /**
@@ -230,6 +231,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   } catch (_err) {
     // Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi.
   }
+  queueLinkPreview(row);
   return toLiveMessage(item);
 };
 

@@ -100,6 +100,14 @@ const chatMessageSchema = new mongoose.Schema(
       height: { type: Number, min: 1, max: 8000 },
       duration: { type: Number, min: 0, max: 7200, default: 0 },
     }],
+    link: {
+      url: { type: String, trim: true, maxlength: 500, default: '' },
+      kind: { type: String, trim: true, maxlength: 12, default: '' },
+      title: { type: String, trim: true, maxlength: 180, default: '' },
+      site: { type: String, trim: true, maxlength: 80, default: '' },
+      image: { type: String, trim: true, maxlength: 500, default: '' },
+      path: { type: String, trim: true, maxlength: 300, default: '' },
+    },
     readAt: {
       type: Date,
       default: null,
