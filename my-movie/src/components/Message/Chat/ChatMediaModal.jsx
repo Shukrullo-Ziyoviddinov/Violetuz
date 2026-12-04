@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { resolveApiBaseUrl } from '../../../api/apiBase';
+import { downloadRemoteFile } from '../../../api/uploadsApi';
+import { readChatVoiceFile, saveChatVoiceFile } from './chatVideoFile';
+import VoiceIcon from './Microphone/VoiceIcons';
+import { voiceTime } from './Microphone/voiceWav';
 import './ChatMediaModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -66,7 +71,14 @@ const collectMedia = (messages, selfId) => {
       mine: sentByMe(item, selfId),
     };
     if (kind === 'voice') {
-      rows.push({ ...base, id: `voice:${item.id}`, duration: item.voice.duration });
+      rows.push({
+        ...base,
+        id: `voice:${item.id}`,
+        messageId: item.id,
+        duration: item.voice.duration,
+        url: String(item.voice?.url || '').trim(),
+        blob: item.voice?.blob || null,
+      });
       return;
     }
     if (kind === 'video') {
@@ -271,26 +283,159 @@ const MediaFace = ({ item, onMiss }) => {
   );
 };
 
-const VoiceTicket = ({ item, ru, username }) => {
+const VoiceTicket = ({ item, ru, username, active = false, onActive }) => {
+  const player = useRef(null);
+  const downloadRef = useRef(null);
+  const playAfterRef = useRef(false);
+  const [playing, setPlaying] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [error, setError] = useState('');
+  const [cached, setCached] = useState(null);
+  const [localUrl, setLocalUrl] = useState('');
+  const [progress, setProgress] = useState(null);
+  const voiceId = item.messageId || String(item.id || '').replace(/^voice:/, '');
+  const file = item.blob || (cached?.id === voiceId ? cached.file : null);
+  const publicUrl = /^https?:\/\//i.test(String(item.url || '').trim()) ? String(item.url).trim() : '';
+  const apiUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(voiceId) + '/voice';
   const who = String(username || '').trim();
   const title = item.mine
     ? (ru ? 'Голосовое от вас' : 'Sizdan ovozli xabar')
     : (ru ? `Голосовое от ${who}` : `${who}dan ovozli xabar`);
   const sent = hourOf(item.createdAt);
+  const length = Number(item.duration) || 0;
+  const shown = error || (playing || position > 0 ? voiceTime(position) : clockOf(length));
+
+  useEffect(() => {
+    if (item.blob || !voiceId) return undefined;
+    let live = true;
+    void readChatVoiceFile(voiceId, publicUrl).then((next) => {
+      if (live) setCached({ id: voiceId, file: next });
+    });
+    return () => {
+      live = false;
+      downloadRef.current?.abort();
+      downloadRef.current = null;
+    };
+  }, [item.blob, voiceId, publicUrl]);
+
+  useEffect(() => {
+    if (!file) return undefined;
+    const next = URL.createObjectURL(file);
+    setLocalUrl(next);
+    setProgress(null);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+
+  useEffect(() => {
+    if (!localUrl || !playAfterRef.current) return undefined;
+    playAfterRef.current = false;
+    const audio = player.current;
+    if (!audio) return undefined;
+    setError('');
+    const timer = window.setTimeout(() => {
+      audio.muted = false;
+      audio.volume = 1;
+      const start = audio.play();
+      if (start && typeof start.catch === 'function') start.catch(() => setError(ru ? 'Не удалось воспроизвести' : 'Ijro ochilmadi'));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [localUrl, ru]);
+
+  useEffect(() => {
+    if (active) return undefined;
+    player.current?.pause();
+    return undefined;
+  }, [active]);
+
+  const download = async (playAfter = false) => {
+    if (downloadRef.current || !voiceId) return;
+    const controller = new AbortController();
+    downloadRef.current = controller;
+    playAfterRef.current = playAfter === true;
+    setError('');
+    setProgress(0);
+    const pull = (src, withCredentials) => downloadRemoteFile(src, {
+      signal: controller.signal,
+      withCredentials,
+      onProgress: (ratio) => setProgress(Math.min(99, Math.round(ratio * 100))),
+    });
+    try {
+      let next;
+      try {
+        if (!publicUrl) throw new Error('no public url');
+        next = await pull(publicUrl, false);
+      } catch {
+        next = await pull(apiUrl, true);
+      }
+      if (!(next instanceof Blob) || !next.size) throw new Error('Empty voice file');
+      if (controller.signal.aborted) return;
+      await saveChatVoiceFile(voiceId, next, publicUrl);
+      if (!controller.signal.aborted) setCached({ id: voiceId, file: next });
+    } catch {
+      playAfterRef.current = false;
+      if (!controller.signal.aborted) {
+        setError(ru ? 'Не удалось загрузить' : 'Yuklab bo‘lmadi');
+        setProgress(null);
+      }
+    } finally {
+      if (downloadRef.current === controller) downloadRef.current = null;
+    }
+  };
+
+  const toggle = () => {
+    const audio = player.current;
+    if (!audio) return;
+    if (playing || !audio.paused) {
+      audio.pause();
+      setPlaying(false);
+      return;
+    }
+    onActive?.();
+    if (localUrl) {
+      if (audio.error) audio.load();
+      setError('');
+      audio.muted = false;
+      audio.volume = 1;
+      const start = audio.play();
+      if (start && typeof start.catch === 'function') start.catch(() => setError(ru ? 'Не удалось воспроизвести' : 'Ijro ochilmadi'));
+      return;
+    }
+    void download(true);
+  };
+
   return (
-    <article className="chat-media-ticket">
-      <span className="chat-media-ticket-play" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M8.2 5.4v13.2L19.4 12 8.2 5.4z" />
-        </svg>
-      </span>
+    <article className={`chat-media-ticket${playing ? ' is-playing' : ''}`}>
+      <audio
+        ref={player}
+        preload="none"
+        src={localUrl || undefined}
+        onPlay={() => { setPlaying(true); onActive?.(); }}
+        onPause={() => setPlaying(false)}
+        onError={() => {
+          setPlaying(false);
+          setError(ru ? 'Не удалось воспроизвести' : 'Ijro ochilmadi');
+        }}
+        onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
+        onEnded={() => { setPlaying(false); setPosition(0); }}
+      />
+      <button
+        type="button"
+        className="chat-media-ticket-play"
+        aria-label={progress != null ? `${progress}%` : playing ? (ru ? 'Пауза' : 'Pauza') : (ru ? 'Слушать' : 'Eshitish')}
+        disabled={progress != null || (file ? !localUrl : false)}
+        onClick={toggle}
+      >
+        {progress != null ? <span>{progress}%</span> : <VoiceIcon name={playing ? 'pause' : 'play'} size={26} />}
+      </button>
       <span className="chat-media-ticket-body">
         <strong>{title}</strong>
         <span className="chat-media-ticket-dots" aria-hidden="true">
-          {Array.from({ length: 14 }, (_, index) => <i key={index} />)}
+          {Array.from({ length: 14 }, (_, index) => (
+            <i key={index} className={length > 0 && position / length > index / 14 ? 'is-on' : ''} />
+          ))}
         </span>
         <span className="chat-media-ticket-meta">
-          <span>{clockOf(item.duration)}</span>
+          <span>{shown}</span>
           {sent ? <span>{sent}</span> : null}
         </span>
       </span>
@@ -340,6 +485,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   const [sheetOpen, setSheetOpen] = useState(false);
   const [filter, setFilter] = useState('image');
   const [missed, setMissed] = useState(() => new Set());
+  const [voicePlay, setVoicePlay] = useState('');
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   const onOpenPhotoRef = useRef(onOpenPhoto);
@@ -498,7 +644,14 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
               ) : filter === 'voice' ? (
                 <div className="chat-media-voices">
                   {group.items.map((item) => (
-                    <VoiceTicket key={item.id} item={item} ru={ru} username={username} />
+                    <VoiceTicket
+                      key={item.id}
+                      item={item}
+                      ru={ru}
+                      username={username}
+                      active={voicePlay === item.id}
+                      onActive={() => setVoicePlay(item.id)}
+                    />
                   ))}
                 </div>
               ) : (
