@@ -124,7 +124,7 @@ const presets = [
   {
     id: 'portrait',
     label: { uz: 'Portret', ru: 'Портрет' },
-    swatch: 'linear-gradient(135deg, #f0c7b0, #9b4fe7)',
+    swatch: 'linear-gradient(135deg, #f0c7b0, #7F00FF)',
     filter: 'original',
     beauty: { smooth: 40, retouch: 20, tone: 22, brighten: 10 },
   },

@@ -60,18 +60,18 @@
 
 
   .navbar-mobile-item-active {
-    color: #9b4fe7 !important;
+    color: #7F00FF !important;
     background: none !important;
     transition: color 0.25s ease;
   }
 
   .navbar-mobile-item-active span {
     font-weight: 700;
-    color: #9b4fe7;
+    color: #7F00FF;
   }
 
   .navbar-mobile-item-active svg {
-    color: #9b4fe7;
+    color: #7F00FF;
   }
 
   .navbar-mobile-item svg {
@@ -95,11 +95,11 @@
   }
 
   .navbar-mobile-item-active .navbar-user-avatar {
-    box-shadow: 0 0 0 1.5px #9b4fe7;
+    box-shadow: 0 0 0 1.5px #7F00FF;
   }
 
   .navbar-mobile-item-active i {
-    color: #9b4fe7;
+    color: #7F00FF;
   }
 
   .navbar-mobile-item .fa-film {
@@ -108,7 +108,7 @@
   }
 
   .navbar-mobile-item-active .fa-film {
-    color: #9b4fe7;
+    color: #7F00FF;
   }
 
   /* Search overlay - full screen */
@@ -248,8 +248,8 @@
   }
 
   .navbar-mobile-search-icon-btn:hover {
-    color: rgba(155, 79, 231, 0.9);
-    background: rgba(155, 79, 231, 0.2);
+    color: rgba(127, 0, 255, 0.9);
+    background: rgba(127, 0, 255, 0.2);
   }
 
   .navbar-mobile-search-input {

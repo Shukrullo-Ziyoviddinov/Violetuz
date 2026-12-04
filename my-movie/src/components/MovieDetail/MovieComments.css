@@ -105,7 +105,7 @@
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: linear-gradient(135deg, #b87ff7 0%, #7F00FF 100%);
+  background: #7F00FF;
   color: #fff;
   cursor: pointer;
   display: flex;
@@ -167,7 +167,7 @@
 }
 
 .movie-detail-comment-reply-btn:hover {
-  color: #7F00FF;
+  color: #7A39EA;
 }
 
 .movie-detail-comment-like-wrap {
@@ -181,7 +181,7 @@
 }
 
 .movie-detail-comment-like-wrap.active .movie-detail-comment-like-btn {
-  color: #7F00FF;
+  color: #7A39EA;
 }
 
 .movie-detail-comment-like-wrap.active .movie-detail-comment-like-btn svg {
@@ -211,7 +211,7 @@
 }
 
 .movie-detail-comment-like-wrap.active .movie-detail-comment-like-count {
-  color: #7F00FF;
+  color: #7A39EA;
   font-size: 14px;
 }
 
@@ -379,7 +379,7 @@
 }
 
 .movie-detail-comment-more-replies:hover:not(:disabled) {
-  color: #7F00FF;
+  color: #7A39EA;
 }
 
 .movie-detail-comment-more-replies:disabled {
@@ -601,7 +601,7 @@
   height: 36px;
   border-radius: 50%;
   border: none;
-  background: linear-gradient(135deg, #b87ff7 0%, #7F00FF 100%);
+  background: #7F00FF;
   color: #fff;
   cursor: pointer;
   display: flex;

@@ -118,7 +118,7 @@
   background-color: rgba(0, 0, 0, 0.7);
   border: none;
   border-radius: 50%;
-  color: #9b4fe7;
+  color: #7F00FF;
   cursor: pointer;
   z-index: 2;
   transition: all 0.3s ease;
@@ -161,7 +161,7 @@
     right: 0.3rem;
     width: 30px;
     height: 30px;
-    color: #9b4fe7;
+    color: #7F00FF;
     cursor: pointer;
     z-index: 2;
     transition: all 0.3s ease;
@@ -205,7 +205,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(155, 79, 231, 0.9);
+  background: rgba(127, 0, 255, 0.9);
   border-radius: 50%;
   color: #fff;
   z-index: 3;
@@ -306,17 +306,17 @@
   font-size: 1rem;
   font-weight: 500;
   color: #ffffff;
-  background: linear-gradient(135deg, #b87ff7 0%, #9b4fe7 100%);
+  background: linear-gradient(135deg, #b87ff7 0%, #7F00FF 100%);
   border: none;
   border-radius: 50px;
   cursor: pointer;
   transition: all 0.3s ease;
-  box-shadow: 0 6px 20px rgba(155, 79, 231, 0.5);
+  box-shadow: 0 6px 20px rgba(127, 0, 255, 0.5);
 
-  box-shadow: 8px 0 10px rgba(155, 79, 231, 0.5),
-  -8px 0 10px rgba(155, 79, 231, 0.5),
-  0 8px 10px rgba(155, 79, 231, 0.5),
-  0 -8px 10px rgba(155, 79, 231, 0.5);
+  box-shadow: 8px 0 10px rgba(127, 0, 255, 0.5),
+  -8px 0 10px rgba(127, 0, 255, 0.5),
+  0 8px 10px rgba(127, 0, 255, 0.5),
+  0 -8px 10px rgba(127, 0, 255, 0.5);
 }
 
 .wishlist-empty-btn:hover {

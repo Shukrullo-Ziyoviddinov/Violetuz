@@ -98,9 +98,9 @@
   height: 56px;
   min-width: 56px;
   min-height: 56px;
-  background: linear-gradient(135deg, rgba(189, 2, 189, 0.4), rgba(127, 0, 255, 0.4));
+  background: rgba(127, 0, 255, 0.4);
   backdrop-filter: blur(10px);
-  border: 2px solid rgba(189, 2, 189, 0.8);
+  border: 2px solid #7F00FF;
   border-radius: 50%;
   color: #ffffff;
   cursor: pointer;
@@ -113,7 +113,8 @@
 }
 
 .trailer-modal-control-btn:hover {
-  background: linear-gradient(135deg, #bd02bd, #7F00FF);
+  background: #7A39EA;
+  border-color: #7F00FF;
   transform: scale(1.1);
 }
 
@@ -290,7 +291,7 @@
   width: 100px;
   height: 6px;
   cursor: pointer;
-  accent-color: #bd02bd;
+  accent-color: #7F00FF;
   background: transparent;
   outline: none;
 }
@@ -308,10 +309,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #7F00FF);
+  background: #7F00FF;
   cursor: pointer;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
+  box-shadow: 0 0 10px rgba(127, 0, 255, 0.7);
   margin-top: -5px;
 }
 
@@ -326,10 +327,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #7F00FF);
+  background: #7F00FF;
   cursor: pointer;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
+  box-shadow: 0 0 10px rgba(127, 0, 255, 0.7);
 }
 
 .trailer-modal-time-display {
@@ -346,7 +347,7 @@
 }
 
 .trailer-modal-time-current {
-  color: #bd02bd;
+  color: #7F00FF;
   font-weight: 700;
 }
 

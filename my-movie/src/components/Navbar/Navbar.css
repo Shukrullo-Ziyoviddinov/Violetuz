@@ -106,8 +106,8 @@
 }
 
 .navbar-search-input:focus {
-  border-color: rgba(155, 79, 231, 0.7);
-  box-shadow: 0 0 0 3px rgba(155, 79, 231, 0.15), inset 0 1px 2px rgba(0, 0, 0, 0.1);
+  border-color: rgba(127, 0, 255, 0.7);
+  box-shadow: 0 0 0 3px rgba(127, 0, 255, 0.15), inset 0 1px 2px rgba(0, 0, 0, 0.1);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
 }
 
@@ -129,13 +129,13 @@
 }
 
 .navbar-search-icon:hover {
-  color: rgba(155, 79, 231, 0.9);
-  background: rgba(155, 79, 231, 0.2);
+  color: rgba(127, 0, 255, 0.9);
+  background: rgba(127, 0, 255, 0.2);
 }
 
 .navbar-search-wrap:focus-within .navbar-search-icon {
-  color: rgba(155, 79, 231, 0.7);
-  background: rgba(155, 79, 231, 0.2);
+  color: rgba(127, 0, 255, 0.7);
+  background: rgba(127, 0, 255, 0.2);
 }
 
 .navbar-right {
@@ -177,8 +177,8 @@
 }
 
 .navbar-icon-btn:hover {
-  color: #9b4fe7;
-  background-color: rgba(155, 79, 231, 0.1);
+  color: #7F00FF;
+  background-color: rgba(127, 0, 255, 0.1);
 }
 
 .navbar-user-avatar {
@@ -191,8 +191,8 @@
 }
 
 .navbar-icon-active {
-  color: #9b4fe7 !important;
-  background-color: rgba(155, 79, 231, 0.15) !important;
+  color: #7F00FF !important;
+  background-color: rgba(127, 0, 255, 0.15) !important;
 }
 
 .navbar-language-wrapper {
@@ -213,8 +213,8 @@
 }
 
 .navbar-language-btn:hover {
-  background-color: rgba(155, 79, 231, 0.178);
-  border-color: rgba(155, 79, 231, 0.7);
+  background-color: rgba(127, 0, 255, 0.178);
+  border-color: rgba(127, 0, 255, 0.7);
   transform: scale(1.05);
 }
 
@@ -255,7 +255,7 @@
   background: rgba(20, 20, 20, 0.98);
   border-radius: 12px;
   padding: 1rem;
-  border: 1px solid rgba(155, 79, 231, 0.3);
+  border: 1px solid rgba(127, 0, 255, 0.3);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
@@ -366,13 +366,13 @@
 }
 
 .navbar-search-icon-btn:hover {
-  color: rgba(155, 79, 231, 0.9);
-  background: rgba(155, 79, 231, 0.2);
+  color: rgba(127, 0, 255, 0.9);
+  background: rgba(127, 0, 255, 0.2);
 }
 
 .navbar-search-input-wrap:focus-within .navbar-search-icon-btn {
-  color: rgba(155, 79, 231, 0.7);
-  background: rgba(155, 79, 231, 0.2);
+  color: rgba(127, 0, 255, 0.7);
+  background: rgba(127, 0, 255, 0.2);
 }
 
 @media (max-width: 768px) {
@@ -385,7 +385,7 @@
     overflow: visible;
     border-bottom-left-radius: 30px;
     border-bottom-right-radius: 30px;
-    border-bottom: 2px solid #9b4fe7;
+    border-bottom: 2px solid #7F00FF;
   }
 
   .navbar-container {
@@ -508,7 +508,7 @@
   }
 
   .navbar-mobile-action-btn:hover {
-    background: rgba(155, 79, 231, 0.22);
+    background: rgba(127, 0, 255, 0.22);
     color: #fff;
   }
 
