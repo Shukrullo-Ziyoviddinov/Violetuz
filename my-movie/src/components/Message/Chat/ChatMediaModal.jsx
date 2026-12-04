@@ -515,6 +515,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
                           key={item.id}
                           type="button"
                           className={`chat-media-tile is-${item.kind}`}
+                          data-media-photo={item.id}
                           onPointerDown={(event) => {
                             pressRef.current = { x: event.clientX, y: event.clientY };
                           }}

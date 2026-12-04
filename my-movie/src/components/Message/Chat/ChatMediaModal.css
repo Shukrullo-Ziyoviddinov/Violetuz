@@ -191,7 +191,9 @@ button.chat-media-tile {
   cursor: pointer;
 }
 
-.chat-media-tile.is-lifted img {
+.chat-media-tile.is-lifted img,
+.chat-media-tile.is-lifted video,
+.chat-media-tile.is-lifted .chat-media-time {
   visibility: hidden;
 }
 

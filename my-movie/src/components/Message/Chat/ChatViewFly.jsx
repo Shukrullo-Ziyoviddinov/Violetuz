@@ -31,6 +31,7 @@ const mediaTile = (id, index, origin) => {
 const sourceShot = (id, index, origin) => {
   const tile = mediaTile(id, index, origin);
   if (tile) return tile;
+  if (Array.isArray(origin?.mediaKeys) && origin.mediaKeys.length) return null;
   if (id == null || typeof CSS === 'undefined' || !CSS.escape) return null;
   const row = document.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`);
   return row?.querySelector(`[data-clip-index="${index}"]`)
@@ -43,18 +44,18 @@ const clearLifted = () => {
 };
 
 const frameOf = (shot) => {
-  const img = shot?.querySelector('img');
-  if (!img) return null;
+  const media = shot?.querySelector('img, video');
+  if (!media) return null;
   const tilt = parseFloat(shot.style.getPropertyValue('--tilt')) || 0;
   let box;
   if (tilt) {
     const shift = shot.style.getPropertyValue('--shift') || '0px';
     const previous = shot.style.transform;
     shot.style.transform = `translateX(calc(-50% + ${shift}))`;
-    box = img.getBoundingClientRect();
+    box = media.getBoundingClientRect();
     shot.style.transform = previous;
   } else {
-    box = img.getBoundingClientRect();
+    box = media.getBoundingClientRect();
   }
   if (box.width < 2 || box.height < 2) return null;
   const off = box.bottom < 0 || box.top > window.innerHeight || box.right < 0 || box.left > window.innerWidth;
@@ -64,7 +65,7 @@ const frameOf = (shot) => {
     width: box.width,
     height: box.height,
     tilt,
-    radius: parseFloat(window.getComputedStyle(img).borderRadius) || 18,
+    radius: parseFloat(window.getComputedStyle(media).borderRadius) || 18,
     off,
   };
 };
@@ -158,6 +159,7 @@ const ChatViewFly = forwardRef(({
   const messageIdRef = useRef(messageId);
   const indexRef = useRef(index);
   const onFlyingRef = useRef(onFlying);
+  originRef.current = origin;
   messageIdRef.current = messageId;
   indexRef.current = index;
   onFlyingRef.current = onFlying;
@@ -431,9 +433,9 @@ const ChatViewFly = forwardRef(({
 
   useLayoutEffect(() => {
     clearLifted();
-    sourceShot(messageId, index, originRef.current)?.classList.add('is-lifted');
+    sourceShot(messageId, index, origin)?.classList.add('is-lifted');
     return () => clearLifted();
-  }, [messageId, index]);
+  }, [messageId, index, origin]);
 
   return (
     <>
