@@ -61,6 +61,7 @@ const ChatClipViewer = ({
   onDeleteClose,
   messageId,
   origin = null,
+  nested = false,
 }) => {
   const onCloseRef = useRef(onClose);
   const onReplyRef = useRef(onReply);
@@ -355,8 +356,8 @@ const ChatClipViewer = ({
 
   if (!shots.length) return null;
 
-  return createPortal(
-    <div className={`chat-photo-view is-clips${heroOn || closing ? ' is-hero' : ''}${closing ? ' is-closing' : ''} is-shown`} role="dialog" aria-modal="true" aria-label={title}>
+  const node = (
+    <div className={`chat-photo-view is-clips${nested ? ' is-nested' : ''}${heroOn || closing ? ' is-hero' : ''}${closing ? ' is-closing' : ''} is-shown`} role="dialog" aria-modal="true" aria-label={title}>
       <ChatViewFly
         ref={flyRef}
         src={src}
@@ -488,9 +489,9 @@ const ChatClipViewer = ({
           </ScrollTouch>
         </div>
       ) : null}
-    </div>,
-    document.body
+    </div>
   );
+  return nested ? node : createPortal(node, document.body);
 };
 
 export default ChatClipViewer;

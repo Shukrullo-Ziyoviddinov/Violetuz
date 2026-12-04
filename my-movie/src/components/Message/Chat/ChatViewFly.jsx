@@ -1,5 +1,4 @@
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 
 const HERO_MS = 340;
 const HERO_EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
@@ -442,13 +441,8 @@ const ChatViewFly = forwardRef(({
       <div ref={clipRef} className="chat-view-fly">
         <img ref={heroRef} className="chat-photo-view-hero" src={src} alt="" />
       </div>
-      {createPortal(
-        <>
-          <div ref={topVeilRef} className="chat-view-veil is-top" />
-          <div ref={bottomVeilRef} className="chat-view-veil is-bottom" />
-        </>,
-        document.body,
-      )}
+      <div ref={topVeilRef} className="chat-view-veil is-top" />
+      <div ref={bottomVeilRef} className="chat-view-veil is-bottom" />
     </>
   );
 });

@@ -53,6 +53,7 @@ const ChatPhotoViewer = forwardRef(({
   onDeleteClose,
   messageId,
   origin = null,
+  nested = false,
 }, ref) => {
   const onCloseRef = useRef(onClose);
   const onReplyRef = useRef(onReply);
@@ -289,8 +290,8 @@ const ChatPhotoViewer = forwardRef(({
 
   if (!src) return null;
 
-  return createPortal(
-    <div className={`chat-photo-view${shown ? ' is-shown' : ''}${heroOn || closing ? ' is-hero' : ''}${closing ? ' is-closing' : ''}${shattering ? ' is-shattering' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+  const node = (
+    <div className={`chat-photo-view${nested ? ' is-nested' : ''}${shown ? ' is-shown' : ''}${heroOn || closing ? ' is-hero' : ''}${closing ? ' is-closing' : ''}${shattering ? ' is-shattering' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <ChatViewFly
         ref={flyRef}
         src={src}
@@ -392,9 +393,9 @@ const ChatPhotoViewer = forwardRef(({
           </ScrollTouch>
         </div>
       ) : null}
-    </div>,
-    document.body
+    </div>
   );
+  return nested ? node : createPortal(node, document.body);
 });
 
 export default ChatPhotoViewer;

@@ -9,6 +9,12 @@
   background: #120c18;
 }
 
+.chat-video-player.is-nested {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+}
+
 .chat-video-player-backdrop {
   position: absolute;
   inset: -48px;

@@ -10,9 +10,9 @@
   transition: opacity 0.28s ease;
 }
 
-.chat-media-overlay.is-covered {
-  z-index: 1200;
-  pointer-events: none;
+.chat-media-layer {
+  position: absolute;
+  inset: 0;
 }
 
 .chat-media-overlay.is-open {

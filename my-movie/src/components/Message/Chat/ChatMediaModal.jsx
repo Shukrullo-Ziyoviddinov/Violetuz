@@ -332,7 +332,7 @@ const EmptyIcon = ({ kind }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, covered = false, onClose, onExited, onOpenPhoto, onOpenVideo }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, layer = null, onClose, onExited, onOpenPhoto, onOpenVideo }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -408,12 +408,13 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   }, [closing]);
 
   useEffect(() => {
+    if (layer) return undefined;
     const onKey = (event) => {
       if (event.key === 'Escape') onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [layer]);
 
   const filters = [
     { id: 'image', label: ru ? 'Фото' : 'Rasm' },
@@ -436,7 +437,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
 
   return createPortal(
     <div
-      className={`chat-media-overlay${opened ? ' is-open' : ''}${closing ? ' is-closing' : ''}${covered ? ' is-covered' : ''}${mobile ? '' : ' chat-media-overlay--desktop'}`}
+      className={`chat-media-overlay${opened ? ' is-open' : ''}${closing ? ' is-closing' : ''}${mobile ? '' : ' chat-media-overlay--desktop'}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current?.();
       }}
@@ -597,6 +598,11 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
           ))}
         </div>
       </section>
+      {layer ? (
+        <div className="chat-media-layer" onClick={(event) => event.stopPropagation()}>
+          {layer}
+        </div>
+      ) : null}
     </div>,
     document.body
   );

@@ -32,6 +32,7 @@ const ChatVideoPlayer = ({
   onCoverBack,
   onClose,
   onWatched,
+  nested = false,
 }) => {
   const videoRef = useRef(null);
   const backdropRef = useRef(null);
@@ -199,7 +200,7 @@ const ChatVideoPlayer = ({
   };
 
   return (
-    <div className="chat-video-player" role="dialog" aria-modal="true" aria-label="Video" onClick={onPlayerClick}>
+    <div className={`chat-video-player${nested ? ' is-nested' : ''}`} role="dialog" aria-modal="true" aria-label="Video" onClick={onPlayerClick}>
       <video
         ref={backdropRef}
         className="chat-video-player-backdrop"
