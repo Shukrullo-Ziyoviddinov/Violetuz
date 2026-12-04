@@ -268,8 +268,8 @@
 }
 
 .feed-movie-card-fav.active {
-  background: rgba(155, 79, 231, 0.2);
-  color: rgba(155, 79, 231, 1);
+  background: rgba(127, 0, 255, 0.2);
+  color: rgba(127, 0, 255, 1);
 }
 
 .feed-movie-card--skeleton {

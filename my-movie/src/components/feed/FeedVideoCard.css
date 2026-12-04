@@ -100,7 +100,7 @@
 }
 
 .feed-video-card-info .video-detail-artist-name:hover {
-  color: rgba(155, 79, 231, 1);
+  color: rgba(127, 0, 255, 1);
 }
 
 .feed-video-card-meta-row {
@@ -228,8 +228,8 @@
 }
 
 .feed-video-card-fav.active {
-  background: rgba(155, 79, 231, 0.2);
-  color: rgba(155, 79, 231, 1);
+  background: rgba(127, 0, 255, 0.2);
+  color: rgba(127, 0, 255, 1);
 }
 
 .feed-video-like-button .like-button-btn {

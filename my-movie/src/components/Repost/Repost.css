@@ -6,7 +6,7 @@
 }
 
 .repost-btn.active {
-  color: #9b4fe7;
+  color: #7F00FF;
 }
 
 /* Shorts sidebar: boshqa ikonlar bilan bir xil px va stroke */
@@ -22,7 +22,7 @@
 }
 
 .shorts-modal-actions-sidebar .repost-btn.shorts-modal-action-btn.active {
-  color: #9b4fe7;
+  color: #7F00FF;
 }
 
 .shorts-modal-actions-sidebar .repost-btn.shorts-modal-action-btn .shorts-modal-action-count,
@@ -61,8 +61,8 @@
 }
 
 .movie-detail-actions .repost-btn.movie-detail-action-btn.active {
-  color: #9b4fe7;
-  background: rgba(155, 79, 231, 0.18);
+  color: #7F00FF;
+  background: rgba(127, 0, 255, 0.18);
 }
 
 /* Video detail — qolgan action SVG ikonlar bilan bir xil stroke/px */
@@ -106,5 +106,5 @@
 }
 
 .music-detail-audio-player .repost-btn.music-detail-action-btn.active {
-  color: rgba(155, 79, 231, 1);
+  color: rgba(127, 0, 255, 1);
 }

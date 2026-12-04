@@ -152,7 +152,7 @@
   font-weight: 700;
   color: #fff;
   cursor: pointer;
-  background: linear-gradient(135deg, #b87ff7, #9b4fe7);
+  background: linear-gradient(135deg, #b87ff7, #7F00FF);
 }
 
 .filters-mobile-modal-apply:hover {
@@ -237,7 +237,7 @@
 
   .filters-modal-reyting-type-btn:hover {
     background-color: rgba(255, 255, 255, 0.09);
-    border-color: rgba(155, 79, 231, 0.45);
+    border-color: rgba(127, 0, 255, 0.45);
   }
 
   .recommended-page {

@@ -182,8 +182,8 @@
 }
 
 .video-control-btn:hover {
-  background-color: rgba(155, 79, 231, 0.9);
-  border-color: #9b4fe7;
+  background-color: rgba(127, 0, 255, 0.9);
+  border-color: #7F00FF;
   transform: scale(1.1);
 }
 
@@ -679,8 +679,8 @@
 
 .movie-detail-meta-right.movie-detail-actions .movie-detail-action-btn-wishlist.active,
 .movie-detail-meta-right.movie-detail-actions .repost-btn.movie-detail-action-btn.active {
-  color: #9b4fe7;
-  background: rgba(155, 79, 231, 0.18);
+  color: #7F00FF;
+  background: rgba(127, 0, 255, 0.18);
 }
 
 .movie-detail-meta-right.movie-detail-actions .movie-detail-actions-more-btn {
@@ -751,7 +751,7 @@
 }
 
 .movie-detail-action-btn.active {
-  color: #9b4fe7 ;
+  color: #7F00FF ;
 }
 
 .movie-detail-action-count {
@@ -883,7 +883,7 @@
 .movie-detail-btn-primary {
   flex: 1.7 1 0;
   width: auto;
-  background: linear-gradient(135deg, #b87ff7, #9b4fe7);
+  background: linear-gradient(135deg, #b87ff7, #7F00FF);
   border-color: transparent;
   color: #ffffff;
 }
@@ -893,7 +893,7 @@
   width: auto;
   max-width: 38%;
   background: transparent;
-  border-color: #9b4fe7;
+  border-color: #7F00FF;
   color: #ffffff;
 }
 
@@ -948,8 +948,8 @@
 
 .movie-detail-btn-secondary:hover {
   transform: translateY(-1px);
-  background: rgba(155, 79, 231, 0.12);
-  border-color: #9b4fe7;
+  background: rgba(127, 0, 255, 0.12);
+  border-color: #7F00FF;
 }
 
 .movie-detail-description {
@@ -1205,7 +1205,7 @@
 }
 
 .movie-detail-season-btn.active {
-  background: rgba(155, 79, 231, 0.2);
+  background: rgba(127, 0, 255, 0.2);
   color: #ffffff;
 }
 
@@ -1242,7 +1242,7 @@
 }
 
 .movie-detail-seasons-tab.active {
-  background: rgba(155, 79, 231, 0.2);
+  background: rgba(127, 0, 255, 0.2);
   color: #ffffff;
 }
 
@@ -1289,8 +1289,8 @@
 }
 
 .movie-detail-episode-item:hover {
-  border-color: #9b4fe7;
-  box-shadow: 0 4px 20px rgba(155, 79, 231, 0.3);
+  border-color: #7F00FF;
+  box-shadow: 0 4px 20px rgba(127, 0, 255, 0.3);
 }
 
 .movie-detail-episode-item--skeleton:hover,
@@ -1439,8 +1439,8 @@
 }
 
 .movie-detail-scene-item:hover {
-  border-color: #9b4fe7;
-  box-shadow: 0 4px 20px rgba(155, 79, 231, 0.3);
+  border-color: #7F00FF;
+  box-shadow: 0 4px 20px rgba(127, 0, 255, 0.3);
 }
 
 .movie-detail-scene-item--skeleton:hover,
@@ -2000,8 +2000,8 @@
 }
 
 .movie-detail-description-modal-close:hover {
-  border-color: #9b4fe7;
-  background-color: rgba(155, 79, 231, 0.2);
+  border-color: #7F00FF;
+  background-color: rgba(127, 0, 255, 0.2);
 }
 
 .movie-detail-description-modal-body {
@@ -2055,7 +2055,7 @@
 
 .movie-detail-error button {
   padding: 1rem 2rem;
-  background-color: #9b4fe7;
+  background-color: #7F00FF;
   color: #ffffff;
   border: none;
   border-radius: 8px;

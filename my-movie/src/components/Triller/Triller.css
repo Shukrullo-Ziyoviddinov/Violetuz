@@ -237,8 +237,8 @@
 }
 
 .triller-meta-save-btn.is-active {
-  color: #9b4fe7;
-  background: rgba(155, 79, 231, 0.18);
+  color: #7F00FF;
+  background: rgba(127, 0, 255, 0.18);
 }
 
 /* LikeButton trailerModal — Triller sahifasida TrailerModal.css bo‘lmasa ham ishlasin */
@@ -734,7 +734,7 @@
     padding: 0.15rem 0.7rem;
     box-sizing: border-box;
     background: #000;
-    border-bottom: 2px solid rgba(155, 79, 231, 0.3);
+    border-bottom: 2px solid rgba(127, 0, 255, 0.3);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.95);
     min-height: 2.1rem;
     overflow: visible;

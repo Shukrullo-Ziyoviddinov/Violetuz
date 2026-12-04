@@ -49,8 +49,8 @@
   padding: 2rem;
   overflow: hidden;
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 
-              0 0 100px rgba(155, 79, 231, 0.15);
-  border: 1px solid rgba(155, 79, 231, 0.2);
+              0 0 100px rgba(127, 0, 255, 0.15);
+  border: 1px solid rgba(127, 0, 255, 0.2);
   animation: modalSlideUp 0.4s ease-out;
 }
 
@@ -111,7 +111,7 @@
   right: 1.25rem;
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, rgba(189, 2, 189, 0.3), rgba(155, 79, 231, 0.3));
+  background: linear-gradient(135deg, rgba(189, 2, 189, 0.3), rgba(127, 0, 255, 0.3));
   backdrop-filter: blur(10px);
   border: 2px solid rgba(189, 2, 189, 0.6);
   border-radius: 50%;
@@ -128,7 +128,7 @@
 }
 
 .trailer-modal-close:hover {
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%);
+  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
   border-color: #bd02bd;
   transform: scale(1.1) rotate(90deg);
 }
@@ -164,7 +164,7 @@
   overflow: hidden;
   cursor: pointer;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(155, 79, 231, 0.3);
+  border: 1px solid rgba(127, 0, 255, 0.3);
   transition: all 0.3s ease;
   flex: 1;
   min-height: 0;
@@ -230,7 +230,7 @@
   height: 56px;
   min-width: 56px;
   min-height: 56px;
-  background: linear-gradient(135deg, rgba(189, 2, 189, 0.4), rgba(155, 79, 231, 0.4));
+  background: linear-gradient(135deg, rgba(189, 2, 189, 0.4), rgba(127, 0, 255, 0.4));
   backdrop-filter: blur(10px);
   border: 2px solid rgba(189, 2, 189, 0.8);
   border-radius: 50%;
@@ -245,7 +245,7 @@
 }
 
 .trailer-modal-control-btn:hover {
-  background: linear-gradient(135deg, #bd02bd, #9b4fe7);
+  background: linear-gradient(135deg, #bd02bd, #7F00FF);
   transform: scale(1.1);
 }
 
@@ -265,7 +265,7 @@
   backdrop-filter: blur(10px);
   padding: 1rem;
   border-radius: 12px;
-  border: 1px solid rgba(155, 79, 231, 0.3);
+  border: 1px solid rgba(127, 0, 255, 0.3);
   flex-shrink: 0;
   position: relative;
   z-index: 5;
@@ -558,7 +558,7 @@ button.trailer-modal-controls-dislike {
 
 .trailer-modal-progress-filled {
   height: 100%;
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%); 
+  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%); 
   border-radius: 6px;
   transition: width 0.1s linear;
   position: relative;
@@ -571,7 +571,7 @@ button.trailer-modal-controls-dislike {
   transform: translateY(-50%);
   width: 16px;
   height: 16px;
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%); 
+  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%); 
   border-radius: 50%;
   border: 3px solid #ffffff;
   transition: all 0.2s ease;
@@ -586,7 +586,7 @@ button.trailer-modal-controls-dislike {
   position: absolute;
   top: -50px;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%);
+  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%);
   backdrop-filter: blur(10px);
   padding: 0.6rem 1rem;
   border-radius: 10px;
@@ -691,7 +691,7 @@ button.trailer-modal-controls-dislike {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #9b4fe7);
+  background: linear-gradient(135deg, #bd02bd, #7F00FF);
   cursor: pointer;
   border: 3px solid #ffffff;
   box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
@@ -709,7 +709,7 @@ button.trailer-modal-controls-dislike {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #bd02bd, #9b4fe7);
+  background: linear-gradient(135deg, #bd02bd, #7F00FF);
   cursor: pointer;
   border: 3px solid #ffffff;
   box-shadow: 0 0 10px rgba(189, 2, 189, 0.7);
@@ -759,7 +759,7 @@ button.trailer-modal-controls-dislike {
   backdrop-filter: blur(15px);
   border-radius: 12px;
   padding: 0.5rem;
-  border: 2px solid rgba(155, 79, 231, 0.4);
+  border: 2px solid rgba(127, 0, 255, 0.4);
   min-width: 110px;
   z-index: 200;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
@@ -783,11 +783,11 @@ button.trailer-modal-controls-dislike {
 }
 
 .trailer-modal-speed-option:hover {
-  background: linear-gradient(135deg, rgba(155, 79, 231, 0.3), rgba(184, 127, 247, 0.3));
+  background: linear-gradient(135deg, rgba(127, 0, 255, 0.3), rgba(184, 127, 247, 0.3));
 }
 
 .trailer-modal-speed-option.active {
-  background: linear-gradient(135deg, #bd02bd 0%, #9b4fe7 100%); 
+  background: linear-gradient(135deg, #bd02bd 0%, #7F00FF 100%); 
   font-weight: 700;
 }
 
@@ -809,7 +809,7 @@ button.trailer-modal-controls-dislike {
   backdrop-filter: blur(10px);
   border-radius: 16px;
   padding: 1.5rem;
-  border: 1px solid rgba(155, 79, 231, 0.2);
+  border: 1px solid rgba(127, 0, 255, 0.2);
   overflow: hidden;
   height: 100%;
   position: relative;
@@ -827,7 +827,7 @@ button.trailer-modal-controls-dislike {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   padding-bottom: 0.75rem;
-  border-bottom: 2px solid rgba(155, 79, 231, 0.3);
+  border-bottom: 2px solid rgba(127, 0, 255, 0.3);
   flex-shrink: 0;
 }
 
@@ -1167,7 +1167,7 @@ button.trailer-modal-controls-dislike {
     line-height: 1.3;
     font-size: 1.2rem;
     font-weight: 700;
-    border-bottom: 2px solid rgba(155, 79, 231, 0.3);
+    border-bottom: 2px solid rgba(127, 0, 255, 0.3);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.9);
     isolation: isolate;
   }
