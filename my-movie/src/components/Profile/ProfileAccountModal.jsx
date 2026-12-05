@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { normalizeUsername } from '../../store/slices/userUtils';
 import {
@@ -19,7 +20,56 @@ const formatUsername = (value) => {
   return raw ? `@${raw}` : '';
 };
 
+const copyOf = (ru) => ({
+  title: ru ? 'Данные аккаунта' : 'Hisob ma‘lumotlari',
+  oldTitle: ru ? 'Текущая почта' : 'Joriy gmail',
+  newTitle: ru ? 'Новая почта' : 'Yangi gmail',
+  newCodeTitle: ru ? 'Код новой почты' : 'Yangi gmail kodi',
+  username: 'Username',
+  name: ru ? 'Имя' : 'Ism',
+  gmail: 'Gmail',
+  edit: ru ? 'Изменить' : 'Tahrirlash',
+  back: ru ? 'Назад' : 'Orqaga',
+  oldHint: (email) => (ru
+    ? `Введите 6-значный код, отправленный на ${email}`
+    : `${email} manziliga yuborilgan 6 xonali kodni kiriting`),
+  newHint: ru
+    ? 'Введите новый Gmail. На него тоже придёт код.'
+    : 'Yangi gmail manzilini kiriting. Unga ham kod yuboriladi.',
+  newCodeHint: (email) => (ru
+    ? `Введите 6-значный код, отправленный на ${email}`
+    : `${email} manziliga yuborilgan 6 xonali kodni kiriting`),
+  codeLabel: ru ? 'Код подтверждения' : 'Tasdiqlash kodi',
+  confirm: ru ? 'Подтвердить' : 'Tasdiqlash',
+  checking: ru ? 'Проверка...' : 'Tekshirilmoqda...',
+  sendCode: ru ? 'Отправить код' : 'Kod yuborish',
+  sending: ru ? 'Отправка...' : 'Yuborilmoqda...',
+  update: ru ? 'Обновить Gmail' : 'Gmailni yangilash',
+  updating: ru ? 'Обновление...' : 'Yangilanmoqda...',
+  invalidEmail: ru ? 'Неверный адрес Gmail' : 'Gmail manzil noto‘g‘ri',
+  sendFail: ru ? 'Код не отправлен' : 'Kod yuborilmadi',
+  badCode: ru ? 'Неверный код' : 'Kod noto‘g‘ri',
+});
+
+const errorRu = (message) => {
+  const raw = String(message || '').trim();
+  if (raw.includes('Bu gmail orqali hisob yaratilgan')) return 'Через этот Gmail уже создан аккаунт';
+  if (raw.includes('Avval joriy gmailni tasdiqlang')) return 'Сначала подтвердите текущий Gmail';
+  if (raw.includes('Kod muddati tugagan')) return 'Срок кода истёк';
+  if (raw.includes('Gmail manzil noto')) return 'Неверный адрес Gmail';
+  if (raw.includes('Bu joriy gmail')) return 'Это текущий Gmail';
+  if (raw.includes('Kod noto')) return 'Неверный код';
+  if (raw.includes('Kod 6 raqam')) return 'Код должен состоять из 6 цифр';
+  if (raw.includes('Tasdiqlash sessiyasi')) return 'Сессия подтверждения не найдена. Попробуйте снова';
+  if (raw.includes('Foydalanuvchi topilmadi')) return 'Пользователь не найден';
+  if (raw.includes('Juda ko')) return 'Слишком много неверных попыток';
+  return raw;
+};
+
 const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
+  const { i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
+  const copy = copyOf(ru);
   const { profile, setProfile } = useAuth();
   const [entered, setEntered] = useState(false);
   const [step, setStep] = useState('details');
@@ -83,7 +133,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
       setCode('');
       setStep('old-code');
     } catch (err) {
-      setError(err.message || 'Kod yuborilmadi');
+      setError(ru ? errorRu(err.message) || copy.sendFail : (err.message || copy.sendFail));
     } finally {
       setBusy(false);
     }
@@ -99,7 +149,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
       setNewEmail('');
       setStep('new-email');
     } catch (err) {
-      setError(err.message || 'Kod noto‘g‘ri');
+      setError(ru ? errorRu(err.message) || copy.badCode : (err.message || copy.badCode));
     } finally {
       setBusy(false);
     }
@@ -110,7 +160,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
     setError('');
     const next = String(newEmail || '').trim();
     if (!EMAIL_RE.test(next)) {
-      setError('Gmail manzil noto‘g‘ri');
+      setError(copy.invalidEmail);
       return;
     }
     setBusy(true);
@@ -120,7 +170,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
       setCode('');
       setStep('new-code');
     } catch (err) {
-      setError(err.message || 'Kod yuborilmadi');
+      setError(ru ? errorRu(err.message) || copy.sendFail : (err.message || copy.sendFail));
     } finally {
       setBusy(false);
     }
@@ -138,7 +188,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
       if (data?.user) setProfile(data.user);
       goDetails();
     } catch (err) {
-      setError(err.message || 'Kod noto‘g‘ri');
+      setError(ru ? errorRu(err.message) || copy.badCode : (err.message || copy.badCode));
     } finally {
       setBusy(false);
     }
@@ -146,12 +196,12 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
 
   const title =
     step === 'details'
-      ? 'Hisob ma‘lumotlari'
+      ? copy.title
       : step === 'old-code'
-        ? 'Joriy gmail'
+        ? copy.oldTitle
         : step === 'new-email'
-          ? 'Yangi gmail'
-          : 'Yangi gmail kodi';
+          ? copy.newTitle
+          : copy.newCodeTitle;
 
   return (
     <>
@@ -168,7 +218,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
             type="button"
             className="profile-info-back"
             onClick={step === 'details' ? onClose : goDetails}
-            aria-label="Orqaga"
+            aria-label={copy.back}
           >
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polyline points="15 18 9 12 15 6" />
@@ -184,15 +234,15 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
           {step === 'details' ? (
             <>
               <div className="profile-account-row">
-                <span className="profile-account-label">Username</span>
+                <span className="profile-account-label">{copy.username}</span>
                 <span className="profile-account-value">{formatUsername(profile?.username) || '—'}</span>
               </div>
               <div className="profile-account-row">
-                <span className="profile-account-label">Ism</span>
+                <span className="profile-account-label">{copy.name}</span>
                 <span className="profile-account-value">{profile?.name || '—'}</span>
               </div>
               <div className="profile-account-row">
-                <span className="profile-account-label">Gmail</span>
+                <span className="profile-account-label">{copy.gmail}</span>
                 <span className="profile-account-value">{profile?.email || '—'}</span>
                 <button
                   type="button"
@@ -200,7 +250,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
                   onClick={startOld}
                   disabled={busy || !profile?.email}
                 >
-                  {busy ? '...' : 'Tahrirlash'}
+                  {busy ? '...' : copy.edit}
                 </button>
               </div>
               {error ? <p className="profile-account-error">{error}</p> : null}
@@ -210,10 +260,10 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
           {step === 'old-code' ? (
             <form className="profile-account-form" onSubmit={submitOldCode}>
               <p className="profile-account-hint">
-                {profile?.email} manziliga yuborilgan 6 xonali kodni kiriting
+                {copy.oldHint(profile?.email || '')}
               </p>
               <label className="profile-account-field-label" htmlFor="profile-account-old-code">
-                Tasdiqlash kodi
+                {copy.codeLabel}
               </label>
               <input
                 id="profile-account-old-code"
@@ -233,16 +283,16 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
                 className="profile-account-submit"
                 disabled={busy || code.length !== 6}
               >
-                {busy ? 'Tekshirilmoqda...' : 'Tasdiqlash'}
+                {busy ? copy.checking : copy.confirm}
               </button>
             </form>
           ) : null}
 
           {step === 'new-email' ? (
             <form className="profile-account-form" onSubmit={submitNewEmail}>
-              <p className="profile-account-hint">Yangi gmail manzilini kiriting. Unga ham kod yuboriladi.</p>
+              <p className="profile-account-hint">{copy.newHint}</p>
               <label className="profile-account-field-label" htmlFor="profile-account-new-email">
-                Yangi gmail
+                {copy.newTitle}
               </label>
               <input
                 id="profile-account-new-email"
@@ -256,7 +306,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
               />
               {error ? <p className="profile-account-error">{error}</p> : null}
               <button type="submit" className="profile-account-submit" disabled={busy}>
-                {busy ? 'Yuborilmoqda...' : 'Kod yuborish'}
+                {busy ? copy.sending : copy.sendCode}
               </button>
             </form>
           ) : null}
@@ -264,10 +314,10 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
           {step === 'new-code' ? (
             <form className="profile-account-form" onSubmit={submitNewCode}>
               <p className="profile-account-hint">
-                {pendingEmail} manziliga yuborilgan 6 xonali kodni kiriting
+                {copy.newCodeHint(pendingEmail)}
               </p>
               <label className="profile-account-field-label" htmlFor="profile-account-new-code">
-                Tasdiqlash kodi
+                {copy.codeLabel}
               </label>
               <input
                 id="profile-account-new-code"
@@ -287,7 +337,7 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
                 className="profile-account-submit"
                 disabled={busy || code.length !== 6}
               >
-                {busy ? 'Yangilanmoqda...' : 'Gmailni yangilash'}
+                {busy ? copy.updating : copy.update}
               </button>
             </form>
           ) : null}
