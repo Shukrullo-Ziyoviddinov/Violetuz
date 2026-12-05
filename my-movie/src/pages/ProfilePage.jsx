@@ -11,6 +11,7 @@ import ProfileSocialModal from '../components/Profile/ProfileSocialModal';
 import ProfileInfoModal from '../components/Profile/ProfileInfoModal';
 import GlobalModal from '../components/GlobalModal/GlobalModal';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
+import ProfileFollowingMore from '../components/Profile/ProfileFollowingMore';
 import { useFollowingItems } from '../context/FollowingContext';
 import { followButtonType, getFollowedPeople, isOwnUserFollow, mapUserFollowRows, pinViewerFirst } from '../store/slices/followingUtils';
 import { fetchFollowers } from '../api/followingApi';
@@ -629,12 +630,21 @@ const ProfilePage = () => {
                   <div className="profile-following-type">{person.type}</div>
                 </div>
                 {isOwnUserFollow(person, profile?.id) ? null : (
-                  <FollowingButton
-                    artistId={person.followId}
-                    entityType={followButtonType(person.entityType)}
-                    wrapperClassName="profile-following-action"
-                    stopPropagation
-                  />
+                  <div
+                    className="profile-following-tools"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <FollowingButton
+                      artistId={person.followId}
+                      entityType={followButtonType(person.entityType)}
+                      wrapperClassName="profile-following-action"
+                      stopPropagation
+                    />
+                    {person.entityType === 'user' ? (
+                      <ProfileFollowingMore userId={person.followId} />
+                    ) : null}
+                  </div>
                 )}
               </div>
             ))

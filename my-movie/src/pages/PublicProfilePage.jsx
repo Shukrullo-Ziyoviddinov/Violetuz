@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import GlobalModal from '../components/GlobalModal/GlobalModal';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
+import ProfileFollowingMore from '../components/Profile/ProfileFollowingMore';
 import ChatOpenButton from '../components/Message/Chat/ChatOpenButton';
 import ShareButton from '../components/ShareButton/ShareButton';
 import UserAvatar from '../components/UserAvatar/UserAvatar';
@@ -510,12 +511,21 @@ const PublicProfilePage = () => {
                   <div className="profile-following-type">{person.type}</div>
                 </div>
                 {isOwnUserFollow(person, profile?.id) ? null : (
-                  <FollowingButton
-                    artistId={person.followId}
-                    entityType={followButtonType(person.entityType)}
-                    wrapperClassName="profile-following-action"
-                    stopPropagation
-                  />
+                  <div
+                    className="profile-following-tools"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <FollowingButton
+                      artistId={person.followId}
+                      entityType={followButtonType(person.entityType)}
+                      wrapperClassName="profile-following-action"
+                      stopPropagation
+                    />
+                    {person.entityType === 'user' ? (
+                      <ProfileFollowingMore userId={person.followId} />
+                    ) : null}
+                  </div>
                 )}
               </div>
             ))
