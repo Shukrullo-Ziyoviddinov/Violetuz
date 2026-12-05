@@ -1,10 +1,17 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useFollowingItems } from '../../context/FollowingContext';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import './MessageInbox.css';
 
 const FACE_COLORS = ['#7c3aed', '#0f766e', '#ea580c', '#db2777', '#64748b', '#2563eb'];
+
+const PATHS = {
+  channel: (id) => `/channel/${encodeURIComponent(id)}`,
+  actor: (id) => `/actor/${encodeURIComponent(id)}`,
+  artist: (id) => `/music/artist/${encodeURIComponent(id)}`,
+};
 
 const colorFor = (id) => {
   const raw = String(id || '');
@@ -20,31 +27,53 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const channelsOf = (following) => {
+const nameOf = (snap, type, lang) => {
+  if (type === 'actor') {
+    const nameObj = snap.name && typeof snap.name === 'object' ? snap.name : null;
+    return String(
+      (lang === 'ru' ? nameObj?.ru : nameObj?.uz) ||
+        nameObj?.uz ||
+        nameObj?.ru ||
+        (typeof snap.name === 'string' ? snap.name : '') ||
+        ''
+    ).trim();
+  }
+  return String(snap.name || '').trim();
+};
+
+const avatarOf = (snap, type) => {
+  if (type === 'actor') return String(snap.image || '').trim();
+  if (type === 'artist') return String(snap.imgArtist || snap.img || '').trim();
+  return String(snap.avatar || '').trim();
+};
+
+const rowsOf = (following, type, lang) => {
   const seen = new Set();
   const rows = [];
   for (const row of Array.isArray(following) ? following : []) {
-    if (!row || row.type !== 'channel' || row.id == null || row.id === '') continue;
+    if (!row || row.type !== type || row.id == null || row.id === '') continue;
     const id = String(row.id);
     if (seen.has(id)) continue;
     seen.add(id);
     const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
-    const name = String(snap.name || '').trim();
     rows.push({
       id,
-      name,
-      avatar: String(snap.avatar || '').trim(),
+      name: nameOf(snap, type, lang),
+      avatar: avatarOf(snap, type),
     });
   }
   return rows;
 };
 
-const MessageChannels = () => {
+const MessageFollowList = ({ type }) => {
   const navigate = useNavigate();
+  const { i18n } = useTranslation();
+  const lang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
   const following = useFollowingItems();
-  const items = useMemo(() => channelsOf(following), [following]);
+  const items = useMemo(() => rowsOf(following, type, lang), [following, type, lang]);
+  const toPath = PATHS[type];
 
-  if (items.length === 0) return null;
+  if (!toPath || items.length === 0) return null;
 
   return (
     <ul className="message-inbox">
@@ -53,7 +82,7 @@ const MessageChannels = () => {
           <button
             type="button"
             className="message-inbox-card"
-            onClick={() => navigate(`/channel/${encodeURIComponent(item.id)}`)}
+            onClick={() => navigate(toPath(item.id))}
           >
             <span className="message-inbox-avatar" style={{ background: colorFor(item.id) }}>
               <UserAvatar
@@ -72,4 +101,4 @@ const MessageChannels = () => {
   );
 };
 
-export default MessageChannels;
+export default MessageFollowList;
