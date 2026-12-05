@@ -405,7 +405,7 @@ const startEmailChangeNew = async (userId, { email }) => {
   }
   const taken = await User.findOne({ emailNormalized: cleanEmail }).select('_id').lean();
   if (taken) {
-    throw createHttpError(409, 'Bu gmail allaqachon ro‘yxatdan o‘tgan', { field: 'email' });
+    throw createHttpError(409, 'Bu gmail orqali hisob yaratilgan', { field: 'email' });
   }
   const code = generateOtpCode();
   await replaceOtp({
@@ -437,9 +437,23 @@ const verifyEmailChangeNew = async (userId, { email, code }) => {
     throw badRequest('Tasdiqlash sessiyasi noto‘g‘ri');
   }
   await assertOtpCode(otp, code);
+  const taken = await User.findOne({
+    emailNormalized: cleanEmail,
+    _id: { $ne: user._id },
+  }).select('_id').lean();
+  if (taken) {
+    throw createHttpError(409, 'Bu gmail orqali hisob yaratilgan', { field: 'email' });
+  }
   user.email = cleanEmail;
   user.emailNormalized = cleanEmail;
-  await user.save();
+  try {
+    await user.save();
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw createHttpError(409, 'Bu gmail orqali hisob yaratilgan', { field: 'email' });
+    }
+    throw err;
+  }
   await AuthOtp.deleteMany({
     userId: user._id,
     purpose: { $in: ['email_change_old', 'email_change_new'] },
