@@ -654,7 +654,7 @@
   height: 72px;
   padding: 11px;
   border-radius: 50%;
-  border: 3px solid #6a5cb8;
+  border: 3px solid #7A39EA;
   box-sizing: border-box;
   background: #0a0912;
   display: flex;
@@ -674,12 +674,12 @@
 
 .profile-avatar-wrap::before {
   inset: 1.5px;
-  border: 2px solid #5a5288;
+  border: 2px solid #7A39EA;
 }
 
 .profile-avatar-wrap::after {
   inset: 7px;
-  border: 1px solid #4a4566;
+  border: 1px solid #7A39EA;
 }
 
 button.profile-avatar-wrap {
@@ -1024,12 +1024,14 @@ button.profile-avatar-wrap {
   }
 
   .profile-mobile-bar-avatar {
+    position: relative;
     width: 34px;
     height: 34px;
+    padding: 5px;
     box-sizing: border-box;
     border-radius: 50%;
-    border: 2px solid #0313ea;
-    background: rgba(0, 0, 0, 0.5);
+    border: 2px solid #7A39EA;
+    background: #0a0912;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1037,9 +1039,36 @@ button.profile-avatar-wrap {
     flex-shrink: 0;
   }
 
+  .profile-mobile-bar-avatar::before,
+  .profile-mobile-bar-avatar::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .profile-mobile-bar-avatar::before {
+    inset: 1px;
+    border: 1.5px solid #7A39EA;
+  }
+
+  .profile-mobile-bar-avatar::after {
+    inset: 3.5px;
+    border: 1px solid #7A39EA;
+  }
+
+  .profile-mobile-bar-avatar .profile-avatar-img,
+  .profile-mobile-bar-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
   .profile-mobile-bar-avatar .profile-avatar-icon {
-    width: 18px;
-    height: 18px;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
   }
 
   .profile-mobile-bar-meta {
