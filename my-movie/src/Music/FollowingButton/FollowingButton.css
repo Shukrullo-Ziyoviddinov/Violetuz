@@ -4,16 +4,16 @@
   font-size: 0.875rem;
   font-weight: 600;
   border-radius: 24px;
-  border: 1px solid #020db0;
-  background-color: #0313ea;
+  border: 1px solid #7F00FF;
+  background-color: #7F00FF;
   color: #fff;
   cursor: pointer;
   transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
 
 .following-btn:hover {
-  border: 1px solid #0e19af;
-  background-color: #1624e9;
+  border: 1px solid #6800D6;
+  background-color: #6800D6;
 }
 
 /* Obuna bo'lgan: rangsiz (outline) */
