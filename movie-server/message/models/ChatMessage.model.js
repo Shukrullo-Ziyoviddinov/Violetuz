@@ -16,9 +16,10 @@ const chatMessageSchema = new mongoose.Schema(
       required: true,
     },
     recipientId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      type: String,
       required: true,
+      trim: true,
+      lowercase: true,
       index: true,
     },
     text: {

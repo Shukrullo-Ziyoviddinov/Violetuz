@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 const User = require('../models/User.model');
+const Channel = require('../models/Channel.model');
 const { ChatConversation, ChatMessage } = require('./models');
 const { R2_PUBLIC_URL } = require('../config/env');
 const { badRequest, notFound } = require('../utils/errors');
@@ -13,6 +14,7 @@ const { blockRelation, blockMapFor } = require('./block');
 const publicCdn = () => String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
+const CHANNEL_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const TEXT_MAX = 2000;
 
 const normalizeId = (value) => String(value || '').trim().toLowerCase();
@@ -20,15 +22,33 @@ const normalizeId = (value) => String(value || '').trim().toLowerCase();
 const isUserId = (value) => USER_ID_RE.test(normalizeId(value))
   && mongoose.Types.ObjectId.isValid(normalizeId(value));
 
+const isChannelId = (value) => {
+  const id = normalizeId(value);
+  return CHANNEL_ID_RE.test(id) && !isUserId(id);
+};
+
+const isPeerId = (value) => isUserId(value) || isChannelId(value);
+
+const asUserKeys = (value) => {
+  const id = normalizeId(value);
+  if (!isUserId(id)) return [id];
+  return [id, new mongoose.Types.ObjectId(id)];
+};
+
 const pairKeyFor = (leftId, rightId) => [normalizeId(leftId), normalizeId(rightId)].sort().join(':');
 
 const toPublicPeer = (user, options = {}) => {
   const hideAvatar = options.hideAvatar === true;
+  const kind = user?.peerKind === 'channel' ? 'channel' : 'user';
+  const id = kind === 'channel'
+    ? String(user.id || user._id || '')
+    : String(user._id || user.id || '');
   return {
-    id: String(user._id),
+    id,
     name: String(user.name || '').trim(),
     username: String(user.username || '').trim(),
     avatar: hideAvatar ? '' : String(user.avatar || '').trim(),
+    kind,
     ...(hideAvatar ? { hideAvatar: true } : {}),
   };
 };
@@ -94,10 +114,24 @@ const toClientMessage = (row) => ({
 
 const loadPeer = async (peerId) => {
   const id = String(peerId || '').trim();
-  if (!isUserId(id)) throw notFound('Foydalanuvchi topilmadi');
-  const user = await User.findById(id).select('name username avatar').lean();
-  if (!user) throw notFound('Foydalanuvchi topilmadi');
-  return user;
+  const slug = normalizeId(id);
+  if (isUserId(id)) {
+    const user = await User.findById(id).select('name username avatar').lean();
+    if (user) return { ...user, peerKind: 'user' };
+  }
+  if (!isChannelId(slug)) throw notFound('Foydalanuvchi topilmadi');
+  const channel = await Channel.findOne({
+    $or: [{ id: slug }, { usernameNormalized: slug }],
+  }).select('id name username avatar').lean();
+  if (!channel) throw notFound('Foydalanuvchi topilmadi');
+  return {
+    _id: channel.id,
+    id: channel.id,
+    name: channel.name,
+    username: channel.username,
+    avatar: channel.avatar,
+    peerKind: 'channel',
+  };
 };
 
 const findConversation = (meId, peerId) => ChatConversation.findOne({
@@ -119,14 +153,14 @@ const ensureConversation = async (meId, peerId) => {
   if (existing) {
     await ChatConversation.updateOne(
       { _id: existing._id },
-      { $pull: { hiddenFor: { $in: [meId, peerId].filter(isUserId).map((id) => new mongoose.Types.ObjectId(normalizeId(id))) } } }
+      { $pull: { hiddenFor: { $in: [meId, peerId].filter(isUserId).flatMap(asUserKeys) } } }
     );
     return existing;
   }
   try {
     const created = await ChatConversation.create({
       pairKey,
-      members: [meId, peerId],
+      members: [normalizeId(meId), normalizeId(peerId)],
     });
     return created.toObject();
   } catch (err) {
@@ -135,7 +169,7 @@ const ensureConversation = async (meId, peerId) => {
     if (!again) throw err;
     await ChatConversation.updateOne(
       { _id: again._id },
-      { $pull: { hiddenFor: { $in: [meId, peerId].filter(isUserId).map((id) => new mongoose.Types.ObjectId(normalizeId(id))) } } }
+      { $pull: { hiddenFor: { $in: [meId, peerId].filter(isUserId).flatMap(asUserKeys) } } }
     );
     return again;
   }
@@ -145,7 +179,7 @@ const listMessages = async (conversationId, meId) => {
   if (!conversationId) return [];
   const rows = await ChatMessage.find({
     conversationId,
-    hiddenFor: { $nin: [meId] },
+    hiddenFor: { $nin: asUserKeys(meId) },
   })
     .sort({ createdAt: -1, _id: -1 })
     .limit(50)
@@ -176,7 +210,7 @@ const markThreadRead = async (meId, conversationId) => {
   if (!conversationId) return null;
   const readAt = new Date();
   const result = await ChatMessage.updateMany(
-    { conversationId, recipientId: meId, readAt: null },
+    { conversationId, recipientId: { $in: asUserKeys(meId) }, readAt: null },
     { $set: { readAt } }
   );
   if (!result?.modifiedCount) return null;
@@ -236,8 +270,8 @@ const listPins = async (conversationId, meId) => {
   if (!conversationId) return [];
   const rows = await ChatMessage.find({
     conversationId,
-    hiddenFor: { $nin: [meId] },
-    'pinnedFor.userId': meId,
+    hiddenFor: { $nin: asUserKeys(meId) },
+    'pinnedFor.userId': { $in: asUserKeys(meId) },
   }).select('text voice photos clips video animated animationId gif sticker pinnedFor').lean();
   return rows
     .map((row) => toPin(row, meId))
@@ -249,6 +283,7 @@ const openThread = async (meId, peerId) => {
   const me = normalizeId(meId);
   const peer = normalizeId(peerId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
+  if (!isPeerId(peer)) throw notFound('Foydalanuvchi topilmadi');
   if (me === peer) throw badRequest('O‘zingiz bilan suhbat ochilmaydi');
   const [person, { blockedByMe, blockedMe }, conversation] = await Promise.all([
     loadPeer(peer),
@@ -275,7 +310,7 @@ const openThread = async (meId, peerId) => {
   if (missing.length) {
     const extra = await ChatMessage.find({
       _id: { $in: missing },
-      hiddenFor: { $nin: [me] },
+      hiddenFor: { $nin: asUserKeys(me) },
     }).select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice createdAt readAt replyTo reactions').lean();
     messages.push(...extra.map(toClientMessage));
   }
@@ -314,7 +349,7 @@ const listInbox = async (meId) => {
   const me = normalizeId(meId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   const meOid = new mongoose.Types.ObjectId(me);
-  const conversations = await ChatConversation.find({ members: me }).lean();
+  const conversations = await ChatConversation.find({ members: { $in: asUserKeys(me) } }).lean();
   const { blockedByMe, blockedMe } = await blockMapFor(me);
   const visible = [];
   for (const conversation of conversations) {
@@ -330,11 +365,17 @@ const listInbox = async (meId) => {
 
   const peerOids = visible
     .map((row) => row.peerId)
-    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .filter((id) => isUserId(id))
     .map((id) => new mongoose.Types.ObjectId(id));
+  const channelIds = visible.map((row) => row.peerId).filter((id) => isChannelId(id));
   const convIds = visible.map((row) => row.conversation._id);
-  const [people, lastRows, unreadRows] = await Promise.all([
-    User.find({ _id: { $in: peerOids } }).select('name username avatar').lean(),
+  const [people, channels, lastRows, unreadRows] = await Promise.all([
+    peerOids.length
+      ? User.find({ _id: { $in: peerOids } }).select('name username avatar').lean()
+      : Promise.resolve([]),
+    channelIds.length
+      ? Channel.find({ id: { $in: channelIds } }).select('id name username avatar').lean()
+      : Promise.resolve([]),
     ChatConversation.aggregate([
       { $match: { _id: { $in: convIds } } },
       {
@@ -356,7 +397,7 @@ const listInbox = async (meId) => {
       {
         $match: {
           conversationId: { $in: convIds },
-          recipientId: meOid,
+          recipientId: { $in: [meOid, me] },
           readAt: null,
           hiddenFor: { $nin: [meOid] },
         },
@@ -365,7 +406,17 @@ const listInbox = async (meId) => {
     ]),
   ]);
 
-  const personById = new Map(people.map((user) => [normalizeId(user._id), user]));
+  const personById = new Map([
+    ...people.map((user) => [normalizeId(user._id), { ...user, peerKind: 'user' }]),
+    ...channels.map((channel) => [normalizeId(channel.id), {
+      _id: channel.id,
+      id: channel.id,
+      name: channel.name,
+      username: channel.username,
+      avatar: channel.avatar,
+      peerKind: 'channel',
+    }]),
+  ]);
   const lastByConv = new Map(lastRows.map((row) => [String(row._id), row.last?.[0]]));
   const unreadByConv = new Map(unreadRows.map((row) => [String(row._id), row.count]));
   const cards = [];
@@ -397,7 +448,7 @@ const pinInboxThread = async (meId, peerId, pinned) => {
   const me = normalizeId(meId);
   const peer = normalizeId(peerId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
-  if (!isUserId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
+  if (!isPeerId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
   const conversation = await findConversation(me, peer);
   if (!conversation) throw badRequest('Suhbat topilmadi');
   const oid = new mongoose.Types.ObjectId(me);
@@ -419,6 +470,8 @@ const cleanText = (value) => {
 
 module.exports = {
   isUserId,
+  isChannelId,
+  isPeerId,
   pairKeyFor,
   toPublicPeer,
   toClientMessage,

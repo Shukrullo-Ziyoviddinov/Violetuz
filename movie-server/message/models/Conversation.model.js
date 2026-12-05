@@ -11,7 +11,7 @@ const conversationSchema = new mongoose.Schema(
       trim: true,
     },
     members: {
-      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      type: [String],
       required: true,
     },
     hiddenFor: [{

@@ -2,7 +2,7 @@
 
 const mongoose = require('mongoose');
 const { ChatConversation, ChatMessage } = require('./models');
-const { isUserId, findConversation } = require('./thread');
+const { isUserId, isPeerId, findConversation } = require('./thread');
 const { publishDelete, publishThreadGone } = require('./live');
 const { dropStoredVoice } = require('./microphone/voiceStorage');
 const { dropStoredVideo, dropStoredPhotos } = require('./view');
@@ -72,7 +72,7 @@ const removeChatThread = async (meId, peerId, forPeer) => {
   const me = normalizeId(meId);
   const peer = normalizeId(peerId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
-  if (!isUserId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
+  if (!isPeerId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
   const conversation = await findConversation(me, peer);
   if (!conversation) return { gone: true, forPeer: forPeer === true };
   if (forPeer) {

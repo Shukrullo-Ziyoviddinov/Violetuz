@@ -6,7 +6,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { requireAuth } = require('../middleware/auth.middleware');
 const { sendSuccess } = require('../utils/response');
 const { toMessageSelf } = require('./self');
-const { listInbox, openThread, isUserId, loadPeer, pinInboxThread } = require('./thread');
+const { listInbox, openThread, isUserId, isPeerId, loadPeer, pinInboxThread } = require('./thread');
 const { searchMessagePeople } = require('./search');
 const { listSearchHistory, recordSearchHistory, removeSearchHistory, clearSearchHistory } = require('./searchHistory');
 const { sendChatMessage } = require('./send');
@@ -142,7 +142,7 @@ router.post('/with/:userId/typing', asyncHandler(async (req, res) => {
   const me = String(req.authUser._id || '').trim().toLowerCase();
   const peer = String(req.params.userId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
-  if (!isUserId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
+  if (!isPeerId(peer) || me === peer) throw badRequest('Suhbat topilmadi');
   await loadPeer(peer);
   if (await isEitherBlocked(me, peer)) {
     return sendSuccess(res, { data: { typing: false } });

@@ -8,7 +8,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { ChatMessage } = require('../models');
-const { ensureConversation, isUserId, loadPeer, toClientMessage } = require('../thread');
+const { ensureConversation, isUserId, isPeerId, loadPeer, toClientMessage } = require('../thread');
 const { isEitherBlocked } = require('../block');
 const { loadReply } = require('../send');
 const { publishChatMessage, toLiveMessage } = require('../live');
@@ -27,7 +27,7 @@ router.post('/with/:userId/voice/:draftId', limitVoiceUploads, raw({ type: 'audi
   const me = String(req.authUser._id);
   const peer = req.params.userId.toLowerCase();
   const draft = req.params.draftId;
-  if (!isUserId(peer) || me === peer || !/^[a-f0-9-]{36}$/i.test(draft)) throw badRequest('Xabar manzili xato');
+  if (!isPeerId(peer) || me === peer || !/^[a-f0-9-]{36}$/i.test(draft)) throw badRequest('Xabar manzili xato');
   const duration = inspectVoice(req.body);
   const id = createHash('sha256').update(`${me}:${peer}:${draft}:`).update(req.body).digest('hex').slice(0, 24);
   const existing = await ChatMessage.findById(id).lean();

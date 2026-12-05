@@ -32,6 +32,21 @@ test('bo‘sh xabar rad etiladi va sirlar chiqmaydi', () => {
   });
   assert.equal(JSON.stringify({ peer, message }).includes('secret'), false);
   assert.equal(message.text, 'Salom');
+  assert.equal(peer.kind, 'user');
+});
+
+test('kanal peer kartasi id sifatida slug qaytaradi', () => {
+  const peer = toPublicPeer({
+    _id: 'violet-play',
+    id: 'violet-play',
+    name: 'VioletPlay',
+    username: 'violet',
+    avatar: '/img/vlplay_preview_rev_1.png',
+    peerKind: 'channel',
+  });
+  assert.equal(peer.id, 'violet-play');
+  assert.equal(peer.kind, 'channel');
+  assert.equal(peer.username, 'violet');
 });
 
 test('inbox preview matni oxirgi xabar turiga qarab', () => {

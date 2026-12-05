@@ -842,7 +842,7 @@ const Chat = ({ userId }) => {
   }, [backgroundImage]);
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !userId || blockedMe) {
+    if (!authReady || !isLoggedIn || !userId || blockedMe || !/^[a-f0-9]{24}$/i.test(String(userId))) {
       setPeerOnline(false);
       return undefined;
     }
@@ -2426,7 +2426,10 @@ const Chat = ({ userId }) => {
           if (action === 'profile') {
             const id = String(peer?.id || userId || '').trim();
             if (!id) return;
-            navigate(`/user/${encodeURIComponent(id)}`);
+            const toChannel = peer?.kind === 'channel' || !/^[a-f0-9]{24}$/i.test(id);
+            navigate(toChannel
+              ? `/channel/${encodeURIComponent(id)}`
+              : `/user/${encodeURIComponent(id)}`);
             return;
           }
           if (action === 'background') setShowChatSettings(true);
