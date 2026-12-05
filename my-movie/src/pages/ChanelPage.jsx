@@ -14,6 +14,7 @@ import { useImageReady } from '../utils/useImageReady';
 import ChanelContent from '../components/Chanel/ChanelContent';
 import ChannelMoreDropdown from '../components/Navbar/ChannelMoreDropdown';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
+import ChatOpenButton from '../components/Message/Chat/ChatOpenButton';
 import { useIsFollowing } from '../context/FollowingContext';
 import { useDominantColor } from '../hooks/useDominantColor';
 import { formatCount } from '../utils/utils';
@@ -46,17 +47,24 @@ const ChannelAvatar = ({ channel }) => {
   </div>;
 };
 
-const ChannelActions = ({ channelId, mobile = false, filterValue, contentFilter, onApplyFilter }) => {
+const ChannelActions = ({ channelId, channel = null, mobile = false, filterValue, contentFilter, onApplyFilter }) => {
   const { t } = useTranslation();
   const [filterOpen, setFilterOpen] = useState(false);
+  const chatPeer = {
+    id: String(channel?.id || channelId || ''),
+    name: String(channel?.name || ''),
+    username: String(channel?.username || ''),
+    avatar: String(channel?.avatar || ''),
+    kind: 'channel',
+  };
 
   return (
     <div className={`channel-profile-subscribe${mobile ? ' channel-profile-actions-mobile' : ''}`}>
       <FollowingButton artistId={channelId} entityType="channel" />
-      <button type="button" className="channel-profile-message">
+      <ChatOpenButton userId={channelId} className="channel-profile-message" peer={chatPeer}>
         <i className="fa-solid fa-message" aria-hidden="true" />
         {t('channel.message', 'Xabar')}
-      </button>
+      </ChatOpenButton>
       {mobile && (
         <button
           type="button"
@@ -266,7 +274,7 @@ const ChannelProfile = ({ channel, onOpenBio }) => {
               </button>
             </p>
           ) : null}
-          <ChannelActions channelId={channel.id} />
+          <ChannelActions channelId={channel.id} channel={channel} />
         </div>
       </div>
       <ChanelTypeFilter
@@ -305,6 +313,7 @@ const ChannelProfile = ({ channel, onOpenBio }) => {
       />
       <ChannelActions
         channelId={channel.id}
+        channel={channel}
         mobile
         filterValue={advancedFilter}
         contentFilter={contentFilter}

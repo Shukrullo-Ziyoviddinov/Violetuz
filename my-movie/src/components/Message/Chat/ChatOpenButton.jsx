@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { prefetchChatThread } from './chatThreadCache';
 
-const ChatOpenButton = ({ userId, className = '', children }) => {
+const ChatOpenButton = ({ userId, className = '', peer = null, children }) => {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const id = String(userId || '').trim();
@@ -19,7 +19,7 @@ const ChatOpenButton = ({ userId, className = '', children }) => {
       onClick={() => {
         if (!id) return;
         prefetchChatThread(id, meId);
-        navigate(`/chats/${id}`);
+        navigate(`/chats/${encodeURIComponent(id)}`, peer ? { state: { peer } } : undefined);
       }}
     >
       {children}

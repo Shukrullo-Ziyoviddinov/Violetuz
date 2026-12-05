@@ -460,7 +460,7 @@ const MessageInbox = () => {
                 }
                 if (!item.peer?.id) return;
                 prefetchChatThread(item.peer.id, meId);
-                navigate(`/chats/${item.peer.id}`, { state: { peer: item.peer } });
+                navigate(`/chats/${encodeURIComponent(item.peer.id)}`, { state: { peer: item.peer } });
               }}
             >
               <span className={`message-inbox-avatar${item.peer?.hideAvatar ? ' is-blocked-face' : ''}`} style={{ background: colorFor(item.peer?.id) }}>
