@@ -18,6 +18,7 @@ import ChatOpenButton from '../components/Message/Chat/ChatOpenButton';
 import { useIsFollowing } from '../context/FollowingContext';
 import { useDominantColor } from '../hooks/useDominantColor';
 import { formatCount } from '../utils/utils';
+import { useModalHardwareBack } from '../useModalHardwareBack';
 import './ChanelPage.css';
 
 const MOBILE_NAV_MAX = 768;
@@ -205,7 +206,17 @@ const ChannelProfile = ({ channel, onOpenBio }) => {
     }, SWAP_MS);
   };
 
-  const closeProfileView = () => swapView(false);
+  const { releaseHistory: releaseProfileViewHistory } = useModalHardwareBack({
+    historyKey: 'violetChannelProfileView',
+    isOpen: profileOpen,
+    onCloseFromHardware: () => swapView(false),
+  });
+
+  const closeProfileView = () => {
+    if (!profileOpen) return;
+    releaseProfileViewHistory();
+    swapView(false);
+  };
 
   return (
     <article

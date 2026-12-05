@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -6,6 +6,7 @@ import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { fetchSearchResults } from '../../api/searchApi';
 import { OPEN_CHANNEL_SEARCH_EVENT } from '../../channelSearchBridge';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import ChanelSearchGenre from './ChanelSearchGenre';
 import ChanelSearchTrend from './ChanelSearchTrend';
 import ChanelSearchTavsiya from './ChanelSearchTavsiya';
@@ -51,10 +52,21 @@ const ChanelTypeFilter = ({
     onChange?.(id);
   };
 
-  const closeSearch = () => {
+  const beginCloseSearch = useCallback(() => {
     setGenreOpen(false);
     setMobileOpen(false);
-  };
+  }, []);
+
+  const { releaseHistory: releaseSearchHistory } = useModalHardwareBack({
+    historyKey: 'violetChannelSearch',
+    isOpen: mobileOpen,
+    onCloseFromHardware: beginCloseSearch,
+  });
+
+  const closeSearch = useCallback(() => {
+    if (mobileOpen) releaseSearchHistory();
+    beginCloseSearch();
+  }, [mobileOpen, releaseSearchHistory, beginCloseSearch]);
 
   const chooseGenre = (genre) => {
     onTrendChange?.(null);
@@ -80,10 +92,14 @@ const ChanelTypeFilter = ({
   useEffect(() => {
     const open = () => {
       if (window.innerWidth > MOBILE_SEARCH_MAX) return;
-      setMobileOpen((current) => !current);
+      if (mobileOpen) {
+        closeSearch();
+        return;
+      }
+      setMobileOpen(true);
     };
     const onResize = () => {
-      if (window.innerWidth > MOBILE_SEARCH_MAX) setMobileOpen(false);
+      if (window.innerWidth > MOBILE_SEARCH_MAX && mobileOpen) closeSearch();
     };
     window.addEventListener(OPEN_CHANNEL_SEARCH_EVENT, open);
     window.addEventListener('resize', onResize);
@@ -91,7 +107,7 @@ const ChanelTypeFilter = ({
       window.removeEventListener(OPEN_CHANNEL_SEARCH_EVENT, open);
       window.removeEventListener('resize', onResize);
     };
-  }, []);
+  }, [mobileOpen, closeSearch]);
 
   useLayoutEffect(() => {
     document.body.classList.toggle('channel-mobile-search-open', mobileOpen);

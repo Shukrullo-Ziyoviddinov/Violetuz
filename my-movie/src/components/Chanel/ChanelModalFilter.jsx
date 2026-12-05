@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ChanelModalFilter.css';
 import ChanelFilterControls from './ChanelFilterControls';
 
@@ -19,7 +20,7 @@ const ChanelModalFilter = ({ onClose, channelId, value, initialType, onApply }) 
   const middle = Math.round(viewport.height * 0.5);
   const offset = dragOffset ?? (entered ? (phase === 'full' ? 0 : middle) : viewport.height);
 
-  const requestClose = useCallback(() => {
+  const beginClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
     dragRef.current = null;
@@ -27,6 +28,20 @@ const ChanelModalFilter = ({ onClose, channelId, value, initialType, onApply }) 
     setPhase('closing');
     setEntered(false);
   }, []);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetChanelFilter',
+    isOpen: phase !== 'closing',
+    hasNested: phase === 'full',
+    onNestedBack: () => setPhase('half'),
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   useEffect(() => {
     let secondFrame;
