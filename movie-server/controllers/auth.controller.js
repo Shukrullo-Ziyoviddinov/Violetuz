@@ -94,6 +94,26 @@ const updateProfile = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: { user } }, 200);
 });
 
+const emailChangeStartOld = asyncHandler(async (req, res) => {
+  const data = await authService.startEmailChangeOld(req.authUser._id);
+  return sendSuccess(res, { data }, 200);
+});
+
+const emailChangeVerifyOld = asyncHandler(async (req, res) => {
+  const data = await authService.verifyEmailChangeOld(req.authUser._id, req.body || {});
+  return sendSuccess(res, { data }, 200);
+});
+
+const emailChangeStartNew = asyncHandler(async (req, res) => {
+  const data = await authService.startEmailChangeNew(req.authUser._id, req.body || {});
+  return sendSuccess(res, { data }, 200);
+});
+
+const emailChangeVerifyNew = asyncHandler(async (req, res) => {
+  const user = await authService.verifyEmailChangeNew(req.authUser._id, req.body || {});
+  return sendSuccess(res, { data: { user } }, 200);
+});
+
 module.exports = {
   checkUsername,
   registerStart,
@@ -106,4 +126,8 @@ module.exports = {
   listDeviceAccounts,
   logout,
   updateProfile,
+  emailChangeStartOld,
+  emailChangeVerifyOld,
+  emailChangeStartNew,
+  emailChangeVerifyNew,
 };

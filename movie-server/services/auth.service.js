@@ -311,6 +311,142 @@ const verifyLogin = async ({ email, code }) => {
   return issueAuthSession(user);
 };
 
+const loadOtp = async (emailNormalized, purpose) => {
+  const otp = await AuthOtp.findOne({ emailNormalized, purpose });
+  if (!otp) {
+    throw notFound('Tasdiqlash sessiyasi topilmadi. Qaytadan urinib ko‘ring');
+  }
+  if (otp.expiresAt.getTime() < Date.now()) {
+    await otp.deleteOne();
+    throw badRequest('Kod muddati tugagan');
+  }
+  if (otp.attempts >= OTP_MAX_ATTEMPTS) {
+    await otp.deleteOne();
+    throw badRequest('Juda ko‘p noto‘g‘ri urinish');
+  }
+  return otp;
+};
+
+const assertOtpCode = async (otp, code) => {
+  const cleanCode = String(code || '').trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw badRequest('Kod 6 raqamdan iborat bo‘lishi kerak');
+  }
+  if (otp.codeHash !== hashValue(cleanCode)) {
+    otp.attempts += 1;
+    await otp.save();
+    throw badRequest('Kod noto‘g‘ri');
+  }
+};
+
+const startEmailChangeOld = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user) throw notFound('Foydalanuvchi topilmadi');
+  const cleanEmail = normalizeEmail(user.email);
+  if (!EMAIL_RE.test(cleanEmail)) {
+    throw badRequest('Gmail manzil noto‘g‘ri');
+  }
+  const code = generateOtpCode();
+  await replaceOtp({
+    emailNormalized: cleanEmail,
+    purpose: 'email_change_old',
+    codeHash: hashValue(code),
+    userId: user._id,
+  });
+  await sendOtpEmail({
+    toEmail: user.email,
+    toName: user.name,
+    code,
+    purpose: 'register',
+  });
+  return {
+    email: user.email,
+    message: 'Tasdiqlash kodi gmailga yuborildi',
+  };
+};
+
+const verifyEmailChangeOld = async (userId, { code }) => {
+  const user = await User.findById(userId);
+  if (!user) throw notFound('Foydalanuvchi topilmadi');
+  const otp = await loadOtp(normalizeEmail(user.email), 'email_change_old');
+  if (String(otp.userId) !== String(user._id)) {
+    await otp.deleteOne();
+    throw badRequest('Tasdiqlash sessiyasi noto‘g‘ri');
+  }
+  await assertOtpCode(otp, code);
+  otp.set('pending.oldVerified', true);
+  otp.codeHash = hashValue(`old-ok:${user._id}:${Date.now()}`);
+  otp.attempts = 0;
+  otp.expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  await otp.save();
+  return { ok: true, email: user.email };
+};
+
+const startEmailChangeNew = async (userId, { email }) => {
+  const user = await User.findById(userId);
+  if (!user) throw notFound('Foydalanuvchi topilmadi');
+  const oldOtp = await AuthOtp.findOne({
+    userId: user._id,
+    purpose: 'email_change_old',
+  });
+  if (!oldOtp?.pending?.oldVerified) {
+    throw badRequest('Avval joriy gmailni tasdiqlang');
+  }
+  if (oldOtp.expiresAt.getTime() < Date.now()) {
+    await oldOtp.deleteOne();
+    throw badRequest('Kod muddati tugagan');
+  }
+  const cleanEmail = normalizeEmail(email);
+  if (!EMAIL_RE.test(cleanEmail)) {
+    throw badRequest('Gmail manzil noto‘g‘ri');
+  }
+  if (cleanEmail === normalizeEmail(user.email)) {
+    throw badRequest('Bu joriy gmail');
+  }
+  const taken = await User.findOne({ emailNormalized: cleanEmail }).select('_id').lean();
+  if (taken) {
+    throw createHttpError(409, 'Bu gmail allaqachon ro‘yxatdan o‘tgan', { field: 'email' });
+  }
+  const code = generateOtpCode();
+  await replaceOtp({
+    emailNormalized: cleanEmail,
+    purpose: 'email_change_new',
+    codeHash: hashValue(code),
+    userId: user._id,
+    pending: { email: cleanEmail },
+  });
+  await sendOtpEmail({
+    toEmail: cleanEmail,
+    toName: user.name,
+    code,
+    purpose: 'register',
+  });
+  return {
+    email: cleanEmail,
+    message: 'Tasdiqlash kodi gmailga yuborildi',
+  };
+};
+
+const verifyEmailChangeNew = async (userId, { email, code }) => {
+  const user = await User.findById(userId);
+  if (!user) throw notFound('Foydalanuvchi topilmadi');
+  const cleanEmail = normalizeEmail(email);
+  const otp = await loadOtp(cleanEmail, 'email_change_new');
+  if (String(otp.userId) !== String(user._id)) {
+    await otp.deleteOne();
+    throw badRequest('Tasdiqlash sessiyasi noto‘g‘ri');
+  }
+  await assertOtpCode(otp, code);
+  user.email = cleanEmail;
+  user.emailNormalized = cleanEmail;
+  await user.save();
+  await AuthOtp.deleteMany({
+    userId: user._id,
+    purpose: { $in: ['email_change_old', 'email_change_new'] },
+  });
+  return user.toPublicJSON();
+};
+
 const updateProfile = async (userId, { name, username, bio, avatar }) => {
   const user = await User.findById(userId);
   if (!user) {
@@ -478,6 +614,10 @@ module.exports = {
   verifyLogin,
   loginWithUsername,
   updateProfile,
+  startEmailChangeOld,
+  verifyEmailChangeOld,
+  startEmailChangeNew,
+  verifyEmailChangeNew,
   issueAuthSession,
   linkUserToDevice,
   unlinkUserFromDevice,

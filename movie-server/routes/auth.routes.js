@@ -19,5 +19,9 @@ router.get('/device-accounts', optionalAuth, authController.listDeviceAccounts);
 router.post('/switch', authController.switchAccount);
 router.post('/logout', optionalAuth, authController.logout);
 router.patch('/profile', requireAuth, authController.updateProfile);
+router.post('/email/change/start-old', requireAuth, authController.emailChangeStartOld);
+router.post('/email/change/verify-old', requireAuth, authController.emailChangeVerifyOld);
+router.post('/email/change/start-new', requireAuth, authController.emailChangeStartNew);
+router.post('/email/change/verify-new', requireAuth, authController.emailChangeVerifyNew);
 
 module.exports = router;

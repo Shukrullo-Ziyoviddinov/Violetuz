@@ -15,7 +15,7 @@ const authOtpSchema = new mongoose.Schema(
     },
     purpose: {
       type: String,
-      enum: ['register', 'login'],
+      enum: ['register', 'login', 'email_change_old', 'email_change_new'],
       required: true,
       index: true,
     },
@@ -30,6 +30,7 @@ const authOtpSchema = new mongoose.Schema(
       usernameNormalized: { type: String, trim: true, lowercase: true, default: '' },
       email: { type: String, trim: true, default: '' },
       passwordHash: { type: String, default: '' },
+      oldVerified: { type: Boolean, default: false },
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,

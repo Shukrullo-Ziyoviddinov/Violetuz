@@ -109,3 +109,32 @@ export const updateProfileRequest = async (payload) => {
   });
   return parseJson(res);
 };
+
+export const emailChangeStartOld = async () => {
+  const res = await authFetch('/auth/email/change/start-old', { method: 'POST' });
+  return parseJson(res);
+};
+
+export const emailChangeVerifyOld = async (payload) => {
+  const res = await authFetch('/auth/email/change/verify-old', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return parseJson(res);
+};
+
+export const emailChangeStartNew = async (payload) => {
+  const res = await authFetch('/auth/email/change/start-new', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return parseJson(res);
+};
+
+export const emailChangeVerifyNew = async (payload) => {
+  const res = await authFetch('/auth/email/change/verify-new', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return parseJson(res);
+};
