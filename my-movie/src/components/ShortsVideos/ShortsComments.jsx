@@ -12,6 +12,7 @@ import {
   isCommentsSheetViewport,
   useCommentsSheetViewport,
 } from '../../hooks/useCommentsSheetViewport';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ShortsComments.css';
 
 const migrateShortsComment = (c) => ({
@@ -357,13 +358,25 @@ const ShortsComments = forwardRef(({ shortsId, targetType, onCountChange, onComm
     setShowShortsCommentsModal(true);
   }, [showShortsCommentsModal]);
 
-  const closeShortsModal = useCallback(() => {
+  const beginCloseShortsModal = useCallback(() => {
     if (!showShortsCommentsModal || modalClosingRef.current) return;
     modalClosingRef.current = true;
     setIsDraggingModal(false);
     setIsDismissingModal(true);
     setShortsModalOpen(false);
   }, [showShortsCommentsModal]);
+
+  const { releaseHistory: releaseShortsCommentsHistory } = useModalHardwareBack({
+    historyKey: 'violetShortsComments',
+    isOpen: showShortsCommentsModal && !isDismissingModal,
+    onCloseFromHardware: beginCloseShortsModal,
+  });
+
+  const closeShortsModal = useCallback(() => {
+    if (!showShortsCommentsModal || modalClosingRef.current) return;
+    releaseShortsCommentsHistory();
+    beginCloseShortsModal();
+  }, [showShortsCommentsModal, releaseShortsCommentsHistory, beginCloseShortsModal]);
 
   const finishCloseShortsModal = () => {
     if (!modalClosingRef.current) return;
@@ -459,8 +472,7 @@ const ShortsComments = forwardRef(({ shortsId, targetType, onCountChange, onComm
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         if (y > 80) {
-          modalClosingRef.current = true;
-          setIsDismissingModal(true);
+          closeShortsModal();
           const dismissY = Math.max(window.innerHeight, y + 24);
           dragYRef.current = dismissY;
           setDragY(dismissY);

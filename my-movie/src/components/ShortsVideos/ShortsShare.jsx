@@ -12,6 +12,7 @@ import { formatShortsLikeCount } from '../../utils/utils';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import UserSearchResults from '../UserSearchResults/UserSearchResults';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ShortsShare.css';
 
 const personInitials = (name) => {
@@ -151,7 +152,7 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
     onOpenChange?.(false);
   }, [onOpenChange]);
 
-  const closeShortsShareModal = useCallback(() => {
+  const beginCloseShortsShare = useCallback(() => {
     if (closingRef.current) return;
     if (!isShortsMobileView) {
       setIsShortsShareOpen(false);
@@ -166,6 +167,18 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
     setIsClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose, isShortsMobileView, onOpenChange]);
+
+  const { releaseHistory: releaseShortsShareHistory } = useModalHardwareBack({
+    historyKey: 'violetShortsShare',
+    isOpen: isShortsShareOpen && !isClosing,
+    onCloseFromHardware: beginCloseShortsShare,
+  });
+
+  const closeShortsShareModal = useCallback(() => {
+    if (closingRef.current) return;
+    releaseShortsShareHistory();
+    beginCloseShortsShare();
+  }, [beginCloseShortsShare, releaseShortsShareHistory]);
 
   useEffect(() => {
     if (!isShortsShareOpen || !isShortsMobileView) {
