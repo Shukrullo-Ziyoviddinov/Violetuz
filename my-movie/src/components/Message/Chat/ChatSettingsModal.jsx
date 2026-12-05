@@ -13,7 +13,8 @@ const isMobileSlide = () =>
   typeof window !== 'undefined' && window.innerWidth <= 768;
 
 const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, onNestedChange }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
   const [entered, setEntered] = useState(false);
   const [backgrounds, setBackgrounds] = useState([]);
   const [selectedId, setSelectedId] = useState(1);
@@ -158,9 +159,9 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
           </button>
           <div className="chat-settings-heading">
             <h2 id="chat-settings-title" className="profile-info-modal-title chat-settings-title">
-              Chat Fonlari
+              {ru ? 'Фоны чата' : 'Chat Fonlari'}
             </h2>
-            <p className="chat-settings-subtitle">Chat uchun orqa fonni tanlang</p>
+            <p className="chat-settings-subtitle">{ru ? 'Выберите фон для чата' : 'Chat uchun orqa fonni tanlang'}</p>
           </div>
           <span className="profile-info-header-spacer" aria-hidden="true" />
         </div>
@@ -179,13 +180,13 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
                   </svg>
                 </span>
                 <span className="chat-settings-bubble-card" style={{ background: bubbleFill(bubble.incoming, bubble.mode) }}>
-                  Salom! <span aria-hidden="true">👋</span>
+                  {ru ? 'Привет!' : 'Salom!'} <span aria-hidden="true">👋</span>
                   <span className="chat-settings-bubble-time">20:45</span>
                 </span>
               </div>
               <div className="chat-settings-bubble chat-settings-bubble--out">
                 <span className="chat-settings-bubble-card" style={{ background: bubbleFill(bubble.outgoing, bubble.mode) }}>
-                  Qanday yangiliklar? <span aria-hidden="true">😎</span>
+                  {ru ? 'Как дела?' : 'Qanday yangiliklar?'} <span aria-hidden="true">😎</span>
                   <span className="chat-settings-bubble-time">
                     20:46
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -204,8 +205,8 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
                 </svg>
               </span>
               <span className="chat-settings-row-copy">
-                <span className="chat-settings-row-title">Xabarlar rangi</span>
-                <span className="chat-settings-row-hint">Xabarlar fon rangi</span>
+                <span className="chat-settings-row-title">{ru ? 'Цвет сообщений' : 'Xabarlar rangi'}</span>
+                <span className="chat-settings-row-hint">{ru ? 'Цвет фона сообщений' : 'Xabarlar fon rangi'}</span>
               </span>
               <span className="chat-settings-swatch" style={{ background: bubble.outgoing }} aria-hidden="true" />
               <svg className="chat-settings-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -220,8 +221,8 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
                 </svg>
               </span>
               <span className="chat-settings-row-copy">
-                <span className="chat-settings-row-title">Xabar matni rangi</span>
-                <span className="chat-settings-row-hint">Matn rangi tanlovi</span>
+                <span className="chat-settings-row-title">{ru ? 'Цвет текста' : 'Xabar matni rangi'}</span>
+                <span className="chat-settings-row-hint">{ru ? 'Выбор цвета текста' : 'Matn rangi tanlovi'}</span>
               </span>
               <span className="chat-settings-swatch chat-settings-swatch--text" style={{ background: textChoice.color }} aria-hidden="true" />
               <svg className="chat-settings-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -235,7 +236,7 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
                 <circle cx="8.5" cy="10" r="1.5" />
                 <path d="M21 16l-5-5-8 8" />
               </svg>
-              Fon tanlash
+              {ru ? 'Выбор фона' : 'Fon tanlash'}
             </h3>
             <div className="chat-settings-grid">
               {backgrounds.map((item) => {
@@ -247,7 +248,7 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
                     className={`chat-settings-card${selected ? ' is-selected' : ''}`}
                     style={{ backgroundImage: `url(${item.image})` }}
                     aria-pressed={selected}
-                    aria-label={`Fon ${item.id}`}
+                    aria-label={ru ? `Фон ${item.id}` : `Fon ${item.id}`}
                     onClick={() => chooseBackground(item)}
                   >
                     {selected ? (
@@ -270,7 +271,7 @@ const ChatSettingsModal = ({ closing = false, onClose, onExited, closeColorRef, 
                 <polyline points="17 21 17 13 7 13 7 21" />
                 <polyline points="7 3 7 8 15 8" />
               </svg>
-              Saqlash
+              {ru ? 'Сохранить' : 'Saqlash'}
             </button>
           </div>
         </div>

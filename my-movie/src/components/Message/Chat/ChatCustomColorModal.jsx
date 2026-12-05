@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   normalizeTextHex,
   readRecentColors,
@@ -54,6 +55,8 @@ const ChatCustomColorModal = ({
   onApply,
   closeRef,
 }) => {
+  const { i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
   const startHex = normalizeTextHex(initialHex) || '#A855F7';
   const [color, setColor] = useState(startHex);
   const [hsv, setHsv] = useState(() => hexToHsv(startHex));
@@ -232,13 +235,13 @@ const ChatCustomColorModal = ({
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 2.2s6.2 6.4 6.2 10.6a6.2 6.2 0 1 1-12.4 0C5.8 8.6 12 2.2 12 2.2z" fill="#7F00FF" />
               </svg>
-              <h2 id="chat-custom-color-title">Maxsus rang tanlash</h2>
+              <h2 id="chat-custom-color-title">{ru ? 'Выбор своего цвета' : 'Maxsus rang tanlash'}</h2>
             </div>
             <button
               type="button"
               className="chat-custom-color-close"
               onClick={requestClose}
-              aria-label="Yopish"
+              aria-label={ru ? 'Закрыть' : 'Yopish'}
             >
               ×
             </button>
@@ -283,7 +286,7 @@ const ChatCustomColorModal = ({
             <input
               className="chat-custom-color-hex-input"
               value={hexDraft}
-              aria-label="Rang kodi"
+              aria-label={ru ? 'Код цвета' : 'Rang kodi'}
               spellCheck={false}
               maxLength={7}
               onChange={(event) => {
@@ -297,7 +300,7 @@ const ChatCustomColorModal = ({
               type="button"
               className="chat-custom-color-copy"
               onClick={copyHex}
-              aria-label={copied ? 'Nusxa olindi' : 'Rang kodini nusxalash'}
+              aria-label={copied ? (ru ? 'Скопировано' : 'Nusxa olindi') : (ru ? 'Копировать код цвета' : 'Rang kodini nusxalash')}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="9" y="9" width="11" height="11" rx="2" />
@@ -306,7 +309,7 @@ const ChatCustomColorModal = ({
             </button>
           </div>
 
-          <h3 className="chat-custom-color-label">So‘nggi tanlangan ranglar</h3>
+          <h3 className="chat-custom-color-label">{ru ? 'Недавние цвета' : 'So‘nggi tanlangan ranglar'}</h3>
           <div className="chat-custom-color-recents">
             {recents.map((item) => {
               const selected = item.toLowerCase() === color.toLowerCase();
@@ -336,7 +339,7 @@ const ChatCustomColorModal = ({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Tanlash
+            {ru ? 'Выбрать' : 'Tanlash'}
           </button>
         </div>
       </div>

@@ -21,7 +21,8 @@ const ChatMessageColorModal = ({
   onApply,
   closePickerRef,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
   const [entered, setEntered] = useState(false);
   const [mode, setMode] = useState(initial?.mode === 'gradient' ? 'gradient' : 'solid');
   const [selectedId, setSelectedId] = useState(initial?.id || 'purple');
@@ -117,7 +118,7 @@ const ChatMessageColorModal = ({
           </button>
           <div className="chat-settings-heading">
             <h2 id="chat-color-title" className="profile-info-modal-title chat-settings-title">
-              Xabar ranglari
+              {ru ? 'Цвета сообщений' : 'Xabar ranglari'}
             </h2>
           </div>
           <span className="profile-info-header-spacer" aria-hidden="true" />
@@ -137,19 +138,19 @@ const ChatMessageColorModal = ({
                   </svg>
                 </span>
                 <span className="chat-settings-bubble-card" style={inFill}>
-                  Salom! <span aria-hidden="true">👋</span>
+                  {ru ? 'Привет!' : 'Salom!'} <span aria-hidden="true">👋</span>
                   <span className="chat-settings-bubble-time">20:45</span>
                 </span>
               </div>
               <div className="chat-settings-bubble chat-settings-bubble--out">
                 <span className="chat-settings-bubble-card" style={outFill}>
-                  Qanday yangiliklar? <span aria-hidden="true">😎</span>
+                  {ru ? 'Как дела?' : 'Qanday yangiliklar?'} <span aria-hidden="true">😎</span>
                   <span className="chat-settings-bubble-time">20:46</span>
                 </span>
               </div>
             </div>
 
-            <h3 className="chat-settings-section">Skrin ko‘rinishi</h3>
+            <h3 className="chat-settings-section">{ru ? 'Вид экрана' : 'Skrin ko‘rinishi'}</h3>
             <div className="chat-color-modes">
               <button
                 type="button"
@@ -160,7 +161,7 @@ const ChatMessageColorModal = ({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-                Oddiy
+                {ru ? 'Обычный' : 'Oddiy'}
               </button>
               <button
                 type="button"
@@ -171,11 +172,11 @@ const ChatMessageColorModal = ({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M12 3l7 4v5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V7l7-4z" />
                 </svg>
-                Gradient
+                {ru ? 'Градиент' : 'Gradient'}
               </button>
             </div>
 
-            <h3 className="chat-settings-section">Xabar ranglarini tanlang</h3>
+            <h3 className="chat-settings-section">{ru ? 'Выберите цвета сообщений' : 'Xabar ranglarini tanlang'}</h3>
             <div className="chat-color-grid">
               {BUBBLE_PRESETS.map((item) => {
                 const selected = item.id === selectedId;
@@ -202,23 +203,23 @@ const ChatMessageColorModal = ({
               })}
             </div>
 
-            <h3 className="chat-settings-section">Maxsus rang</h3>
+            <h3 className="chat-settings-section">{ru ? 'Свой цвет' : 'Maxsus rang'}</h3>
             <button type="button" className="chat-color-custom" onClick={() => setShowPicker(true)}>
               <span className="chat-color-rainbow" aria-hidden="true" />
-              <span className="chat-color-custom-copy">O‘zingiz xohlagan rangni tanlang</span>
+              <span className="chat-color-custom-copy">{ru ? 'Выберите любой цвет' : 'O‘zingiz xohlagan rangni tanlang'}</span>
               <svg className="chat-settings-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6" />
               </svg>
             </button>
 
-            <h3 className="chat-settings-section">Xabar namunasi</h3>
+            <h3 className="chat-settings-section">{ru ? 'Образец сообщений' : 'Xabar namunasi'}</h3>
             <div className="chat-color-sample">
               <span className="chat-color-sample-in" style={inFill}>
-                Bu kiruvchi xabar
+                {ru ? 'Входящее сообщение' : 'Bu kiruvchi xabar'}
                 <span>20:45</span>
               </span>
               <span className="chat-color-sample-out" style={outFill}>
-                Bu chiquvchi xabar
+                {ru ? 'Исходящее сообщение' : 'Bu chiquvchi xabar'}
                 <span>20:46</span>
               </span>
             </div>
@@ -229,7 +230,7 @@ const ChatMessageColorModal = ({
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Tanlash
+              {ru ? 'Выбрать' : 'Tanlash'}
             </button>
           </div>
         </div>

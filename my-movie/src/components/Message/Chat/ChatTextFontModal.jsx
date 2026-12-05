@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { bubbleFill } from './chatBubbles';
 import {
   DEFAULT_TEXT,
@@ -25,6 +26,14 @@ const ChatTextFontModal = ({
   onApply,
   closeRef,
 }) => {
+  const { i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
+  const lookLabel = (id, fallback) => {
+    if (!ru) return fallback;
+    if (id === 'glow') return 'Свечение';
+    if (id === 'outline') return 'Контур';
+    return 'Стандарт';
+  };
   const startColor = normalizeTextHex(initial?.color) || DEFAULT_TEXT.color;
   const startLook = TEXT_LOOKS.some((item) => item.id === initial?.look) ? initial.look : DEFAULT_TEXT.look;
   const [color, setColor] = useState(startColor);
@@ -173,12 +182,12 @@ const ChatTextFontModal = ({
         >
           <div className="chat-text-font-handle" aria-hidden="true" />
           <div className="chat-text-font-header">
-            <h2 id="chat-text-font-title">Xabar matni rangi</h2>
+            <h2 id="chat-text-font-title">{ru ? 'Цвет текста' : 'Xabar matni rangi'}</h2>
             <button
               type="button"
               className="chat-text-font-close"
               onClick={requestClose}
-              aria-label="Yopish"
+              aria-label={ru ? 'Закрыть' : 'Yopish'}
             >
               ×
             </button>
@@ -198,12 +207,12 @@ const ChatTextFontModal = ({
                 </svg>
               </span>
               <span className="chat-text-font-card" style={inFill}>
-                <span style={sampleStyle(look)}>Salom! <span aria-hidden="true">👋</span></span>
+                <span style={sampleStyle(look)}>{ru ? 'Привет!' : 'Salom!'} <span aria-hidden="true">👋</span></span>
                 <span className="chat-text-font-time">20:45</span>
               </span>
             </div>
             <span className="chat-text-font-card chat-text-font-card--out" style={outFill}>
-              <span style={sampleStyle(look)}>Qanday yangiliklar? <span aria-hidden="true">😎</span></span>
+              <span style={sampleStyle(look)}>{ru ? 'Как дела?' : 'Qanday yangiliklar?'} <span aria-hidden="true">😎</span></span>
               <span className="chat-text-font-time">
                 20:46
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -213,7 +222,7 @@ const ChatTextFontModal = ({
             </span>
           </div>
 
-          <h3 className="chat-text-font-label">Matn rangi tanlang</h3>
+          <h3 className="chat-text-font-label">{ru ? 'Выберите цвет текста' : 'Matn rangi tanlang'}</h3>
           <div className="chat-text-font-grid">
             {TEXT_COLORS.map((item) => {
               const selected = item.toLowerCase() === color.toLowerCase();
@@ -239,7 +248,7 @@ const ChatTextFontModal = ({
             })}
           </div>
 
-          <h3 className="chat-text-font-label">Maxsus rang</h3>
+          <h3 className="chat-text-font-label">{ru ? 'Свой цвет' : 'Maxsus rang'}</h3>
           <button type="button" className="chat-text-font-hex" onClick={() => setShowCustom(true)}>
             <span className="chat-text-font-rainbow" aria-hidden="true" />
             <span className="chat-text-font-hex-value">{color}</span>
@@ -248,7 +257,7 @@ const ChatTextFontModal = ({
             </svg>
           </button>
 
-          <h3 className="chat-text-font-label">Qorong‘ilikdagi ko‘rinishi</h3>
+          <h3 className="chat-text-font-label">{ru ? 'Вид в тёмной теме' : 'Qorong‘ilikdagi ko‘rinishi'}</h3>
           <div className="chat-text-font-looks">
             {TEXT_LOOKS.map((item) => {
               const selected = item.id === look;
@@ -273,7 +282,7 @@ const ChatTextFontModal = ({
                       </span>
                     ) : null}
                   </span>
-                  <span className="chat-text-font-look-name">{item.label}</span>
+                  <span className="chat-text-font-look-name">{lookLabel(item.id, item.label)}</span>
                 </button>
               );
             })}
@@ -285,7 +294,7 @@ const ChatTextFontModal = ({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Saqlash
+            {ru ? 'Сохранить' : 'Saqlash'}
           </button>
         </div>
       </div>

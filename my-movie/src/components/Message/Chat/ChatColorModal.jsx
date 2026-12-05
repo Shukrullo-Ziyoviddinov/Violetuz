@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { bubbleFill, darkenHex } from './chatBubbles';
 import './ChatColorModal.css';
 
@@ -72,6 +73,8 @@ const ChatColorModal = ({
   onApply,
   closeRef,
 }) => {
+  const { i18n } = useTranslation();
+  const ru = String(i18n.language || '').startsWith('ru');
   const startHex = normalizeHex(initialHex) || '#7C3AED';
   const [color, setColor] = useState(startHex);
   const [hsv, setHsv] = useState(() => hexToHsv(startHex));
@@ -243,12 +246,12 @@ const ChatColorModal = ({
         >
           <div className="chat-color-picker-handle" aria-hidden="true" />
           <div className="chat-color-picker-header">
-            <h2 id="chat-color-picker-title">O‘zingiz hohlagan rangni tanlang</h2>
+            <h2 id="chat-color-picker-title">{ru ? 'Выберите любой цвет' : 'O‘zingiz hohlagan rangni tanlang'}</h2>
             <button
               type="button"
               className="chat-color-picker-close"
               onClick={requestClose}
-              aria-label="Yopish"
+              aria-label={ru ? 'Закрыть' : 'Yopish'}
             >
               ×
             </button>
@@ -296,7 +299,7 @@ const ChatColorModal = ({
             <input
               className="chat-color-hex-input"
               value={hexDraft}
-              aria-label="Rang kodi"
+              aria-label={ru ? 'Код цвета' : 'Rang kodi'}
               spellCheck={false}
               maxLength={7}
               onChange={(event) => {
@@ -310,7 +313,7 @@ const ChatColorModal = ({
               type="button"
               className="chat-color-eyedrop"
               onClick={pickFromScreen}
-              aria-label="Ekrandan rang olish"
+              aria-label={ru ? 'Взять цвет с экрана' : 'Ekrandan rang olish'}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m2 22 1-1h3l9-9" />
@@ -320,7 +323,7 @@ const ChatColorModal = ({
             </button>
           </div>
 
-          <h3 className="chat-color-picker-label">Oldindan tayyor ranglar</h3>
+          <h3 className="chat-color-picker-label">{ru ? 'Готовые цвета' : 'Oldindan tayyor ranglar'}</h3>
           <div className="chat-color-ready-grid">
             {READY_COLORS.map((item) => {
               const selected = item.toLowerCase() === color.toLowerCase();
@@ -344,7 +347,7 @@ const ChatColorModal = ({
             })}
           </div>
 
-          <h3 className="chat-color-picker-label">Tanlangan rangda ko‘rinishi</h3>
+          <h3 className="chat-color-picker-label">{ru ? 'Как выглядит выбранный цвет' : 'Tanlangan rangda ko‘rinishi'}</h3>
           <div
             className="chat-color-live"
             style={previewImage ? { backgroundImage: `url(${previewImage})` } : undefined}
@@ -357,12 +360,12 @@ const ChatColorModal = ({
                 </svg>
               </span>
               <span className="chat-color-live-msg" style={inFill}>
-                Bu kiruvchi xabar
+                {ru ? 'Входящее сообщение' : 'Bu kiruvchi xabar'}
                 <span>20:45</span>
               </span>
             </div>
             <span className="chat-color-live-msg chat-color-live-msg--out" style={outFill}>
-              Bu chiquvchi xabar
+              {ru ? 'Исходящее сообщение' : 'Bu chiquvchi xabar'}
               <span>
                 20:46
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -379,7 +382,7 @@ const ChatColorModal = ({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Tanlash
+            {ru ? 'Выбрать' : 'Tanlash'}
           </button>
         </div>
       </div>
