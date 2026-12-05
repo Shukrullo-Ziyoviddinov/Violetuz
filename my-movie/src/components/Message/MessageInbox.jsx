@@ -6,6 +6,7 @@ import { fetchChatInbox, hideChatThread, openChatStream, pinInboxThread } from '
 import { unwatchPresence, watchPresence } from '../../api/presenceApi';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import UserAvatar from '../UserAvatar/UserAvatar';
+import MessageInboxSkeleton from './MessageInboxSkeleton';
 import MessageInboxHoldModal from './MessageInboxHoldModal';
 import ChatMuteModal from './Chat/ChatMuteModal';
 import ChatDeleteMessageModal from './Chat/ChatDeleteMessageModal';
@@ -125,6 +126,9 @@ const MessageInbox = () => {
   const lang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
   const [items, setItems] = useState(() => (
     meId && inboxCacheKey === meId ? inboxCacheItems : []
+  ));
+  const [loading, setLoading] = useState(() => (
+    Boolean(isLoggedIn) && !(meId && inboxCacheKey === meId)
   ));
   const [onlineIds, setOnlineIds] = useState({});
   const [typingIds, setTypingIds] = useState({});
@@ -247,9 +251,11 @@ const MessageInbox = () => {
     const token = ++loadToken.current;
     if (!isLoggedIn) {
       rememberInbox('', []);
+      setLoading(false);
       setItems([]);
       return Promise.resolve();
     }
+    if (!itemsRef.current.length) setLoading(true);
     return fetchChatInbox()
       .then((data) => {
         if (token !== loadToken.current) return;
@@ -258,16 +264,22 @@ const MessageInbox = () => {
         captureFlip();
         setItems(next);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (token !== loadToken.current) return;
+        setLoading(false);
+      });
   }, [isLoggedIn, meId]);
 
   useEffect(() => {
     if (!isLoggedIn || !meId) {
+      setLoading(false);
       setItems([]);
       return;
     }
     if (inboxCacheKey === meId) {
       setItems(inboxCacheItems);
+      setLoading(false);
       return;
     }
     setItems([]);
@@ -406,11 +418,13 @@ const MessageInbox = () => {
   }, [authReady, isLoggedIn, peerKey]);
 
   const hasModal = Boolean(hold || mutePeer || deletePeer);
+  const showSkeleton = Boolean(isLoggedIn && loading && items.length === 0);
   if (!isLoggedIn) return null;
-  if (items.length === 0 && !hasModal) return null;
+  if (items.length === 0 && !hasModal && !showSkeleton) return null;
 
   return (
     <>
+            {showSkeleton ? <MessageInboxSkeleton /> : null}
             {items.length ? (
             <ul className="message-inbox" ref={listRef}>
       {items.map((item) => {

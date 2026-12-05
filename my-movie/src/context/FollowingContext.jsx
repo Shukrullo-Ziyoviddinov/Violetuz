@@ -7,6 +7,7 @@ import {
   setFollowingItems,
   selectFollowingIds,
   selectFollowingItems,
+  selectFollowingStatus,
   selectIsFollowing,
 } from '../store/slices/followingSlice';
 import { selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
@@ -20,6 +21,7 @@ import { requestOpenAuthModal } from '../authModalBridge';
 
 export const useFollowingIds = () => useAppSelector(selectFollowingIds);
 export const useFollowingItems = () => useAppSelector(selectFollowingItems);
+export const useFollowingStatus = () => useAppSelector(selectFollowingStatus);
 
 export const useIsFollowing = (id, type = null) =>
   useAppSelector((state) => selectIsFollowing(state, id, type));

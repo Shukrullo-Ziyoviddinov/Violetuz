@@ -7,6 +7,28 @@
   gap: 0.55rem;
 }
 
+.message-inbox-card.is-skeleton {
+  pointer-events: none;
+  cursor: default;
+}
+
+.message-inbox-avatar .skeleton-loader--message-inbox-avatar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.message-inbox-avatar:has(.skeleton-loader) {
+  overflow: hidden;
+  background: transparent;
+}
+
+.message-inbox-name .skeleton-loader--message-inbox-name,
+.message-inbox-text .skeleton-loader--message-inbox-text {
+  display: block;
+}
+
 .message-inbox-card {
   position: relative;
   width: 100%;

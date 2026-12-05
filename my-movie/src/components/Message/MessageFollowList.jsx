@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useFollowingItems } from '../../context/FollowingContext';
+import { useFollowingItems, useFollowingStatus } from '../../context/FollowingContext';
 import UserAvatar from '../UserAvatar/UserAvatar';
+import MessageInboxSkeleton from './MessageInboxSkeleton';
 import './MessageInbox.css';
 
 const FACE_COLORS = ['#7c3aed', '#0f766e', '#ea580c', '#db2777', '#64748b', '#2563eb'];
@@ -70,10 +71,14 @@ const MessageFollowList = ({ type }) => {
   const { i18n } = useTranslation();
   const lang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
   const following = useFollowingItems();
+  const status = useFollowingStatus();
   const items = useMemo(() => rowsOf(following, type, lang), [following, type, lang]);
   const toPath = PATHS[type];
+  const showSkeleton = status === 'loading' && items.length === 0;
 
-  if (!toPath || items.length === 0) return null;
+  if (!toPath) return null;
+  if (!showSkeleton && items.length === 0) return null;
+  if (showSkeleton) return <MessageInboxSkeleton withText={false} />;
 
   return (
     <ul className="message-inbox">

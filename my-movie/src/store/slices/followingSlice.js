@@ -102,6 +102,7 @@ export const {
 } = followingSlice.actions;
 
 export const selectFollowingItems = (state) => state.following.items;
+export const selectFollowingStatus = (state) => state.following.status;
 
 /** Feed / legacy: barcha target id lar */
 export const selectFollowingIds = createSelector([selectFollowingItems], (items) =>
