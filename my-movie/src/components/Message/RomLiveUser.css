@@ -84,16 +84,26 @@
   pointer-events: none;
 }
 
+.rom-live-user--self .rom-live-face::before,
+.rom-live-user--self .rom-live-face::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  padding: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+}
+
 .rom-live-user--self .rom-live-face::before {
-  background: conic-gradient(
-    from 200deg,
-    rgba(255, 255, 255, 0.78) 0deg,
-    rgba(255, 255, 255, 0.16) 90deg,
-    rgba(255, 255, 255, 0.62) 170deg,
-    rgba(255, 255, 255, 0.1) 250deg,
-    rgba(255, 255, 255, 0.84) 330deg,
-    rgba(255, 255, 255, 0.78) 360deg
-  );
+  inset: 3px;
+  border: 1px solid #7A39EA;
+}
+
+.rom-live-user--self .rom-live-face::after {
+  inset: 6px;
+  border: 1px solid #7A39EA;
 }
 
 .rom-live-face img {
@@ -128,7 +138,10 @@
 }
 
 .rom-live-user--self .rom-live-face {
-  background: #0f9f8f;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 2px solid #7A39EA;
+  background: #0a0912;
 }
 
 .rom-live-plus {
@@ -141,7 +154,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5a524;
+  background: #fff;
   color: #1a1206;
   font-size: 18px;
   font-weight: 700;
