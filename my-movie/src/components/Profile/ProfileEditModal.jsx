@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { checkUsernameAvailable, updateProfileRequest } from '../../api/authApi';
 import { uploadFileDirectToR2, deleteUpload } from '../../api/uploadsApi';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ProfileEditModal.css';
 
 const normalizeUsername = (raw) => (raw ?? '').trim().replace(/^@+/, '').trim();
@@ -51,6 +52,9 @@ const ProfileEditModal = ({ profile, onSave, onClose }) => {
   const initialAvatarRef = useRef(profile.avatar || null);
   const avatarRemovedRef = useRef(false);
   const originalUsername = normalizeUsername(profile.username).toLowerCase();
+  const exitingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const isNameInvalid = !name.trim() || name.trim().length < 2;
   const usernameOk = usernameStatus === 'same' || usernameStatus === 'available';
@@ -104,20 +108,33 @@ const ProfileEditModal = ({ profile, onSave, onClose }) => {
     []
   );
 
-  const requestClose = useCallback(() => {
-    if (exiting) return;
+  const beginClose = useCallback(() => {
+    if (exitingRef.current) return;
     if (!isMobileViewport()) {
-      onClose?.();
+      onCloseRef.current?.();
       return;
     }
+    exitingRef.current = true;
     setExiting(true);
     setSheetOpen(false);
     setDragY(0);
     dragYRef.current = 0;
     closeTimerRef.current = window.setTimeout(() => {
-      onClose?.();
+      onCloseRef.current?.();
     }, CLOSE_MS);
-  }, [exiting, onClose]);
+  }, []);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetProfileEdit',
+    isOpen: !exiting,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    if (exitingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   const runUsernameCheck = useCallback(
     async (value) => {

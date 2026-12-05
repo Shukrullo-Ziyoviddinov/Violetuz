@@ -23,6 +23,8 @@ const ProfileInfoModal = ({
   onVioletMarket,
   onContact,
   onSocial,
+  overlayOpen = false,
+  onOverlayBack,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -33,6 +35,7 @@ const ProfileInfoModal = ({
   const [notificationsExiting, setNotificationsExiting] = useState(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const closeChatColorRef = useRef(null);
+  const closeAccountStepRef = useRef(null);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [accountExiting, setAccountExiting] = useState(false);
@@ -67,7 +70,12 @@ const ProfileInfoModal = ({
     historyKey: 'violetProfileInfo',
     isOpen: logicalOpen,
     onCloseFromHardware: beginCloseFromHardware,
-    hasNested: showLogoutConfirm || showNotifications || showChatSettings || showAccount,
+    hasNested:
+      overlayOpen
+      || showLogoutConfirm
+      || showNotifications
+      || showChatSettings
+      || showAccount,
     onNestedBack: () => {
       if (closeChatColorRef.current) {
         closeChatColorRef.current();
@@ -77,12 +85,20 @@ const ProfileInfoModal = ({
         closeChatSettings();
         return;
       }
+      if (closeAccountStepRef.current) {
+        closeAccountStepRef.current();
+        return;
+      }
       if (showAccount) {
         closeAccount();
         return;
       }
       if (showNotifications) {
         closeNotifications();
+        return;
+      }
+      if (overlayOpen) {
+        onOverlayBack?.();
         return;
       }
       if (!logoutBusy) setShowLogoutConfirm(false);
@@ -230,6 +246,7 @@ const ProfileInfoModal = ({
           closing={accountExiting}
           onClose={closeAccount}
           onExited={finishCloseAccount}
+          closeStepRef={closeAccountStepRef}
         />
       ) : null}
       <div

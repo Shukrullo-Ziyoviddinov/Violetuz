@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import MovieSoundtracks from './MovieSoundtracks';
 import MovieSoundtrackClips from './MovieSoundtrackClips';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './MovieDetailMoreModal.css';
 
 const MOBILE_MAX = 768;
@@ -52,7 +53,7 @@ const MovieDetailMoreModal = ({ open, onClose, title, movie, children }) => {
     onClose?.();
   }, [onClose]);
 
-  const requestClose = useCallback(() => {
+  const beginClose = useCallback(() => {
     if (closingRef.current) return;
     if (!isMobileViewport()) {
       onClose?.();
@@ -67,6 +68,18 @@ const MovieDetailMoreModal = ({ open, onClose, title, movie, children }) => {
     setClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose, onClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetMovieDetailMore',
+    isOpen: Boolean(open) && !closing,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   useLayoutEffect(() => {
     if (!open) {

@@ -66,7 +66,7 @@ const errorRu = (message) => {
   return raw;
 };
 
-const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
+const ProfileAccountModal = ({ closing = false, onClose, onExited, closeStepRef }) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const copy = copyOf(ru);
@@ -124,6 +124,8 @@ const ProfileAccountModal = ({ closing = false, onClose, onExited }) => {
     setPendingEmail('');
     setError('');
   };
+
+  if (closeStepRef) closeStepRef.current = step !== 'details' ? goDetails : null;
 
   const startOld = async () => {
     setError('');

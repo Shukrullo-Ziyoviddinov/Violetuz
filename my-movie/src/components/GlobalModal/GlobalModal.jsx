@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './GlobalModal.css';
 
 const CHUNK = 6;
@@ -124,26 +125,49 @@ const GlobalModal = ({
   children,
 }) => {
   const overlayRef = useRef(null);
+  const exitingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [isExiting, setIsExiting] = useState(false);
   const [slideReady, setSlideReady] = useState(false);
   /** Har safar ochilganda panel DOM yangilanishi — animatsiya takrorlanadi */
   const [panelKey, setPanelKey] = useState(0);
 
-  const handleClose = useCallback(() => {
+  const finishClose = useCallback(() => {
     if (isMobileViewport()) {
       setIsExiting(true);
       setTimeout(() => {
         setIsExiting(false);
-        onClose?.();
+        exitingRef.current = false;
+        onCloseRef.current?.();
       }, 320);
     } else {
-      onClose?.();
+      exitingRef.current = false;
+      onCloseRef.current?.();
     }
-  }, [onClose]);
+  }, []);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetGlobalModal',
+    isOpen: Boolean(isOpen) && !isExiting,
+    onCloseFromHardware: () => {
+      if (exitingRef.current) return;
+      exitingRef.current = true;
+      finishClose();
+    },
+  });
+
+  const handleClose = useCallback(() => {
+    if (!isOpen || exitingRef.current) return;
+    exitingRef.current = true;
+    releaseHistory();
+    finishClose();
+  }, [isOpen, releaseHistory, finishClose]);
 
   /* Yopilganda / ochilishdan oldin: surilish holatini nolga — qayta ochilganda yana yondan suriladi */
   useLayoutEffect(() => {
     if (!isOpen) {
+      exitingRef.current = false;
       setSlideReady(false);
       setIsExiting(false);
       return;

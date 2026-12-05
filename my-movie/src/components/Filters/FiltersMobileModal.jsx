@@ -2,6 +2,7 @@ import React, { useRef, useCallback, useEffect, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import FiltersSelect from './FiltersSelect';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './FiltersMobile.css';
 
 const DRAG_CLOSE_THRESHOLD = 80;
@@ -155,8 +156,32 @@ const FiltersMobileModal = ({
   const isDragging = useRef(false);
   const isTouch = useRef(false);
   const closeTimerRef = useRef(null);
+  const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [visible, setVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) closingRef.current = false;
+  }, [isOpen]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetFiltersMobile',
+    isOpen: Boolean(isOpen),
+    onCloseFromHardware: () => {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      onCloseRef.current?.();
+    },
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current || !isOpen) return;
+    closingRef.current = true;
+    releaseHistory();
+    onCloseRef.current?.();
+  }, [isOpen, releaseHistory]);
   const [openSection, setOpenSection] = useState(null);
 
   const opts = useMemo(
@@ -231,9 +256,9 @@ const FiltersMobileModal = ({
     if (!modal) return;
     modal.style.transition = '';
     const delta = dragCurrentY.current - dragStartY.current;
-    if (delta > DRAG_CLOSE_THRESHOLD) onClose?.();
+    if (delta > DRAG_CLOSE_THRESHOLD) requestClose();
     modal.style.transform = '';
-  }, [onClose]);
+  }, [requestClose]);
 
   useEffect(() => {
     if (!mounted || !visible) return undefined;
@@ -306,7 +331,7 @@ const FiltersMobileModal = ({
   return createPortal(
     <div
       className={`filters-mobile-modal-overlay${visible ? ' open' : ''}`}
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
         ref={modalRef}
@@ -495,7 +520,12 @@ const FiltersMobileModal = ({
           <button
             type="button"
             className="filters-mobile-modal-apply"
-            onClick={onApply}
+            onClick={() => {
+              if (closingRef.current) return;
+              closingRef.current = true;
+              releaseHistory();
+              onApply?.();
+            }}
           >
             {t('music.showResults', 'Natijaga')}
             {resultCount > 0 ? ` (${resultCount})` : ''}

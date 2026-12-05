@@ -11,6 +11,7 @@ import {
   EMPTY_MOVIE_DRAFT,
   EMPTY_MUSIC_DRAFT,
 } from './likeHistoryFilterLogic';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import '../Filters/FiltersSelect.css';
 import './LikeHistoryFilterModal.css';
 
@@ -38,8 +39,32 @@ const LikeHistoryFilterModal = ({
   const isDragging = useRef(false);
   const isTouch = useRef(false);
   const closeTimerRef = useRef(null);
+  const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [visible, setVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) closingRef.current = false;
+  }, [isOpen]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetLikeHistoryFilter',
+    isOpen: Boolean(isOpen),
+    onCloseFromHardware: () => {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      onCloseRef.current?.();
+    },
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current || !isOpen) return;
+    closingRef.current = true;
+    releaseHistory();
+    onCloseRef.current?.();
+  }, [isOpen, releaseHistory]);
 
   const panelKind = getLikeHistoryFilterPanelKind(selectedTab);
   const resultCount = countLikeHistoryDraftResults(selectedTab, catalogs, drafts);
@@ -112,9 +137,9 @@ const LikeHistoryFilterModal = ({
     if (!modal) return;
     modal.style.transition = '';
     const delta = dragCurrentY.current - dragStartY.current;
-    if (delta > DRAG_CLOSE_THRESHOLD) onClose?.();
+    if (delta > DRAG_CLOSE_THRESHOLD) requestClose();
     modal.style.transform = '';
-  }, [onClose]);
+  }, [requestClose]);
 
   useEffect(() => {
     if (!mounted || !visible) return undefined;
@@ -148,7 +173,7 @@ const LikeHistoryFilterModal = ({
   return createPortal(
     <div
       className={`like-history-filter-modal-overlay${visible ? ' open' : ''}`}
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
         ref={modalRef}
@@ -228,7 +253,12 @@ const LikeHistoryFilterModal = ({
           <button
             type="button"
             className="like-history-filter-modal-apply"
-            onClick={onApply}
+            onClick={() => {
+              if (closingRef.current) return;
+              closingRef.current = true;
+              releaseHistory();
+              onApply?.();
+            }}
           >
             {t('music.showResults', 'Natija')}
             {` (${resultCount})`}

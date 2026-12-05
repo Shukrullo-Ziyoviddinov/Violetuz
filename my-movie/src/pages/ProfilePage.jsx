@@ -539,6 +539,12 @@ const ProfilePage = () => {
           onVioletMarket={() => {}}
           onContact={() => setShowContactModal(true)}
           onSocial={() => setShowSocialModal(true)}
+          overlayOpen={showLangModal || showContactModal || showSocialModal}
+          onOverlayBack={() => {
+            if (showLangModal) setShowLangModal(false);
+            else if (showContactModal) setShowContactModal(false);
+            else if (showSocialModal) setShowSocialModal(false);
+          }}
         />
       )}
 
