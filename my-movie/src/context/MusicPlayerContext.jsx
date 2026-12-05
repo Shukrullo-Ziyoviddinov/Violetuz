@@ -17,6 +17,7 @@ import MusicMiniPlayer from '../Music/MusicMiniPlayer/MusicMiniPlayer';
 import { registerMusicPause, requestPauseVideos } from '../MiniVideo/mediaPlaybackGate';
 import MusicPlayerModal from '../Music/MusicPlayerModal/MusicPlayerModal';
 import { formatArtistNames } from '../pageMusic/useArtistCycle';
+import { useModalHardwareBack } from '../useModalHardwareBack';
 import '../pageMusic/MusicDetail.css';
 
 const MusicPlayerContext = createContext();
@@ -275,7 +276,7 @@ export const MusicPlayerProvider = ({ children }) => {
     lyricsClosingRef.current = false;
   }, []);
 
-  const closeLyricsModal = useCallback(() => {
+  const beginCloseLyricsModal = useCallback(() => {
     if (lyricsClosingRef.current) return;
     if (typeof window !== 'undefined' && window.innerWidth > 768) {
       setLyricsModalOpen(false);
@@ -290,6 +291,18 @@ export const MusicPlayerProvider = ({ children }) => {
     setLyricsClosing(true);
     lyricsCloseTimerRef.current = window.setTimeout(finishLyricsClose, LYRICS_CLOSE_MS);
   }, [finishLyricsClose]);
+
+  const { releaseHistory: releaseLyricsHistory } = useModalHardwareBack({
+    historyKey: 'violetMusicPlayerLyrics',
+    isOpen: lyricsModalOpen && !lyricsClosing,
+    onCloseFromHardware: beginCloseLyricsModal,
+  });
+
+  const closeLyricsModal = useCallback(() => {
+    if (lyricsClosingRef.current) return;
+    releaseLyricsHistory();
+    beginCloseLyricsModal();
+  }, [beginCloseLyricsModal, releaseLyricsHistory]);
 
   useEffect(() => {
     if (!lyricsModalOpen) {

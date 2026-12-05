@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ShareButton from '../../components/ShareButton/ShareButton';
@@ -7,6 +7,7 @@ import { resolveApiBaseUrl } from '../../api/apiBase';
 import { useAuth } from '../../context/AuthContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useNarrowLayout } from './MusicDetailMixSheet';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './MusicMixMoreSheet.css';
 
 const CLOSE_RATIO = 0.3;
@@ -45,6 +46,7 @@ const MusicMixMoreSheet = ({
   const panelRef = useRef(null);
   const dragRef = useRef(null);
   const closeTimerRef = useRef(null);
+  const closingRef = useRef(false);
   const ignoreClickUntilRef = useRef(0);
   const [present, setPresent] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -138,24 +140,38 @@ const MusicMixMoreSheet = ({
     };
   }, [open, canShare, mixGenre, mixType, musicId, fallbackToken, existingShareCover]);
 
-  const finishClose = () => {
+  const finishClose = useCallback(() => {
+    closingRef.current = false;
     setClosing(false);
     setEntered(false);
     setPresent(false);
     setDragY(null);
     setPressed(false);
     onClose?.();
-  };
+  }, [onClose]);
 
-  const requestClose = () => {
-    if (closing) return;
+  const beginClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     setPressed(false);
     setDragY(null);
     setClosing(true);
     setEntered(false);
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
     closeTimerRef.current = window.setTimeout(finishClose, MOTION_MS);
-  };
+  }, [finishClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetMusicMixMore',
+    isOpen: present && !closing,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   useEffect(() => () => {
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
@@ -164,6 +180,7 @@ const MusicMixMoreSheet = ({
   useLayoutEffect(() => {
     if (!open) return;
     ignoreClickUntilRef.current = 0;
+    closingRef.current = false;
     setClosing(false);
     setEntered(false);
     setDragY(null);
@@ -200,7 +217,7 @@ const MusicMixMoreSheet = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, narrow, closing]);
+  }, [open, narrow, closing, requestClose]);
 
   const onSheetDown = (event) => {
     if (!narrow || closing || event.button > 0) return;
@@ -239,11 +256,7 @@ const MusicMixMoreSheet = ({
       setPressed(false);
       if (traveled >= height * CLOSE_RATIO) {
         requestAnimationFrame(() => {
-          setDragY(null);
-          setClosing(true);
-          setEntered(false);
-          if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-          closeTimerRef.current = window.setTimeout(finishClose, MOTION_MS);
+          requestClose();
         });
         return;
       }

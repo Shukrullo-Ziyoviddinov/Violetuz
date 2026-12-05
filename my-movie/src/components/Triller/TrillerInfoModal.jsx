@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './TrillerInfoModal.css';
 
 const MOBILE_MAX = 900;
@@ -51,7 +52,7 @@ const TrillerInfoModal = ({ open, onClose, description }) => {
     onClose?.();
   }, [onClose]);
 
-  const requestClose = useCallback(() => {
+  const beginClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
     setDragging(false);
@@ -63,6 +64,18 @@ const TrillerInfoModal = ({ open, onClose, description }) => {
 
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetTrillerInfo',
+    isOpen: mounted && visible,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   useEffect(() => {
     if (!open || !isMobile || !description) {

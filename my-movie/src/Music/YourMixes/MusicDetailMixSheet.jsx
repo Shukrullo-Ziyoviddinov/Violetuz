@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import MusicMixControls from './MusicMixControls';
 import './MusicDetailMixSheet.css';
 
@@ -69,6 +70,8 @@ const MusicDetailMixSheet = ({
   const [phase, setPhase] = useState('half');
   const [offset, setOffset] = useState(halfOffset);
   const [dragging, setDragging] = useState(false);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   const title = t('music.mixGenreLine', {
     genre: label,
@@ -122,6 +125,28 @@ const MusicDetailMixSheet = ({
     });
   };
 
+  const collapseToHalf = useCallback(() => {
+    setDragging(false);
+    setPhase('half');
+    setOffset(halfOffset());
+  }, []);
+
+  const beginClose = useCallback(() => {
+    const current = phaseRef.current;
+    if (current === 'dock' || current === 'closing') return;
+    setDragging(false);
+    setPhase('closing');
+    setOffset(viewportHeight());
+  }, []);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetMusicMixSheet',
+    isOpen: phase !== 'dock',
+    hasNested: phase === 'full',
+    onNestedBack: collapseToHalf,
+    onCloseFromHardware: beginClose,
+  });
+
   const finishDrag = (clientY) => {
     const start = dragRef.current;
     dragRef.current = null;
@@ -150,6 +175,7 @@ const MusicDetailMixSheet = ({
     }
     const visible = Math.max(viewport - middle, middle);
     if (next >= middle + visible * CLOSE_RATIO) {
+      releaseHistory();
       setPhase('closing');
       setOffset(viewport);
       return;

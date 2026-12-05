@@ -35,6 +35,7 @@ import UploadedAtTime from '../components/UploadedAtTime/UploadedAtTime';
 import '../Music/YourMixes/YourMixes.css';
 import './MusicDetail.css';
 import { artistIdsOf, formatArtistNames, useArtistCycle } from './useArtistCycle';
+import { useModalHardwareBack } from '../useModalHardwareBack';
 
 const TREND_SKELETON_COUNT = 8;
 
@@ -616,7 +617,7 @@ const MusicDetail = () => {
     lyricsClosingRef.current = false;
   }, []);
 
-  const closeLyricsModal = useCallback(() => {
+  const beginCloseLyricsModal = useCallback(() => {
     if (lyricsClosingRef.current) return;
     if (typeof window !== 'undefined' && window.innerWidth > 768) {
       setLyricsModalOpen(false);
@@ -631,6 +632,18 @@ const MusicDetail = () => {
     setLyricsClosing(true);
     lyricsCloseTimerRef.current = window.setTimeout(finishLyricsClose, LYRICS_CLOSE_MS);
   }, [finishLyricsClose]);
+
+  const { releaseHistory: releaseLyricsHistory } = useModalHardwareBack({
+    historyKey: 'violetMusicDetailLyrics',
+    isOpen: lyricsModalOpen && !lyricsClosing,
+    onCloseFromHardware: beginCloseLyricsModal,
+  });
+
+  const closeLyricsModal = useCallback(() => {
+    if (lyricsClosingRef.current) return;
+    releaseLyricsHistory();
+    beginCloseLyricsModal();
+  }, [beginCloseLyricsModal, releaseLyricsHistory]);
 
   useEffect(() => {
     if (!lyricsModalOpen) {

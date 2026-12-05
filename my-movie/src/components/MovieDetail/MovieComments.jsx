@@ -12,6 +12,7 @@ import {
   isCommentsSheetViewport,
   useCommentsSheetViewport,
 } from '../../hooks/useCommentsSheetViewport';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './MovieComments.css';
 
 const MOBILE_MAX = 900;
@@ -528,13 +529,25 @@ const MovieComments = forwardRef(
       setShowCommentsModal(true);
     }, [showCommentsModal]);
 
-    const closeModal = useCallback(() => {
+    const beginCloseModal = useCallback(() => {
       if (!showCommentsModal || modalClosingRef.current) return;
       modalClosingRef.current = true;
       setIsDraggingModal(false);
       setIsDismissingModal(true);
       setCommentsModalOpen(false);
     }, [showCommentsModal]);
+
+    const { releaseHistory: releaseCommentsHistory } = useModalHardwareBack({
+      historyKey: 'violetMovieComments',
+      isOpen: showCommentsModal && !isDismissingModal,
+      onCloseFromHardware: beginCloseModal,
+    });
+
+    const closeModal = useCallback(() => {
+      if (!showCommentsModal || modalClosingRef.current) return;
+      releaseCommentsHistory();
+      beginCloseModal();
+    }, [showCommentsModal, releaseCommentsHistory, beginCloseModal]);
 
     const finishCloseModal = () => {
       if (!modalClosingRef.current) return;
@@ -575,8 +588,7 @@ const MovieComments = forwardRef(
         window.requestAnimationFrame(() => {
           if (y > 80) {
             /* is-open saqlanadi — dragY pastga silliq davom etadi */
-            modalClosingRef.current = true;
-            setIsDismissingModal(true);
+            closeModal();
             const dismissY = Math.max(window.innerHeight, y + 24);
             dragYRef.current = dismissY;
             setDragY(dismissY);

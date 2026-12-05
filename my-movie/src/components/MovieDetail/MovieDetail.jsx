@@ -37,6 +37,7 @@ import '../Rating/CalculateRating.css';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
 import { normalizeImagePath } from '../../utils/utils';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './MovieDetail.css';
 
 /** Faqat film actors[] dagi real item — data/rasm kelguncha shu blok ichida loader */
@@ -823,7 +824,7 @@ const MovieDetail = () => {
     descClosingRef.current = false;
   }, []);
 
-  const closeDescriptionModal = useCallback(() => {
+  const beginDescriptionClose = useCallback(() => {
     if (descClosingRef.current) return;
     if (typeof window !== 'undefined' && window.innerWidth > 768) {
       setShowDescriptionModal(false);
@@ -838,6 +839,18 @@ const MovieDetail = () => {
     setDescClosing(true);
     descCloseTimerRef.current = window.setTimeout(finishDescriptionClose, DESC_CLOSE_MS);
   }, [finishDescriptionClose]);
+
+  const { releaseHistory: releaseDescriptionHistory } = useModalHardwareBack({
+    historyKey: 'violetMovieDescription',
+    isOpen: showDescriptionModal && !descClosing,
+    onCloseFromHardware: beginDescriptionClose,
+  });
+
+  const closeDescriptionModal = useCallback(() => {
+    if (descClosingRef.current) return;
+    releaseDescriptionHistory();
+    beginDescriptionClose();
+  }, [beginDescriptionClose, releaseDescriptionHistory]);
 
   useEffect(() => {
     if (!showDescriptionModal) {
