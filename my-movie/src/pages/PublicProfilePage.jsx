@@ -522,9 +522,7 @@ const PublicProfilePage = () => {
                       wrapperClassName="profile-following-action"
                       stopPropagation
                     />
-                    {person.entityType === 'user' ? (
-                      <ProfileFollowingMore userId={person.followId} />
-                    ) : null}
+                    <ProfileFollowingMore userId={person.followId} entityType={person.entityType} />
                   </div>
                 )}
               </div>

@@ -10,13 +10,15 @@ const stopRow = (event) => {
   event.stopPropagation();
 };
 
-const ProfileFollowingMore = ({ userId }) => {
+const ProfileFollowingMore = ({ userId, entityType }) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const navigate = useNavigate();
   const { profile } = useAuth();
   const id = String(userId || '').trim();
   const meId = String(profile?.id || '').trim();
+  const kind = String(entityType || '');
+  const showMessage = kind === 'user' || kind === 'channel';
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({});
   const wrapperRef = useRef(null);
@@ -78,8 +80,8 @@ const ProfileFollowingMore = ({ userId }) => {
   }, [open]);
 
   const openChat = () => {
-    if (!id) return;
     setOpen(false);
+    if (!id || kind !== 'user') return;
     prefetchChatThread(id, meId);
     navigate(`/chats/${id}`);
   };
@@ -94,17 +96,19 @@ const ProfileFollowingMore = ({ userId }) => {
       onClick={stopRow}
       onPointerDown={stopRow}
     >
-      <button
-        type="button"
-        className="profile-following-more-item"
-        onPointerDown={() => {
-          if (id) prefetchChatThread(id, meId);
-        }}
-        onClick={openChat}
-      >
-        <i className="fa-solid fa-message" aria-hidden="true" />
-        <span>{ru ? 'Сообщение' : 'Xabar'}</span>
-      </button>
+      {showMessage ? (
+        <button
+          type="button"
+          className="profile-following-more-item"
+          onPointerDown={() => {
+            if (id && kind === 'user') prefetchChatThread(id, meId);
+          }}
+          onClick={openChat}
+        >
+          <i className="fa-solid fa-message" aria-hidden="true" />
+          <span>{ru ? 'Сообщение' : 'Xabar'}</span>
+        </button>
+      ) : null}
     </div>
   );
 
@@ -125,7 +129,7 @@ const ProfileFollowingMore = ({ userId }) => {
         aria-controls={dropdownId}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <i className="fa-solid fa-ellipsis" aria-hidden="true" />
+        <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
       </button>
       {typeof document !== 'undefined' ? createPortal(dropdown, document.body) : dropdown}
     </div>
