@@ -1,9 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../context/AuthContext';
-import { prefetchChatThread } from '../Message/Chat/chatThreadCache';
+import ChatOpenButton from '../Message/Chat/ChatOpenButton';
 import './ProfileFollowingMore.css';
 
 const stopRow = (event) => {
@@ -13,10 +11,7 @@ const stopRow = (event) => {
 const ProfileFollowingMore = ({ userId, entityType }) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
-  const navigate = useNavigate();
-  const { profile } = useAuth();
   const id = String(userId || '').trim();
-  const meId = String(profile?.id || '').trim();
   const kind = String(entityType || '');
   const showMessage = kind === 'user' || kind === 'channel';
   const [open, setOpen] = useState(false);
@@ -58,12 +53,9 @@ const ProfileFollowingMore = ({ userId, entityType }) => {
   useEffect(() => {
     if (!open) return undefined;
     const outside = (event) => {
-      if (
-        !wrapperRef.current?.contains(event.target) &&
-        !dropdownRef.current?.contains(event.target)
-      ) {
-        setOpen(false);
-      }
+      const node = event.target;
+      if (wrapperRef.current?.contains(node) || dropdownRef.current?.contains(node)) return;
+      setOpen(false);
     };
     const onKey = (event) => {
       if (event.key === 'Escape') {
@@ -79,35 +71,23 @@ const ProfileFollowingMore = ({ userId, entityType }) => {
     };
   }, [open]);
 
-  const openChat = () => {
-    setOpen(false);
-    if (!id || kind !== 'user') return;
-    prefetchChatThread(id, meId);
-    navigate(`/chats/${id}`);
-  };
-
   const dropdown = (
     <div
       ref={dropdownRef}
       id={dropdownId}
       className={`profile-following-more-dropdown${open ? ' is-open' : ''}`}
       style={position}
-      inert={!open}
       onClick={stopRow}
       onPointerDown={stopRow}
     >
       {showMessage ? (
-        <button
-          type="button"
+        <ChatOpenButton
+          userId={id}
           className="profile-following-more-item"
-          onPointerDown={() => {
-            if (id && kind === 'user') prefetchChatThread(id, meId);
-          }}
-          onClick={openChat}
         >
           <i className="fa-solid fa-message" aria-hidden="true" />
           <span>{ru ? 'Сообщение' : 'Xabar'}</span>
-        </button>
+        </ChatOpenButton>
       ) : null}
     </div>
   );
