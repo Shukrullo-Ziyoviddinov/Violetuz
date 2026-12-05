@@ -6,6 +6,7 @@ import { setChatGifCdn } from './Chat/chatGifs';
 import { setChatStickerCdn } from './Chat/chatStickers';
 import MessageFilter from './MessageFilter';
 import MessageInbox from './MessageInbox';
+import MessageChannels from './MessageChannels';
 import MessageSearch from './MessageSearch';
 import RomLiveUser from './RomLiveUser';
 import {
@@ -85,6 +86,7 @@ const Message = () => {
       <RomLiveUser self={self} />
       <MessageFilter active={filter} onChange={setFilter} />
       {filter === 'chats' ? <MessageInbox /> : null}
+      {filter === 'channels' ? <MessageChannels /> : null}
       {searchOpen ? <MessageSearch onClose={() => setSearchOpen(false)} /> : null}
     </section>
   );
