@@ -654,7 +654,7 @@
   height: 72px;
   padding: 11px;
   border-radius: 50%;
-  border: 3px solid #7A39EA;
+  border: 2px solid #7A39EA;
   box-sizing: border-box;
   background: #0a0912;
   display: flex;
@@ -673,8 +673,8 @@
 }
 
 .profile-avatar-wrap::before {
-  inset: 1.5px;
-  border: 2px solid #7A39EA;
+  inset: 3.5px;
+  border: 1px solid #7A39EA;
 }
 
 .profile-avatar-wrap::after {

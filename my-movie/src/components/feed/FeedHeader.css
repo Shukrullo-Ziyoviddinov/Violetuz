@@ -31,23 +31,46 @@
   width: 4.5rem;
 }
 
-/* Profil sahifasidagi .profile-avatar-wrap bilan mos (60px, #0313ea hoshiya) */
+/* Profil sahifasidagi .profile-avatar-wrap bilan mos (3 halqa, #7A39EA) */
 .feed-header-account-avatar {
+  position: relative;
   flex-shrink: 0;
   width: 60px;
   height: 60px;
+  padding: 9px;
+  box-sizing: border-box;
   border-radius: 50%;
-  border: 3px solid #0313ea;
-  background: rgba(0, 0, 0, 0.5);
+  border: 2px solid #7A39EA;
+  background: #0a0912;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
 
+.feed-header-account-avatar::before,
+.feed-header-account-avatar::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.feed-header-account-avatar::before {
+  inset: 3px;
+  border: 1px solid #7A39EA;
+}
+
+.feed-header-account-avatar::after {
+  inset: 6px;
+  border: 1px solid #7A39EA;
+}
+
 .feed-header-account-avatar-img {
+  display: block;
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
 }
 
