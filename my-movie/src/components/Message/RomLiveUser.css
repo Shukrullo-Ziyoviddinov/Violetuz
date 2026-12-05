@@ -97,12 +97,12 @@
 }
 
 .rom-live-user--self .rom-live-face::before {
-  inset: 3.5px;
-  border: 1px solid #7A39EA;
+  inset: -5px;
+  border: 2px solid #7A39EA;
 }
 
 .rom-live-user--self .rom-live-face::after {
-  inset: 7px;
+  inset: -2.5px;
   border: 1px solid #7A39EA;
 }
 
@@ -140,9 +140,9 @@
 .rom-live-user--self .rom-live-face {
   width: 64px;
   height: 64px;
-  padding: 8px;
+  padding: 4px;
   box-sizing: border-box;
-  border: 2px solid #7A39EA;
+  border: 1px solid #7A39EA;
   background: #0a0912;
 }
 
