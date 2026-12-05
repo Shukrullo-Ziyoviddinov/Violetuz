@@ -158,9 +158,13 @@ const ensureConversation = async (meId, peerId) => {
     return existing;
   }
   try {
+    const memberOf = (value) => {
+      const id = normalizeId(value);
+      return isUserId(id) ? new mongoose.Types.ObjectId(id) : id;
+    };
     const created = await ChatConversation.create({
       pairKey,
-      members: [normalizeId(meId), normalizeId(peerId)],
+      members: [memberOf(meId), memberOf(peerId)],
     });
     return created.toObject();
   } catch (err) {
@@ -349,7 +353,9 @@ const listInbox = async (meId) => {
   const me = normalizeId(meId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   const meOid = new mongoose.Types.ObjectId(me);
-  const conversations = await ChatConversation.find({ members: { $in: asUserKeys(me) } }).lean();
+  const conversations = await ChatConversation.find({
+    $or: [{ members: meOid }, { members: me }],
+  }).lean();
   const { blockedByMe, blockedMe } = await blockMapFor(me);
   const visible = [];
   for (const conversation of conversations) {

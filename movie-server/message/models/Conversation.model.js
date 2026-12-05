@@ -11,7 +11,7 @@ const conversationSchema = new mongoose.Schema(
       trim: true,
     },
     members: {
-      type: [String],
+      type: [mongoose.Schema.Types.Mixed],
       required: true,
     },
     hiddenFor: [{
