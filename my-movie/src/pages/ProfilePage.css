@@ -673,12 +673,12 @@
 }
 
 .profile-avatar-wrap::before {
-  inset: 5px;
+  inset: 1.5px;
   border: 2px solid #5a5288;
 }
 
 .profile-avatar-wrap::after {
-  inset: 8px;
+  inset: 7px;
   border: 1px solid #4a4566;
 }
 
