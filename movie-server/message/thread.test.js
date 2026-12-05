@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { pairKeyFor, cleanText, toPublicPeer, toClientMessage } = require('./thread');
+const { pairKeyFor, cleanText, toPublicPeer, toClientMessage, inboxPreviewText } = require('./thread');
 
 test('bir xil juftlik harf katta-kichigida ham bitta suhbat kaliti', () => {
   const left = '6a6826b38e66e2b6f64b25ac';
@@ -32,4 +32,15 @@ test('bo‘sh xabar rad etiladi va sirlar chiqmaydi', () => {
   });
   assert.equal(JSON.stringify({ peer, message }).includes('secret'), false);
   assert.equal(message.text, 'Salom');
+});
+
+test('inbox preview matni oxirgi xabar turiga qarab', () => {
+  assert.equal(inboxPreviewText({ text: 'Salom' }), 'Salom');
+  assert.equal(inboxPreviewText({ sticker: 'hi.tgs' }), 'Stiker');
+  assert.equal(inboxPreviewText({ gif: 'a.gif' }), 'GIF');
+  assert.equal(inboxPreviewText({ voice: { duration: 3 } }), 'Ovozli xabar');
+  assert.equal(inboxPreviewText({ photos: ['a.jpg'] }), 'Rasm');
+  assert.equal(inboxPreviewText({ clips: [{ url: 'a.mp4' }] }), 'Video');
+  assert.equal(inboxPreviewText({ video: { url: 'note.mp4' } }), 'Video xabar');
+  assert.equal(inboxPreviewText({}), '');
 });

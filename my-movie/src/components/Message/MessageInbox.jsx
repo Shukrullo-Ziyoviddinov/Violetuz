@@ -69,12 +69,63 @@ const peerIdsOf = (rows) => {
   return ids;
 };
 
+const previewOf = (item) => {
+  if (item?.sticker) return 'Stiker';
+  if (item?.gif) return 'GIF';
+  if (item?.text) return String(item.text);
+  if (item?.voice?.duration) return 'Ovozli xabar';
+  if (item?.photos?.length) return 'Rasm';
+  if (item?.clips?.length) return 'Video';
+  if (item?.video?.url) return 'Video xabar';
+  return '';
+};
+
+const applyLiveInbox = (rows, item, meId) => {
+  const list = Array.isArray(rows) ? rows : [];
+  const sender = String(item?.senderId || '').trim().toLowerCase();
+  const recipient = String(item?.recipientId || '').trim().toLowerCase();
+  const me = String(meId || '').trim().toLowerCase();
+  const peerId = sender && sender === me ? recipient : sender;
+  const convId = String(item?.conversationId || '');
+  if (!peerId && !convId) return { rows: list, hit: false };
+  const index = list.findIndex((row) => {
+    const id = String(row?.peer?.id || '').trim().toLowerCase();
+    return (peerId && id === peerId) || (convId && String(row.id) === convId);
+  });
+  if (index < 0) return { rows: list, hit: false };
+  const row = list[index];
+  const fromPeer = Boolean(me) && Boolean(sender) && sender !== me;
+  const next = {
+    ...row,
+    text: previewOf(item) || row.text,
+    createdAt: item.createdAt || row.createdAt,
+    unread: fromPeer ? (Number(row.unread) || 0) + 1 : Number(row.unread) || 0,
+  };
+  return {
+    rows: sortInbox(list.map((entry, i) => (i === index ? next : entry))),
+    hit: true,
+  };
+};
+
+let inboxCacheKey = '';
+let inboxCacheItems = [];
+
+const cacheKeyOf = (userId) => String(userId || '').trim().toLowerCase();
+
+const rememberInbox = (userId, rows) => {
+  inboxCacheKey = cacheKeyOf(userId);
+  inboxCacheItems = Array.isArray(rows) ? rows : [];
+};
+
 const MessageInbox = () => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
-  const { isLoggedIn, authReady } = useAuth();
+  const { isLoggedIn, authReady, profile } = useAuth();
+  const meId = String(profile?.id || '').trim().toLowerCase();
   const lang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(() => (
+    meId && inboxCacheKey === meId ? inboxCacheItems : []
+  ));
   const [onlineIds, setOnlineIds] = useState({});
   const [typingIds, setTypingIds] = useState({});
   const [hold, setHold] = useState(null);
@@ -101,6 +152,8 @@ const MessageInbox = () => {
     },
   });
   const loadToken = useRef(0);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const peerKey = peerIdsOf(items).join(',');
 
   const beginHold = (event, item) => {
@@ -143,9 +196,13 @@ const MessageInbox = () => {
       if (!peerId) return;
       const nextPinned = item.pinned !== true;
       captureFlip();
-      setItems((current) => sortInbox(current.map((row) => (
-        String(row.id) === String(item.id) ? { ...row, pinned: nextPinned } : row
-      ))));
+      setItems((current) => {
+        const next = sortInbox(current.map((row) => (
+          String(row.id) === String(item.id) ? { ...row, pinned: nextPinned } : row
+        )));
+        rememberInbox(meId, next);
+        return next;
+      });
       pinInboxThread(peerId, nextPinned).catch(() => load());
       return;
     }
@@ -174,7 +231,11 @@ const MessageInbox = () => {
     hideChatThread(id, forPeer === true)
       .then(() => {
         const gone = String(deletePeer?.id || '');
-        setItems((current) => current.filter((row) => String(row.id) !== gone && String(row.peer?.id || '') !== id));
+        setItems((current) => {
+          const next = current.filter((row) => String(row.id) !== gone && String(row.peer?.id || '') !== id);
+          rememberInbox(meId, next);
+          return next;
+        });
         abandonDelete();
         setDeletePeer(null);
       })
@@ -185,20 +246,32 @@ const MessageInbox = () => {
   const load = useCallback(() => {
     const token = ++loadToken.current;
     if (!isLoggedIn) {
+      rememberInbox('', []);
       setItems([]);
       return Promise.resolve();
     }
     return fetchChatInbox()
       .then((data) => {
         if (token !== loadToken.current) return;
+        const next = sortInbox(Array.isArray(data?.items) ? data.items : []);
+        rememberInbox(meId, next);
         captureFlip();
-        setItems(sortInbox(Array.isArray(data?.items) ? data.items : []));
+        setItems(next);
       })
-      .catch(() => {
-        if (token !== loadToken.current) return;
-        setItems([]);
-      });
-  }, [isLoggedIn]);
+      .catch(() => {});
+  }, [isLoggedIn, meId]);
+
+  useEffect(() => {
+    if (!isLoggedIn || !meId) {
+      setItems([]);
+      return;
+    }
+    if (inboxCacheKey === meId) {
+      setItems(inboxCacheItems);
+      return;
+    }
+    setItems([]);
+  }, [isLoggedIn, meId]);
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -220,7 +293,15 @@ const MessageInbox = () => {
       onItem: (item) => {
         const sender = String(item?.senderId || '').trim().toLowerCase();
         if (sender) stopTyping(sender);
-        load();
+        const patched = applyLiveInbox(itemsRef.current, item, meId);
+        if (!patched.hit) {
+          load();
+          return;
+        }
+        loadToken.current += 1;
+        rememberInbox(meId, patched.rows);
+        captureFlip();
+        setItems(patched.rows);
       },
       onTyping: (item) => {
         const id = String(item?.userId || '').trim().toLowerCase();
@@ -237,23 +318,27 @@ const MessageInbox = () => {
       onReconnect: () => {
         load();
       },
-      onThreadGone: () => {
-        load();
+      onThreadGone: (item) => {
+        const peerId = String(item?.peerId || '').trim().toLowerCase();
+        if (!peerId) {
+          load();
+          return;
+        }
+        setItems((current) => {
+          const next = current.filter((row) => String(row.peer?.id || '').trim().toLowerCase() !== peerId);
+          rememberInbox(meId, next);
+          return next;
+        });
       },
       onBlock: () => {
         load();
       },
     });
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') load();
-    };
-    document.addEventListener('visibilitychange', onVisible);
     return () => {
       close();
       timers.forEach((timer) => window.clearTimeout(timer));
-      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authReady, isLoggedIn, load]);
+  }, [authReady, isLoggedIn, load, meId]);
 
   useLayoutEffect(() => {
     const prev = flipRef.current;
@@ -267,11 +352,16 @@ const MessageInbox = () => {
       const dy = first.top - last.top;
       if (Math.abs(dy) < 1) return;
       if (reduced) return;
+      if (typeof node.animate !== 'function') return;
       node.style.zIndex = '2';
       const run = node.animate(
         [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }],
         { duration: FLIP_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
       );
+      if (!run?.finished) {
+        node.style.zIndex = '';
+        return;
+      }
       run.finished.then(() => {
         run.cancel();
         node.style.zIndex = '';
@@ -315,11 +405,14 @@ const MessageInbox = () => {
     };
   }, [authReady, isLoggedIn, peerKey]);
 
-  if (!isLoggedIn || items.length === 0) return null;
+  const hasModal = Boolean(hold || mutePeer || deletePeer);
+  if (!isLoggedIn) return null;
+  if (items.length === 0 && !hasModal) return null;
 
   return (
     <>
-    <ul className="message-inbox" ref={listRef}>
+            {items.length ? (
+            <ul className="message-inbox" ref={listRef}>
       {items.map((item) => {
         const name = item.peer?.name || '';
         const unread = Number(item.unread) || 0;
@@ -372,6 +465,7 @@ const MessageInbox = () => {
         );
       })}
     </ul>
+            ) : null}
     {hold ? (
       <MessageInboxHoldModal
         lang={lang}

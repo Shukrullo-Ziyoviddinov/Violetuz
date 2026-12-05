@@ -16,12 +16,24 @@ import {
 } from '../../notificationModalBridge';
 import './Message.css';
 
+const selfCardOf = (profile) => {
+  const id = String(profile?.id || '').trim();
+  const name = String(profile?.name || '').trim();
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    username: String(profile.username || '').trim(),
+    avatar: String(profile.avatar || '').trim(),
+  };
+};
+
 const Message = () => {
   const { t } = useTranslation();
-  const { isLoggedIn, authReady } = useAuth();
+  const { isLoggedIn, authReady, profile } = useAuth();
   const [filter, setFilter] = useState('chats');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [self, setSelf] = useState(null);
+  const [self, setSelf] = useState(() => (isLoggedIn ? selfCardOf(profile) : null));
   const [unread, setUnread] = useState(getNotificationUnread);
   const badge = unread > 99 ? '99+' : String(unread);
   const bellLabel = t('navbar.notifications', 'Bildirishnomalar');
@@ -37,22 +49,21 @@ const Message = () => {
       setSelf(null);
       return undefined;
     }
+    const fromProfile = selfCardOf(profile);
+    if (fromProfile) setSelf(fromProfile);
     let cancelled = false;
     fetchMessageSelf()
       .then((card) => {
-        if (!cancelled) {
-          setChatGifCdn(card?.cdn);
-          setChatStickerCdn(card?.cdn);
-          setSelf(card?.id && card?.name ? card : null);
-        }
+        if (cancelled) return;
+        setChatGifCdn(card?.cdn);
+        setChatStickerCdn(card?.cdn);
+        if (card?.id && card?.name) setSelf(card);
       })
-      .catch(() => {
-        if (!cancelled) setSelf(null);
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [authReady, isLoggedIn]);
+  }, [authReady, isLoggedIn, profile?.id, profile?.name, profile?.avatar, profile?.username]);
 
   return (
     <section className="message" aria-labelledby="message-page-title">
@@ -85,10 +96,18 @@ const Message = () => {
       </header>
       <RomLiveUser self={self} />
       <MessageFilter active={filter} onChange={setFilter} />
-      {filter === 'chats' ? <MessageInbox /> : null}
-      {filter === 'channels' ? <MessageFollowList type="channel" /> : null}
-      {filter === 'artists' ? <MessageFollowList type="artist" /> : null}
-      {filter === 'actors' ? <MessageFollowList type="actor" /> : null}
+      <div hidden={filter !== 'chats'}>
+        <MessageInbox />
+      </div>
+      <div hidden={filter !== 'channels'}>
+        <MessageFollowList type="channel" />
+      </div>
+      <div hidden={filter !== 'artists'}>
+        <MessageFollowList type="artist" />
+      </div>
+      <div hidden={filter !== 'actors'}>
+        <MessageFollowList type="actor" />
+      </div>
       {searchOpen ? <MessageSearch onClose={() => setSearchOpen(false)} /> : null}
     </section>
   );

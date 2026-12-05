@@ -287,10 +287,19 @@ const openThread = async (meId, peerId) => {
   };
 };
 
+const inboxPreviewText = (last) => String(
+  last?.sticker
+    ? 'Stiker'
+    : last?.gif
+      ? 'GIF'
+      : last?.text
+        || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
+);
+
 const toInboxCard = (conversation, peer, last, unread, meId, flags = {}) => ({
   id: String(conversation._id),
   peer: toPublicPeer(peer, { hideAvatar: flags.hideAvatar === true }),
-  text: String(last?.sticker ? 'Stiker' : last?.gif ? 'GIF' : last?.text || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : '')),
+  text: inboxPreviewText(last),
   createdAt: last?.createdAt || null,
   unread: Number(unread) || 0,
   pinned: (conversation.pinnedFor || []).some((id) => normalizeId(id) === meId),
@@ -300,9 +309,10 @@ const toInboxCard = (conversation, peer, last, unread, meId, flags = {}) => ({
 const listInbox = async (meId) => {
   const me = normalizeId(meId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
+  const meOid = new mongoose.Types.ObjectId(me);
   const conversations = await ChatConversation.find({ members: me }).lean();
   const { blockedByMe, blockedMe } = await blockMapFor(me);
-  const cards = [];
+  const visible = [];
   for (const conversation of conversations) {
     const peerId = (conversation.members || [])
       .map((id) => normalizeId(id))
@@ -310,25 +320,66 @@ const listInbox = async (meId) => {
     if (!peerId) continue;
     const hidden = (conversation.hiddenFor || []).some((id) => normalizeId(id) === me);
     if (hidden) continue;
-    const person = await User.findById(peerId).select('name username avatar').lean();
+    visible.push({ conversation, peerId });
+  }
+  if (!visible.length) return [];
+
+  const peerOids = visible
+    .map((row) => row.peerId)
+    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
+  const convIds = visible.map((row) => row.conversation._id);
+  const [people, lastRows, unreadRows] = await Promise.all([
+    User.find({ _id: { $in: peerOids } }).select('name username avatar').lean(),
+    ChatConversation.aggregate([
+      { $match: { _id: { $in: convIds } } },
+      {
+        $lookup: {
+          from: 'chat_messages',
+          let: { cid: '$_id' },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$conversationId', '$$cid'] } } },
+            { $match: { hiddenFor: { $nin: [meOid] } } },
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $limit: 1 },
+            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, createdAt: 1 } },
+          ],
+          as: 'last',
+        },
+      },
+    ]),
+    ChatMessage.aggregate([
+      {
+        $match: {
+          conversationId: { $in: convIds },
+          recipientId: meOid,
+          readAt: null,
+          hiddenFor: { $nin: [meOid] },
+        },
+      },
+      { $group: { _id: '$conversationId', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const personById = new Map(people.map((user) => [normalizeId(user._id), user]));
+  const lastByConv = new Map(lastRows.map((row) => [String(row._id), row.last?.[0]]));
+  const unreadByConv = new Map(unreadRows.map((row) => [String(row._id), row.count]));
+  const cards = [];
+  for (const { conversation, peerId } of visible) {
+    const person = personById.get(peerId);
     if (!person) continue;
-    const last = await ChatMessage.findOne({
-      conversationId: conversation._id,
-      hiddenFor: { $nin: [me] },
-    })
-      .sort({ createdAt: -1 })
-      .select('text voice photos clips gif sticker createdAt')
-      .lean();
-    const unread = await ChatMessage.countDocuments({
-      conversationId: conversation._id,
-      recipientId: me,
-      readAt: null,
-      hiddenFor: { $nin: [me] },
-    });
-    cards.push(toInboxCard(conversation, person, last, unread, me, {
-      hideAvatar: blockedMe.has(peerId),
-      blockedByMe: blockedByMe.has(peerId),
-    }));
+    const convKey = String(conversation._id);
+    cards.push(toInboxCard(
+      conversation,
+      person,
+      lastByConv.get(convKey),
+      unreadByConv.get(convKey) || 0,
+      me,
+      {
+        hideAvatar: blockedMe.has(peerId),
+        blockedByMe: blockedByMe.has(peerId),
+      }
+    ));
   }
   cards.sort((left, right) => {
     const pin = Number(Boolean(right.pinned)) - Number(Boolean(left.pinned));
@@ -377,6 +428,7 @@ module.exports = {
   toInboxCard,
   listInbox,
   pinInboxThread,
+  inboxPreviewText,
   cleanText,
   toReply,
   pinPreview,

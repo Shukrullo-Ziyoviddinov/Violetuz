@@ -292,8 +292,10 @@ export const reactChatMessage = async (messageId, emoji, emojiId = '') => {
 
 export const openChatStream = ({ onItem, onTyping, onRead, onDelete, onEdit, onPin, onReact, onReconnect, onThreadGone, onBlock }) => {
   const source = new EventSource(`${API_BASE_URL}/messages/stream`, { withCredentials: true });
+  let opened = false;
   source.onopen = () => {
-    onReconnect?.();
+    if (opened) onReconnect?.();
+    opened = true;
   };
   source.addEventListener('chat', (event) => {
     try {
