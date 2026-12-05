@@ -27,7 +27,8 @@ import ComentariaHistory from '../components/ComentariaHistory/ComentariaHistory
 import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
 import { setProfileInfoMenuHandler, clearProfileInfoMenuHandler } from '../profileInfoMenuBridge';
 import { requestOpenAuthModal } from '../authModalBridge';
-import { normalizeUsername } from '../store/slices/userUtils';
+import { normalizeUsername, profileShareText } from '../store/slices/userUtils';
+import ShareButton from '../components/ShareButton/ShareButton';
 import { useImageReady } from '../utils/useImageReady';
 import UserAvatar from '../components/UserAvatar/UserAvatar';
 import { useProfileCompactBar } from '../hooks/useProfileCompactBar';
@@ -388,16 +389,27 @@ const ProfilePage = () => {
                   >
                     <span className="profile-name-text">{profile.name}</span>
                   </button>
-                  <button
-                    className="profile-edit-btn"
-                    onClick={() => setShowEditModal(true)}
-                    aria-label={t('profile.edit')}
-                  >
-                    <svg className="profile-edit-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                  </button>
+                  <div className="profile-name-row-actions">
+                    {profile.id ? (
+                      <ShareButton
+                        icon="send"
+                        className="profile-own-share"
+                        buttonClassName="profile-own-share-btn"
+                        movie={{ title: profileShareText(profile) }}
+                        sharePath={`/user/${encodeURIComponent(profile.id)}`}
+                      />
+                    ) : null}
+                    <button
+                      className="profile-edit-btn"
+                      onClick={() => setShowEditModal(true)}
+                      aria-label={t('profile.edit')}
+                    >
+                      <svg className="profile-edit-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
                 <div className="profile-username">{formatUsernameDisplay(profile.username)}</div>
                 <div className="profile-bio">{profile.bio}</div>

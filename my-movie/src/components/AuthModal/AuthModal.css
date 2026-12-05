@@ -385,11 +385,7 @@
 .auth-modal-avatar-form .auth-modal-avatar-preview.profile-avatar-wrap {
   width: 96px;
   height: 96px;
-  border-radius: 50%;
-  border: 3px solid rgba(3, 19, 234, 0.9);
-  background: rgba(8, 8, 12, 0.85);
-  box-sizing: border-box;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  padding: 11px;
 }
 
 .auth-modal-upload-btn {

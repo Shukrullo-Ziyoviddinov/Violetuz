@@ -651,9 +651,18 @@
   flex-shrink: 0;
   width: 72px;
   height: 72px;
+  padding: 8px;
   border-radius: 50%;
-  border: 3px solid #0313ea;
-  background: rgba(0, 0, 0, 0.5);
+  border: 1.5px solid #5c54c4;
+  box-sizing: border-box;
+  background:
+    radial-gradient(
+      circle closest-side at center,
+      transparent 71%,
+      #353348 73%,
+      #353348 78%,
+      #09080f 80%
+    );
   display: flex;
   align-items: center;
   justify-content: center;
@@ -687,9 +696,56 @@ button.profile-avatar-wrap {
 
 .profile-name-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.profile-name-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.profile-name-row-actions .profile-own-share.share-button-wrapper {
+  position: static;
+  top: auto;
+  right: auto;
+  z-index: auto;
+}
+
+.profile-name-row-actions .profile-own-share-btn.share-button {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: none;
+  border-radius: 20%;
+  background: #0312ea6f;
+  box-shadow: none;
+  backdrop-filter: none;
+  transform: none;
+}
+
+.profile-name-row-actions .profile-own-share-btn.share-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.profile-name-row-actions .profile-own-share-btn.share-button svg path {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.profile-name-row-actions .profile-own-share-btn.share-button:hover,
+.profile-name-row-actions .profile-own-share-btn.share-button:active {
+  background: #0312eaa5;
+  border: none;
+  box-shadow: none;
+  transform: none;
 }
 
 .profile-name {
@@ -768,8 +824,8 @@ button.profile-avatar-wrap {
 
 .profile-edit-btn {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   border-radius: 20%;
   border: none;
   background: #0312ea6f;
@@ -782,8 +838,8 @@ button.profile-avatar-wrap {
 }
 
 .profile-edit-btn-icon {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 
 .profile-edit-btn:hover {
@@ -1209,13 +1265,23 @@ button.profile-avatar-wrap {
   }
 
   .profile-edit-btn {
-    width: 30px;
-    height: 20px;
+    width: 36px;
+    height: 28px;
   }
 
   .profile-edit-btn-icon {
-    width: 13px;
-    height: 13px;
+    width: 15px;
+    height: 15px;
+  }
+
+  .profile-name-row-actions .profile-own-share-btn.share-button {
+    width: 36px;
+    height: 28px;
+  }
+
+  .profile-name-row-actions .profile-own-share-btn.share-button svg {
+    width: 16px;
+    height: 16px;
   }
 }
 
