@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { fetchChatInbox, hideChatThread, openChatStream, pinInboxThread } from '../../api/messagesApi';
+import { clearThreadCache, prefetchChatThread } from './Chat/chatThreadCache';
 import { unwatchPresence, watchPresence } from '../../api/presenceApi';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import UserAvatar from '../UserAvatar/UserAvatar';
@@ -272,7 +273,13 @@ const MessageInbox = () => {
   }, [isLoggedIn, meId]);
 
   useEffect(() => {
-    if (!isLoggedIn || !meId) {
+    if (!isLoggedIn) {
+      clearThreadCache();
+      setLoading(false);
+      setItems([]);
+      return;
+    }
+    if (!meId) {
       setLoading(false);
       setItems([]);
       return;
@@ -440,14 +447,20 @@ const MessageInbox = () => {
               data-inbox-id={item.id}
               className={`message-inbox-card${hold?.id === item.id ? ' is-held' : ''}${item.pinned ? ' is-pinned' : ''}`}
               onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => beginHold(event, item)}
+              onPointerDown={(event) => {
+                beginHold(event, item);
+                if (event.button === 0 && event.pointerType === 'mouse' && item.peer?.id) {
+                  prefetchChatThread(item.peer.id, meId);
+                }
+              }}
               onClick={() => {
                 if (skipClickRef.current) {
                   skipClickRef.current = false;
                   return;
                 }
                 if (!item.peer?.id) return;
-                navigate(`/chats/${item.peer.id}`);
+                prefetchChatThread(item.peer.id, meId);
+                navigate(`/chats/${item.peer.id}`, { state: { peer: item.peer } });
               }}
             >
               <span className={`message-inbox-avatar${item.peer?.hideAvatar ? ' is-blocked-face' : ''}`} style={{ background: colorFor(item.peer?.id) }}>

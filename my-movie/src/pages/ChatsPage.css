@@ -83,7 +83,7 @@ body.chat-page-active .App-main {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #12111a;
+  background: rgb(var(--chat-header-rgb, 18, 17, 26));
   box-sizing: border-box;
 }
 
@@ -91,6 +91,6 @@ body.chat-page-active .App-main {
   html.chat-page-lock,
   body.chat-page-active,
   .chats-page {
-    background: #0e0d14;
+    background: rgb(var(--chat-header-rgb, 14, 13, 20));
   }
 }

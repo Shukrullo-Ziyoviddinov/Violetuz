@@ -7,7 +7,7 @@
   min-height: 0;
   overflow: hidden;
   box-sizing: border-box;
-  background-color: #12111a;
+  background-color: rgb(var(--chat-header-rgb, 18, 17, 26));
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -1371,7 +1371,7 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
 @media (max-width: 768px) {
   .chat {
     height: 100%;
-    background-color: #0e0d14;
+    background-color: rgb(var(--chat-header-rgb, 14, 13, 20));
   }
 
   .chat-header {

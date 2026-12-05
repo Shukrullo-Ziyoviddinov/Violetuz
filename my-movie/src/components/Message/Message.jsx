@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { fetchMessageSelf } from '../../api/messagesApi';
+import { fetchMessageSelf, fetchMyChatBackground } from '../../api/messagesApi';
+import { warmWallpaper } from './Chat/chatWallpaper';
 import { setChatGifCdn } from './Chat/chatGifs';
 import { setChatStickerCdn } from './Chat/chatStickers';
 import MessageFilter from './MessageFilter';
@@ -43,6 +44,21 @@ const Message = () => {
     window.addEventListener(NOTIFICATIONS_UNREAD_EVENT, onUnread);
     return () => window.removeEventListener(NOTIFICATIONS_UNREAD_EVENT, onUnread);
   }, []);
+
+  useEffect(() => {
+    if (!authReady || !isLoggedIn) return undefined;
+    let cancelled = false;
+    fetchMyChatBackground()
+      .then((choice) => {
+        if (!cancelled) warmWallpaper(choice?.image);
+      })
+      .catch(() => {
+        if (!cancelled) warmWallpaper();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isLoggedIn]);
 
   useEffect(() => {
     if (!authReady || !isLoggedIn) {

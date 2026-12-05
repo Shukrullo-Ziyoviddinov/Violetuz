@@ -250,9 +250,11 @@ const openThread = async (meId, peerId) => {
   const peer = normalizeId(peerId);
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
   if (me === peer) throw badRequest('O‘zingiz bilan suhbat ochilmaydi');
-  const person = await loadPeer(peer);
-  const { blockedByMe, blockedMe } = await blockRelation(me, peer);
-  const conversation = await findConversation(me, peer);
+  const [person, { blockedByMe, blockedMe }, conversation] = await Promise.all([
+    loadPeer(peer),
+    blockRelation(me, peer),
+    findConversation(me, peer),
+  ]);
   const hidden = (conversation?.hiddenFor || []).some((id) => normalizeId(id) === me);
   if (hidden) {
     return {
@@ -264,8 +266,10 @@ const openThread = async (meId, peerId) => {
       blockedMe,
     };
   }
-  const messages = await listMessages(conversation?._id, me);
-  const pins = await listPins(conversation?._id, me);
+  const [messages, pins] = await Promise.all([
+    listMessages(conversation?._id, me),
+    listPins(conversation?._id, me),
+  ]);
   const seen = new Set(messages.map((item) => item.id));
   const missing = pins.filter((item) => !seen.has(item.id)).map((item) => item.id);
   if (missing.length) {

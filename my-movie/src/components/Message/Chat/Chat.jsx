@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchChatThread, fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, hideChatThread, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo, blockChatUser, unblockChatUser } from '../../../api/messagesApi';
+import { fetchMyChatBackground, openChatStream, sendChatMessage, sendChatClips, signalChatTyping, deleteChatMessage, hideChatThread, editChatMessage, pinChatMessage, unpinChatMessage, reactChatMessage, viewChatVideo, blockChatUser, unblockChatUser } from '../../../api/messagesApi';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { getDominantColor } from '../../../utils/dominantColor';
+import {
+  DEFAULT_CHAT_BG,
+  readWallpaper,
+  rememberWallpaperColor,
+  warmWallpaper,
+  writeWallpaper,
+} from './chatWallpaper';
+import { clearThreadCache, loadChatThread, readThread, rememberThread } from './chatThreadCache';
 import { bubbleVars, readBubbleChoice } from './chatBubbles';
 import { readTextChoice, textLookClass, textVars } from './chatTextFont';
 import { rememberEmoji } from './chatEmojis';
@@ -35,8 +43,13 @@ import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
 import { clipCards } from './ChatClipFan';
 import './Chat.css';
 
-const DEFAULT_CHAT_BG = '/img/chat-backgrounds/chat-bg-1.jpg';
 const HEADER_FALLBACK = { r: 20, g: 16, b: 31 };
+const seedPeerOf = (peer, userId) => {
+  const id = String(peer?.id || '').trim().toLowerCase();
+  const want = String(userId || '').trim().toLowerCase();
+  if (!id || !want || id !== want) return null;
+  return peer;
+};
 const HEADER_ALPHA = 0.8;
 const HEADER_PILL_ALPHA = 0.92;
 const HEADER_SHADOW_ALPHA = 0.34;
@@ -194,14 +207,24 @@ const dropMatchedPending = (rows, incoming) => {
 
 const Chat = ({ userId }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { i18n } = useTranslation();
   const { isLoggedIn, authReady, profile } = useAuth();
   const lang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
-  const [peer, setPeer] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [ready, setReady] = useState(false);
-  const [backgroundImage, setBackgroundImage] = useState(DEFAULT_CHAT_BG);
-  const [headerColor, setHeaderColor] = useState(null);
+  const wallpaper = readWallpaper();
+  const meId = String(profile?.id || '').trim();
+  const seedPeerId = String(location.state?.peer?.id || '');
+  const [peer, setPeer] = useState(() => {
+    const cached = readThread(userId, meId);
+    return cached?.peer || seedPeerOf(location.state?.peer, userId);
+  });
+  const [messages, setMessages] = useState(() => {
+    const cached = readThread(userId, meId);
+    return Array.isArray(cached?.messages) ? cached.messages : [];
+  });
+  const [ready, setReady] = useState(() => Boolean(readThread(userId, meId)));
+  const [backgroundImage, setBackgroundImage] = useState(wallpaper.image || DEFAULT_CHAT_BG);
+  const [headerColor, setHeaderColor] = useState(wallpaper.color);
   const [bubbles, setBubbles] = useState(readBubbleChoice);
   const [textChoice, setTextChoice] = useState(readTextChoice);
   const [peerTyping, setPeerTyping] = useState(false);
@@ -209,7 +232,10 @@ const Chat = ({ userId }) => {
   const [pending, setPending] = useState([]);
   const [replyTarget, setReplyTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
-  const [pins, setPins] = useState([]);
+  const [pins, setPins] = useState(() => {
+    const cached = readThread(userId, meId);
+    return Array.isArray(cached?.pins) ? cached.pins : [];
+  });
   const [hold, setHold] = useState(null);
   const [reactionOpen, setReactionOpen] = useState(false);
   const [videoEmojiOpen, setVideoEmojiOpen] = useState(false);
@@ -221,8 +247,8 @@ const Chat = ({ userId }) => {
   const [threadDeleteBusy, setThreadDeleteBusy] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
-  const [blockedMe, setBlockedMe] = useState(false);
-  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [blockedMe, setBlockedMe] = useState(() => readThread(userId, meId)?.blockedMe === true);
+  const [blockedByMe, setBlockedByMe] = useState(() => readThread(userId, meId)?.blockedByMe === true);
   const [pinOpen, setPinOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
@@ -607,10 +633,10 @@ const Chat = ({ userId }) => {
   const load = useCallback(() => {
     const token = ++loadToken.current;
     if (!userId) return Promise.resolve({ stale: true });
-    return fetchChatThread(userId).then(
+    return loadChatThread(userId, meId).then(
       (data) => {
         const stale = token !== loadToken.current;
-        if (!stale) {
+        if (!stale && data) {
           setChatGifCdn(data?.cdn);
           setChatStickerCdn(data?.cdn);
           setPeer(data?.peer || null);
@@ -650,6 +676,26 @@ const Chat = ({ userId }) => {
             return next;
           });
           setMessages(kept);
+          rememberThread(userId, meId, {
+            peer: data?.peer || null,
+            messages: kept.map((row) => {
+              const next = { ...row };
+              delete next.photoLocal;
+              delete next.clipLocal;
+              if (next.video?.playback) {
+                const { playback, ...video } = next.video;
+                next.video = video;
+              }
+              if (next.voice?.blob) {
+                const { blob, ...voice } = next.voice;
+                next.voice = voice;
+              }
+              return next;
+            }),
+            pins: Array.isArray(data?.pins) ? data.pins : [],
+            blockedMe: data?.blockedMe === true,
+            blockedByMe: data?.blockedByMe === true,
+          });
           kept.forEach((item) => {
             if (item.video?.url && !item.video.playback) attachSavedVideo(item.id);
             if (item.photos?.length && !item.photoLocal?.length) attachSavedPhotos(item);
@@ -665,15 +711,16 @@ const Chat = ({ userId }) => {
         return { stale };
       },
       (err) => {
-        err.stale = token !== loadToken.current;
+        if (err && typeof err === 'object') err.stale = token !== loadToken.current;
         throw err;
       }
     );
-  }, [userId]);
+  }, [userId, meId]);
 
   useEffect(() => {
     if (!authReady) return undefined;
     if (!isLoggedIn) {
+      clearThreadCache();
       setPeer(null);
       setMessages([]);
       setPins([]);
@@ -689,8 +736,23 @@ const Chat = ({ userId }) => {
       return undefined;
     }
     let cancelled = false;
+    const cached = readThread(userId, meId);
+    if (cached) {
+      setPeer(cached.peer || seedPeerOf(location.state?.peer, userId));
+      setMessages(Array.isArray(cached.messages) ? cached.messages : []);
+      setPins(Array.isArray(cached.pins) ? cached.pins : []);
+      setBlockedMe(cached.blockedMe === true);
+      setBlockedByMe(cached.blockedByMe === true);
+      setReady(true);
+    } else {
+      setPeer(seedPeerOf(location.state?.peer, userId));
+      setMessages([]);
+      setPins([]);
+      setBlockedMe(false);
+      setBlockedByMe(false);
+      setReady(false);
+    }
     setPending([]);
-    setPins([]);
     setReplyTarget(null);
     setEditTarget(null);
     setVideoOpen(false);
@@ -699,12 +761,10 @@ const Chat = ({ userId }) => {
     setClipView(null);
     setClipDeleteOpen(false);
     setBlockOpen(false);
-    setBlockedMe(false);
-    setBlockedByMe(false);
-    setReady(false);
     load()
       .catch((err) => {
         if (cancelled || err?.stale) return;
+        if (readThread(userId, meId) || seedPeerOf(location.state?.peer, userId)) return;
         setPeer(null);
         setMessages([]);
       })
@@ -714,7 +774,7 @@ const Chat = ({ userId }) => {
     return () => {
       cancelled = true;
     };
-  }, [authReady, isLoggedIn, load]);
+  }, [authReady, isLoggedIn, load, seedPeerId, userId, meId]);
 
   useEffect(() => {
     const uploads = voiceUploadsRef.current;
@@ -746,14 +806,17 @@ const Chat = ({ userId }) => {
     let cancelled = false;
     fetchMyChatBackground()
       .then((choice) => {
-        if (!cancelled) setBackgroundImage(choice?.image || DEFAULT_CHAT_BG);
+        const image = choice?.image || DEFAULT_CHAT_BG;
+        if (cancelled) return;
+        setBackgroundImage(image);
+        writeWallpaper(image);
       })
-      .catch(() => {
-        if (!cancelled) setBackgroundImage(DEFAULT_CHAT_BG);
-      });
+      .catch(() => {});
     const onSaved = (event) => {
       const image = event.detail?.image;
-      if (image) setBackgroundImage(image);
+      if (!image) return;
+      setBackgroundImage(image);
+      warmWallpaper(image);
     };
     window.addEventListener('violet-chat-background', onSaved);
     return () => {
@@ -769,7 +832,9 @@ const Chat = ({ userId }) => {
       ? backgroundImage
       : `${window.location.origin}${backgroundImage.startsWith('/') ? backgroundImage : `/${backgroundImage}`}`;
     getDominantColor(imgSrc).then((color) => {
-      if (!cancelled && color) setHeaderColor(color);
+      if (cancelled || !color) return;
+      setHeaderColor(color);
+      rememberWallpaperColor(backgroundImage, color);
     });
     return () => {
       cancelled = true;
@@ -2133,6 +2198,12 @@ const Chat = ({ userId }) => {
 
   const headerRgb = headerColor || HEADER_FALLBACK;
 
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--chat-header-rgb', `${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}`);
+    return undefined;
+  }, [headerRgb.r, headerRgb.g, headerRgb.b]);
+
   const notice = !authReady || !ready
     ? ''
     : !isLoggedIn
@@ -2311,6 +2382,7 @@ const Chat = ({ userId }) => {
       ref={chatRef}
       className={`chat ${textLookClass(textChoice.look)}`.trim()}
       style={{
+        backgroundColor: `rgb(${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b})`,
         ...(backgroundImage ? { backgroundImage: `url(${backgroundImage})` } : {}),
         ...bubbleVars(bubbles),
         ...textVars(textChoice),

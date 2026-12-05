@@ -1,10 +1,20 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import Chat from '../components/Message/Chat/Chat';
+import { readWallpaper, wallpaperVars } from '../components/Message/Chat/chatWallpaper';
 import './ChatsPage.css';
 
 const ChatsPage = () => {
   const { userId } = useParams();
+  const wallpaper = readWallpaper();
+
+  useLayoutEffect(() => {
+    const { color } = readWallpaper();
+    if (!color) return undefined;
+    const root = document.documentElement;
+    root.style.setProperty('--chat-header-rgb', `${color.r}, ${color.g}, ${color.b}`);
+    return undefined;
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -117,12 +127,21 @@ const ChatsPage = () => {
       root.style.removeProperty('--chat-visible-bottom');
       root.style.removeProperty('--chat-keyboard-lift');
       root.style.removeProperty('--chat-input-lift');
+      root.style.removeProperty('--chat-header-rgb');
     };
   }, []);
 
   return (
-    <div className="chats-page">
-      <Chat userId={userId} />
+    <div
+      className="chats-page"
+      style={{
+        ...wallpaperVars(wallpaper.color),
+        backgroundColor: wallpaper.color
+          ? `rgb(${wallpaper.color.r}, ${wallpaper.color.g}, ${wallpaper.color.b})`
+          : undefined,
+      }}
+    >
+      <Chat key={userId} userId={userId} />
     </div>
   );
 };
