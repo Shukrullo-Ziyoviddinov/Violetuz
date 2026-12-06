@@ -91,9 +91,13 @@
 .music-detail-trend-grid {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 0.75rem;
   padding-bottom: 1rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .music-detail-trend-card {
@@ -107,10 +111,15 @@
   cursor: pointer;
   transition: background 0.2s, transform 0.2s;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
-.music-detail-trend-card:hover {
-  transform: translateX(4px);
+@media (hover: hover) {
+  .music-detail-trend-card:hover {
+    transform: translateX(4px);
+  }
 }
 
 .music-detail-trend-card--skeleton,
@@ -1292,9 +1301,11 @@
     transform: none;
   }
 
-  .music-detail-left-scroll > * {
+  .music-detail-left-scroll > *,
+  .music-detail-right-scroll > * {
     min-width: 0;
     max-width: 100%;
+    box-sizing: border-box;
   }
 
   .music-detail-mix-scroll {
@@ -1309,12 +1320,14 @@
 
   .music-detail-trend-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
   }
 
   .music-detail-trend-card {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .music-detail-artist-card {

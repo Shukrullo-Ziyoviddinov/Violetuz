@@ -382,14 +382,17 @@ const ProfilePage = () => {
               </div>
               <div className="profile-info">
                 <div className="profile-name-row">
-                  <button
-                    type="button"
-                    className="profile-name profile-name--switcher"
-                    onClick={() => setShowAddAccountModal(true)}
-                    aria-label="Hisoblar"
-                  >
-                    <span className="profile-name-text">{profile.name}</span>
-                  </button>
+                  <div className="profile-identity">
+                    <button
+                      type="button"
+                      className="profile-name profile-name--switcher"
+                      onClick={() => setShowAddAccountModal(true)}
+                      aria-label="Hisoblar"
+                    >
+                      <span className="profile-name-text">{profile.name}</span>
+                    </button>
+                    <div className="profile-username">{formatUsernameDisplay(profile.username)}</div>
+                  </div>
                   <div className="profile-name-row-actions">
                     {profile.id ? (
                       <ShareButton
@@ -412,7 +415,6 @@ const ProfilePage = () => {
                     </button>
                   </div>
                 </div>
-                <div className="profile-username">{formatUsernameDisplay(profile.username)}</div>
                 <div className="profile-bio">{profile.bio}</div>
               </div>
               </>
