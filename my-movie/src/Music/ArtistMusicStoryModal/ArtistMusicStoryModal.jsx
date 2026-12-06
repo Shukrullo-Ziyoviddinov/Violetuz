@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDominantColor } from '../../utils/dominantColor';
 import { VisualImgLeftRight } from '../Visual';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ArtistMusicStoryModal.css';
 
 const MOBILE_MAX = 500;
@@ -40,9 +41,10 @@ const ArtistMusicStoryModal = ({ stories = [], story, onClose, onStoryChange }) 
     onClose?.();
   }, [onClose]);
 
-  const requestClose = useCallback(() => {
+  const beginClose = useCallback(() => {
     if (closingRef.current) return;
     if (typeof window !== 'undefined' && window.innerWidth > MOBILE_MAX) {
+      closingRef.current = true;
       onClose?.();
       return;
     }
@@ -55,6 +57,18 @@ const ArtistMusicStoryModal = ({ stories = [], story, onClose, onStoryChange }) 
     setIsClosing(true);
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose, onClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetArtistMusicStory',
+    isOpen: !isClosing,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
