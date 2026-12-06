@@ -24,13 +24,18 @@ export function useModalHardwareBack({
   onCloseRef.current = onCloseFromHardware;
   onNestedRef.current = onNestedBack;
 
+  const withKey = (state) => ({
+    ...(state && typeof state === 'object' ? state : {}),
+    [key]: true,
+  });
+
   const markOpen = () => {
     if (ownedRef.current) return;
     if (window.history.state?.[key]) {
       ownedRef.current = true;
       return;
     }
-    window.history.pushState({ [key]: true }, '');
+    window.history.pushState(withKey(window.history.state), '');
     ownedRef.current = true;
   };
 
@@ -69,7 +74,7 @@ export function useModalHardwareBack({
 
       if (nestedRef.current) {
         onNestedRef.current?.();
-        window.history.pushState({ [key]: true }, '');
+        window.history.pushState(withKey(window.history.state), '');
         ownedRef.current = true;
         return;
       }
