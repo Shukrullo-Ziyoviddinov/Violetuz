@@ -2,6 +2,7 @@
 
 
 import React, { useEffect, useCallback, useRef, useState } from 'react';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './ImgModal.css';
 
 const CLOSE_DELAY = 250;
@@ -39,20 +40,35 @@ const ChevronRight = () => (
 
 const ImgModal = ({ isOpen, onClose, images = [], currentIndex = 0, onIndexChange }) => {
   const overlayRef = useRef(null);
+  const closingRef = useRef(false);
   const [closing, setClosing] = useState(false);
 
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < images.length - 1 && images.length > 1;
   const showThumbs = images.length > 1;
 
-  /* ── Animated close ── */
-  const handleClose = useCallback(() => {
+  const beginClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     setClosing(true);
-    setTimeout(() => {
+    window.setTimeout(() => {
+      closingRef.current = false;
       setClosing(false);
       onClose?.();
     }, CLOSE_DELAY);
   }, [onClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetImgModal',
+    isOpen: Boolean(isOpen && images.length) && !closing,
+    onCloseFromHardware: beginClose,
+  });
+
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   /* ── Navigation ── */
   const goPrev = useCallback(() => {

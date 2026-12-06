@@ -8,6 +8,7 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import '../../pages/ActorsPage.css';
 import './VideoModal.css';
 import { primeVideoDraphyThumb } from '../../utils/primeVideoDraphyThumb';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 
 const MOBILE_MAX = 759;
 const DRAG_CLOSE_PX = 96;
@@ -141,6 +142,7 @@ const VideoModal = ({
   const videoRef = useRef(null);
   const dragStartY = useRef(0);
   const exitTimerRef = useRef(null);
+  const exitingRef = useRef(false);
   const [dragY, setDragY] = useState(0);
   const [isMobile, setIsMobile] = useState(getIsMobileViewport);
   /** Mobil sheet: pastdan chiqish — birinchi freym 100%, keyin active */
@@ -228,6 +230,7 @@ const VideoModal = ({
     /* Ikki rAF: avval translateY(100%) chiziladi, keyin pastdan yuqoriga ochiladi */
     setSheetEntered(false);
     setIsExiting(false);
+    exitingRef.current = false;
     let id2 = 0;
     const id1 = requestAnimationFrame(() => {
       id2 = requestAnimationFrame(() => {
@@ -247,7 +250,9 @@ const VideoModal = ({
     }
   }, []);
 
-  const handleClose = useCallback(() => {
+  const beginClose = useCallback(() => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
     const v = videoRef.current;
     if (v) {
       v.pause();
@@ -258,13 +263,27 @@ const VideoModal = ({
       setIsExiting(true);
       exitTimerRef.current = setTimeout(() => {
         exitTimerRef.current = null;
+        exitingRef.current = false;
         setIsExiting(false);
         onClose?.();
       }, SHEET_EXIT_MS);
     } else {
+      exitingRef.current = false;
       onClose?.();
     }
   }, [onClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetVideoModal',
+    isOpen: Boolean(isOpen && src) && !isExiting,
+    onCloseFromHardware: beginClose,
+  });
+
+  const handleClose = useCallback(() => {
+    if (exitingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   useEffect(() => {
     if (!isOpen) return;

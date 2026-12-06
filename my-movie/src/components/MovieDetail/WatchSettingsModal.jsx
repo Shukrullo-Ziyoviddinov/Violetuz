@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './WatchSettingsModal.css';
 
 const MOBILE_MQ = '(max-width: 768px)';
@@ -83,27 +84,44 @@ const WatchSettingsModal = ({
     };
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        if (view !== 'main') goBack();
-        else onClose();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, view, onClose]);
-
   const goTo = (next) => {
     setAnimDir('forward');
     setView(next);
   };
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     setAnimDir('back');
     setView('main');
-  };
+  }, []);
+
+  const beginClose = useCallback(() => {
+    onClose?.();
+  }, [onClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetWatchSettings',
+    isOpen: Boolean(isOpen) && rendered,
+    hasNested: view !== 'main',
+    onNestedBack: goBack,
+    onCloseFromHardware: beginClose,
+  });
+
+  const requestClose = useCallback(() => {
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (view !== 'main') goBack();
+        else requestClose();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, view, requestClose, goBack]);
 
   const handleTouchStart = (e) => {
     if (!isMobile) return;
@@ -118,7 +136,7 @@ const WatchSettingsModal = ({
 
   const handleTouchEnd = () => {
     if (!isMobile) return;
-    if (dragY > 80) onClose();
+    if (dragY > 80) requestClose();
     setDragY(0);
   };
 
@@ -137,7 +155,7 @@ const WatchSettingsModal = ({
         className={`watch-settings-modal-backdrop ${visible ? 'show' : ''} ${isMobile ? 'is-mobile' : 'is-desktop'}`}
         onClick={(e) => {
           e.stopPropagation();
-          onClose();
+          requestClose();
         }}
       />
       <div
@@ -188,7 +206,7 @@ const WatchSettingsModal = ({
           <button
             type="button"
             className="watch-settings-modal-close"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={t('detail.close')}
           >
             ×

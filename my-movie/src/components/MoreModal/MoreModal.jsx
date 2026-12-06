@@ -1,18 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import ImgModal from '../ImgModal/ImgModal';
+import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './MoreModal.css';
 
 const MoreModal = ({ isOpen, onClose, text, bioImg, title = '' }) => {
   const bioImgList = Array.isArray(bioImg) ? bioImg : (bioImg ? [bioImg] : []);
   const [isExiting, setIsExiting] = useState(false);
+  const closingRef = useRef(false);
   const [imgModalOpen, setImgModalOpen] = useState(false);
   const [imgModalIndex, setImgModalIndex] = useState(0);
   const [slideReady, setSlideReady] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    closingRef.current = false;
     setIsExiting(false);
     setSlideReady(false);
     const scrollY = window.scrollY;
@@ -35,14 +38,33 @@ const MoreModal = ({ isOpen, onClose, text, bioImg, title = '' }) => {
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 500;
 
-  const handleClose = () => {
-    if (isMobile) {
+  const beginClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const mobile = typeof window !== 'undefined' && window.innerWidth <= 500;
+    if (mobile) {
       setIsExiting(true);
-      setTimeout(() => onClose(), 320);
+      window.setTimeout(() => {
+        closingRef.current = false;
+        onClose?.();
+      }, 320);
     } else {
-      onClose();
+      closingRef.current = false;
+      onClose?.();
     }
-  };
+  }, [onClose]);
+
+  const { releaseHistory } = useModalHardwareBack({
+    historyKey: 'violetMoreModal',
+    isOpen: Boolean(isOpen) && !isExiting,
+    onCloseFromHardware: beginClose,
+  });
+
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return;
+    releaseHistory();
+    beginClose();
+  }, [beginClose, releaseHistory]);
 
   if (!isOpen) return null;
 
