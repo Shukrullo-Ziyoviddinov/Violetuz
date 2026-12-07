@@ -69,6 +69,15 @@ const getVoice = asyncHandler(async (req, res) => {
   return groupVoice.pipeGroupVoice(audio, req, res);
 });
 
+const viewVideo = asyncHandler(async (req, res) => {
+  const data = await groupMessages.viewGroupVideo(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId
+  );
+  return sendSuccess(res, { data });
+});
+
 module.exports = {
   checkUsername,
   createGroup,
@@ -79,4 +88,5 @@ module.exports = {
   sendMessage,
   sendVoice,
   getVoice,
+  viewVideo,
 };

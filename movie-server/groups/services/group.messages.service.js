@@ -84,39 +84,103 @@ const gifOf = (value) => {
   return `${base}/chatGifs/${encodeURIComponent(name)}`.slice(0, 500);
 };
 
-const toClientMessage = (row) => ({
-  id: String(row._id || row.id || ''),
-  groupId: String(row.groupId || ''),
-  senderId: String(row.senderId || ''),
-  text: String(row.text || ''),
-  animated: row.animated === true || Boolean(row.animationId),
-  ...(row.animationId ? { animationId: String(row.animationId) } : {}),
-  ...(row.gif ? { gif: String(row.gif) } : {}),
-  ...(row.sticker ? { sticker: String(row.sticker) } : {}),
-  ...(row.voice?.duration ? {
-    voice: {
-      duration: Number(row.voice.duration),
-      ...(row.voice.url ? { url: String(row.voice.url) } : {}),
-    },
-  } : {}),
-  createdAt: row.createdAt || null,
-});
+const VIDEO_MAX_SECONDS = 60;
+
+const chatVideoKey = (url, base) => {
+  if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
+  try {
+    const key = decodeURIComponent(url.slice(base.length + 1));
+    if (!key.startsWith('chatVideos/') || key.includes('..') || key.includes('\\') || key.includes('//')) {
+      return '';
+    }
+    return key;
+  } catch {
+    return '';
+  }
+};
+
+const videoOf = (raw) => {
+  if (raw == null || raw === false) return null;
+  if (typeof raw !== 'object') throw badRequest('Video noto‘g‘ri');
+  const url = String(raw.url || '').trim();
+  const base = String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
+  const key = chatVideoKey(url, base);
+  if (!key || !/\.(mp4|webm|mov)$/i.test(key)) throw badRequest('Video manzili noto‘g‘ri');
+  const posterUrl = String(raw.poster || '').trim();
+  const posterKey = posterUrl ? chatVideoKey(posterUrl, base) : '';
+  if (posterUrl && (!posterKey || !/\.jpe?g$/i.test(posterKey))) throw badRequest('Video manzili noto‘g‘ri');
+  const duration = Number(raw.duration);
+  const start = Number(raw.start) || 0;
+  if (!Number.isFinite(duration) || duration <= 0 || duration > VIDEO_MAX_SECONDS) {
+    throw badRequest('Video 1 daqiqadan oshmasligi kerak');
+  }
+  if (!Number.isFinite(start) || start < 0 || start + duration > VIDEO_MAX_SECONDS + 0.05) {
+    throw badRequest('Video 1 daqiqadan oshmasligi kerak');
+  }
+  return {
+    url,
+    duration: Math.round(duration * 10) / 10,
+    start: Math.round(start * 10) / 10,
+    viewOnce: raw.viewOnce === true,
+    ...(posterUrl ? { poster: posterUrl } : {}),
+  };
+};
+
+const viewerSawOnce = (row, viewerId) => {
+  const viewOnce = row?.video?.viewOnce === true;
+  if (!viewOnce) return false;
+  const viewer = String(viewerId || '').trim().toLowerCase();
+  const sender = String(row.senderId || '').trim().toLowerCase();
+  if (!viewer || viewer === sender) return false;
+  return (row.video.viewedBy || []).some((id) => String(id).trim().toLowerCase() === viewer);
+};
+
+const toClientMessage = (row, viewerId = '') => {
+  if (viewerSawOnce(row, viewerId)) return null;
+  return {
+    id: String(row._id || row.id || ''),
+    groupId: String(row.groupId || ''),
+    senderId: String(row.senderId || ''),
+    text: String(row.text || ''),
+    animated: row.animated === true || Boolean(row.animationId),
+    ...(row.animationId ? { animationId: String(row.animationId) } : {}),
+    ...(row.gif ? { gif: String(row.gif) } : {}),
+    ...(row.sticker ? { sticker: String(row.sticker) } : {}),
+    ...(row.voice?.duration ? {
+      voice: {
+        duration: Number(row.voice.duration),
+        ...(row.voice.url ? { url: String(row.voice.url) } : {}),
+      },
+    } : {}),
+    ...(row.video?.url ? {
+      video: {
+        url: String(row.video.url),
+        duration: Number(row.video.duration) || 0,
+        start: Number(row.video.start) || 0,
+        viewOnce: row.video.viewOnce === true,
+        ...(row.video.poster ? { poster: String(row.video.poster) } : {}),
+      },
+    } : {}),
+    createdAt: row.createdAt || null,
+  };
+};
 
 const listGroupMessages = async (userId, groupId) => {
-  const { groupId: id } = await assertMember(userId, groupId);
+  const { me, groupId: id } = await assertMember(userId, groupId);
   const rows = await GroupMessage.find({ groupId: id })
     .sort({ createdAt: -1 })
     .limit(LIST_LIMIT)
     .lean();
-  return rows.reverse().map(toClientMessage);
+  return rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean);
 };
 
 const sendGroupMessage = async (userId, groupId, payload = {}) => {
   const { me, groupId: id } = await assertMember(userId, groupId);
-  const animationId = animationIdOf(payload.animationId);
-  const gif = animationId ? '' : gifOf(payload.gif);
-  const sticker = animationId || gif ? '' : stickerOf(payload.sticker);
-  const hasMedia = Boolean(animationId || gif || sticker);
+  const video = videoOf(payload.video);
+  const animationId = video ? '' : animationIdOf(payload.animationId);
+  const gif = video || animationId ? '' : gifOf(payload.gif);
+  const sticker = video || animationId || gif ? '' : stickerOf(payload.sticker);
+  const hasMedia = Boolean(video || animationId || gif || sticker);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
     : cleanText(payload.text);
@@ -130,10 +194,28 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     ...(animationId ? { animationId } : {}),
     ...(gif ? { gif } : {}),
     ...(sticker ? { sticker } : {}),
+    ...(video ? { video } : {}),
   });
 
   await Group.updateOne({ _id: id }, { $set: { updatedAt: new Date() } });
-  return toClientMessage(row);
+  return toClientMessage(row, me);
+};
+
+const viewGroupVideo = async (userId, groupId, messageId) => {
+  const { me, groupId: gid } = await assertMember(userId, groupId);
+  const id = requireObjectId(messageId, 'Xabar topilmadi');
+  const row = await GroupMessage.findOne({
+    _id: id,
+    groupId: gid,
+    'video.viewOnce': true,
+  }).select('senderId video').lean();
+  if (!row?.video?.url) throw notFound('Xabar topilmadi');
+  if (String(row.senderId).trim().toLowerCase() === me) throw notFound('Xabar topilmadi');
+  await GroupMessage.updateOne(
+    { _id: id, groupId: gid },
+    { $addToSet: { 'video.viewedBy': new mongoose.Types.ObjectId(me) } }
+  );
+  return { id: String(row._id) };
 };
 
 module.exports = {
@@ -141,4 +223,5 @@ module.exports = {
   toClientMessage,
   listGroupMessages,
   sendGroupMessage,
+  viewGroupVideo,
 };

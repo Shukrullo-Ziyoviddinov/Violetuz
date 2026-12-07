@@ -50,6 +50,40 @@ const groupMessageSchema = new mongoose.Schema(
         default: '',
       },
     },
+    video: {
+      url: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+        default: '',
+      },
+      duration: {
+        type: Number,
+        min: 0,
+        max: 60,
+        default: 0,
+      },
+      start: {
+        type: Number,
+        min: 0,
+        max: 60,
+        default: 0,
+      },
+      viewOnce: {
+        type: Boolean,
+        default: false,
+      },
+      poster: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+        default: '',
+      },
+      viewedBy: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      }],
+    },
   },
   {
     timestamps: true,

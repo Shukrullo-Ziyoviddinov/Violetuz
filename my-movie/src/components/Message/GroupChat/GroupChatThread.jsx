@@ -1,6 +1,7 @@
 import React from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import VoiceMessageCard from '../Chat/Microphone/VoiceMessageCard';
+import ChatVideoNote from '../Chat/ChatVideoNote';
 import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
 
@@ -22,7 +23,15 @@ const bodyOf = (item) => {
   return '';
 };
 
-const GroupChatThread = ({ messages = [], members = [], selfId = '', groupId = '', lang = 'uz' }) => {
+const GroupChatThread = ({
+  messages = [],
+  members = [],
+  selfId = '',
+  groupId = '',
+  lang = 'uz',
+  onOpenVideo,
+  onCancelUpload,
+}) => {
   const byId = new Map(
     (Array.isArray(members) ? members : []).map((person) => [String(person.id || ''), person])
   );
@@ -33,8 +42,9 @@ const GroupChatThread = ({ messages = [], members = [], selfId = '', groupId = '
         const mine = sameId(item.senderId, selfId);
         const sender = byId.get(String(item.senderId || '')) || {};
         const voice = item.voice;
+        const video = item.video;
         const body = bodyOf(item);
-        if (!voice?.duration && !body) return null;
+        if (!voice?.duration && !video?.url && !body) return null;
         const failed = item.status === 'failed';
         return (
           <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`}>
@@ -47,7 +57,21 @@ const GroupChatThread = ({ messages = [], members = [], selfId = '', groupId = '
                 />
               </span>
             )}
-            {voice?.duration ? (
+            {video?.url ? (
+              <div className="group-msg-block is-video">
+                <ChatVideoNote
+                  url={video.playback || video.url}
+                  poster={video.poster || ''}
+                  duration={video.duration}
+                  start={video.start}
+                  uploading={item.uploading === true}
+                  failed={item.failed === true}
+                  progress={item.progress || 0}
+                  onCancel={item.uploading || item.failed ? () => onCancelUpload?.(item.id) : undefined}
+                  onOpen={!item.uploading && !item.failed ? () => onOpenVideo?.(item) : undefined}
+                />
+              </div>
+            ) : voice?.duration ? (
               <div className="group-msg-block is-voice">
                 <VoiceMessageCard
                   id={item.voiceMessageId || item.id}

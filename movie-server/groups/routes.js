@@ -25,6 +25,7 @@ router.post(
   groupController.sendVoice
 );
 router.get('/:id/messages/:messageId/voice', requireAuth, groupController.getVoice);
+router.post('/:id/messages/:messageId/view', requireAuth, groupController.viewVideo);
 router.get('/:id/messages', requireAuth, groupController.listMessages);
 router.post('/:id/messages', requireAuth, groupController.sendMessage);
 router.get('/:id', requireAuth, groupController.getGroup);

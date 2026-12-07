@@ -124,6 +124,13 @@ export const sendGroupVoiceRequest = async (groupId, blob, draftId, signal) => {
   return body.data;
 };
 
+export const viewGroupVideoRequest = async (groupId, messageId) => {
+  const gid = encodeURIComponent(String(groupId || '').trim());
+  const mid = encodeURIComponent(String(messageId || '').trim());
+  const res = await groupsFetch(`/groups/${gid}/messages/${mid}/view`, { method: 'POST' });
+  return parseJson(res);
+};
+
 export const groupVoiceFetchUrl = (groupId, messageId) => {
   const gid = encodeURIComponent(String(groupId || '').trim());
   const mid = encodeURIComponent(String(messageId || '').trim());

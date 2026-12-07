@@ -61,6 +61,14 @@
   background: var(--chat-bubble-out-fill, #7F00FF);
 }
 
+.group-msg-block.is-video {
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  width: max-content;
+  max-width: 100%;
+}
+
 .group-msg-block.is-voice {
   padding: 0;
   background: transparent;
