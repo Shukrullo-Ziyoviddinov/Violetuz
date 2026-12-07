@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
+const { clipsOf, clipList } = require('../../message/clips');
 const { badRequest, notFound } = require('../../utils/errors');
 const { R2_PUBLIC_URL } = require('../../config/env');
 
@@ -84,6 +85,36 @@ const gifOf = (value) => {
   return `${base}/chatGifs/${encodeURIComponent(name)}`.slice(0, 500);
 };
 
+const PHOTO_MAX = 10;
+
+const chatPhotoKey = (url, base) => {
+  if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
+  try {
+    const key = decodeURIComponent(url.slice(base.length + 1));
+    if (!key.startsWith('chatPhotos/') || key.includes('..') || key.includes('\\') || key.includes('//')) {
+      return '';
+    }
+    return key;
+  } catch {
+    return '';
+  }
+};
+
+const photosOf = (raw) => {
+  if (raw == null || raw === false) return null;
+  if (!Array.isArray(raw)) throw badRequest('Rasm noto‘g‘ri');
+  if (!raw.length) return null;
+  if (raw.length > PHOTO_MAX) throw badRequest('Rasmlar juda ko‘p');
+  const base = String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
+  const photos = raw.map((item) => {
+    const url = String(typeof item === 'string' ? item : item?.url || '').trim();
+    const key = chatPhotoKey(url, base);
+    if (!key || !/\.(png|jpe?g|gif|webp|avif)$/i.test(key)) throw badRequest('Rasm manzili noto‘g‘ri');
+    return url;
+  });
+  return [...new Set(photos)];
+};
+
 const VIDEO_MAX_SECONDS = 60;
 
 const chatVideoKey = (url, base) => {
@@ -146,6 +177,10 @@ const toClientMessage = (row, viewerId = '') => {
     ...(row.animationId ? { animationId: String(row.animationId) } : {}),
     ...(row.gif ? { gif: String(row.gif) } : {}),
     ...(row.sticker ? { sticker: String(row.sticker) } : {}),
+    ...(Array.isArray(row.photos) && row.photos.length ? {
+      photos: row.photos.map((item) => String(item || '').trim()).filter(Boolean),
+    } : {}),
+    ...(clipList(row).length ? { clips: clipList(row) } : {}),
     ...(row.voice?.duration ? {
       voice: {
         duration: Number(row.voice.duration),
@@ -176,11 +211,13 @@ const listGroupMessages = async (userId, groupId) => {
 
 const sendGroupMessage = async (userId, groupId, payload = {}) => {
   const { me, groupId: id } = await assertMember(userId, groupId);
-  const video = videoOf(payload.video);
-  const animationId = video ? '' : animationIdOf(payload.animationId);
-  const gif = video || animationId ? '' : gifOf(payload.gif);
-  const sticker = video || animationId || gif ? '' : stickerOf(payload.sticker);
-  const hasMedia = Boolean(video || animationId || gif || sticker);
+  const clips = clipsOf(payload.clips);
+  const photos = clips ? null : photosOf(payload.photos);
+  const video = clips || photos ? null : videoOf(payload.video);
+  const animationId = clips || photos || video ? '' : animationIdOf(payload.animationId);
+  const gif = clips || photos || video || animationId ? '' : gifOf(payload.gif);
+  const sticker = clips || photos || video || animationId || gif ? '' : stickerOf(payload.sticker);
+  const hasMedia = Boolean(clips || photos || video || animationId || gif || sticker);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
     : cleanText(payload.text);
@@ -194,6 +231,8 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     ...(animationId ? { animationId } : {}),
     ...(gif ? { gif } : {}),
     ...(sticker ? { sticker } : {}),
+    ...(photos ? { photos } : {}),
+    ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
   });
 

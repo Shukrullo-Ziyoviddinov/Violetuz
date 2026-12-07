@@ -61,12 +61,19 @@
   background: var(--chat-bubble-out-fill, #7F00FF);
 }
 
-.group-msg-block.is-video {
+.group-msg-block.is-video,
+.group-msg-block.is-photos,
+.group-msg-block.is-clips {
   padding: 0;
   background: transparent;
   overflow: visible;
   width: max-content;
   max-width: 100%;
+}
+
+.group-msg-block.is-photos .chat-photo-shot,
+.group-msg-block.is-clips .chat-clip-shot {
+  cursor: pointer;
 }
 
 .group-msg-block.is-voice {

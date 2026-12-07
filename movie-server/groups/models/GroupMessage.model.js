@@ -41,6 +41,18 @@ const groupMessageSchema = new mongoose.Schema(
       maxlength: 180,
       default: '',
     },
+    photos: [{
+      type: String,
+      trim: true,
+      maxlength: 500,
+    }],
+    clips: [{
+      url: { type: String, trim: true, maxlength: 500 },
+      poster: { type: String, trim: true, maxlength: 500 },
+      width: { type: Number, min: 1, max: 8000 },
+      height: { type: Number, min: 1, max: 8000 },
+      duration: { type: Number, min: 0, max: 7200, default: 0 },
+    }],
     voice: {
       duration: Number,
       url: {

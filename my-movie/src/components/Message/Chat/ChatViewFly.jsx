@@ -223,7 +223,7 @@ const ChatViewFly = forwardRef(({
   };
 
   const threadLane = (shot) => {
-    if (!shot?.closest?.('.chat-thread')) return null;
+    if (!shot?.closest?.('.chat-thread, .group-chat-thread')) return null;
     if (document.querySelector('.chat-media-overlay')) return null;
     return laneOf();
   };

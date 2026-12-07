@@ -23,12 +23,20 @@ import {
   stillWasMissed,
   rememberStillMiss,
   captureRemoteStill,
+  saveChatPhotoFiles,
+  readChatPhotoFiles,
+  saveChatClipFiles,
+  readChatClipFiles,
 } from '../Chat/chatVideoFile';
+import { clipCards } from '../Chat/ChatClipFan';
+import { prepareChatClip, uploadChatClip } from '../Chat/chatClipUpload';
 import { bubbleVars, readBubbleChoice } from '../Chat/chatBubbles';
 import { readWallpaper } from '../Chat/chatWallpaper';
 import ChatComposer from '../Chat/ChatComposer';
 import ChatVideoRecorder from '../Chat/ChatVideoRecorder';
 import ChatVideoPlayer from '../Chat/ChatVideoPlayer';
+import ChatPhotoViewer from '../Chat/ChatPhotoViewer';
+import ChatClipViewer from '../Chat/ChatClipViewer';
 import GroupChatHeader from './GroupChatHeader';
 import GroupChatThread from './GroupChatThread';
 import '../Chat/Chat.css';
@@ -38,6 +46,52 @@ const HEADER_FALLBACK = { r: 20, g: 16, b: 31 };
 const HEADER_ALPHA = 0.8;
 const HEADER_PILL_ALPHA = 0.92;
 const HEADER_SHADOW_ALPHA = 0.35;
+const PHOTO_MAX = 10;
+const CLIP_MAX = 10;
+const PHOTO_TYPES = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+};
+
+const sameId = (left, right) =>
+  String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
+
+const preparePhotoFile = async (file) => {
+  const type = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  if (PHOTO_TYPES[type]) {
+    return file.type === type ? file : new File([file], file.name || `chat.${PHOTO_TYPES[type]}`, { type });
+  }
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  bitmap.close?.();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  if (!blob) throw new Error('Rasm o‘qilmadi');
+  return new File([blob], 'chat.jpg', { type: 'image/jpeg' });
+};
+
+const viewablePhotos = (item) => {
+  const remote = (Array.isArray(item?.photos) ? item.photos : [])
+    .map((url) => String(url || '').trim())
+    .filter(Boolean);
+  const local = Array.isArray(item?.photoLocal) ? item.photoLocal : [];
+  if (!remote.length) return local.map((url) => String(url || '').trim()).filter(Boolean);
+  return remote.map((url, index) => String(local[index] || '').trim() || url);
+};
+
+const viewableClips = (item) => {
+  const cards = clipCards(item?.clips);
+  const local = Array.isArray(item?.clipLocal) ? item.clipLocal : [];
+  return cards.map((clip, index) => ({
+    ...clip,
+    url: String(local[index] || '').trim() || clip.url,
+  }));
+};
 
 const GroupChatRoom = ({ groupId, seed = null }) => {
   const navigate = useNavigate();
@@ -55,10 +109,16 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [bubbles, setBubbles] = useState(readBubbleChoice);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
+  const [photoView, setPhotoView] = useState(null);
+  const [clipView, setClipView] = useState(null);
   const voiceUploadsRef = useRef(new Map());
   const videoUploadsRef = useRef(new Map());
   const videoHydrateRef = useRef(new Set());
   const videoFetchesRef = useRef(new Set());
+  const photoHydrateRef = useRef(new Set());
+  const clipHydrateRef = useRef(new Set());
+  const photoSendFilesRef = useRef(new Map());
+  const clipSendFilesRef = useRef(new Map());
   const messagesRef = useRef([]);
   const localSeq = useRef(0);
 
@@ -107,17 +167,19 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           const locals = current.filter((row) => String(row.id || '').startsWith('local-'));
           const merged = (Array.isArray(rows) ? rows : []).map((row) => {
             const previous = prevById.get(row.id);
-            if (!row.video?.url) return row;
-            const playback = previous?.video?.playback;
-            const still = previous?.video?.still;
+            if (!previous) return row;
             return {
               ...row,
-              ...(previous?.downloadProgress != null ? { downloadProgress: previous.downloadProgress } : {}),
-              video: {
-                ...row.video,
-                ...(playback ? { playback } : {}),
-                ...(still ? { still } : {}),
-              },
+              ...(previous.downloadProgress != null ? { downloadProgress: previous.downloadProgress } : {}),
+              ...(previous.photoLocal?.length ? { photoLocal: previous.photoLocal, photoCaching: false } : {}),
+              ...(previous.clipLocal?.length ? { clipLocal: previous.clipLocal } : {}),
+              ...(row.video?.url ? {
+                video: {
+                  ...row.video,
+                  ...(previous.video?.playback ? { playback: previous.video.playback } : {}),
+                  ...(previous.video?.still ? { still: previous.video.still } : {}),
+                },
+              } : {}),
             };
           });
           return locals.length ? [...merged, ...locals] : merged;
@@ -321,11 +383,89 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     }
   };
 
+  const putPhotoLocal = (id, urls) => {
+    setMessages((current) => current.map((row) => {
+      if (row.id !== id) return row;
+      const previous = Array.isArray(row.photoLocal) ? row.photoLocal : [];
+      if (previous.length === urls.length && previous.every((url, index) => url === urls[index])) {
+        return { ...row, photoCaching: false };
+      }
+      previous.forEach((url) => {
+        if (!urls.includes(url) && String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      return { ...row, photoLocal: urls, photoCaching: false };
+    }));
+  };
+
+  const putClipLocal = (id, urls) => {
+    setMessages((current) => current.map((row) => {
+      if (row.id !== id) return row;
+      const previous = Array.isArray(row.clipLocal) ? row.clipLocal : [];
+      if (previous.length === urls.length && previous.every((url, index) => url === urls[index])) return row;
+      previous.forEach((url) => {
+        if (!urls.includes(url) && String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      return { ...row, clipLocal: urls };
+    }));
+  };
+
+  const attachSavedPhotos = async (item) => {
+    const id = String(item?.id || '').trim();
+    const remote = (Array.isArray(item?.photos) ? item.photos : [])
+      .map((url) => String(url?.url || url || '').trim())
+      .filter((url) => url && !url.startsWith('blob:'));
+    if (!id || !remote.length || item.photoLocal?.length === remote.length) return;
+    if (photoHydrateRef.current.has(id)) return;
+    photoHydrateRef.current.add(id);
+    try {
+      const owned = photoSendFilesRef.current.get(remote.join('|'));
+      let blobs = owned?.length === remote.length ? owned : await readChatPhotoFiles(id, remote.length);
+      if (!blobs) {
+        blobs = await Promise.all(remote.map((url) => downloadRemoteFile(url)));
+        if (blobs.some((blob) => !(blob instanceof Blob) || !blob.size)) throw new Error('Rasm yo‘q');
+      }
+      photoSendFilesRef.current.delete(remote.join('|'));
+      await saveChatPhotoFiles(id, blobs);
+      putPhotoLocal(id, blobs.map((blob) => URL.createObjectURL(blob)));
+    } catch {
+      photoHydrateRef.current.delete(id);
+      setMessages((current) => current.map((row) => (
+        row.id === id ? { ...row, photoCaching: false } : row
+      )));
+    }
+  };
+
+  const attachSavedClips = async (item) => {
+    const id = String(item?.id || '').trim();
+    const remote = clipCards(item?.clips)
+      .map((clip) => String(clip?.url || '').trim())
+      .filter((url) => url && !url.startsWith('blob:'));
+    const known = messagesRef.current.find((row) => row.id === id);
+    if (!id || !remote.length || item.clipLocal?.length === remote.length || known?.clipLocal?.length === remote.length) return;
+    if (clipHydrateRef.current.has(id)) return;
+    clipHydrateRef.current.add(id);
+    try {
+      const owned = clipSendFilesRef.current.get(remote.join('|'));
+      let blobs = owned?.length === remote.length ? owned : await readChatClipFiles(id, remote.length);
+      if (!blobs) {
+        blobs = await Promise.all(remote.map((url) => downloadRemoteFile(url)));
+        if (blobs.some((blob) => !(blob instanceof Blob) || !blob.size)) throw new Error('Video yo‘q');
+      }
+      clipSendFilesRef.current.delete(remote.join('|));
+      await saveChatClipFiles(id, blobs);
+      putClipLocal(id, blobs.map((blob) => URL.createObjectURL(blob)));
+    } catch {
+      clipHydrateRef.current.delete(id);
+    }
+  };
+
   useEffect(() => {
     messages.forEach((item) => {
       if (item.video?.url && !item.video.playback && !String(item.video.url).startsWith('blob:')) {
         void attachSavedVideo(item.id);
       }
+      if (item.photos?.length && !item.photoLocal?.length) void attachSavedPhotos(item);
+      if (item.clips?.length && !item.clipLocal?.length) void attachSavedClips(item);
     });
   }, [messages]);
 
@@ -448,6 +588,173 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     }
   }, [groupId, isLoggedIn, selfId]);
 
+  const sendPhotos = useCallback(async (files) => {
+    const picked = Array.from(files || []).filter(Boolean).slice(0, PHOTO_MAX);
+    if (!picked.length || !isLoggedIn || !groupId) return;
+    const localId = `local-${Date.now()}-${localSeq.current + 1}`;
+    localSeq.current += 1;
+    const previews = picked.map((file) => URL.createObjectURL(file));
+    setMessages((current) => [...current, {
+      id: localId,
+      senderId: selfId,
+      groupId,
+      text: '',
+      photos: previews,
+      photoLocal: previews,
+      createdAt: new Date().toISOString(),
+      status: 'sending',
+    }]);
+    const uploaded = [];
+    const readyFiles = [];
+    try {
+      for (const file of picked) {
+        const ready = await preparePhotoFile(file);
+        const ext = PHOTO_TYPES[ready.type] || 'jpg';
+        const presign = await requestPresign({
+          folder: 'chatPhotos',
+          contentType: ready.type,
+          filename: `chat.${ext}`,
+        });
+        await putFileToR2(presign.uploadUrl, ready, presign.headers || { 'Content-Type': ready.type });
+        readyFiles.push(ready);
+        uploaded.push(presign.publicUrl);
+      }
+      photoSendFilesRef.current.set(uploaded.join('|'), readyFiles);
+      const saved = await sendGroupMessageRequest(groupId, { photos: uploaded });
+      if (!saved?.id) throw new Error('Rasm saqlanmadi');
+      photoSendFilesRef.current.delete(uploaded.join('|'));
+      await saveChatPhotoFiles(saved.id, readyFiles);
+      photoHydrateRef.current.add(saved.id);
+      const photoLocal = readyFiles.map((blob) => URL.createObjectURL(blob));
+      previews.forEach((url) => {
+        if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      setMessages((current) => current
+        .filter((row) => row.id !== localId)
+        .concat([{
+          ...saved,
+          photos: saved.photos?.length ? saved.photos : uploaded,
+          photoLocal,
+        }]));
+    } catch {
+      uploaded.forEach((url) => deleteUpload({ url }).catch(() => {}));
+      setMessages((current) => current.map((row) => (
+        row.id === localId ? { ...row, status: 'failed' } : row
+      )));
+    }
+  }, [groupId, isLoggedIn, selfId]);
+
+  const sendClips = useCallback(async (files) => {
+    const picked = Array.from(files || []).filter(Boolean).slice(0, CLIP_MAX);
+    if (!picked.length || !isLoggedIn || !groupId) return;
+    const prepared = [];
+    for (const file of picked) {
+      try {
+        prepared.push(await prepareChatClip(file));
+      } catch {
+        /* O‘qilmagan video tashlab yuboriladi. */
+      }
+    }
+    if (!prepared.length) return;
+    const wide = prepared.filter((clip) => clip.wide);
+    const tall = prepared.filter((clip) => !clip.wide);
+    const groups = [tall, wide].filter((bunch) => bunch.length);
+    for (const bunch of groups) {
+      const localId = `local-${Date.now()}-${localSeq.current + 1}`;
+      localSeq.current += 1;
+      const playbacks = bunch.map((clip) => URL.createObjectURL(clip.file));
+      const clips = bunch.map((clip, index) => ({
+        url: playbacks[index],
+        poster: clip.posterUrl,
+        width: clip.width,
+        height: clip.height,
+        duration: clip.duration,
+      }));
+      setMessages((current) => [...current, {
+        id: localId,
+        senderId: selfId,
+        groupId,
+        text: '',
+        clips,
+        clipLocal: playbacks,
+        createdAt: new Date().toISOString(),
+        status: 'sending',
+      }]);
+      const uploaded = [];
+      const blobs = bunch.map((clip) => clip.file).filter((blob) => blob instanceof Blob && blob.size);
+      try {
+        for (const clip of bunch) {
+          uploaded.push(await uploadChatClip(clip));
+        }
+        const key = uploaded.map((item) => item.url).join('|');
+        clipSendFilesRef.current.set(key, blobs);
+        const saved = await sendGroupMessageRequest(groupId, { clips: uploaded });
+        if (!saved?.id) throw new Error('Video saqlanmadi');
+        clipHydrateRef.current.add(saved.id);
+        await saveChatClipFiles(saved.id, blobs);
+        const clipLocal = blobs.map((blob) => URL.createObjectURL(blob));
+        playbacks.forEach((url) => {
+          if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+        });
+        bunch.forEach((clip) => {
+          if (String(clip.posterUrl || '').startsWith('blob:')) URL.revokeObjectURL(clip.posterUrl);
+        });
+        setMessages((current) => current
+          .filter((row) => row.id !== localId)
+          .concat([{
+            ...saved,
+            clips: saved.clips?.length ? saved.clips : uploaded,
+            clipLocal,
+          }]));
+      } catch {
+        uploaded.forEach((clip) => {
+          deleteUpload({ url: clip.url }).catch(() => {});
+          deleteUpload({ url: clip.poster }).catch(() => {});
+        });
+        setMessages((current) => current.map((row) => (
+          row.id === localId ? { ...row, status: 'failed' } : row
+        )));
+      }
+    }
+  }, [groupId, isLoggedIn, selfId]);
+
+  const memberOf = (id) =>
+    (group?.members || []).find((person) => sameId(person.id, id)) || {};
+
+  const openPhotoView = (item, index, origin) => {
+    const photos = viewablePhotos(item);
+    if (!photos.length) return;
+    void attachSavedPhotos(item);
+    setPhotoView({
+      id: item.id,
+      index: Math.min(Math.max(0, Number(index) || 0), photos.length - 1),
+      photos,
+      mine: sameId(item.senderId, selfId),
+      sentAt: item.createdAt || '',
+      origin: origin ? { ...origin, mediaIndex: Number(index) || 0 } : null,
+      remotePhotos: (Array.isArray(item.photos) ? item.photos : [])
+        .map((url) => String(url || '').trim())
+        .filter((url) => url && !url.startsWith('blob:')),
+      senderId: item.senderId,
+    });
+  };
+
+  const openClipView = (item, index, origin) => {
+    const clips = viewableClips(item);
+    if (!clips.length) return;
+    void attachSavedClips(item);
+    const at = Math.min(Math.max(0, Number(index) || 0), clips.length - 1);
+    setClipView({
+      id: item.id,
+      index: at,
+      clips,
+      mine: sameId(item.senderId, selfId),
+      sentAt: item.createdAt || '',
+      origin: origin ? { ...origin, mediaIndex: at } : null,
+      senderId: item.senderId,
+    });
+  };
+
   const notice = !authReady || !ready
     ? ''
     : !isLoggedIn
@@ -457,6 +764,22 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         : '';
 
   const canCompose = Boolean(ready && isLoggedIn && group && !failed);
+  const viewedPhoto = photoView
+    ? messages.find((row) => sameId(row.id, photoView.id))
+    : null;
+  const viewedShots = viewedPhoto ? viewablePhotos(viewedPhoto) : (photoView?.photos || []);
+  const photoSender = viewedPhoto || photoView;
+  const photoPerson = photoSender?.mine || sameId(photoSender?.senderId, selfId)
+    ? { name: profile?.name || '', avatar: profile?.avatar || '' }
+    : memberOf(photoSender?.senderId);
+  const viewedClipRow = clipView
+    ? messages.find((row) => sameId(row.id, clipView.id))
+    : null;
+  const viewedClips = viewedClipRow ? viewableClips(viewedClipRow) : (clipView?.clips || []);
+  const clipSender = viewedClipRow || clipView;
+  const clipPerson = clipSender?.mine || sameId(clipSender?.senderId, selfId)
+    ? { name: profile?.name || '', avatar: profile?.avatar || '' }
+    : memberOf(clipSender?.senderId);
 
   return (
     <section
@@ -511,6 +834,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
               });
             }}
             onDownloadVideo={downloadVideo}
+            onOpenPhoto={openPhotoView}
+            onOpenClip={openClipView}
             onCancelUpload={cancelVideoUpload}
           />
         )}
@@ -539,6 +864,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             postMessage({ sticker: file });
           }}
           onSendVoice={queueVoice}
+          onPickPhotos={sendPhotos}
+          onPickClips={sendClips}
           onOpenVideo={() => setVideoOpen(true)}
         />
       ) : null}
@@ -572,6 +899,41 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
               })
               .catch(() => setPlaying(null));
           }}
+        />
+      ) : null}
+      {photoView && viewedShots.length ? (
+        <ChatPhotoViewer
+          photos={viewedShots}
+          index={photoView.index}
+          messageId={photoView.id}
+          origin={photoView.origin || null}
+          onIndex={(index) => setPhotoView((current) => (current ? { ...current, index } : current))}
+          mine={sameId(photoSender?.senderId, selfId) || photoView.mine === true}
+          personName={photoPerson.name || ''}
+          avatar={photoPerson.avatar || ''}
+          sentAt={viewedPhoto?.createdAt || photoView.sentAt || ''}
+          selfId={profile?.id}
+          remotePhotos={photoView.remotePhotos || []}
+          lang={lang}
+          onReply={() => false}
+          onClose={() => setPhotoView(null)}
+        />
+      ) : null}
+      {clipView && viewedClips.length ? (
+        <ChatClipViewer
+          clips={viewedClips}
+          index={clipView.index}
+          messageId={clipView.id}
+          origin={clipView.origin || null}
+          onIndex={(index) => setClipView((current) => (current ? { ...current, index } : current))}
+          mine={sameId(clipSender?.senderId, selfId) || clipView.mine === true}
+          personName={clipPerson.name || ''}
+          avatar={clipPerson.avatar || ''}
+          sentAt={viewedClipRow?.createdAt || clipView.sentAt || ''}
+          selfId={profile?.id}
+          lang={lang}
+          onReply={() => false}
+          onClose={() => setClipView(null)}
         />
       ) : null}
     </section>

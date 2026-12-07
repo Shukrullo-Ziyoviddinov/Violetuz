@@ -2,6 +2,8 @@ import React from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import VoiceMessageCard from '../Chat/Microphone/VoiceMessageCard';
 import ChatVideoNote from '../Chat/ChatVideoNote';
+import ChatPhotoFan from '../Chat/ChatPhotoFan';
+import ChatClipFan, { clipCards } from '../Chat/ChatClipFan';
 import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
 
@@ -20,7 +22,27 @@ const bodyOf = (item) => {
   if (item?.sticker) return 'Stiker';
   if (item?.gif) return 'GIF';
   if (item?.animationId) return 'Emoji';
+  if (item?.photos?.length || item?.photoLocal?.length) return 'Rasm';
+  if (item?.clips?.length) return 'Video';
   return '';
+};
+
+const photoShots = (item) => {
+  const remote = (Array.isArray(item?.photos) ? item.photos : [])
+    .map((url) => String(url || '').trim())
+    .filter(Boolean);
+  const local = Array.isArray(item?.photoLocal) ? item.photoLocal : [];
+  if (!remote.length) return local.map((url) => String(url || '').trim()).filter(Boolean);
+  return remote.map((url, index) => String(local[index] || '').trim() || url);
+};
+
+const clipShots = (item) => {
+  const cards = clipCards(item?.clips);
+  const local = Array.isArray(item?.clipLocal) ? item.clipLocal : [];
+  return cards.map((clip, index) => ({
+    ...clip,
+    url: String(local[index] || '').trim() || clip.url,
+  }));
 };
 
 const GroupChatThread = ({
@@ -31,6 +53,8 @@ const GroupChatThread = ({
   lang = 'uz',
   onOpenVideo,
   onDownloadVideo,
+  onOpenPhoto,
+  onOpenClip,
   onCancelUpload,
 }) => {
   const byId = new Map(
@@ -44,11 +68,13 @@ const GroupChatThread = ({
         const sender = byId.get(String(item.senderId || '')) || {};
         const voice = item.voice;
         const video = item.video;
+        const photos = photoShots(item);
+        const clips = clipShots(item);
         const body = bodyOf(item);
-        if (!voice?.duration && !video?.url && !body) return null;
+        if (!voice?.duration && !video?.url && !photos.length && !clips.length && !body) return null;
         const failed = item.status === 'failed';
         return (
-          <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`}>
+          <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`} data-message-id={item.id}>
             {mine ? null : (
               <span className="group-msg-avatar" aria-hidden="true">
                 <UserAvatar
@@ -58,7 +84,15 @@ const GroupChatThread = ({
                 />
               </span>
             )}
-            {video?.url ? (
+            {clips.length ? (
+              <div className="group-msg-block is-clips">
+                <ChatClipFan clips={clips} onOpen={(index, origin) => onOpenClip?.(item, index, origin)} />
+              </div>
+            ) : photos.length ? (
+              <div className="group-msg-block is-photos">
+                <ChatPhotoFan photos={photos} onOpen={(index, origin) => onOpenPhoto?.(item, index, origin)} />
+              </div>
+            ) : video?.url ? (
               <div className="group-msg-block is-video">
                 <ChatVideoNote
                   url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
