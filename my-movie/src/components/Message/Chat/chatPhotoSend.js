@@ -2,6 +2,7 @@ import { fetchChatThread, sendChatMessage } from '../../../api/messagesApi';
 import { deleteUpload, putFileToR2, requestPresign } from '../../../api/uploadsApi';
 import { outboxDrop, outboxPatch, outboxPut, outboxRows } from './chatMediaOutbox';
 import { loadOutboxJobs, saveOutboxJob } from './chatOutboxPersist';
+import { retrySend } from './chatSendRetry';
 
 const PHOTO_MAX = 10;
 const PHOTO_TYPES = {
@@ -121,16 +122,19 @@ const deliverPhotos = async (ctx) => {
     for (let index = 0; index < files.length; index += 1) {
       const ready = await preparePhotoFile(files[index]);
       const ext = PHOTO_TYPES[ready.type] || 'jpg';
-      const presign = await requestPresign({
-        folder: 'chatPhotos',
-        contentType: ready.type,
-        filename: `chat.${ext}`,
-      });
-      await putFileToR2(presign.uploadUrl, ready, presign.headers || { 'Content-Type': ready.type }, {
-        onProgress: (ratio) => {
-          const progress = Math.max(1, Math.min(99, Math.round(((index + (Number(ratio) || 0)) / files.length) * 100)));
-          outboxPatch(roomKey, localId, { progress });
-        },
+      const presign = await retrySend(async () => {
+        const signed = await requestPresign({
+          folder: 'chatPhotos',
+          contentType: ready.type,
+          filename: `chat.${ext}`,
+        });
+        await putFileToR2(signed.uploadUrl, ready, signed.headers || { 'Content-Type': ready.type }, {
+          onProgress: (ratio) => {
+            const progress = Math.max(1, Math.min(99, Math.round(((index + (Number(ratio) || 0)) / files.length) * 100)));
+            outboxPatch(roomKey, localId, { progress });
+          },
+        });
+        return signed;
       });
       readyFiles.push(ready);
       uploaded.push(presign.publicUrl);

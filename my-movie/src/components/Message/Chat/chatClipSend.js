@@ -125,7 +125,7 @@ const deliverGroup = async (ctx) => {
       window.requestAnimationFrame(() => dropJob(localId));
       return;
     }
-    const rejected = !handedOff || (err?.status >= 400 && err.status < 500) || err?.name === 'TimeoutError';
+    const rejected = !handedOff || (err?.status >= 400 && err.status < 500 && err.status !== 401);
     if (rejected || !key) {
       uploaded.forEach((clip) => {
         deleteUpload({ url: clip.url }).catch(() => {});

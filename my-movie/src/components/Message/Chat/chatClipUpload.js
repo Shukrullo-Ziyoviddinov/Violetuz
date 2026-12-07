@@ -1,4 +1,5 @@
 import { requestPresign, putFileToR2, deleteUpload } from '../../../api/uploadsApi';
+import { retrySend } from './chatSendRetry';
 
 const VIDEO_TYPES = {
   'video/mp4': 'mp4',
@@ -75,7 +76,7 @@ const probeClip = (file) => new Promise((resolve, reject) => {
   };
 });
 
-const uploadBlob = async (blob, contentType, filename, onProgress) => {
+const uploadBlob = async (blob, contentType, filename, onProgress) => retrySend(async () => {
   const presign = await requestPresign({
     folder: 'chatClips',
     contentType,
@@ -85,7 +86,7 @@ const uploadBlob = async (blob, contentType, filename, onProgress) => {
     onProgress,
   });
   return presign.publicUrl;
-};
+});
 
 const contentTypeOf = (file) => {
   const rawType = String(file?.type || '').split(';')[0].trim().toLowerCase();
