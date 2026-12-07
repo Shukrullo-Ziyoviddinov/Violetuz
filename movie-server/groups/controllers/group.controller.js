@@ -1,6 +1,7 @@
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
 const groupService = require('../services/group.service');
+const groupMessages = require('../services/group.messages.service');
 
 const checkUsername = asyncHandler(async (req, res) => {
   const result = await groupService.checkGroupUsernameAvailability(req.query.username);
@@ -35,10 +36,22 @@ const getGroup = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const listMessages = asyncHandler(async (req, res) => {
+  const data = await groupMessages.listGroupMessages(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data: { items: data } });
+});
+
+const sendMessage = asyncHandler(async (req, res) => {
+  const data = await groupMessages.sendGroupMessage(req.authUser?._id, req.params.id, req.body || {});
+  return sendSuccess(res, { data }, 201);
+});
+
 module.exports = {
   checkUsername,
   createGroup,
   listMemberCandidates,
   listMyGroups,
   getGroup,
+  listMessages,
+  sendMessage,
 };

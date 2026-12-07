@@ -68,3 +68,20 @@ export const fetchGroup = async (groupId) => {
   }
   return data;
 };
+
+export const fetchGroupMessages = async (groupId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/messages`);
+  const data = await parseJson(res);
+  const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+  return items.filter((item) => item && item.id);
+};
+
+export const sendGroupMessageRequest = async (groupId, payload) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/messages`, {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+  return parseJson(res);
+};
