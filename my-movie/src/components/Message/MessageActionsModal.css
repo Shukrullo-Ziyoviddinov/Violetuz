@@ -51,9 +51,10 @@
 .message-actions-header {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  justify-content: flex-start;
+  gap: 0.75rem;
   flex-shrink: 0;
-  padding: 0.9rem 1rem 0.75rem;
+  padding: 1rem 1rem 0.85rem;
 }
 
 .message-actions-back {
@@ -78,9 +79,45 @@
   margin: 0;
   min-width: 0;
   color: #fff;
-  font-size: 1.15rem;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
+}
+
+.message-actions-body {
+  position: relative;
+  overflow: hidden;
+  min-height: 88px;
+}
+
+.message-actions-panel--forward {
+  animation: messageActionsSlideIn 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.message-actions-panel--back {
+  animation: messageActionsSlideBack 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes messageActionsSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes messageActionsSlideBack {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .message-actions-list {
@@ -117,8 +154,8 @@
   height: 40px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: rgba(127, 0, 255, 0.18);
-  color: #7F00FF;
+  background: rgba(3, 19, 234, 0.18);
+  color: #0313ea;
   font-size: 16px;
 }
 
@@ -167,9 +204,22 @@
   }
 
   .message-actions-header {
-    padding-top: max(0.55rem, env(safe-area-inset-top, 0px));
-    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    justify-content: flex-start;
+    gap: 0.25rem;
+    padding-top: max(0.35rem, env(safe-area-inset-top, 0px));
+    padding-bottom: 0.35rem;
+    padding-left: max(0.35rem, env(safe-area-inset-left, 0px));
     padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+
+  .message-actions-back {
+    margin-right: -6px;
+  }
+
+  .message-actions-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
 }
 

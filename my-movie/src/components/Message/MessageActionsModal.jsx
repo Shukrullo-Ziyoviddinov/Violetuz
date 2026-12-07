@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
+import { GroupCreateForm } from './GroupChat/GroupChat';
 import './MessageActionsModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -24,9 +25,13 @@ const MessageActionsModal = ({ onClose }) => {
   const [mobile, setMobile] = useState(mobileRef.current);
   const [ready, setReady] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [view, setView] = useState('main');
+  const [animDir, setAnimDir] = useState('forward');
 
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
+  const viewRef = useRef(view);
+  viewRef.current = view;
 
   const finishClose = () => {
     closingRef.current = false;
@@ -39,9 +44,21 @@ const MessageActionsModal = ({ onClose }) => {
     setExiting(true);
   };
 
+  const goMain = useCallback(() => {
+    setAnimDir('back');
+    setView('main');
+  }, []);
+
+  const openCreate = () => {
+    setAnimDir('forward');
+    setView('create');
+  };
+
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetMessageActions',
     isOpen: true,
+    hasNested: view !== 'main',
+    onNestedBack: goMain,
     onCloseFromHardware: beginClose,
   });
 
@@ -49,6 +66,14 @@ const MessageActionsModal = ({ onClose }) => {
     if (closingRef.current) return;
     releaseHistory();
     beginClose();
+  };
+
+  const onBack = () => {
+    if (view !== 'main') {
+      goMain();
+      return;
+    }
+    requestClose();
   };
 
   useEffect(() => {
@@ -79,7 +104,12 @@ const MessageActionsModal = ({ onClose }) => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (event) => {
-      if (event.key === 'Escape') requestClose();
+      if (event.key !== 'Escape') return;
+      if (viewRef.current !== 'main') {
+        goMain();
+        return;
+      }
+      requestClose();
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -114,21 +144,32 @@ const MessageActionsModal = ({ onClose }) => {
             type="button"
             className="message-actions-back"
             aria-label={backLabel}
-            onClick={requestClose}
+            onClick={onBack}
           >
             ‹
           </button>
           <h2 id="message-actions-title" className="message-actions-title">
-            {title}
+            {view === 'create' ? createGroup : title}
           </h2>
         </div>
-        <div className="message-actions-list">
-          <button type="button" className="message-actions-row">
-            <span className="message-actions-row-icon" aria-hidden="true">
-              <i className="fa-solid fa-user-group" />
-            </span>
-            <span className="message-actions-row-label">{createGroup}</span>
-          </button>
+        <div className="message-actions-body">
+          <div
+            key={view}
+            className={`message-actions-panel message-actions-panel--${animDir}`}
+          >
+            {view === 'main' ? (
+              <div className="message-actions-list">
+                <button type="button" className="message-actions-row" onClick={openCreate}>
+                  <span className="message-actions-row-icon" aria-hidden="true">
+                    <i className="fa-solid fa-user-group" />
+                  </span>
+                  <span className="message-actions-row-label">{createGroup}</span>
+                </button>
+              </div>
+            ) : (
+              <GroupCreateForm />
+            )}
+          </div>
         </div>
       </div>
     </div>,

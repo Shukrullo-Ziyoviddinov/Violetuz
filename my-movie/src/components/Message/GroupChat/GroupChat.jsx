@@ -3,4 +3,4 @@
  * Chat ko‘rinishi Message/Chat dan import qilinadi.
  */
 
-export {};
+export { default as GroupCreateForm } from './GroupCreateForm';
