@@ -48,6 +48,13 @@ const checkIcon = (
   </svg>
 );
 
+const readIcon = (
+  <svg width="16" height="12" viewBox="0 0 28 14" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+    <path d="M1.5 7.5 5.2 11.2 12.5 3" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M9 7.5 12.7 11.2 20 3" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const formatClock = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -55,8 +62,8 @@ const formatClock = (value) => {
 };
 
 const sendCopy = (lang) => (lang === 'ru'
-  ? { sending: 'Отправляется', failed: 'Не отправлено', retry: 'Повторить', delivered: 'Доставлено' }
-  : { sending: 'Yuborilmoqda', failed: 'Yuborilmadi', retry: 'Qayta urinish', delivered: 'Yetkazildi' });
+  ? { sending: 'Отправляется', failed: 'Не отправлено', retry: 'Повторить', delivered: 'Доставлено', read: 'Прочитано' }
+  : { sending: 'Yuborilmoqda', failed: 'Yuborilmadi', retry: 'Qayta urinish', delivered: 'Yetkazildi', read: 'O‘qildi' });
 
 const replyLabel = (item, mine, selfId, lang) => {
   const quoteMine = sameId(item.replyTo?.senderId, selfId);
@@ -105,7 +112,8 @@ const GroupSendStatus = ({ item, lang, membersById, onRetry }) => {
   if (readers.length) {
     return (
       <p className="chat-send-status is-read">
-        {clock ? <span>{clock}</span> : null}
+        {readIcon}
+        <span>{clock ? `${clock} · ${copy.read}` : copy.read}</span>
         <span className="chat-send-avatars">
           {readers.map((person, index) => (
             <span
