@@ -4,3 +4,4 @@
  */
 
 export { default as GroupCreateForm } from './GroupCreateForm';
+export { default as GroupAddMembers } from './GroupAddMembers';

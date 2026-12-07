@@ -35,6 +35,13 @@ export const checkGroupUsernameAvailable = async (username) => {
   return parseJson(res);
 };
 
+export const fetchGroupMemberCandidates = async () => {
+  const res = await groupsFetch('/groups/member-candidates');
+  const data = await parseJson(res);
+  const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+  return items.filter((item) => item && item.id);
+};
+
 export const createGroupRequest = async (payload) => {
   const res = await groupsFetch('/groups', {
     method: 'POST',

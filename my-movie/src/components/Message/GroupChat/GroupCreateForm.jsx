@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { checkGroupUsernameAvailable, createGroupRequest } from '../../../api/groupsApi';
-import { uploadFileDirectToR2, deleteUpload } from '../../../api/uploadsApi';
+import { checkGroupUsernameAvailable } from '../../../api/groupsApi';
 import './GroupCreateForm.css';
 
 const normalizeUsername = (raw) => (raw ?? '').trim().replace(/^@+/, '').trim();
@@ -16,7 +15,7 @@ const AVATAR_MIME = new Set([
   'image/gif',
 ]);
 
-const GroupCreateForm = ({ onCreated }) => {
+const GroupCreateForm = ({ onNext }) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const fileRef = useRef(null);
@@ -29,7 +28,6 @@ const GroupCreateForm = ({ onCreated }) => {
   const [username, setUsername] = useState('');
   const [visibility, setVisibility] = useState('secret');
   const [preview, setPreview] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   /** idle | checking | available | taken | invalid */
   const [usernameStatus, setUsernameStatus] = useState('idle');
@@ -131,48 +129,12 @@ const GroupCreateForm = ({ onCreated }) => {
   }, [username, visibility, runUsernameCheck]);
 
   const usernameOk = visibility !== 'public' || usernameStatus === 'available';
-  const canSave = Boolean(name.trim()) && usernameOk && !busy;
+  const canNext = Boolean(name.trim()) && usernameOk;
 
-  const handleSave = async () => {
-    if (!canSave) return;
+  const handleNext = () => {
+    if (!canNext) return;
     setError('');
-    setBusy(true);
-    let uploadedUrl = '';
-    let created = false;
-
-    try {
-      if (pendingFileRef.current) {
-        const { publicUrl } = await uploadFileDirectToR2({
-          folder: 'groups',
-          file: pendingFileRef.current,
-        });
-        uploadedUrl = publicUrl;
-      }
-
-      const payload = {
-        name: name.trim(),
-        visibility,
-        avatar: uploadedUrl || '',
-      };
-      if (visibility === 'public') {
-        payload.username = normalizeUsername(username);
-      }
-
-      const group = await createGroupRequest(payload);
-      created = true;
-      onCreated?.(group);
-    } catch (err) {
-      if (uploadedUrl) {
-        try {
-          await deleteUpload({ url: uploadedUrl });
-        } catch {
-          /* guruh saqlanmasa ham R2 tozalash ixtiyoriy */
-        }
-      }
-      setError(err.message || (ru ? 'Не удалось создать группу' : 'Guruh yaratilmadi'));
-    } finally {
-      if (!created) setBusy(false);
-    }
+    onNext?.();
   };
 
   const usernameInputClass = [
@@ -192,7 +154,6 @@ const GroupCreateForm = ({ onCreated }) => {
           className="group-create-photo"
           aria-label={ru ? 'Добавить фото' : 'Rasm qo‘shish'}
           onClick={() => fileRef.current?.click()}
-          disabled={busy}
         >
           {preview ? (
             <img src={preview} alt="" className="group-create-photo-img" />
@@ -216,7 +177,6 @@ const GroupCreateForm = ({ onCreated }) => {
           placeholder={ru ? 'Название группы' : 'Guruh nomi'}
           autoComplete="off"
           maxLength={80}
-          disabled={busy}
         />
       </div>
 
@@ -227,7 +187,6 @@ const GroupCreateForm = ({ onCreated }) => {
           aria-checked={visibility === 'secret'}
           className={`group-create-choice${visibility === 'secret' ? ' is-on' : ' is-dim'}`}
           onClick={() => setVisibility('secret')}
-          disabled={busy}
         >
           <span className="group-create-radio" aria-hidden="true" />
           <span className="group-create-choice-label">{ru ? 'Секретная' : 'Maxfiy'}</span>
@@ -238,7 +197,6 @@ const GroupCreateForm = ({ onCreated }) => {
           aria-checked={visibility === 'public'}
           className={`group-create-choice${visibility === 'public' ? ' is-on' : ' is-dim'}`}
           onClick={() => setVisibility('public')}
-          disabled={busy}
         >
           <span className="group-create-radio" aria-hidden="true" />
           <span className="group-create-choice-label">{ru ? 'Публичная' : 'Ommaviy'}</span>
@@ -257,7 +215,6 @@ const GroupCreateForm = ({ onCreated }) => {
               }
               placeholder={ru ? 'Имя пользователя' : 'Username'}
               autoComplete="off"
-              disabled={busy}
             />
             <span className="group-create-username-trailing" aria-hidden="true">
               {usernameStatus === 'checking' ? (
@@ -300,10 +257,10 @@ const GroupCreateForm = ({ onCreated }) => {
       <button
         type="button"
         className="group-create-save"
-        onClick={handleSave}
-        disabled={!canSave}
+        onClick={handleNext}
+        disabled={!canNext}
       >
-        {busy ? (ru ? 'Сохранение…' : 'Saqlanmoqda…') : ru ? 'Сохранить' : 'Saqlash'}
+        {ru ? 'Далее' : 'Oldinga'}
       </button>
     </div>
   );

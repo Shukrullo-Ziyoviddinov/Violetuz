@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
-import { GroupCreateForm } from './GroupChat/GroupChat';
+import { GroupAddMembers, GroupCreateForm } from './GroupChat/GroupChat';
 import './MessageActionsModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -15,6 +15,7 @@ const MessageActionsModal = ({ onClose }) => {
   const ru = String(i18n.language || '').startsWith('ru');
   const title = ru ? 'Ваши действия' : 'Amallaringgiz';
   const createGroup = ru ? 'Создать группу' : 'Guruh yaratish';
+  const addMembers = ru ? 'Добавить участников' : 'A‘zo qo‘shish';
   const backLabel = ru ? 'Назад' : 'Orqaga';
 
   const closingRef = useRef(false);
@@ -49,37 +50,49 @@ const MessageActionsModal = ({ onClose }) => {
     setView('main');
   }, []);
 
+  const goCreate = useCallback(() => {
+    setAnimDir('back');
+    setView('create');
+  }, []);
+
   const openCreate = () => {
     setAnimDir('forward');
     setView('create');
   };
 
+  const openMembers = () => {
+    setAnimDir('forward');
+    setView('members');
+  };
+
+  const stepBack = useCallback(() => {
+    if (viewRef.current === 'members') {
+      goCreate();
+      return true;
+    }
+    if (viewRef.current === 'create') {
+      goMain();
+      return true;
+    }
+    return false;
+  }, [goCreate, goMain]);
+
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetMessageActions',
     isOpen: !exiting,
     onCloseFromHardware: beginClose,
+    hasNested: view === 'create' || view === 'members',
+    onNestedBack: stepBack,
   });
-
-  const { releaseHistory: releaseCreateHistory, abandonHistory: abandonCreateHistory } =
-    useModalHardwareBack({
-      historyKey: 'violetGroupCreate',
-      isOpen: view === 'create' && !exiting,
-      onCloseFromHardware: goMain,
-    });
 
   const requestClose = () => {
     if (closingRef.current) return;
-    if (viewRef.current === 'create') abandonCreateHistory();
     releaseHistory();
     beginClose();
   };
 
   const onBack = () => {
-    if (view !== 'main') {
-      releaseCreateHistory();
-      goMain();
-      return;
-    }
+    if (stepBack()) return;
     requestClose();
   };
 
@@ -112,11 +125,7 @@ const MessageActionsModal = ({ onClose }) => {
     document.body.style.overflow = 'hidden';
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
-      if (viewRef.current !== 'main') {
-        releaseCreateHistory();
-        goMain();
-        return;
-      }
+      if (stepBack()) return;
       requestClose();
     };
     document.addEventListener('keydown', onKey);
@@ -124,7 +133,7 @@ const MessageActionsModal = ({ onClose }) => {
       document.body.style.overflow = previous;
       document.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [stepBack]);
 
   const overlayClass = [
     'message-actions-overlay',
@@ -136,12 +145,15 @@ const MessageActionsModal = ({ onClose }) => {
     'message-actions-sheet',
     ready && !exiting ? 'is-open' : '',
     exiting ? 'is-closing' : '',
+    view === 'create' || view === 'members' ? 'is-create' : '',
   ].filter(Boolean).join(' ');
+
+  const headerTitle = view === 'members' ? addMembers : view === 'create' ? createGroup : title;
 
   return createPortal(
     <div className={overlayClass} onClick={requestClose} role="presentation">
       <div
-        className={`${sheetClass}${view === 'create' ? ' is-create' : ''}`}
+        className={sheetClass}
         role="dialog"
         aria-modal="true"
         aria-labelledby="message-actions-title"
@@ -157,15 +169,15 @@ const MessageActionsModal = ({ onClose }) => {
             ‹
           </button>
           <h2 id="message-actions-title" className="message-actions-title">
-            {view === 'create' ? createGroup : title}
+            {headerTitle}
           </h2>
         </div>
         <div className="message-actions-body">
-          <div
-            key={view}
-            className={`message-actions-panel message-actions-panel--${animDir}`}
-          >
-            {view === 'main' ? (
+          {view === 'main' ? (
+            <div
+              key="main"
+              className={`message-actions-panel message-actions-panel--${animDir}`}
+            >
               <div className="message-actions-list">
                 <button type="button" className="message-actions-row" onClick={openCreate}>
                   <span className="message-actions-row-icon" aria-hidden="true">
@@ -174,10 +186,28 @@ const MessageActionsModal = ({ onClose }) => {
                   <span className="message-actions-row-label">{createGroup}</span>
                 </button>
               </div>
-            ) : (
-              <GroupCreateForm onCreated={requestClose} />
-            )}
-          </div>
+            </div>
+          ) : null}
+
+          {view === 'create' || view === 'members' ? (
+            <div
+              className={`message-actions-panel${
+                view === 'create' ? ` message-actions-panel--${animDir}` : ''
+              }`}
+              hidden={view !== 'create'}
+            >
+              <GroupCreateForm onNext={openMembers} />
+            </div>
+          ) : null}
+
+          {view === 'members' ? (
+            <div
+              key="members"
+              className={`message-actions-panel message-actions-panel--${animDir}`}
+            >
+              <GroupAddMembers />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>,
