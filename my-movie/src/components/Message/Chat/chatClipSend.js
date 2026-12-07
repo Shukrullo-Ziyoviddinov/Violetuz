@@ -3,6 +3,7 @@ import { deleteUpload } from '../../../api/uploadsApi';
 import { prepareChatClip, uploadChatClip } from './chatClipUpload';
 import { outboxDrop, outboxPatch, outboxPut, outboxRows } from './chatMediaOutbox';
 import { loadOutboxJobs, saveOutboxJob } from './chatOutboxPersist';
+import { canRetrySend } from './chatSendRetry';
 
 const CLIP_MAX = 10;
 const jobs = new Map();
@@ -64,6 +65,7 @@ const deliverGroup = async (ctx) => {
     stashClipFiles,
     onClipSaved,
     postClips,
+    attempt = 0,
   } = ctx;
   const { playbacks, previews, clips } = clipPreview(group, localId);
   const job = {
@@ -125,7 +127,14 @@ const deliverGroup = async (ctx) => {
       window.requestAnimationFrame(() => dropJob(localId));
       return;
     }
-    const rejected = !handedOff || (err?.status >= 400 && err.status < 500 && err.status !== 401);
+    if (attempt < 5 && canRetrySend(err)) {
+      outboxPatch(roomKey, localId, { status: 'sending', sendError: '', progress: Math.max(1, Number(outboxRows(roomKey).find((row) => row.id === localId)?.progress) || 1) });
+      window.setTimeout(() => {
+        void deliverGroup({ ...ctx, attempt: attempt + 1 });
+      }, 1200 * (attempt + 1));
+      return;
+    }
+    const rejected = !handedOff || (err?.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 403);
     if (rejected || !key) {
       uploaded.forEach((clip) => {
         deleteUpload({ url: clip.url }).catch(() => {});
@@ -203,6 +212,8 @@ export const deliverChatClips = async ({
       clips: bunch.map((clip) => ({
         file: clip.file,
         posterBlob: clip.posterBlob,
+        contentType: clip.contentType,
+        ext: clip.ext,
         width: clip.width,
         height: clip.height,
         duration: clip.duration,
@@ -295,6 +306,8 @@ export const resumeClipJobs = (roomKey, hooks) => {
         file: clip.file,
         posterBlob: clip.posterBlob,
         posterUrl: clip.posterBlob instanceof Blob ? URL.createObjectURL(clip.posterBlob) : '',
+        contentType: clip.contentType,
+        ext: clip.ext,
         width: clip.width,
         height: clip.height,
         duration: clip.duration,

@@ -1,5 +1,5 @@
 import { requestPresign, putFileToR2, deleteUpload } from '../../../api/uploadsApi';
-import { retrySend } from './chatSendRetry';
+import { fileFromBlob, retrySend } from './chatSendRetry';
 
 const VIDEO_TYPES = {
   'video/mp4': 'mp4',
@@ -120,9 +120,21 @@ export const prepareChatClip = async (file) => {
 };
 
 export const uploadChatClip = async (clip, onProgress) => {
-  const poster = await uploadBlob(clip.posterBlob, 'image/jpeg', 'poster.jpg');
+  const source = clip.file;
+  if (!(source instanceof Blob && source.size)) throw new Error('Video o‘qilmadi');
+  const contentType = clip.contentType || contentTypeOf(source) || 'video/mp4';
+  const ext = clip.ext || VIDEO_TYPES[contentType] || 'mp4';
+  const file = source.type === contentType
+    ? source
+    : await fileFromBlob(source, source.name || `chat.${ext}`, contentType);
+  let posterBlob = clip.posterBlob;
+  if (!(posterBlob instanceof Blob && posterBlob.size)) {
+    posterBlob = (await probeClip(file)).poster;
+  }
+  if (!(posterBlob instanceof Blob && posterBlob.size)) throw new Error('Video o‘qilmadi');
+  const poster = await uploadBlob(posterBlob, 'image/jpeg', 'poster.jpg');
   try {
-    const url = await uploadBlob(clip.file, clip.contentType, `chat.${clip.ext}`, onProgress);
+    const url = await uploadBlob(file, contentType, `chat.${ext}`, onProgress);
     return {
       url,
       poster,

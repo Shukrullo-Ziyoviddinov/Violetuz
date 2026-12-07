@@ -5,7 +5,7 @@ export const isAbortErr = (err) => err?.name === 'AbortError';
 export const canRetrySend = (err) => {
   if (!err || isAbortErr(err)) return false;
   const status = Number(err.status) || 0;
-  if (status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) return false;
+  if (status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 408 && status !== 429) return false;
   return true;
 };
 

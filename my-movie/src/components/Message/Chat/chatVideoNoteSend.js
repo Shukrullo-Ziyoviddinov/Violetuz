@@ -108,7 +108,7 @@ export const runVideoNoteSend = async ({
       return;
     }
     let remote = publicUrl;
-    if (!uploaded || !remote) {
+    if (!(uploaded && remote && attempt > 0)) {
       await retrySend(async () => {
         const presign = await requestPresign({
           folder: 'chatVideos',

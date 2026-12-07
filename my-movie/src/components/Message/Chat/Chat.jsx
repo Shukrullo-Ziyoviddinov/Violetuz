@@ -838,7 +838,20 @@ const Chat = ({ userId }) => {
       setBlockedByMe(false);
       setReady(false);
     }
-    setPending(outboxRows(chatOutboxKey(userId)));
+    setPending((current) => {
+      const extras = outboxRows(chatOutboxKey(userId));
+      const peer = String(userId || '').toLowerCase();
+      const byId = new Map();
+      current.forEach((row) => {
+        if (!row?.id) return;
+        const samePeer = String(row.recipientId || '').toLowerCase() === peer;
+        if (samePeer || extras.some((item) => item.id === row.id)) byId.set(row.id, row);
+      });
+      extras.forEach((row) => {
+        if (row?.id && !byId.has(row.id)) byId.set(row.id, row);
+      });
+      return [...byId.values()];
+    });
     setReplyTarget(null);
     setEditTarget(null);
     setVideoOpen(false);

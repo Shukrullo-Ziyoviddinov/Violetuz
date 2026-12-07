@@ -2,7 +2,7 @@ import { fetchChatThread, sendChatMessage } from '../../../api/messagesApi';
 import { deleteUpload, putFileToR2, requestPresign } from '../../../api/uploadsApi';
 import { outboxDrop, outboxPatch, outboxPut, outboxRows } from './chatMediaOutbox';
 import { loadOutboxJobs, saveOutboxJob } from './chatOutboxPersist';
-import { retrySend } from './chatSendRetry';
+import { canRetrySend, retrySend } from './chatSendRetry';
 
 const PHOTO_MAX = 10;
 const PHOTO_TYPES = {
@@ -86,6 +86,7 @@ const deliverPhotos = async (ctx) => {
     stashPhotoFiles,
     onPhotoSaved,
     postPhotos,
+    attempt = 0,
   } = ctx;
   if (!files?.length || !localId || !roomKey || running.has(localId)) return;
   running.add(localId);
@@ -176,7 +177,14 @@ const deliverPhotos = async (ctx) => {
       window.requestAnimationFrame(() => dropJob(localId));
       return;
     }
-    const rejected = !handedOff || (err?.status >= 400 && err.status < 500) || err?.name === 'TimeoutError';
+    if (attempt < 5 && canRetrySend(err)) {
+      outboxPatch(roomKey, localId, { status: 'sending', sendError: '', progress: Math.max(1, Number(outboxRows(roomKey).find((row) => row.id === localId)?.progress) || 1) });
+      window.setTimeout(() => {
+        void deliverPhotos({ ...ctx, attempt: attempt + 1 });
+      }, 1200 * (attempt + 1));
+      return;
+    }
+    const rejected = !handedOff || (err?.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 403);
     if (rejected || !key) {
       uploaded.forEach((url) => deleteUpload({ url }).catch(() => {}));
     }
