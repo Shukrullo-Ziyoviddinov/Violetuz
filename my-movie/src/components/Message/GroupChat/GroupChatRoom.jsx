@@ -59,6 +59,7 @@ import ChatPinMessageModal from '../Chat/ChatPinMessageModal';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import GroupChatHeader from './GroupChatHeader';
 import GroupChatThread from './GroupChatThread';
+import GroupChatReactionsModal from './GroupChatReactionsModal';
 import '../Chat/Chat.css';
 import './GroupChatRoom.css';
 
@@ -124,7 +125,13 @@ const upsertGroupMessage = (current, item) => {
       ? { downloadProgress: prev.downloadProgress }
       : {}),
     reads: Array.isArray(item.reads) ? item.reads : prev.reads,
-    reactions: Array.isArray(item.reactions) ? item.reactions : prev.reactions,
+    reactions: (() => {
+      const incoming = Array.isArray(item.reactions) ? item.reactions : null;
+      const previous = Array.isArray(prev.reactions) ? prev.reactions : [];
+      if (!incoming) return previous;
+      if (incoming.length) return incoming;
+      return previous.length ? previous : incoming;
+    })(),
     replyTo: Object.prototype.hasOwnProperty.call(item, 'replyTo') ? item.replyTo : prev.replyTo,
     pinned: prev.pinned === true,
   };
@@ -200,6 +207,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [editTarget, setEditTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
+  const [reactsId, setReactsId] = useState('');
   const replyTargetRef = useRef(null);
   const voiceUploadsRef = useRef(new Map());
   const videoHydrateRef = useRef(new Set());
@@ -334,6 +342,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             if (!previous) return row;
             return {
               ...row,
+              reactions: Array.isArray(row.reactions) ? row.reactions : (previous.reactions || []),
               ...(previous.downloadProgress != null ? { downloadProgress: previous.downloadProgress } : {}),
               ...(previous.photoLocal?.length ? { photoLocal: previous.photoLocal, photoCaching: false } : {}),
               ...(previous.clipLocal?.length ? { clipLocal: previous.clipLocal } : {}),
@@ -388,6 +397,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.id || !item.userId) return;
         setMessages((current) => current.map((row) => {
           if (!sameId(row.id, item.id)) return row;
+          if (Array.isArray(item.reactions)) return { ...row, reactions: item.reactions };
           const rest = (row.reactions || []).filter((reaction) => !sameId(reaction.userId, item.userId));
           if (!item.emoji) return { ...row, reactions: rest };
           return {
@@ -433,6 +443,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
               if (!previous) return row;
               return {
                 ...row,
+                reactions: Array.isArray(row.reactions) ? row.reactions : (previous.reactions || []),
                 ...(previous.photoLocal?.length ? { photoLocal: previous.photoLocal } : {}),
                 ...(previous.clipLocal?.length ? { clipLocal: previous.clipLocal } : {}),
                 ...(row.video?.url ? {
@@ -1174,65 +1185,90 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     }));
   };
 
+  const applyOwnReaction = (id, me, mine) => {
+    setMessages((current) => current.map((row) => {
+      if (!sameId(row.id, id)) return row;
+      const rest = (row.reactions || []).filter((entry) => !sameId(entry.userId, me));
+      return { ...row, reactions: mine ? [...rest, mine] : rest };
+    }));
+  };
+
   const reactToMessage = (id, emoji) => {
     const char = String(emoji?.char || '').trim();
     if (!id || !char || !groupId || String(id).startsWith('local-')) return;
     if (emoji?.id) rememberEmoji(emoji.id);
     const me = String(profile?.id || '');
-    const source = messages.find((row) => sameId(row.id, id));
-    const before = source?.reactions || [];
-    const mine = before.find((row) => sameId(row.userId, me));
-    if (mine?.emoji === char) return;
-    const paint = (reactions) => {
-      setMessages((current) => current.map((row) => (sameId(row.id, id) ? { ...row, reactions } : row)));
-    };
-    const kept = before.filter((row) => !sameId(row.userId, me));
-    paint([...kept, {
+    const source = messagesRef.current.find((row) => sameId(row.id, id));
+    const beforeMine = (source?.reactions || []).find((row) => sameId(row.userId, me));
+    if (beforeMine?.emoji === char) return;
+    const mine = {
       userId: me,
       emoji: char,
       ...(emoji?.id ? { emojiId: emoji.id } : {}),
       at: new Date().toISOString(),
-    }]);
+    };
+    applyOwnReaction(id, me, mine);
     reactGroupMessageRequest(groupId, id, char, emoji?.id || '')
       .then((saved) => {
         if (!saved?.id) return;
-        paint(saved.emoji ? [...kept, {
+        if (Array.isArray(saved.reactions)) {
+          setMessages((current) => current.map((row) => (
+            sameId(row.id, id) ? { ...row, reactions: saved.reactions } : row
+          )));
+          return;
+        }
+        applyOwnReaction(id, me, saved.emoji ? {
           userId: saved.userId || me,
           emoji: saved.emoji,
           ...(saved.emojiId ? { emojiId: saved.emojiId } : {}),
           at: saved.at,
-        }] : kept);
+        } : null);
       })
-      .catch(() => paint(before));
+      .catch(() => applyOwnReaction(id, me, beforeMine || null));
   };
 
   const reactToHold = (emoji) => {
-    reactToMessage(hold?.id, emoji);
+    reactToMessage(holdRef.current?.id || hold?.id, emoji);
   };
 
   const clearReaction = (item) => {
     const id = item?.id;
     if (!id || !groupId || String(id).startsWith('local-')) return;
     const me = String(profile?.id || '');
-    const source = messages.find((row) => sameId(row.id, id)) || item;
-    const before = source?.reactions || [];
-    const kept = before.filter((row) => !sameId(row.userId, me));
-    if (kept.length === before.length) return;
-    const paint = (reactions) => {
-      setMessages((current) => current.map((row) => (sameId(row.id, id) ? { ...row, reactions } : row)));
-    };
-    paint(kept);
+    const source = messagesRef.current.find((row) => sameId(row.id, id)) || item;
+    const beforeMine = (source?.reactions || []).find((row) => sameId(row.userId, me));
+    if (!beforeMine) return;
+    applyOwnReaction(id, me, null);
     reactGroupMessageRequest(groupId, id, '')
       .then((saved) => {
         if (!saved?.id) return;
-        paint(saved.emoji ? [...kept, {
+        if (Array.isArray(saved.reactions)) {
+          setMessages((current) => current.map((row) => (
+            sameId(row.id, id) ? { ...row, reactions: saved.reactions } : row
+          )));
+          return;
+        }
+        applyOwnReaction(id, me, saved.emoji ? {
           userId: saved.userId || me,
           emoji: saved.emoji,
           ...(saved.emojiId ? { emojiId: saved.emojiId } : {}),
           at: saved.at,
-        }] : kept);
+        } : null);
       })
-      .catch(() => paint(before));
+      .catch(() => applyOwnReaction(id, me, beforeMine));
+  };
+
+  const toggleReaction = (item, emoji) => {
+    const char = String(emoji || '').trim();
+    const id = item?.id;
+    if (!id || !char) return;
+    const live = messagesRef.current.find((row) => sameId(row.id, id)) || item;
+    const mine = (live.reactions || []).find((row) => sameId(row.userId, selfId));
+    if (mine?.emoji === char) {
+      clearReaction(live);
+      return;
+    }
+    reactToMessage(id, { char });
   };
 
   const confirmPin = (forAll) => {
@@ -1379,15 +1415,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             messages={messages}
             members={group?.members}
             selfId={selfId}
-            selfName={profile?.name || ''}
-            selfAvatar={profile?.avatar || ''}
             groupId={group?.id}
             lang={lang}
             heldId={hold?.id || ''}
             onHold={openHold}
             onReply={beginReply}
             onRetry={retrySend}
-            onClearReaction={clearReaction}
+            onToggleReaction={toggleReaction}
+            onOpenReactions={(item) => setReactsId(item?.id || '')}
             onOpenVideo={async (item) => {
               if (!item?.video || item.uploading || item.downloadProgress != null) return;
               const mine = String(item.senderId || '').toLowerCase() === String(selfId).toLowerCase();
@@ -1620,6 +1655,17 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           busy={deleteBusy}
           onClose={() => setDeleteOpen(false)}
           onConfirm={confirmDelete}
+        />
+      ) : null}
+      {reactsId ? (
+        <GroupChatReactionsModal
+          reactions={(messages.find((row) => sameId(row.id, reactsId)) || {}).reactions || []}
+          members={group?.members}
+          selfId={selfId}
+          selfName={profile?.name || ''}
+          selfAvatar={profile?.avatar || ''}
+          lang={lang}
+          onClose={() => setReactsId('')}
         />
       ) : null}
     </section>

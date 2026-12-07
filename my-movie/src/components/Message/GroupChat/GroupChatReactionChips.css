@@ -1,0 +1,74 @@
+.group-reacts {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: -10px;
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.group-react {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 2px 8px 2px 7px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  appearance: none;
+  font: inherit;
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  position: relative;
+  overflow: visible;
+  background:
+    linear-gradient(#140e22, #140e22) padding-box,
+    linear-gradient(120deg, #7F00FF, #7A39EA) border-box;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+.group-react + .group-react {
+  margin-left: -8px;
+}
+
+.group-reacts > :nth-child(1) { z-index: 1; }
+.group-reacts > :nth-child(2) { z-index: 2; }
+.group-reacts > :nth-child(3) { z-index: 3; }
+.group-reacts > :nth-child(4) { z-index: 4; }
+
+.group-react.is-mine {
+  background:
+    linear-gradient(#3b1474, #2a0d58) padding-box,
+    linear-gradient(120deg, #9b3dff, #7F00FF) border-box;
+}
+
+.group-react.is-more {
+  padding: 2px 9px;
+}
+
+.group-react-emoji {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  transform-origin: center bottom;
+}
+
+.group-react-emoji.is-pop {
+  position: relative;
+  z-index: 3;
+  animation: chat-react-emoji-pop 0.78s cubic-bezier(0.22, 0.82, 0.24, 1);
+}
+
+.group-react-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+}
+
+.group-react.is-mine .group-react-count {
+  color: #f3e8ff;
+}

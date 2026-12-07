@@ -18,7 +18,7 @@ const requireObjectId = (value, missing) => {
   if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
     throw missing ? notFound(missing) : badRequest('Hisob topilmadi');
   }
-  return id;
+  return id.toLowerCase();
 };
 
 const assertMember = async (userId, groupId) => {
@@ -221,6 +221,15 @@ const viewerSawOnce = (row, viewerId) => {
   return (row.video.viewedBy || []).some((id) => String(id).trim().toLowerCase() === viewer);
 };
 
+const reactionsOf = (row) => (Array.isArray(row?.reactions) ? row.reactions : [])
+  .map((item) => ({
+    userId: String(item.userId || ''),
+    emoji: String(item.emoji || ''),
+    ...(item.emojiId ? { emojiId: String(item.emojiId) } : {}),
+    at: item.at || null,
+  }))
+  .filter((item) => item.userId && item.emoji);
+
 const toClientMessage = (row, viewerId = '') => {
   if (viewerSawOnce(row, viewerId)) return null;
   if (viewerId && hiddenFrom(row, viewerId)) return null;
@@ -259,12 +268,7 @@ const toClientMessage = (row, viewerId = '') => {
     pinned: Boolean(viewer) && (row.pinnedFor || []).some(
       (entry) => String(entry?.userId || '').trim().toLowerCase() === viewer
     ),
-    reactions: (row.reactions || []).map((item) => ({
-      userId: String(item.userId || ''),
-      emoji: String(item.emoji || ''),
-      ...(item.emojiId ? { emojiId: String(item.emojiId) } : {}),
-      at: item.at || null,
-    })).filter((item) => item.userId && item.emoji),
+    reactions: reactionsOf(row),
     reads: (Array.isArray(row.reads) ? row.reads : [])
       .map((entry) => ({
         userId: String(entry?.userId || ''),
@@ -410,17 +414,27 @@ const reactGroupMessage = async (userId, groupId, messageId, rawEmoji, rawEmojiI
       emoji: mine.emoji,
       ...(mine.emojiId ? { emojiId: String(mine.emojiId) } : {}),
       at: mine.at ? new Date(mine.at).toISOString() : null,
+      reactions: reactionsOf(row),
     };
   }
   const user = new mongoose.Types.ObjectId(me);
-  await GroupMessage.updateOne({ _id: row._id }, { $pull: { reactions: { userId: user } } });
   const at = new Date();
+  await GroupMessage.updateOne(
+    { _id: row._id, groupId: gid },
+    { $pull: { reactions: { userId: user } } }
+  );
+  await GroupMessage.updateOne(
+    { _id: row._id, groupId: gid },
+    { $pull: { reactions: { userId: me } } }
+  );
   if (emoji) {
     await GroupMessage.updateOne(
-      { _id: row._id },
+      { _id: row._id, groupId: gid },
       { $push: { reactions: { userId: user, emoji, emojiId, at } } }
     );
   }
+  const saved = await GroupMessage.findOne({ _id: row._id, groupId: gid }).select('reactions').lean();
+  const reactions = reactionsOf(saved || row);
   const payload = {
     id: String(row._id),
     groupId: gid,
@@ -428,6 +442,7 @@ const reactGroupMessage = async (userId, groupId, messageId, rawEmoji, rawEmojiI
     emoji: emoji || '',
     ...(emoji && emojiId ? { emojiId } : {}),
     at: emoji ? at.toISOString() : null,
+    reactions,
   };
   try {
     publishGroupReact(members, payload);

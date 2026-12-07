@@ -2,7 +2,7 @@ import React from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ChatMessageBlock from '../Chat/ChatMessageBlock';
 import ChatReplySwipe from '../Chat/ChatReplySwipe';
-import ChatReactionChips from '../Chat/ChatReactionChips';
+import GroupChatReactionChips from './GroupChatReactionChips';
 import { beginChatHoldPress } from '../Chat/chatHoldPress';
 import useChatReactionPop from '../Chat/useChatReactionPop';
 import { clipCards } from '../Chat/ChatClipFan';
@@ -136,14 +136,13 @@ const GroupChatThread = ({
   messages = [],
   members = [],
   selfId = '',
-  selfName = '',
-  selfAvatar = '',
   groupId = '',
   lang = 'uz',
   heldId = '',
   onHold,
   onReply,
-  onClearReaction,
+  onToggleReaction,
+  onOpenReactions,
   onOpenVideo,
   onDownloadVideo,
   onOpenPhoto,
@@ -261,16 +260,14 @@ const GroupChatThread = ({
                   status={status}
                 />
               </ChatReplySwipe>
-              <ChatReactionChips
+              <GroupChatReactionChips
                 reactions={item.reactions}
                 messageId={item.id}
                 selfId={selfId}
                 lang={lang}
                 pop={pop}
-                personOf={(userId, self) => (self
-                  ? { name: selfName, avatar: selfAvatar }
-                  : (byId.get(String(userId || '').toLowerCase()) || { name: '', avatar: '' }))}
-                onClear={() => onClearReaction?.(item)}
+                onToggle={(emoji) => onToggleReaction?.(item, emoji)}
+                onMore={() => onOpenReactions?.(item)}
               />
             </div>
           </article>

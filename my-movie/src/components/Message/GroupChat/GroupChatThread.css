@@ -30,6 +30,7 @@
   min-width: 0;
   max-width: 100%;
   gap: 4px;
+  overflow: visible;
 }
 
 .group-msg.is-mine .group-msg-body {
@@ -40,12 +41,13 @@
   max-width: 100%;
 }
 
-.group-msg:has(.chat-block.is-emoji) .chat-reacts,
-.group-msg:has(.chat-block.is-anim) .chat-reacts,
-.group-msg:has(.chat-block.is-gif) .chat-reacts,
-.group-msg:has(.chat-block.is-video) .chat-reacts,
-.group-msg:has(.chat-block.is-photos) .chat-reacts,
-.group-msg:has(.chat-block.is-clips) .chat-reacts {
+.group-msg:has(.chat-block.is-emoji) .group-reacts,
+.group-msg:has(.chat-block.is-anim) .group-reacts,
+.group-msg:has(.chat-block.is-gif) .group-reacts,
+.group-msg:has(.chat-block.is-sticker) .group-reacts,
+.group-msg:has(.chat-block.is-video) .group-reacts,
+.group-msg:has(.chat-block.is-photos) .group-reacts,
+.group-msg:has(.chat-block.is-clips) .group-reacts {
   margin-top: 1px;
 }
 
