@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { fetchGroupMemberCandidates } from '../../../api/groupsApi';
 import { fetchUserLookup } from '../../../api/userLookupApi';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
+import SemicircleLoader from '../../SemicircleLoader/SemicircleLoader';
 import './GroupAddMembers.css';
 
 const SEARCH_WAIT_MS = 350;
@@ -22,6 +24,7 @@ const GroupAddMembers = () => {
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [hits, setHits] = useState([]);
+  const [suggested, setSuggested] = useState([]);
   const [selected, setSelected] = useState([]);
 
   useEffect(
@@ -31,6 +34,24 @@ const GroupAddMembers = () => {
     },
     []
   );
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const rows = await fetchGroupMemberCandidates();
+        if (!alive) return;
+        setSuggested(rows);
+      } catch {
+        if (!alive) return;
+        setSuggested([]);
+      }
+    };
+    load();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const clean = normalizeQuery(query);
@@ -70,6 +91,8 @@ const GroupAddMembers = () => {
   }, [query]);
 
   const selectedIds = new Set(selected.map((item) => item.id));
+  const searchingLabel = ru ? 'Идёт поиск' : 'Qidirilmoqda';
+  const list = normalizeQuery(query) ? hits : suggested;
 
   const pickUser = (person) => {
     if (!person?.id || selectedIds.has(person.id)) return;
@@ -94,9 +117,16 @@ const GroupAddMembers = () => {
           autoComplete="off"
           enterKeyHint="search"
         />
-        {searching ? (
-          <span className="group-add-members-search-trailing" aria-hidden="true">
-            <span className="group-add-members-loader" />
+        {query ? (
+          <span className="group-add-members-search-trailing">
+            <button
+              type="button"
+              className="group-add-members-search-clear"
+              aria-label={ru ? 'Очистить' : 'Tozalash'}
+              onClick={() => setQuery('')}
+            >
+              ×
+            </button>
           </span>
         ) : null}
       </div>
@@ -133,7 +163,10 @@ const GroupAddMembers = () => {
       ) : null}
 
       {searching ? (
-        <p className="group-add-members-hint">{ru ? 'Идёт поиск' : 'Qidirilmoqda'}</p>
+        <div className="group-add-members-loading">
+          <SemicircleLoader label={searchingLabel} />
+          <p className="group-add-members-loading-text">{searchingLabel}</p>
+        </div>
       ) : null}
 
       <div className="group-add-members-list">
@@ -143,7 +176,7 @@ const GroupAddMembers = () => {
           </p>
         ) : null}
         {!searching
-          ? hits.map((person) => (
+          ? list.map((person) => (
               <button
                 key={person.id}
                 type="button"
