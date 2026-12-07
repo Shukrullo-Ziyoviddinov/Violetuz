@@ -132,6 +132,15 @@
   color: #ffb4b4;
 }
 
+.group-msg-block > .chat-send-status {
+  margin: 4px 0 0;
+  float: none;
+}
+
+.group-msg.is-mine .group-msg-block > .chat-send-status {
+  align-self: flex-end;
+}
+
 .group-msg > .chat-block {
   max-width: 100%;
 }

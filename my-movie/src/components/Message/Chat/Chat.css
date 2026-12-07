@@ -423,6 +423,26 @@ button.chat-react.is-self {
   border-radius: 50%;
 }
 
+.chat-send-avatars {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.chat-send-avatars .chat-send-avatar {
+  position: relative;
+  box-shadow: 0 0 0 1.5px rgba(12, 8, 20, 0.55);
+}
+
+.chat-send-avatars .chat-send-avatar.is-back {
+  z-index: 0;
+  margin-right: -9px;
+}
+
+.chat-send-avatars .chat-send-avatar.is-front {
+  z-index: 1;
+}
+
 .chat-notice {
   margin: 2rem auto 0;
   max-width: 16rem;

@@ -96,6 +96,20 @@ const groupMessageSchema = new mongoose.Schema(
         ref: 'User',
       }],
     },
+    reads: {
+      type: [
+        {
+          userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+          },
+          at: {
+            type: Date,
+          },
+        },
+      ],
+      default: () => [],
+    },
   },
   {
     timestamps: true,

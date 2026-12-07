@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
-const { publishGroupMessage } = require('../live');
+const { publishGroupMessage, publishGroupRead } = require('../live');
 const { clipsOf, clipList } = require('../../message/clips');
 const { badRequest, notFound } = require('../../utils/errors');
 const { R2_PUBLIC_URL } = require('../../config/env');
@@ -199,6 +199,13 @@ const toClientMessage = (row, viewerId = '') => {
       },
     } : {}),
     createdAt: row.createdAt || null,
+    reads: (Array.isArray(row.reads) ? row.reads : [])
+      .map((entry) => ({
+        userId: String(entry?.userId || ''),
+        at: entry?.at || null,
+      }))
+      .filter((entry) => entry.userId)
+      .sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0)),
   };
 };
 
@@ -217,12 +224,25 @@ const markGroupRead = async (me, groupId) => {
 };
 
 const listGroupMessages = async (userId, groupId) => {
-  const { me, groupId: id } = await assertMember(userId, groupId);
+  const { me, groupId: id, members } = await assertMember(userId, groupId);
   const rows = await GroupMessage.find({ groupId: id })
     .sort({ createdAt: -1 })
     .limit(LIST_LIMIT)
     .lean();
   await markGroupRead(me, id);
+  const meOid = new mongoose.Types.ObjectId(me);
+  const now = new Date();
+  const marked = await GroupMessage.updateMany(
+    { groupId: id, senderId: { $ne: meOid }, 'reads.userId': { $ne: meOid } },
+    { $push: { reads: { userId: meOid, at: now } } }
+  );
+  if (marked.modifiedCount) {
+    try {
+      publishGroupRead(members, { groupId: id, userId: me, at: now.toISOString() });
+    } catch (_err) {
+      /* O‘qilgan holat keyin yangilanadi. */
+    }
+  }
   return rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean);
 };
 

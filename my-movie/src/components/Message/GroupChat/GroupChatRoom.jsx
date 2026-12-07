@@ -103,6 +103,7 @@ const upsertGroupMessage = (current, item) => {
     ...(prev.downloadProgress != null && item.downloadProgress == null
       ? { downloadProgress: prev.downloadProgress }
       : {}),
+    reads: Array.isArray(item.reads) ? item.reads : prev.reads,
   };
   return next;
 };
@@ -330,6 +331,18 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           const next = dropId ? current.filter((row) => row.id !== dropId) : current;
           return upsertGroupMessage(next, item);
         });
+      },
+      onRead: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
+        const readerId = String(item.userId);
+        const at = item.at || new Date().toISOString();
+        setMessages((current) => current.map((row) => {
+          if (String(row.id || '').startsWith('local-')) return row;
+          if (sameId(row.senderId, readerId)) return row;
+          const reads = Array.isArray(row.reads) ? row.reads : [];
+          if (reads.some((entry) => sameId(entry.userId, readerId))) return row;
+          return { ...row, reads: [...reads, { userId: readerId, at }] };
+        }));
       },
       onReconnect: () => {
         if (closed) return;

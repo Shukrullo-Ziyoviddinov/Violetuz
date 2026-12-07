@@ -19,9 +19,7 @@ const addClient = (userId, res) => {
   };
 };
 
-const publishGroupMessage = (memberIds, item) => {
-  if (!item?.id || !item?.groupId) return 0;
-  const payload = `event: group\ndata: ${JSON.stringify(item)}\n\n`;
+const writeToMembers = (memberIds, payload) => {
   let sent = 0;
   const seen = new Set();
   for (const userId of memberIds || []) {
@@ -41,6 +39,22 @@ const publishGroupMessage = (memberIds, item) => {
     if (!bucket.size) clients.delete(key);
   }
   return sent;
+};
+
+const publishGroupMessage = (memberIds, item) => {
+  if (!item?.id || !item?.groupId) return 0;
+  return writeToMembers(memberIds, `event: group\ndata: ${JSON.stringify(item)}\n\n`);
+};
+
+const publishGroupRead = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  const userId = String(payload?.userId || '');
+  if (!groupId || !userId) return 0;
+  return writeToMembers(memberIds, `event: group-read\ndata: ${JSON.stringify({
+    groupId,
+    userId,
+    at: payload.at || new Date().toISOString(),
+  })}\n\n`);
 };
 
 const attachGroupStream = (userId, req, res) => {
@@ -77,4 +91,5 @@ const attachGroupStream = (userId, req, res) => {
 module.exports = {
   attachGroupStream,
   publishGroupMessage,
+  publishGroupRead,
 };

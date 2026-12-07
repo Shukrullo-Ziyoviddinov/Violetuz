@@ -137,7 +137,7 @@ export const groupVoiceFetchUrl = (groupId, messageId) => {
   return `${API_BASE_URL}/groups/${gid}/messages/${mid}/voice`;
 };
 
-export const openGroupStream = ({ onItem, onReconnect }) => {
+export const openGroupStream = ({ onItem, onRead, onReconnect }) => {
   const source = new EventSource(`${API_BASE_URL}/groups/stream`, { withCredentials: true });
   let opened = false;
   source.onopen = () => {
@@ -148,6 +148,14 @@ export const openGroupStream = ({ onItem, onReconnect }) => {
     try {
       const item = JSON.parse(event.data);
       if (item?.id && item?.groupId) onItem?.(item);
+    } catch {
+      /* Buzilgan qator tushib qoladi. */
+    }
+  });
+  source.addEventListener('group-read', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.groupId && item?.userId) onRead?.(item);
     } catch {
       /* Buzilgan qator tushib qoladi. */
     }
