@@ -212,6 +212,10 @@
   background: transparent;
 }
 
+.chat-thread:not(.is-docked) .chat-thread-list {
+  visibility: hidden;
+}
+
 .chat-thread-list {
   display: flex;
   flex-direction: column;

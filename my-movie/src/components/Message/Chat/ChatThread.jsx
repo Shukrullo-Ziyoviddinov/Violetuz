@@ -266,12 +266,14 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
     if (!messages.length) {
       openedRef.current = false;
       lastOutgoingRef.current = '';
+      threadRef.current?.classList.remove('is-docked');
       return undefined;
     }
     if (!openedRef.current || stickRef.current || newOutgoing) {
       openedRef.current = true;
       pinBottom();
     }
+    threadRef.current?.classList.add('is-docked');
     const list = listRef.current;
     if (!list || typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => {

@@ -2551,9 +2551,7 @@ const Chat = ({ userId }) => {
           <span className="chat-typing-dot" />
         </div>
       ) : null}
-      {!ready ? (
-        <div className="chat-composer-wrap" />
-      ) : blockedByMe ? (
+      {blockedByMe ? (
         <div className="chat-composer-wrap">
           <div className="chat-composer-lane">
             <div className="chat-composer is-blocked-actions">

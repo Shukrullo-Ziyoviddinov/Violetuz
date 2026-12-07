@@ -311,12 +311,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     if (!messages.length) {
       openedThreadRef.current = false;
       lastOutgoingRef.current = '';
+      node.classList.remove('is-docked');
       return undefined;
     }
     if (!openedThreadRef.current || stickRef.current || newOutgoing) {
       openedThreadRef.current = true;
       pinBottom();
     }
+    node.classList.add('is-docked');
     const list = node.firstElementChild;
     if (!list || typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => {
@@ -811,7 +813,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           />
         )}
       </div>
-      {canCompose ? (
+      {isLoggedIn && !failed ? (
         <ChatComposer
           key={groupId}
           lang={lang}

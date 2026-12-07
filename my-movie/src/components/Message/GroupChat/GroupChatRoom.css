@@ -1,3 +1,7 @@
+.group-chat-thread:not(.is-docked) .group-chat-list {
+  visibility: hidden;
+}
+
 .group-chat-thread {
   position: absolute;
   inset: 0;
