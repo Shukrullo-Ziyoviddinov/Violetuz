@@ -1391,8 +1391,14 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
   animation: chat-hold-fade 0.28s ease;
 }
 
-.chat-hold.is-burst {
+.chat-hold.is-burst,
+.chat-hold.is-leaving {
   background: transparent;
+  pointer-events: none;
+  animation: none;
+}
+
+.chat-hold.is-burst {
   transition: background 0.42s ease;
 }
 

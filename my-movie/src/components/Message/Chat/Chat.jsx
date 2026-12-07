@@ -400,7 +400,11 @@ const Chat = ({ userId }) => {
     },
     onCloseFromHardware: () => dismissHoldRef.current(closeHoldUi),
   });
-  closeHoldRef.current = () => dismissHoldRef.current(releaseAll);
+  const releaseHold = () => {
+    releaseAll();
+    closeHoldUi();
+  };
+  closeHoldRef.current = () => dismissHoldRef.current(releaseHold);
 
   const { releaseAll: releaseChatSettings } = useModalHardwareBack({
     historyKey: 'violetChatSettings',
@@ -1391,7 +1395,7 @@ const Chat = ({ userId }) => {
       document.execCommand('copy');
       area.remove();
     }
-    dismissHoldRef.current(releaseAll);
+    dismissHoldRef.current(releaseHold);
   };
 
   const shareHoldToPeople = async (ids) => {
@@ -1545,7 +1549,7 @@ const Chat = ({ userId }) => {
       .sort((left, right) => new Date(right.at || 0) - new Date(left.at || 0)));
     setPinOpen(false);
     setPinBusy(true);
-    dismissHoldRef.current(releaseAll);
+    dismissHoldRef.current(releaseHold);
     pinChatMessage(item.id, forPeer)
       .catch(() => setPins(previous))
       .finally(() => setPinBusy(false));
@@ -1557,7 +1561,7 @@ const Chat = ({ userId }) => {
     const previous = pins;
     setPins((current) => current.filter((row) => !sameId(row.id, id)));
     unpinChatMessage(id).catch(() => setPins(previous));
-    releaseAll();
+    releaseHold();
   };
 
   const confirmThreadDelete = (forPeer) => {
@@ -1586,7 +1590,7 @@ const Chat = ({ userId }) => {
     }).finally(() => setDeleteBusy(false));
     if (forPeer) flyQuotesAway(id);
     flyMessageAwayRef.current(id, () => {
-      releaseAll();
+      releaseHold();
       request.then(() => {
         if (!failed) {
           (kept?.photoLocal || []).forEach((url) => {
@@ -1747,11 +1751,11 @@ const Chat = ({ userId }) => {
         setDeleteOpen(false);
         return;
       }
-      dismissHoldRef.current(releaseAll);
+      dismissHoldRef.current(releaseHold);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hold, deleteOpen, pinOpen, releaseAll]);
+  }, [hold, deleteOpen, pinOpen, releaseHold]);
 
   const sendNow = (text, replyOverride = undefined) => {
     const replyTo = replyOverride === undefined ? replyTarget : replyOverride;
@@ -2647,23 +2651,23 @@ const Chat = ({ userId }) => {
             return chatGifUrls(live.gif || '').find((url) => /^https?:\/\//i.test(url)) || '';
           })()}
           onSharePeople={shareHoldToPeople}
-          onClose={releaseAll}
+          onClose={releaseHold}
           onDownloadVideo={downloadVideo}
           onReply={() => {
             beginReply(hold);
-            releaseAll();
+            releaseHold();
           }}
           onCopy={copyHold}
           onPin={() => setPinOpen(true)}
           onUnpin={unpinHold}
           onEdit={() => {
             beginEdit(hold);
-            releaseAll();
+            releaseHold();
           }}
           onDelete={() => setDeleteOpen(true)}
           onPick={(emoji) => {
             reactToHold(emoji);
-            releaseAll();
+            releaseHold();
           }}
           onMore={() => setReactionOpen(true)}
         />
@@ -2684,7 +2688,7 @@ const Chat = ({ userId }) => {
               return;
             }
             reactToHold(emoji);
-            dismissHoldRef.current(releaseAll);
+            dismissHoldRef.current(releaseHold);
           }}
         />
       ) : null}

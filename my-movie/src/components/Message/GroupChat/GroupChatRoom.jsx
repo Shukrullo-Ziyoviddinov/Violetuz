@@ -177,10 +177,19 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     });
   }, [groupId, selfId]);
 
+  const pinningRef = useRef(false);
+  const stickRef = useRef(true);
+  const openedThreadRef = useRef(false);
+
   const pinBottom = () => {
     const node = threadRef.current;
     if (!node) return;
+    pinningRef.current = true;
     node.scrollTop = node.scrollHeight;
+    window.requestAnimationFrame(() => {
+      node.scrollTop = node.scrollHeight;
+      pinningRef.current = false;
+    });
   };
 
   useEffect(() => {
@@ -283,9 +292,31 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     return () => observer.disconnect();
   }, [group?.id, ready, failed]);
 
-  useEffect(() => {
-    pinBottom();
-  }, [messages.length]);
+  useLayoutEffect(() => {
+    const node = threadRef.current;
+    if (!node) return undefined;
+    const last = messages[messages.length - 1];
+    const follow = Boolean(last && (
+      last.status === 'sending'
+      || last.uploading === true
+      || String(last.id || '').startsWith('local-')
+    ));
+    if (!messages.length) {
+      openedThreadRef.current = false;
+      return undefined;
+    }
+    if (!openedThreadRef.current || stickRef.current || follow) {
+      openedThreadRef.current = true;
+      pinBottom();
+    }
+    const list = node.firstElementChild;
+    if (!list || typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(() => {
+      if (stickRef.current || follow) pinBottom();
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [messages]);
 
   useEffect(() => {
     const onBubbles = (event) => {
@@ -726,7 +757,16 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         onBack={() => navigate(-1)}
         onMenuSelect={() => {}}
       />
-      <div ref={threadRef} className="group-chat-thread">
+      <div
+        ref={threadRef}
+        className="group-chat-thread"
+        onScroll={() => {
+          if (pinningRef.current) return;
+          const node = threadRef.current;
+          if (!node) return;
+          stickRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 64;
+        }}
+      >
         {notice ? <p className="group-chat-notice">{notice}</p> : (
           <GroupChatThread
             messages={messages}

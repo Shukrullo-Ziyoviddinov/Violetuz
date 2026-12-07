@@ -233,14 +233,23 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
     return undefined;
   }, [messages]);
 
+  const pinningRef = useRef(false);
+  const followRef = useRef(false);
+
   const pinBottom = () => {
     const node = threadRef.current;
     if (!node) return;
+    pinningRef.current = true;
     node.scrollTop = node.scrollHeight;
     stickRef.current = true;
+    window.requestAnimationFrame(() => {
+      node.scrollTop = node.scrollHeight;
+      pinningRef.current = false;
+    });
   };
 
   const onThreadScroll = () => {
+    if (pinningRef.current) return;
     const node = threadRef.current;
     if (!node) return;
     const gap = node.scrollHeight - node.scrollTop - node.clientHeight;
@@ -248,18 +257,25 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
   };
 
   useLayoutEffect(() => {
+    const last = messages[messages.length - 1];
+    const follow = Boolean(last && (
+      last.status === 'sending'
+      || last.uploading === true
+      || String(last.id || '').startsWith('local-')
+    ));
+    followRef.current = follow;
     if (!messages.length) {
       openedRef.current = false;
       return undefined;
     }
-    if (!openedRef.current || stickRef.current) {
+    if (!openedRef.current || stickRef.current || follow) {
       openedRef.current = true;
       pinBottom();
     }
     const list = listRef.current;
     if (!list || typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => {
-      if (stickRef.current) pinBottom();
+      if (stickRef.current || followRef.current) pinBottom();
     });
     observer.observe(list);
     return () => observer.disconnect();
