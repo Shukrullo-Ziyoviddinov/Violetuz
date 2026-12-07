@@ -9,6 +9,7 @@ import MessageFilter from './MessageFilter';
 import MessageInbox from './MessageInbox';
 import MessageFollowList from './MessageFollowList';
 import MessageSearch from './MessageSearch';
+import MessageActionsModal from './MessageActionsModal';
 import RomLiveUser from './RomLiveUser';
 import {
   getNotificationUnread,
@@ -30,10 +31,11 @@ const selfCardOf = (profile) => {
 };
 
 const Message = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isLoggedIn, authReady, profile } = useAuth();
   const [filter, setFilter] = useState('chats');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [self, setSelf] = useState(() => (isLoggedIn ? selfCardOf(profile) : null));
   const [unread, setUnread] = useState(getNotificationUnread);
   const badge = unread > 99 ? '99+' : String(unread);
@@ -101,6 +103,16 @@ const Message = () => {
           </button>
           <button
             type="button"
+            className="message-icon-btn"
+            aria-label={String(i18n.language || '').startsWith('ru') ? 'Действия' : 'Amallar'}
+            onClick={() => setActionsOpen(true)}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
             className="message-icon-btn message-bell-btn"
             aria-label={unread > 0 ? `${bellLabel}, ${badge}` : bellLabel}
             onClick={requestOpenNotifications}
@@ -125,6 +137,7 @@ const Message = () => {
         <MessageFollowList type="actor" />
       </div>
       {searchOpen ? <MessageSearch onClose={() => setSearchOpen(false)} /> : null}
+      {actionsOpen ? <MessageActionsModal onClose={() => setActionsOpen(false)} /> : null}
     </section>
   );
 };
