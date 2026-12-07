@@ -519,27 +519,42 @@ const Chat = ({ userId }) => {
   useLayoutEffect(() => {
     const root = chatRef.current;
     if (!root) return undefined;
-      const header = root.querySelector('.chat-header');
-      const composer = root.querySelector('.chat-composer-wrap');
-      const apply = () => {
-        const typing = root.querySelector('.chat-typing');
-        const pin = root.querySelector('.chat-pin');
-        const pinSpace = pin ? pin.offsetHeight + 5 : 0;
-        const top = (header?.offsetHeight || 0) + pinSpace;
-        const bottom = (composer?.offsetHeight || 0) + (typing ? typing.offsetHeight + 12 : 0);
-        root.style.setProperty('--chat-header-height', `${header?.offsetHeight || 0}px`);
-        root.style.setProperty('--chat-overlay-top', `${top}px`);
-        root.style.setProperty('--chat-overlay-bottom', `${bottom}px`);
+    const header = root.querySelector('.chat-header');
+    const composer = root.querySelector('.chat-composer-wrap');
+    const apply = () => {
+      const typing = root.querySelector('.chat-typing');
+      const pin = root.querySelector('.chat-pin');
+      const thread = root.querySelector('.chat-thread');
+      const pinSpace = pin ? pin.offsetHeight + 5 : 0;
+      const top = (header?.offsetHeight || 0) + pinSpace;
+      const composerH = composer?.offsetHeight || 0;
+      const bottom = composerH + (typing ? typing.offsetHeight + 12 : 0);
+      const stick = thread
+        ? (thread.scrollHeight - thread.scrollTop - thread.clientHeight) < 96
+        : true;
+      root.style.setProperty('--chat-header-height', `${header?.offsetHeight || 0}px`);
+      root.style.setProperty('--chat-overlay-top', `${top}px`);
+      if (bottom > 0) root.style.setProperty('--chat-overlay-bottom', `${bottom}px`);
+      if (stick && thread) thread.scrollTop = thread.scrollHeight;
     };
     apply();
-    if (typeof ResizeObserver !== 'function') return undefined;
+    const later = window.requestAnimationFrame(() => {
+      apply();
+      window.requestAnimationFrame(apply);
+    });
+    if (typeof ResizeObserver !== 'function') {
+      return () => window.cancelAnimationFrame(later);
+    }
     const observer = new ResizeObserver(apply);
     if (header) observer.observe(header);
     if (composer) observer.observe(composer);
     const pin = root.querySelector('.chat-pin');
     if (pin) observer.observe(pin);
-    return () => observer.disconnect();
-  }, [peerTyping, pins.length]);
+    return () => {
+      window.cancelAnimationFrame(later);
+      observer.disconnect();
+    };
+  }, [peerTyping, pins.length, ready, blockedMe, blockedByMe]);
 
   const putVideoLocal = (key, patch, url) => {
     setMessages((current) => current.map((row) => {

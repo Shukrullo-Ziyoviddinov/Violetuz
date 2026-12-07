@@ -180,6 +180,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const pinningRef = useRef(false);
   const stickRef = useRef(true);
   const openedThreadRef = useRef(false);
+  const lastOutgoingRef = useRef('');
 
   const pinBottom = () => {
     const node = threadRef.current;
@@ -280,39 +281,58 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     const header = root.querySelector('.chat-header');
     const composer = root.querySelector('.chat-composer-wrap');
     const apply = () => {
+      const thread = threadRef.current;
+      const composerH = composer?.offsetHeight || 0;
+      const stick = thread
+        ? (thread.scrollHeight - thread.scrollTop - thread.clientHeight) < 96
+        : true;
       root.style.setProperty('--chat-header-height', `${header?.offsetHeight || 0}px`);
       root.style.setProperty('--chat-overlay-top', `${header?.offsetHeight || 0}px`);
-      root.style.setProperty('--chat-overlay-bottom', `${composer?.offsetHeight || 0}px`);
+      if (composerH > 0) root.style.setProperty('--chat-overlay-bottom', `${composerH}px`);
+      if (stick && thread) thread.scrollTop = thread.scrollHeight;
     };
     apply();
-    if (typeof ResizeObserver !== 'function') return undefined;
+    const later = window.requestAnimationFrame(() => {
+      apply();
+      window.requestAnimationFrame(apply);
+    });
+    if (typeof ResizeObserver !== 'function') {
+      return () => window.cancelAnimationFrame(later);
+    }
     const observer = new ResizeObserver(apply);
     if (header) observer.observe(header);
     if (composer) observer.observe(composer);
-    return () => observer.disconnect();
-  }, [group?.id, ready, failed]);
+    return () => {
+      window.cancelAnimationFrame(later);
+      observer.disconnect();
+    };
+  }, [group?.id, ready, failed, isLoggedIn]);
 
   useLayoutEffect(() => {
     const node = threadRef.current;
     if (!node) return undefined;
     const last = messages[messages.length - 1];
-    const follow = Boolean(last && (
+    const lastId = String(last?.id || '');
+    const outgoing = Boolean(last && (
       last.status === 'sending'
       || last.uploading === true
-      || String(last.id || '').startsWith('local-')
+      || lastId.startsWith('local-')
     ));
+    const newOutgoing = outgoing && lastId && lastId !== lastOutgoingRef.current;
+    if (newOutgoing) lastOutgoingRef.current = lastId;
     if (!messages.length) {
       openedThreadRef.current = false;
+      lastOutgoingRef.current = '';
       return undefined;
     }
-    if (!openedThreadRef.current || stickRef.current || follow) {
+    if (!openedThreadRef.current || stickRef.current || newOutgoing) {
       openedThreadRef.current = true;
       pinBottom();
     }
     const list = node.firstElementChild;
     if (!list || typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => {
-      if (stickRef.current || follow) pinBottom();
+      if (stickRef.current) pinBottom();
     });
     observer.observe(list);
     return () => observer.disconnect();

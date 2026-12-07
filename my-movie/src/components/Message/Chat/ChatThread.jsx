@@ -234,7 +234,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
   }, [messages]);
 
   const pinningRef = useRef(false);
-  const followRef = useRef(false);
+  const lastOutgoingRef = useRef('');
 
   const pinBottom = () => {
     const node = threadRef.current;
@@ -258,24 +258,27 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
 
   useLayoutEffect(() => {
     const last = messages[messages.length - 1];
-    const follow = Boolean(last && (
+    const lastId = String(last?.id || '');
+    const outgoing = Boolean(last && (
       last.status === 'sending'
       || last.uploading === true
-      || String(last.id || '').startsWith('local-')
+      || lastId.startsWith('local-')
     ));
-    followRef.current = follow;
+    const newOutgoing = outgoing && lastId && lastId !== lastOutgoingRef.current;
+    if (newOutgoing) lastOutgoingRef.current = lastId;
     if (!messages.length) {
       openedRef.current = false;
+      lastOutgoingRef.current = '';
       return undefined;
     }
-    if (!openedRef.current || stickRef.current || follow) {
+    if (!openedRef.current || stickRef.current || newOutgoing) {
       openedRef.current = true;
       pinBottom();
     }
     const list = listRef.current;
     if (!list || typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => {
-      if (stickRef.current || followRef.current) pinBottom();
+      if (stickRef.current) pinBottom();
     });
     observer.observe(list);
     return () => observer.disconnect();
