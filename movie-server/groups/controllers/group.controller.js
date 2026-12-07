@@ -3,6 +3,7 @@ const { sendSuccess } = require('../../utils/response');
 const groupService = require('../services/group.service');
 const groupMessages = require('../services/group.messages.service');
 const groupVoice = require('../services/group.voice.service');
+const { attachGroupStream } = require('../live');
 
 const checkUsername = asyncHandler(async (req, res) => {
   const result = await groupService.checkGroupUsernameAvailability(req.query.username);
@@ -36,6 +37,10 @@ const getGroup = asyncHandler(async (req, res) => {
   const data = await groupService.getGroupForMember(req.authUser?._id, req.params.id);
   return sendSuccess(res, { data });
 });
+
+const streamMessages = (req, res) => {
+  attachGroupStream(req.authUser?._id, req, res);
+};
 
 const listMessages = asyncHandler(async (req, res) => {
   const data = await groupMessages.listGroupMessages(req.authUser?._id, req.params.id);
@@ -83,6 +88,7 @@ module.exports = {
   createGroup,
   listMemberCandidates,
   listMyGroups,
+  streamMessages,
   getGroup,
   listMessages,
   sendMessage,

@@ -8,6 +8,7 @@ import {
   sendGroupMessageRequest,
   sendGroupVoiceRequest,
   viewGroupVideoRequest,
+  openGroupStream,
 } from '../../../api/groupsApi';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import {
@@ -74,18 +75,67 @@ const viewableClips = (item) => {
 const upsertGroupMessage = (current, item) => {
   const index = current.findIndex((row) => row.id === item.id);
   if (index < 0) return [...current, item];
+  const prev = current[index];
   const next = current.slice();
   next[index] = {
-    ...current[index],
+    ...prev,
     ...item,
-    ...(item.clipLocal?.length || current[index].clipLocal?.length ? {
-      clipLocal: item.clipLocal?.length ? item.clipLocal : current[index].clipLocal,
+    ...(item.clipLocal?.length || prev.clipLocal?.length ? {
+      clipLocal: item.clipLocal?.length ? item.clipLocal : prev.clipLocal,
     } : {}),
-    ...(item.photoLocal?.length || current[index].photoLocal?.length ? {
-      photoLocal: item.photoLocal?.length ? item.photoLocal : current[index].photoLocal,
+    ...(item.photoLocal?.length || prev.photoLocal?.length ? {
+      photoLocal: item.photoLocal?.length ? item.photoLocal : prev.photoLocal,
     } : {}),
+    ...(item.video?.url || prev.video?.url ? {
+      video: {
+        ...(prev.video || {}),
+        ...(item.video || {}),
+        ...(prev.video?.playback ? { playback: prev.video.playback } : {}),
+        ...(prev.video?.still ? { still: prev.video.still } : {}),
+      },
+    } : {}),
+    ...(prev.voice?.blob || item.voice?.blob ? {
+      voice: {
+        ...(item.voice || prev.voice || {}),
+        blob: item.voice?.blob || prev.voice?.blob,
+      },
+    } : {}),
+    ...(prev.downloadProgress != null && item.downloadProgress == null
+      ? { downloadProgress: prev.downloadProgress }
+      : {}),
   };
   return next;
+};
+
+const liveMatchesLocal = (row, item) => {
+  if (!String(row?.id || '').startsWith('local-')) return false;
+  if (row.status !== 'sending' && row.uploading !== true) return false;
+  if (!sameId(row.senderId, item?.senderId)) return false;
+  if (row.gif || item.gif) {
+    return Boolean(row.gif) && Boolean(item.gif) && (row.gif === item.gif || gifId(row.gif) === gifId(item.gif));
+  }
+  if (row.sticker || item.sticker) return Boolean(row.sticker) && row.sticker === item.sticker;
+  if (row.animationId || item.animationId) {
+    return Boolean(row.animationId) && String(row.animationId) === String(item.animationId);
+  }
+  if (row.voice?.duration && item.voice?.duration) {
+    return Math.abs(Number(row.voice.duration) - Number(item.voice.duration)) < 0.8;
+  }
+  if (row.video?.url && item.video?.url) {
+    return row.video.url === item.video.url || row.remoteUrl === item.video.url;
+  }
+  const localPhotos = (Array.isArray(row.photos) ? row.photos : []).filter((url) => url && !String(url).startsWith('blob:'));
+  if (localPhotos.length && item.photos?.length) {
+    return localPhotos.join('|') === item.photos.join('|');
+  }
+  const localClips = (Array.isArray(row.clips) ? row.clips : [])
+    .map((clip) => String(clip?.url || '').trim())
+    .filter((url) => url && !url.startsWith('blob:'));
+  if (localClips.length && item.clips?.length) {
+    return localClips.join('|') === (item.clips || []).map((clip) => String(clip?.url || '').trim()).join('|');
+  }
+  if (row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration) return false;
+  return String(row.text || '') === String(item.text || '');
 };
 
 const GroupChatRoom = ({ groupId, seed = null }) => {
@@ -268,6 +318,54 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     };
   }, [authReady, isLoggedIn, group?.id, failed]);
 
+  useEffect(() => {
+    if (!authReady || !isLoggedIn || !group?.id || failed) return undefined;
+    let closed = false;
+    const close = openGroupStream({
+      onItem: (item) => {
+        if (closed || !item?.id || String(item.groupId || '') !== String(group.id)) return;
+        setMessages((current) => {
+          if (current.some((row) => row.id === item.id)) return upsertGroupMessage(current, item);
+          const dropId = current.find((row) => liveMatchesLocal(row, item))?.id;
+          const next = dropId ? current.filter((row) => row.id !== dropId) : current;
+          return upsertGroupMessage(next, item);
+        });
+      },
+      onReconnect: () => {
+        if (closed) return;
+        fetchGroupMessages(group.id).then((rows) => {
+          if (closed) return;
+          setMessages((current) => {
+            const prevById = new Map(current.map((row) => [row.id, row]));
+            const locals = current.filter((row) => String(row.id || '').startsWith('local-'));
+            const merged = (Array.isArray(rows) ? rows : []).map((row) => {
+              const previous = prevById.get(row.id);
+              if (!previous) return row;
+              return {
+                ...row,
+                ...(previous.photoLocal?.length ? { photoLocal: previous.photoLocal } : {}),
+                ...(previous.clipLocal?.length ? { clipLocal: previous.clipLocal } : {}),
+                ...(row.video?.url ? {
+                  video: {
+                    ...row.video,
+                    ...(previous.video?.playback ? { playback: previous.video.playback } : {}),
+                    ...(previous.video?.still ? { still: previous.video.still } : {}),
+                  },
+                } : {}),
+              };
+            });
+            const leftover = locals.filter((row) => !merged.some((item) => item.id === row.id));
+            return leftover.length ? [...merged, ...leftover] : merged;
+          });
+        }).catch(() => {});
+      },
+    });
+    return () => {
+      closed = true;
+      close();
+    };
+  }, [authReady, isLoggedIn, group?.id, failed]);
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--chat-header-rgb', `${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}`);
@@ -407,9 +505,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         const saved = await sendGroupVoiceRequest(groupId, blob, draftId, controller.signal);
         if (controller.signal.aborted) return;
         void saveChatVoiceFile(saved.id, blob, saved.voice?.url);
-        setMessages((current) => current
-          .filter((item) => item.id !== localId)
-          .concat([{ ...saved, voice: { ...saved.voice, blob } }]));
+        setMessages((current) => {
+          const kept = current.find((item) => item.id === saved.id);
+          const blobUrl = kept?.voice?.blob || blob;
+          return upsertGroupMessage(
+            current.filter((item) => item.id !== localId && item.id !== saved.id),
+            { ...saved, voice: { ...saved.voice, blob: blobUrl } }
+          );
+        });
       } catch (error) {
         if (controller.signal.aborted) return;
         setMessages((current) => current.map((item) => (

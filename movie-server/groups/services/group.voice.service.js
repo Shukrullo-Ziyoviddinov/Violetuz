@@ -3,6 +3,7 @@ const { pipeline } = require('node:stream/promises');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
 const { assertMember, toClientMessage } = require('./group.messages.service');
+const { publishGroupMessage } = require('../live');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { inspectVoice, encodeVoice } = require('../../message/microphone/voiceAudio');
 const {
@@ -19,7 +20,7 @@ const DRAFT_RE = /^[a-f0-9-]{36}$/i;
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 
 const sendGroupVoice = async (userId, groupId, draftId, body) => {
-  const { me, groupId: id } = await assertMember(userId, groupId);
+  const { me, groupId: id, members } = await assertMember(userId, groupId);
   const draft = String(draftId || '').trim();
   if (!DRAFT_RE.test(draft)) throw badRequest('Xabar manzili xato');
   if (!Buffer.isBuffer(body)) throw badRequest('Ovoz formati xato');
@@ -63,7 +64,15 @@ const sendGroupVoice = async (userId, groupId, draftId, body) => {
   }
 
   await Group.updateOne({ _id: id }, { $set: { updatedAt: new Date() } });
-  return toClientMessage(row);
+  const item = toClientMessage(row, '');
+  if (item) {
+    try {
+      publishGroupMessage(members, item);
+    } catch (_err) {
+      /* Saqlangan ovoz qoladi. */
+    }
+  }
+  return item;
 };
 
 const readGroupVoice = async (userId, groupId, messageId, rangeHeader, res) => {

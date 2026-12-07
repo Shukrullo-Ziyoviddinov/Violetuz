@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
+const { publishGroupMessage } = require('../live');
 const { clipsOf, clipList } = require('../../message/clips');
 const { badRequest, notFound } = require('../../utils/errors');
 const { R2_PUBLIC_URL } = require('../../config/env');
@@ -26,9 +27,10 @@ const assertMember = async (userId, groupId) => {
   const group = await Group.findOne({
     _id: id,
     members: new mongoose.Types.ObjectId(me),
-  }).select('_id').lean();
+  }).select('_id members').lean();
   if (!group) throw notFound('Guruh topilmadi');
-  return { me, groupId: id };
+  const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
+  return { me, groupId: id, members };
 };
 
 const cleanText = (value, { allowEmpty = false } = {}) => {
@@ -200,17 +202,32 @@ const toClientMessage = (row, viewerId = '') => {
   };
 };
 
+const markGroupRead = async (me, groupId) => {
+  const meOid = new mongoose.Types.ObjectId(me);
+  const now = new Date();
+  const updated = await Group.updateOne(
+    { _id: groupId, members: meOid, 'reads.userId': meOid },
+    { $set: { 'reads.$.at': now } }
+  );
+  if (updated.matchedCount) return;
+  await Group.updateOne(
+    { _id: groupId, members: meOid },
+    { $push: { reads: { userId: meOid, at: now } } }
+  );
+};
+
 const listGroupMessages = async (userId, groupId) => {
   const { me, groupId: id } = await assertMember(userId, groupId);
   const rows = await GroupMessage.find({ groupId: id })
     .sort({ createdAt: -1 })
     .limit(LIST_LIMIT)
     .lean();
+  await markGroupRead(me, id);
   return rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean);
 };
 
 const sendGroupMessage = async (userId, groupId, payload = {}) => {
-  const { me, groupId: id } = await assertMember(userId, groupId);
+  const { me, groupId: id, members } = await assertMember(userId, groupId);
   const clips = clipsOf(payload.clips);
   const photos = clips ? null : photosOf(payload.photos);
   const video = clips || photos ? null : videoOf(payload.video);
@@ -250,7 +267,15 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   });
 
   await Group.updateOne({ _id: id }, { $set: { updatedAt: new Date() } });
-  return toClientMessage(row, me);
+  const item = toClientMessage(row, '');
+  if (item) {
+    try {
+      publishGroupMessage(members, item);
+    } catch (_err) {
+      /* Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi. */
+    }
+  }
+  return item;
 };
 
 const viewGroupVideo = async (userId, groupId, messageId) => {

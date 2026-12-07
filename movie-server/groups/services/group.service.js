@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
+const GroupMessage = require('../models/GroupMessage.model');
 const Following = require('../../models/Following.model');
 const User = require('../../models/User.model');
 const { ChatConversation } = require('../../message/models');
@@ -161,6 +162,17 @@ const listMemberCandidates = async (ownerId) => {
     .sort((a, b) => a.name.localeCompare(b.name, 'uz', { sensitivity: 'base' }));
 };
 
+const inboxPreviewText = (last) => String(
+  last?.sticker
+    ? 'Stiker'
+    : last?.gif
+      ? 'GIF'
+      : last?.animationId
+        ? 'Emoji'
+        : last?.text
+          || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
+);
+
 const listMyGroups = async (ownerId) => {
   const me = String(ownerId || '').trim();
   if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
@@ -168,7 +180,84 @@ const listMyGroups = async (ownerId) => {
   }
   const meOid = new mongoose.Types.ObjectId(me);
   const rows = await Group.find({ members: meOid }).sort({ updatedAt: -1, createdAt: -1 });
-  return rows.map((row) => row.toPublicJSON());
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row._id);
+  const [lastRows, unreadRows] = await Promise.all([
+    GroupMessage.aggregate([
+      { $match: { groupId: { $in: ids } } },
+      { $sort: { createdAt: -1, _id: -1 } },
+      {
+        $group: {
+          _id: '$groupId',
+          text: { $first: '$text' },
+          sticker: { $first: '$sticker' },
+          gif: { $first: '$gif' },
+          animationId: { $first: '$animationId' },
+          photos: { $first: '$photos' },
+          clips: { $first: '$clips' },
+          voice: { $first: '$voice' },
+          video: { $first: '$video' },
+          createdAt: { $first: '$createdAt' },
+        },
+      },
+    ]),
+    GroupMessage.aggregate([
+      { $match: { groupId: { $in: ids }, senderId: { $ne: meOid } } },
+      {
+        $lookup: {
+          from: 'groups',
+          localField: 'groupId',
+          foreignField: '_id',
+          as: 'g',
+        },
+      },
+      { $unwind: '$g' },
+      {
+        $addFields: {
+          readAt: {
+            $let: {
+              vars: {
+                hit: {
+                  $first: {
+                    $filter: {
+                      input: { $ifNull: ['$g.reads', []] },
+                      as: 'r',
+                      cond: { $eq: ['$$r.userId', meOid] },
+                    },
+                  },
+                },
+              },
+              in: '$$hit.at',
+            },
+          },
+        },
+      },
+      {
+        $match: {
+          $expr: {
+            $or: [
+              { $eq: [{ $ifNull: ['$readAt', null] }, null] },
+              { $gt: ['$createdAt', '$readAt'] },
+            ],
+          },
+        },
+      },
+      { $group: { _id: '$groupId', count: { $sum: 1 } } },
+    ]),
+  ]);
+  const lastById = new Map(lastRows.map((row) => [String(row._id), row]));
+  const unreadById = new Map(unreadRows.map((row) => [String(row._id), row.count]));
+  return rows
+    .map((row) => {
+      const last = lastById.get(String(row._id));
+      return {
+        ...row.toPublicJSON(),
+        text: inboxPreviewText(last),
+        lastAt: last?.createdAt || row.updatedAt || row.createdAt,
+        unread: unreadById.get(String(row._id)) || 0,
+      };
+    })
+    .sort((left, right) => new Date(right.lastAt || 0) - new Date(left.lastAt || 0));
 };
 
 const getGroupForMember = async (userId, groupId) => {

@@ -15,6 +15,7 @@ const limitVoiceUploads = rateLimit({
 
 router.get('/username-available', requireAuth, groupController.checkUsername);
 router.get('/member-candidates', requireAuth, groupController.listMemberCandidates);
+router.get('/stream', requireAuth, groupController.streamMessages);
 router.get('/', requireAuth, groupController.listMyGroups);
 router.post('/', requireAuth, groupController.createGroup);
 router.post(

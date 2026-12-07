@@ -57,6 +57,20 @@ const groupSchema = new mongoose.Schema(
       ],
       default: () => [],
     },
+    reads: {
+      type: [
+        {
+          userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+          },
+          at: {
+            type: Date,
+          },
+        },
+      ],
+      default: () => [],
+    },
   },
   {
     timestamps: true,

@@ -136,3 +136,21 @@ export const groupVoiceFetchUrl = (groupId, messageId) => {
   const mid = encodeURIComponent(String(messageId || '').trim());
   return `${API_BASE_URL}/groups/${gid}/messages/${mid}/voice`;
 };
+
+export const openGroupStream = ({ onItem, onReconnect }) => {
+  const source = new EventSource(`${API_BASE_URL}/groups/stream`, { withCredentials: true });
+  let opened = false;
+  source.onopen = () => {
+    if (opened) onReconnect?.();
+    opened = true;
+  };
+  source.addEventListener('group', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.id && item?.groupId) onItem?.(item);
+    } catch {
+      /* Buzilgan qator tushib qoladi. */
+    }
+  });
+  return () => source.close();
+};
