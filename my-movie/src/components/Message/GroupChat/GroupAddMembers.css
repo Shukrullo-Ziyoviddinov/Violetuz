@@ -268,8 +268,20 @@
   cursor: pointer;
 }
 
-.group-add-members-save:hover {
+.group-add-members-save:hover:not(:disabled) {
   background: #6800D6;
+}
+
+.group-add-members-save:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.group-add-members-error {
+  margin: 0.35rem 0 0;
+  flex-shrink: 0;
+  color: #ff8a8a;
+  font-size: 0.85rem;
 }
 
 @media (max-width: 768px) {

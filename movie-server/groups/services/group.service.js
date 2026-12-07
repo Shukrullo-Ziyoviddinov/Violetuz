@@ -14,11 +14,32 @@ const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 
 const NAME_MAX = 80;
+const MEMBERS_MAX = 256;
 
 const checkGroupUsernameAvailability = (rawUsername, excludeGroupId = null) =>
   checkVioletUsernameAvailability(rawUsername, { excludeGroupId });
 
-const createGroup = async ({ ownerId, name, avatar, visibility, username }) => {
+const collectMemberIds = async (owner, rawIds) => {
+  const ownerKey = String(owner).trim().toLowerCase();
+  const seen = new Set([ownerKey]);
+  const extras = [];
+  const list = Array.isArray(rawIds) ? rawIds : [];
+  for (const raw of list) {
+    const id = String(raw || '').trim().toLowerCase();
+    if (!USER_ID_RE.test(id) || seen.has(id) || !mongoose.Types.ObjectId.isValid(id)) continue;
+    seen.add(id);
+    extras.push(id);
+    if (extras.length >= MEMBERS_MAX - 1) break;
+  }
+  if (!extras.length) return [owner];
+  const found = await User.find({ _id: { $in: extras } }).select('_id').lean();
+  if (found.length !== extras.length) {
+    throw badRequest('A‘zo topilmadi');
+  }
+  return [owner, ...extras.map((id) => new mongoose.Types.ObjectId(id))];
+};
+
+const createGroup = async ({ ownerId, name, avatar, visibility, username, memberIds }) => {
   const owner = ownerId;
   if (!owner) {
     throw badRequest('Guruh yaratuvchi kerak');
@@ -40,12 +61,14 @@ const createGroup = async ({ ownerId, name, avatar, visibility, username }) => {
     requirePrefix: 'groups/',
   });
 
+  const members = await collectMemberIds(owner, memberIds);
+
   const doc = {
     ownerId: owner,
     name: trimmedName,
     avatar: avatarUrl || '',
     visibility: vis,
-    members: [owner],
+    members,
   };
 
   if (vis === 'public') {
@@ -138,8 +161,19 @@ const listMemberCandidates = async (ownerId) => {
     .sort((a, b) => a.name.localeCompare(b.name, 'uz', { sensitivity: 'base' }));
 };
 
+const listMyGroups = async (ownerId) => {
+  const me = String(ownerId || '').trim();
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  const meOid = new mongoose.Types.ObjectId(me);
+  const rows = await Group.find({ members: meOid }).sort({ updatedAt: -1, createdAt: -1 });
+  return rows.map((row) => row.toPublicJSON());
+};
+
 module.exports = {
   checkGroupUsernameAvailability,
   createGroup,
   listMemberCandidates,
+  listMyGroups,
 };

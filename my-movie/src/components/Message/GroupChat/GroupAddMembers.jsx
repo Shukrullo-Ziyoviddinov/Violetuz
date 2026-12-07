@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fetchGroupMemberCandidates } from '../../../api/groupsApi';
+import { createGroupRequest, fetchGroupMemberCandidates } from '../../../api/groupsApi';
+import { uploadFileDirectToR2 } from '../../../api/uploadsApi';
 import { fetchUserLookup } from '../../../api/userLookupApi';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import SemicircleLoader from '../../SemicircleLoader/SemicircleLoader';
@@ -14,7 +15,7 @@ const normalizeQuery = (raw) =>
     .replace(/^@+/, '')
     .replace(/\s/g, '');
 
-const GroupAddMembers = () => {
+const GroupAddMembers = ({ getDraft, onCreated }) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const [query, setQuery] = useState('');
@@ -22,6 +23,8 @@ const GroupAddMembers = () => {
   const [hits, setHits] = useState([]);
   const [suggested, setSuggested] = useState([]);
   const [selected, setSelected] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -82,6 +85,39 @@ const GroupAddMembers = () => {
 
   const dropUser = (id) => {
     setSelected((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleSave = async () => {
+    if (saving) return;
+    const draft = getDraft?.();
+    const name = String(draft?.name || '').trim();
+    if (!name) {
+      setError(ru ? 'Введите название группы' : 'Guruh nomini kiriting');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      let avatar = '';
+      if (draft.file) {
+        const { publicUrl } = await uploadFileDirectToR2({
+          folder: 'groups',
+          file: draft.file,
+        });
+        avatar = publicUrl;
+      }
+      await createGroupRequest({
+        name,
+        visibility: draft.visibility === 'public' ? 'public' : 'secret',
+        username: draft.username || '',
+        avatar,
+        memberIds: selected.map((item) => item.id),
+      });
+      onCreated?.();
+    } catch (err) {
+      setError(err?.message || (ru ? 'Не удалось сохранить' : 'Saqlab bo‘lmadi'));
+      setSaving(false);
+    }
   };
 
   return (
@@ -187,8 +223,21 @@ const GroupAddMembers = () => {
           : null}
       </div>
 
-      <button type="button" className="group-add-members-save">
-        {ru ? 'Сохранить' : 'Saqlash'}
+      {error ? <p className="group-add-members-error">{error}</p> : null}
+
+      <button
+        type="button"
+        className="group-add-members-save"
+        onClick={handleSave}
+        disabled={saving}
+      >
+        {saving
+          ? ru
+            ? 'Сохранение…'
+            : 'Saqlanmoqda…'
+          : ru
+            ? 'Сохранить'
+            : 'Saqlash'}
       </button>
     </div>
   );

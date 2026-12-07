@@ -72,6 +72,7 @@ groupSchema.index(
   { secretToken: 1 },
   { unique: true, sparse: true }
 );
+groupSchema.index({ members: 1, updatedAt: -1 });
 
 groupSchema.pre('validate', function normalizeGroupIdentity() {
   const visibility = this.visibility === 'public' ? 'public' : 'secret';
@@ -107,6 +108,7 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
     avatar: this.avatar || '',
     visibility: this.visibility,
     username: this.visibility === 'public' ? this.username : '',
+    memberCount: Array.isArray(this.members) ? this.members.length : 0,
     createdAt: this.createdAt,
   };
   if (includeSecret && this.visibility === 'secret' && this.secretToken) {

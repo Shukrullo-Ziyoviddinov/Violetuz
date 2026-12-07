@@ -8,6 +8,7 @@ import { setChatStickerCdn } from './Chat/chatStickers';
 import MessageFilter from './MessageFilter';
 import MessageInbox from './MessageInbox';
 import MessageFollowList from './MessageFollowList';
+import MessageGroupList from './MessageGroupList';
 import MessageSearch from './MessageSearch';
 import MessageActionsModal from './MessageActionsModal';
 import RomLiveUser from './RomLiveUser';
@@ -36,6 +37,7 @@ const Message = () => {
   const [filter, setFilter] = useState('chats');
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [groupsTick, setGroupsTick] = useState(0);
   const [self, setSelf] = useState(() => (isLoggedIn ? selfCardOf(profile) : null));
   const [unread, setUnread] = useState(getNotificationUnread);
   const badge = unread > 99 ? '99+' : String(unread);
@@ -136,8 +138,19 @@ const Message = () => {
       <div hidden={filter !== 'actors'}>
         <MessageFollowList type="actor" />
       </div>
+      <div hidden={filter !== 'groups'}>
+        <MessageGroupList refresh={groupsTick} />
+      </div>
       {searchOpen ? <MessageSearch onClose={() => setSearchOpen(false)} /> : null}
-      {actionsOpen ? <MessageActionsModal onClose={() => setActionsOpen(false)} /> : null}
+      {actionsOpen ? (
+        <MessageActionsModal
+          onClose={() => setActionsOpen(false)}
+          onCreated={() => {
+            setGroupsTick((n) => n + 1);
+            setFilter('groups');
+          }}
+        />
+      ) : null}
     </section>
   );
 };

@@ -15,7 +15,7 @@ const AVATAR_MIME = new Set([
   'image/gif',
 ]);
 
-const GroupCreateForm = ({ onNext }) => {
+const GroupCreateForm = React.forwardRef(({ onNext }, ref) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const fileRef = useRef(null);
@@ -130,6 +130,15 @@ const GroupCreateForm = ({ onNext }) => {
 
   const usernameOk = visibility !== 'public' || usernameStatus === 'available';
   const canNext = Boolean(name.trim()) && usernameOk;
+
+  React.useImperativeHandle(ref, () => ({
+    getDraft: () => ({
+      name: name.trim(),
+      username: normalizeUsername(username),
+      visibility,
+      file: pendingFileRef.current,
+    }),
+  }));
 
   const handleNext = () => {
     if (!canNext) return;
@@ -266,6 +275,8 @@ const GroupCreateForm = ({ onNext }) => {
       </button>
     </div>
   );
-};
+});
+
+GroupCreateForm.displayName = 'GroupCreateForm';
 
 export default GroupCreateForm;

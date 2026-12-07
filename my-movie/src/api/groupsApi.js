@@ -49,3 +49,10 @@ export const createGroupRequest = async (payload) => {
   });
   return parseJson(res);
 };
+
+export const fetchMyGroups = async () => {
+  const res = await groupsFetch('/groups');
+  const data = await parseJson(res);
+  const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+  return items.filter((item) => item && item.id);
+};

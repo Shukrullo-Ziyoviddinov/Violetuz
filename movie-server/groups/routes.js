@@ -6,6 +6,7 @@ const router = Router();
 
 router.get('/username-available', requireAuth, groupController.checkUsername);
 router.get('/member-candidates', requireAuth, groupController.listMemberCandidates);
+router.get('/', requireAuth, groupController.listMyGroups);
 router.post('/', requireAuth, groupController.createGroup);
 
 module.exports = router;

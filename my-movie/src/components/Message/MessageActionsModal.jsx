@@ -10,7 +10,7 @@ const OPEN_MS = 20;
 const DESKTOP_CLOSE_MS = 280;
 const MOBILE_CLOSE_MS = 320;
 
-const MessageActionsModal = ({ onClose }) => {
+const MessageActionsModal = ({ onClose, onCreated }) => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
   const title = ru ? 'Ваши действия' : 'Amallaringgiz';
@@ -28,6 +28,7 @@ const MessageActionsModal = ({ onClose }) => {
   const [exiting, setExiting] = useState(false);
   const [view, setView] = useState('main');
   const [animDir, setAnimDir] = useState('forward');
+  const createFormRef = useRef(null);
 
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
@@ -220,7 +221,7 @@ const MessageActionsModal = ({ onClose }) => {
               }`}
               hidden={view !== 'create'}
             >
-              <GroupCreateForm onNext={openMembers} />
+              <GroupCreateForm ref={createFormRef} onNext={openMembers} />
             </div>
           ) : null}
 
@@ -229,7 +230,13 @@ const MessageActionsModal = ({ onClose }) => {
               key="members"
               className={`message-actions-panel message-actions-panel--${animDir}`}
             >
-              <GroupAddMembers />
+              <GroupAddMembers
+                getDraft={() => createFormRef.current?.getDraft?.()}
+                onCreated={() => {
+                  onCreated?.();
+                  requestClose();
+                }}
+              />
             </div>
           ) : null}
         </div>
