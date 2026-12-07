@@ -131,3 +131,38 @@
 .group-msg-send.is-failed {
   color: #ffb4b4;
 }
+
+.group-msg > .chat-block {
+  max-width: 100%;
+}
+
+.group-msg:has(.chat-block.is-gif) {
+  width: fit-content;
+  max-width: min(78%, 200px);
+}
+
+.group-msg .chat-block.is-gif,
+.group-msg .chat-block.is-gif.is-mine {
+  align-self: flex-start;
+  background: transparent;
+  padding: 0;
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+  width: max-content;
+  max-width: 100%;
+}
+
+.group-msg.is-mine .chat-block.is-gif {
+  align-self: flex-end;
+}
+
+.group-msg .chat-block.is-emoji,
+.group-msg .chat-block.is-sticker,
+.group-msg .chat-block.is-anim {
+  background: transparent;
+  padding: 0;
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}

@@ -214,14 +214,27 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   const clips = clipsOf(payload.clips);
   const photos = clips ? null : photosOf(payload.photos);
   const video = clips || photos ? null : videoOf(payload.video);
+  const wantAnim = String(payload.animationId || '').trim() !== '';
+  const wantGif = String(payload.gif || '').trim() !== '';
+  const wantSticker = String(payload.sticker || '').trim() !== '';
   const animationId = clips || photos || video ? '' : animationIdOf(payload.animationId);
+  if (wantAnim && !clips && !photos && !video && !animationId) {
+    throw badRequest('Animatsiya noto‘g‘ri');
+  }
   const gif = clips || photos || video || animationId ? '' : gifOf(payload.gif);
+  if (wantGif && !clips && !photos && !video && !animationId && !gif) {
+    throw badRequest('GIF noto‘g‘ri');
+  }
   const sticker = clips || photos || video || animationId || gif ? '' : stickerOf(payload.sticker);
+  if (wantSticker && !clips && !photos && !video && !animationId && !gif && !sticker) {
+    throw badRequest('Stiker noto‘g‘ri');
+  }
   const hasMedia = Boolean(clips || photos || video || animationId || gif || sticker);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
     : cleanText(payload.text);
-  const animated = Boolean(animationId) || (payload.animated === true && text.length <= 32);
+  const animated = Boolean(animationId)
+    || (payload.animated === true && text.length <= 32 && !/\p{L}/u.test(text));
 
   const row = await GroupMessage.create({
     groupId: id,

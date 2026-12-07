@@ -4,6 +4,7 @@ import VoiceMessageCard from '../Chat/Microphone/VoiceMessageCard';
 import ChatVideoNote from '../Chat/ChatVideoNote';
 import ChatPhotoFan from '../Chat/ChatPhotoFan';
 import ChatClipFan, { clipCards } from '../Chat/ChatClipFan';
+import ChatMessageBlock from '../Chat/ChatMessageBlock';
 import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
 
@@ -14,17 +15,6 @@ const initialsOf = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';
   return parts[0].slice(0, 1).toUpperCase();
-};
-
-const bodyOf = (item) => {
-  const text = String(item?.text || '').trim();
-  if (text) return text;
-  if (item?.sticker) return 'Stiker';
-  if (item?.gif) return 'GIF';
-  if (item?.animationId) return 'Emoji';
-  if (item?.photos?.length || item?.photoLocal?.length) return 'Rasm';
-  if (item?.clips?.length) return 'Video';
-  return '';
 };
 
 const photoShots = (item) => {
@@ -43,6 +33,19 @@ const clipShots = (item) => {
     ...clip,
     url: String(local[index] || '').trim() || clip.url,
   }));
+};
+
+const sendHint = (item, lang) => {
+  if (item.status !== 'sending' && item.status !== 'failed') return null;
+  const failed = item.status === 'failed';
+  return (
+    <p className={`group-msg-send${failed ? ' is-failed' : ''}`}>
+      {failed
+        ? (lang === 'ru' ? 'Не отправлено' : 'Yuborilmadi')
+        : (lang === 'ru' ? 'Отправляется' : 'Yuborilmoqda')}
+      {item.status === 'sending' && Number(item.progress) > 0 ? ` ${Math.round(item.progress)}%` : ''}
+    </p>
+  );
 };
 
 const GroupChatThread = ({
@@ -70,9 +73,21 @@ const GroupChatThread = ({
         const video = item.video;
         const photos = photoShots(item);
         const clips = clipShots(item);
-        const body = bodyOf(item);
-        if (!voice?.duration && !video?.url && !photos.length && !clips.length && !body) return null;
+        const text = String(item?.text || '').trim();
+        const hasBubble = Boolean(
+          voice?.duration
+          || video?.url
+          || photos.length
+          || clips.length
+          || item.sticker
+          || item.gif
+          || item.animationId
+          || item.animated
+          || text
+        );
+        if (!hasBubble) return null;
         const failed = item.status === 'failed';
+        const hint = sendHint(item, lang);
         return (
           <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`} data-message-id={item.id}>
             {mine ? null : (
@@ -87,26 +102,12 @@ const GroupChatThread = ({
             {clips.length ? (
               <div className="group-msg-block is-clips">
                 <ChatClipFan clips={clips} onOpen={(index, origin) => onOpenClip?.(item, index, origin)} />
-                {item.status === 'sending' || item.status === 'failed' ? (
-                  <p className={`group-msg-send${item.status === 'failed' ? ' is-failed' : ''}`}>
-                    {item.status === 'failed'
-                      ? (lang === 'ru' ? 'Не отправлено' : 'Yuborilmadi')
-                      : (lang === 'ru' ? 'Отправляется' : 'Yuborilmoqda')}
-                    {item.status === 'sending' && Number(item.progress) > 0 ? ` ${Math.round(item.progress)}%` : ''}
-                  </p>
-                ) : null}
+                {hint}
               </div>
             ) : photos.length ? (
               <div className="group-msg-block is-photos">
                 <ChatPhotoFan photos={photos} onOpen={(index, origin) => onOpenPhoto?.(item, index, origin)} />
-                {item.status === 'sending' || item.status === 'failed' ? (
-                  <p className={`group-msg-send${item.status === 'failed' ? ' is-failed' : ''}`}>
-                    {item.status === 'failed'
-                      ? (lang === 'ru' ? 'Не отправлено' : 'Yuborilmadi')
-                      : (lang === 'ru' ? 'Отправляется' : 'Yuborilmoqda')}
-                    {item.status === 'sending' && Number(item.progress) > 0 ? ` ${Math.round(item.progress)}%` : ''}
-                  </p>
-                ) : null}
+                {hint}
               </div>
             ) : video?.url ? (
               <div className="group-msg-block is-video">
@@ -143,7 +144,15 @@ const GroupChatThread = ({
                 />
               </div>
             ) : (
-              <div className="group-msg-block">{body}</div>
+              <ChatMessageBlock
+                text={item.text}
+                mine={mine}
+                animated={item.animated === true}
+                animationId={item.animationId || ''}
+                gif={item.gif || ''}
+                sticker={item.sticker || ''}
+                status={hint}
+              />
             )}
           </article>
         );

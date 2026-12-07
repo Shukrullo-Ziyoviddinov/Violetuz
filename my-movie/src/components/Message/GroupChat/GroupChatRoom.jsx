@@ -34,6 +34,8 @@ import { bindMediaRoom, groupOutboxKey, outboxRows } from '../Chat/chatMediaOutb
 import { cancelVideoNoteSend, resumeVideoNotes, runVideoNoteSend } from '../Chat/chatVideoNoteSend';
 import { bubbleVars, readBubbleChoice } from '../Chat/chatBubbles';
 import { readWallpaper } from '../Chat/chatWallpaper';
+import { gifByFile, gifId } from '../Chat/chatGifs';
+import { stickerByFile, stickerId } from '../Chat/chatStickers';
 import ChatComposer from '../Chat/ChatComposer';
 import ChatVideoRecorder from '../Chat/ChatVideoRecorder';
 import ChatVideoPlayer from '../Chat/ChatVideoPlayer';
@@ -338,17 +340,38 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
 
   const postMessage = useCallback(async (payload) => {
     if (!groupId || !isLoggedIn) return;
+    const localId = `local-${Date.now()}-${localSeq.current + 1}`;
+    localSeq.current += 1;
+    const optimistic = {
+      id: localId,
+      senderId: selfId,
+      groupId,
+      text: String(payload?.text || ''),
+      createdAt: new Date().toISOString(),
+      status: 'sending',
+      ...(payload?.animationId ? { animationId: payload.animationId, animated: true } : {}),
+      ...(payload?.animated ? { animated: true } : {}),
+      ...(payload?.gif ? { gif: payload.gif } : {}),
+      ...(payload?.sticker ? { sticker: payload.sticker } : {}),
+    };
+    setMessages((current) => [...current, optimistic]);
     try {
       const row = await sendGroupMessageRequest(groupId, payload);
-      if (!row?.id) return;
-      setMessages((current) => {
-        if (current.some((item) => item.id === row.id)) return current;
-        return [...current, row];
-      });
+      if (!row?.id) {
+        setMessages((current) => current.map((item) => (
+          item.id === localId ? { ...item, status: 'failed' } : item
+        )));
+        return;
+      }
+      setMessages((current) => current
+        .filter((item) => item.id !== localId && item.id !== row.id)
+        .concat([row]));
     } catch {
-      // Composer o‘z matnini tozalagan; xato keyingi qadamda ko‘rsatiladi.
+      setMessages((current) => current.map((item) => (
+        item.id === localId ? { ...item, status: 'failed' } : item
+      )));
     }
-  }, [groupId, isLoggedIn]);
+  }, [groupId, isLoggedIn, selfId]);
 
   const queueVoice = useCallback((blob, draftId, duration) => {
     if (!groupId || !isLoggedIn || !blob) return;
@@ -823,17 +846,17 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           onSendAnimation={(item) => {
             const animationId = String(item?.id || '').trim();
             const name = String(item?.name || '').trim();
-            if (!animationId || !name) return;
+            if (!/^[0-9]{1,12}$/.test(animationId) || !name) return;
             postMessage({ text: name, animationId, animated: true });
           }}
           onSendGif={(item) => {
-            const file = String(item?.file || '').trim();
-            if (!file) return;
-            postMessage({ gif: file, text: String(item?.name || '').trim() });
+            const file = gifId(item?.file);
+            if (!file || !gifByFile(file)) return;
+            postMessage({ gif: file });
           }}
           onSendSticker={(item) => {
-            const file = String(item?.file || '').trim();
-            if (!file) return;
+            const file = stickerId(item?.file);
+            if (!file || !stickerByFile(file)) return;
             postMessage({ sticker: file });
           }}
           onSendVoice={queueVoice}
