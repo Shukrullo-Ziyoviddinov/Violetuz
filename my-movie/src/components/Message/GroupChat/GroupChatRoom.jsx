@@ -187,10 +187,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     if (!node) return;
     pinningRef.current = true;
     node.scrollTop = node.scrollHeight;
-    window.requestAnimationFrame(() => {
-      node.scrollTop = node.scrollHeight;
-      pinningRef.current = false;
-    });
+    pinningRef.current = false;
   };
 
   useEffect(() => {
@@ -292,20 +289,11 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       if (stick && thread) thread.scrollTop = thread.scrollHeight;
     };
     apply();
-    const later = window.requestAnimationFrame(() => {
-      apply();
-      window.requestAnimationFrame(apply);
-    });
-    if (typeof ResizeObserver !== 'function') {
-      return () => window.cancelAnimationFrame(later);
-    }
+    if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(apply);
     if (header) observer.observe(header);
     if (composer) observer.observe(composer);
-    return () => {
-      window.cancelAnimationFrame(later);
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [group?.id, ready, failed, isLoggedIn]);
 
   useLayoutEffect(() => {

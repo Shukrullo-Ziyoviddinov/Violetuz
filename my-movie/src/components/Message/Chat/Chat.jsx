@@ -538,22 +538,13 @@ const Chat = ({ userId }) => {
       if (stick && thread) thread.scrollTop = thread.scrollHeight;
     };
     apply();
-    const later = window.requestAnimationFrame(() => {
-      apply();
-      window.requestAnimationFrame(apply);
-    });
-    if (typeof ResizeObserver !== 'function') {
-      return () => window.cancelAnimationFrame(later);
-    }
+    if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(apply);
     if (header) observer.observe(header);
     if (composer) observer.observe(composer);
     const pin = root.querySelector('.chat-pin');
     if (pin) observer.observe(pin);
-    return () => {
-      window.cancelAnimationFrame(later);
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [peerTyping, pins.length, ready, blockedMe, blockedByMe]);
 
   const putVideoLocal = (key, patch, url) => {

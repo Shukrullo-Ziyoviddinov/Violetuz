@@ -242,10 +242,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
     pinningRef.current = true;
     node.scrollTop = node.scrollHeight;
     stickRef.current = true;
-    window.requestAnimationFrame(() => {
-      node.scrollTop = node.scrollHeight;
-      pinningRef.current = false;
-    });
+    pinningRef.current = false;
   };
 
   const onThreadScroll = () => {
