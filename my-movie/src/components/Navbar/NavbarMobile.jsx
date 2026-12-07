@@ -36,7 +36,7 @@ const NavbarMobile = () => {
 
   const isHomeActive = pathname === '/feed';
   const isChatsActive = pathname === '/messages';
-  const isOpenChat = pathname.startsWith('/chats/');
+  const isOpenChat = pathname.startsWith('/chats/') || /^\/groups\/[^/]+$/.test(pathname);
   const isMusicActive = pathname === '/music';
   const isMoviesActive = pathname === '/' || pathname.startsWith('/movie/');
   const isShortsActive = pathname === '/shorts' || pathname === '/music/shorts';

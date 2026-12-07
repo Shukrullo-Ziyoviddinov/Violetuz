@@ -14,6 +14,7 @@ const BLOCKED_PATHS = [
   /^\/movie\/[^/]+\/trailer$/,
   /^\/triller(?:\/[^/]+)?$/,
   /^\/chats\/[^/]+$/,
+  /^\/groups\/[^/]+$/,
 ];
 
 const MODAL_SELECTOR = [

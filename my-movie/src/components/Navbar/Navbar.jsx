@@ -29,7 +29,8 @@ const Navbar = () => {
   const isMusicPage = location.pathname === '/music';
   const isFeedPage = location.pathname === '/feed';
   const isMessagesPage = location.pathname === '/messages';
-  const isChatPage = location.pathname.startsWith('/chats/');
+  const isChatPage =
+    location.pathname.startsWith('/chats/') || /^\/groups\/[^/]+$/.test(location.pathname);
   const isMoviesPage = location.pathname === '/' || location.pathname.startsWith('/movie/');
   const isShortsPage =
     location.pathname === '/shorts' || location.pathname === '/music/shorts';

@@ -30,9 +30,15 @@ const listMemberCandidates = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: { items: data } });
 });
 
+const getGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.getGroupForMember(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data });
+});
+
 module.exports = {
   checkUsername,
   createGroup,
   listMemberCandidates,
   listMyGroups,
+  getGroup,
 };

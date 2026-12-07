@@ -1,0 +1,23 @@
+.group-chat-thread {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--chat-overlay-top, 76px) + 0.75rem) 0.85rem calc(var(--chat-overlay-bottom, 24px) + var(--chat-keyboard-lift, 0px) + 0.85rem);
+  background: transparent;
+}
+
+.group-chat-notice {
+  margin: auto;
+  padding: 0 1rem;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}

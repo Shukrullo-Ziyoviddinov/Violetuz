@@ -8,7 +8,7 @@ const {
   assertUsernameFormat,
   checkVioletUsernameAvailability,
 } = require('../../services/channelUsername');
-const { badRequest } = require('../../utils/errors');
+const { badRequest, notFound } = require('../../utils/errors');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
@@ -171,9 +171,42 @@ const listMyGroups = async (ownerId) => {
   return rows.map((row) => row.toPublicJSON());
 };
 
+const getGroupForMember = async (userId, groupId) => {
+  const me = String(userId || '').trim();
+  const id = String(groupId || '').trim();
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findOne({
+    _id: id,
+    members: new mongoose.Types.ObjectId(me),
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+
+  const memberIds = (group.members || []).map((row) => String(row));
+  const users = memberIds.length
+    ? await User.find({ _id: { $in: memberIds } }).select('name username avatar').lean()
+    : [];
+  const byId = new Map(users.map((user) => [String(user._id), user]));
+
+  return {
+    ...group.toPublicJSON(),
+    members: memberIds.map((memberId) => {
+      const user = byId.get(memberId);
+      return user
+        ? toCandidate(user)
+        : { id: memberId, name: '', username: '', avatar: '' };
+    }),
+  };
+};
+
 module.exports = {
   checkGroupUsernameAvailability,
   createGroup,
   listMemberCandidates,
   listMyGroups,
+  getGroupForMember,
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { fetchMyGroups } from '../../api/groupsApi';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import MessageInboxSkeleton from './MessageInboxSkeleton';
@@ -21,6 +22,7 @@ const initialsOf = (name) => {
 };
 
 const MessageGroupList = ({ refresh = 0 }) => {
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,7 +53,13 @@ const MessageGroupList = ({ refresh = 0 }) => {
     <ul className="message-inbox">
       {items.map((item) => (
         <li key={item.id}>
-          <button type="button" className="message-inbox-card">
+          <button
+            type="button"
+            className="message-inbox-card"
+            onClick={() =>
+              navigate(`/groups/${encodeURIComponent(item.id)}`, { state: { group: item } })
+            }
+          >
             <span className="message-inbox-avatar" style={{ background: colorFor(item.id) }}>
               <UserAvatar
                 src={item.avatar}

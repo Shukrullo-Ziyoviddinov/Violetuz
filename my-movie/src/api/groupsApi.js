@@ -56,3 +56,15 @@ export const fetchMyGroups = async () => {
   const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
   return items.filter((item) => item && item.id);
 };
+
+export const fetchGroup = async (groupId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}`);
+  const data = await parseJson(res);
+  if (!data?.id) {
+    const err = new Error('Guruh topilmadi');
+    err.status = 404;
+    throw err;
+  }
+  return data;
+};
