@@ -65,34 +65,49 @@ const MessageActionsModal = ({ onClose }) => {
     setView('members');
   };
 
-  const stepBack = useCallback(() => {
-    if (viewRef.current === 'members') {
-      goCreate();
-      return true;
-    }
-    if (viewRef.current === 'create') {
-      goMain();
-      return true;
-    }
-    return false;
-  }, [goCreate, goMain]);
-
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetMessageActions',
     isOpen: !exiting,
     onCloseFromHardware: beginClose,
-    hasNested: view === 'create' || view === 'members',
-    onNestedBack: stepBack,
+  });
+
+  const {
+    releaseHistory: releaseCreateHistory,
+    abandonHistory: abandonCreateHistory,
+  } = useModalHardwareBack({
+    historyKey: 'violetGroupCreate',
+    isOpen: (view === 'create' || view === 'members') && !exiting,
+    onCloseFromHardware: goMain,
+  });
+
+  const {
+    releaseHistory: releaseMembersHistory,
+    abandonHistory: abandonMembersHistory,
+  } = useModalHardwareBack({
+    historyKey: 'violetGroupMembers',
+    isOpen: view === 'members' && !exiting,
+    onCloseFromHardware: goCreate,
   });
 
   const requestClose = () => {
     if (closingRef.current) return;
+    if (viewRef.current === 'members') abandonMembersHistory();
+    if (viewRef.current === 'create' || viewRef.current === 'members') abandonCreateHistory();
     releaseHistory();
     beginClose();
   };
 
   const onBack = () => {
-    if (stepBack()) return;
+    if (view === 'members') {
+      releaseMembersHistory();
+      goCreate();
+      return;
+    }
+    if (view === 'create') {
+      releaseCreateHistory();
+      goMain();
+      return;
+    }
     requestClose();
   };
 
@@ -125,7 +140,16 @@ const MessageActionsModal = ({ onClose }) => {
     document.body.style.overflow = 'hidden';
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
-      if (stepBack()) return;
+      if (viewRef.current === 'members') {
+        releaseMembersHistory();
+        goCreate();
+        return;
+      }
+      if (viewRef.current === 'create') {
+        releaseCreateHistory();
+        goMain();
+        return;
+      }
       requestClose();
     };
     document.addEventListener('keydown', onKey);
@@ -133,7 +157,7 @@ const MessageActionsModal = ({ onClose }) => {
       document.body.style.overflow = previous;
       document.removeEventListener('keydown', onKey);
     };
-  }, [stepBack]);
+  }, [goCreate, goMain, releaseCreateHistory, releaseMembersHistory]);
 
   const overlayClass = [
     'message-actions-overlay',
