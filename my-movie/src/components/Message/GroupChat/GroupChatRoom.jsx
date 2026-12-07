@@ -1541,6 +1541,24 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             downloadProgress: messages.find((row) => row.id === hold.id)?.downloadProgress,
             pinned: messages.find((row) => row.id === hold.id)?.pinned === true,
           }}
+          reads={(() => {
+            if (!hold.mine) return [];
+            const live = messages.find((row) => sameId(row.id, hold.id)) || hold;
+            const byId = new Map(
+              (group?.members || []).map((person) => [String(person.id || '').toLowerCase(), person])
+            );
+            return (Array.isArray(live.reads) ? live.reads : [])
+              .filter((entry) => entry?.userId && !sameId(entry.userId, selfId))
+              .sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0))
+              .map((entry) => {
+                const person = byId.get(String(entry.userId || '').toLowerCase()) || {};
+                return {
+                  id: String(entry.userId),
+                  name: person.name || '',
+                  avatar: person.avatar || '',
+                };
+              });
+          })()}
           anchor={hold.anchor}
           lang={lang}
           peerName={group?.name || ''}

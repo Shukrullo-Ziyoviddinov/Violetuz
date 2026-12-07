@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { emojiFromId, emojiOnlyCount } from './chatEmojis';
 import ChatMessageBlock from './ChatMessageBlock';
+import GroupChatHoldReads from '../GroupChat/GroupChatHoldReads';
 import ShareButton from '../../ShareButton/ShareButton';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { shatterElement, SHATTER_MS } from './chatShatter';
@@ -29,7 +30,7 @@ const mediaMessage = (message) => Boolean(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true }, ref) => {
+const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', reads = [], onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true }, ref) => {
   const ru = lang === 'ru';
   const mine = message.mine === true;
   const textOnly = Boolean(String(message.text || '').trim())
@@ -111,7 +112,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
       fromY: (anchor?.top ?? top) - top,
     });
     return undefined;
-  }, [anchor]);
+  }, [anchor, mine, reads.length]);
 
   useEffect(() => {
     if (!spot || openedRef.current) return undefined;
@@ -297,6 +298,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
           />
         </div>
         <div className="chat-hold-menu" role="menu">
+          {mine ? <GroupChatHoldReads people={reads} lang={lang} /> : null}
           {showReply ? (
             <button type="button" role="menuitem" onClick={() => settle(onReply)}>
               <MenuIcon>
