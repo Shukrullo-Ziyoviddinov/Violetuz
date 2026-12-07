@@ -82,7 +82,7 @@ const ChatSendStatus = ({ item, lang, onRetry, peer, pinned = false }) => {
     return (
       <p className="chat-send-status">
         {mark}
-        <span>{copy.sending}</span>
+        <span>{Number.isFinite(Number(item.progress)) && Number(item.progress) > 0 ? `${copy.sending} ${Math.round(item.progress)}%` : copy.sending}</span>
         {clockIcon}
       </p>
     );

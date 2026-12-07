@@ -41,9 +41,12 @@ export const requestPresign = async ({ folder, contentType, filename }) => {
 };
 
 /** PUT file bytes directly to Cloudflare R2 (presigned URL). */
-export const putFileToR2 = async (uploadUrl, file, headers = {}, { onProgress, signal } = {}) => new Promise((resolve, reject) => {
+export const putFileToR2 = async (uploadUrl, file, headers = {}, { onProgress, signal, timeoutMs = 180000 } = {}) => new Promise((resolve, reject) => {
   const xhr = new XMLHttpRequest();
+  let timer = 0;
+  let timedOut = false;
   const fail = (status) => {
+    window.clearTimeout(timer);
     const err = new Error('R2 ga yuklash muvaffaqiyatsiz');
     err.status = status || 0;
     reject(err);
@@ -57,15 +60,26 @@ export const putFileToR2 = async (uploadUrl, file, headers = {}, { onProgress, s
     if (!event.lengthComputable) return;
     onProgress?.(event.total ? event.loaded / event.total : 0);
   };
-  xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : fail(xhr.status));
+  xhr.onload = () => {
+    window.clearTimeout(timer);
+    return xhr.status >= 200 && xhr.status < 300 ? resolve() : fail(xhr.status);
+  };
   xhr.onerror = () => fail(xhr.status);
   xhr.onabort = () => {
-    const err = new Error('Yuklash to‘xtatildi');
-    err.name = 'AbortError';
+    window.clearTimeout(timer);
+    const err = new Error(timedOut ? 'Yuklash vaqti tugadi' : 'Yuklash to‘xtatildi');
+    err.name = timedOut ? 'TimeoutError' : 'AbortError';
     reject(err);
   };
+  if (timeoutMs > 0) {
+    timer = window.setTimeout(() => {
+      timedOut = true;
+      xhr.abort();
+    }, timeoutMs);
+  }
   if (signal) {
     if (signal.aborted) {
+      window.clearTimeout(timer);
       const err = new Error('Yuklash to‘xtatildi');
       err.name = 'AbortError';
       reject(err);

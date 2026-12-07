@@ -1,6 +1,8 @@
 import { fetchChatThread, sendChatClips } from '../../../api/messagesApi';
 import { deleteUpload } from '../../../api/uploadsApi';
 import { prepareChatClip, uploadChatClip } from './chatClipUpload';
+import { outboxDrop, outboxPatch, outboxPut, outboxRows } from './chatMediaOutbox';
+import { loadOutboxJobs, saveOutboxJob } from './chatOutboxPersist';
 
 const CLIP_MAX = 10;
 const jobs = new Map();
@@ -9,16 +11,6 @@ const clipKey = (clips) => (Array.isArray(clips) ? clips : [])
   .map((item) => String(item?.url || '').trim())
   .filter((url) => url && !url.startsWith('blob:'))
   .join('|');
-
-const remember = (setPending, pendingRef, localId, patch) => {
-  const apply = (current) => current.map((row) => (row.id === localId ? { ...row, ...patch } : row));
-  pendingRef.current = apply(pendingRef.current);
-  setPending((current) => {
-    const next = apply(current);
-    pendingRef.current = next;
-    return next;
-  });
-};
 
 const dropJob = (localId) => {
   const job = jobs.get(localId);
@@ -45,37 +37,66 @@ const clipPreview = (group, localId) => {
   return { playbacks, previews, clips };
 };
 
-const deliverGroup = async ({
-  group,
-  userId,
-  senderId,
-  localId,
-  setPending,
-  pendingRef,
-  messagesRef,
-  setMessages,
-  upsertMessage,
-  keepLocalClips,
-  stashClipFiles,
-  onClipSaved,
-}) => {
+const pendingRow = (job, clips, createdAt, extra = {}) => ({
+  id: job.localId,
+  senderId: job.senderId,
+  recipientId: job.userId,
+  groupId: job.groupId || '',
+  text: '',
+  clips,
+  createdAt,
+  status: 'sending',
+  ...extra,
+});
+
+const deliverGroup = async (ctx) => {
+  const {
+    group,
+    userId,
+    senderId,
+    localId,
+    roomKey,
+    createdAt,
+    messagesRef,
+    setMessages,
+    upsertMessage,
+    keepLocalClips,
+    stashClipFiles,
+    onClipSaved,
+    postClips,
+  } = ctx;
   const { playbacks, previews, clips } = clipPreview(group, localId);
-  jobs.set(localId, { group, previews, playbacks, userId, senderId });
-  if (pendingRef.current.some((item) => item.id === localId)) {
-    remember(setPending, pendingRef, localId, { status: 'sending', sendError: '', clips });
-  }
+  const job = {
+    ...jobs.get(localId),
+    group,
+    previews,
+    playbacks,
+    userId,
+    senderId,
+    localId,
+    roomKey,
+    groupId: ctx.groupId || '',
+    createdAt,
+    postClips,
+  };
+  jobs.set(localId, job);
+  outboxPut(roomKey, pendingRow(job, clips, createdAt, { sendError: '' }));
   const uploaded = [];
   const files = group.map((clip) => clip.file).filter((blob) => blob instanceof Blob && blob.size);
   let handedOff = false;
   try {
-    for (const clip of group) {
-      uploaded.push(await uploadChatClip(clip));
+    for (let index = 0; index < group.length; index += 1) {
+      uploaded.push(await uploadChatClip(group[index], (ratio) => {
+        const progress = Math.max(1, Math.min(99, Math.round(((index + (Number(ratio) || 0)) / group.length) * 100)));
+        outboxPatch(roomKey, localId, { progress });
+      }));
     }
     const key = clipKey(uploaded);
-    remember(setPending, pendingRef, localId, { remoteClipKey: key, remoteClips: uploaded });
+    outboxPatch(roomKey, localId, { remoteClipKey: key, remoteClips: uploaded, progress: 99 });
     handedOff = true;
     stashClipFiles?.(key, files);
-    const saved = await sendChatClips(userId, uploaded);
+    const send = postClips || ((list) => sendChatClips(userId, list));
+    const saved = await send(uploaded);
     if (!saved?.id) throw new Error('Video saqlanmadi');
     let clipLocal = messagesRef.current.find((item) => item.id === saved.id)?.clipLocal;
     if (!clipLocal?.length && keepLocalClips) {
@@ -87,11 +108,7 @@ const deliverGroup = async ({
       ...(clipLocal?.length ? { clipLocal } : {}),
     }));
     onClipSaved?.(localId, saved.id);
-    setPending((current) => {
-      const left = current.filter((item) => item.id !== localId);
-      pendingRef.current = left;
-      return left;
-    });
+    outboxDrop(roomKey, localId);
     window.requestAnimationFrame(() => dropJob(localId));
   } catch (err) {
     const key = clipKey(uploaded);
@@ -104,24 +121,21 @@ const deliverGroup = async ({
           setMessages((current) => upsertMessage(current, { ...saved, clipLocal }));
         }
       }
-      setPending((current) => {
-        const left = current.filter((item) => item.id !== localId);
-        pendingRef.current = left;
-        return left;
-      });
+      outboxDrop(roomKey, localId);
       window.requestAnimationFrame(() => dropJob(localId));
       return;
     }
-    const rejected = !handedOff || (err?.status >= 400 && err.status < 500);
+    const rejected = !handedOff || (err?.status >= 400 && err.status < 500) || err?.name === 'TimeoutError';
     if (rejected || !key) {
       uploaded.forEach((clip) => {
         deleteUpload({ url: clip.url }).catch(() => {});
         deleteUpload({ url: clip.poster }).catch(() => {});
       });
     }
-    remember(setPending, pendingRef, localId, {
+    outboxPatch(roomKey, localId, {
       status: 'failed',
       sendError: err?.message || '',
+      progress: undefined,
       ...(rejected || !key ? { remoteClipKey: '', remoteClips: undefined } : { remoteClipKey: key, remoteClips: uploaded }),
     });
   }
@@ -131,8 +145,8 @@ export const deliverChatClips = async ({
   files,
   userId,
   senderId,
-  setPending,
-  pendingRef,
+  roomKey,
+  groupId = '',
   messagesRef,
   setMessages,
   upsertMessage,
@@ -140,9 +154,10 @@ export const deliverChatClips = async ({
   keepLocalClips,
   stashClipFiles,
   onClipSaved,
+  postClips,
 }) => {
   const picked = Array.from(files || []).filter(Boolean).slice(0, CLIP_MAX);
-  if (!picked.length || !userId || !senderId) return;
+  if (!picked.length || !userId || !senderId || !roomKey) return;
   const prepared = [];
   for (const file of picked) {
     try {
@@ -154,88 +169,88 @@ export const deliverChatClips = async ({
   if (!prepared.length) return;
   const wide = prepared.filter((clip) => clip.wide);
   const tall = prepared.filter((clip) => !clip.wide);
-  const groups = [tall, wide].filter((group) => group.length);
+  const bunches = [tall, wide].filter((bunch) => bunch.length);
   let stamp = Date.now();
-  const tasks = groups.map((group) => {
+  const tasks = [];
+  for (const bunch of bunches) {
     const createdAt = new Date(stamp).toISOString();
     stamp += 1;
     const localId = nextId();
-    const preview = clipPreview(group, localId);
-    jobs.set(localId, { group, previews: preview.previews, playbacks: preview.playbacks, userId, senderId });
-    return {
-      group,
+    const preview = clipPreview(bunch, localId);
+    jobs.set(localId, {
+      group: bunch,
+      previews: preview.previews,
+      playbacks: preview.playbacks,
+      userId,
+      senderId,
       localId,
+      roomKey,
+      groupId,
       createdAt,
-      row: {
-        id: localId,
-        senderId,
-        recipientId: userId,
-        text: '',
-        clips: preview.clips,
-        createdAt,
-        status: 'sending',
-      },
-    };
-  });
-  const rows = tasks.map((task) => task.row);
-  const known = new Set(rows.map((row) => row.id));
-  pendingRef.current = [
-    ...pendingRef.current.filter((row) => !known.has(row.id)),
-    ...rows,
-  ];
-  setPending((current) => {
-    const next = [
-      ...current.filter((row) => !known.has(row.id)),
-      ...rows,
-    ];
-    pendingRef.current = next;
-    return next;
-  });
+      postClips,
+    });
+    const row = pendingRow(jobs.get(localId), preview.clips, createdAt);
+    outboxPut(roomKey, row);
+    await saveOutboxJob({
+      kind: 'clips',
+      roomKey,
+      localId,
+      senderId,
+      userId,
+      peerId: userId,
+      groupId,
+      createdAt,
+      clips: bunch.map((clip) => ({
+        file: clip.file,
+        posterBlob: clip.posterBlob,
+        width: clip.width,
+        height: clip.height,
+        duration: clip.duration,
+        wide: clip.wide === true,
+      })),
+    });
+    tasks.push({ group: bunch, localId, createdAt });
+  }
   for (const task of tasks) {
     await deliverGroup({
       group: task.group,
       userId,
       senderId,
       localId: task.localId,
+      roomKey,
+      groupId,
       createdAt: task.createdAt,
-      setPending,
-      pendingRef,
       messagesRef,
       setMessages,
       upsertMessage,
       keepLocalClips,
       stashClipFiles,
       onClipSaved,
+      postClips,
     });
   }
-};
-
-const dropPending = (setPending, pendingRef, localId) => {
-  setPending((current) => {
-    const left = current.filter((item) => item.id !== localId);
-    pendingRef.current = left;
-    return left;
-  });
-  window.requestAnimationFrame(() => dropJob(localId));
 };
 
 export const retryChatClip = (localId, hooks) => {
   const job = jobs.get(localId);
   if (!job || !hooks) return false;
-  const row = hooks.pendingRef.current.find((item) => item.id === localId);
+  const roomKey = job.roomKey;
+  const row = outboxRows(roomKey).find((item) => item.id === localId)
+    || hooks.pendingRef?.current?.find((item) => item.id === localId);
   if (row?.status !== 'failed') return false;
   const key = String(row.remoteClipKey || '');
   if (key && hooks.messagesRef.current.some((item) => savedClipKey(item) === key)) {
-    dropPending(hooks.setPending, hooks.pendingRef, localId);
+    outboxDrop(roomKey, localId);
+    window.requestAnimationFrame(() => dropJob(localId));
     return true;
   }
-  remember(hooks.setPending, hooks.pendingRef, localId, { status: 'sending', sendError: '' });
+  outboxPatch(roomKey, localId, { status: 'sending', sendError: '', progress: 0 });
   void (async () => {
     if (key) {
       try {
-        const data = await fetchChatThread(job.userId);
-        const found = (Array.isArray(data?.messages) ? data.messages : [])
-          .find((item) => savedClipKey(item) === key);
+        const found = hooks.fetchSaved
+          ? await hooks.fetchSaved(key)
+          : ((await fetchChatThread(job.userId))?.messages || []).find((item) => savedClipKey(item) === key);
         if (found?.id) {
           const files = (job.group || []).map((clip) => clip.file).filter((blob) => blob instanceof Blob && blob.size);
           hooks.stashClipFiles?.(savedClipKey(found), files);
@@ -247,19 +262,23 @@ export const retryChatClip = (localId, hooks) => {
             ...found,
             ...(clipLocal?.length ? { clipLocal } : {}),
           }));
-          dropPending(hooks.setPending, hooks.pendingRef, localId);
+          outboxDrop(roomKey, localId);
+          window.requestAnimationFrame(() => dropJob(localId));
           return;
         }
       } catch {
         /* Tarmoq javob bermasa, video qayta yuklanadi. */
       }
     }
-    if (hooks.pendingRef.current.find((item) => item.id === localId)?.status !== 'sending') return;
     await deliverGroup({
       group: job.group,
       userId: job.userId,
       senderId: job.senderId,
       localId,
+      roomKey,
+      groupId: job.groupId,
+      createdAt: job.createdAt,
+      postClips: job.postClips,
       ...hooks,
     });
   })();
@@ -267,3 +286,46 @@ export const retryChatClip = (localId, hooks) => {
 };
 
 export const savedClipKey = (row) => clipKey(row?.clips);
+
+export const resumeClipJobs = (roomKey, hooks) => {
+  void loadOutboxJobs(roomKey).then((list) => {
+    (list || []).forEach((job) => {
+      if (job?.kind !== 'clips' || job.localId == null || jobs.has(job.localId)) return;
+      const group = (job.clips || []).map((clip) => ({
+        file: clip.file,
+        posterBlob: clip.posterBlob,
+        posterUrl: clip.posterBlob instanceof Blob ? URL.createObjectURL(clip.posterBlob) : '',
+        width: clip.width,
+        height: clip.height,
+        duration: clip.duration,
+        wide: clip.wide === true,
+      })).filter((clip) => clip.file instanceof Blob && clip.file.size);
+      if (!group.length) return;
+      const shown = outboxRows(roomKey).find((row) => row.id === job.localId);
+      const playbacks = (shown?.clips || []).map((clip) => clip.url).filter((url) => String(url).startsWith('blob:'));
+      jobs.set(job.localId, {
+        group,
+        previews: group.map((clip) => clip.posterUrl),
+        playbacks: playbacks.length === group.length ? playbacks : group.map((clip) => URL.createObjectURL(clip.file)),
+        userId: job.userId || job.peerId || hooks.userId,
+        senderId: job.senderId,
+        localId: job.localId,
+        roomKey,
+        groupId: job.groupId || '',
+        createdAt: job.createdAt,
+        postClips: hooks.postClips || job.postClips,
+      });
+      void deliverGroup({
+        group,
+        userId: job.userId || job.peerId || hooks.userId,
+        senderId: job.senderId,
+        localId: job.localId,
+        roomKey,
+        groupId: job.groupId || '',
+        createdAt: job.createdAt,
+        postClips: hooks.postClips,
+        ...hooks,
+      });
+    });
+  });
+};

@@ -63,17 +63,46 @@
 
 .group-msg-block.is-video,
 .group-msg-block.is-photos,
-.group-msg-block.is-clips {
+.group-msg-block.is-clips,
+.group-msg.is-mine .group-msg-block.is-video,
+.group-msg.is-mine .group-msg-block.is-photos,
+.group-msg.is-mine .group-msg-block.is-clips {
+  align-self: flex-start;
   padding: 0;
   background: transparent;
   overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
   width: max-content;
   max-width: 100%;
 }
 
-.group-msg-block.is-photos .chat-photo-shot,
-.group-msg-block.is-clips .chat-clip-shot {
+.group-msg.is-mine .group-msg-block.is-video,
+.group-msg.is-mine .group-msg-block.is-photos,
+.group-msg.is-mine .group-msg-block.is-clips {
+  align-self: flex-end;
+}
+
+.group-msg-block.is-photos .chat-photo-one img,
+.group-msg-block.is-photos .chat-photo-fan img,
+.group-msg-block.is-clips .chat-clip-one img,
+.group-msg-block.is-clips .chat-clip-fan img {
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.group-msg.is-mine .group-msg-block.is-photos > .chat-photo-fan,
+.group-msg.is-mine .group-msg-block.is-clips > .chat-clip-fan,
+.group-msg.is-mine .group-msg-block.is-clips > .chat-clip-one {
+  margin-right: var(--fan-bleed, 0px);
+}
+
+.group-msg:not(.is-mine) .group-msg-block.is-photos > .chat-photo-fan,
+.group-msg:not(.is-mine) .group-msg-block.is-clips > .chat-clip-fan,
+.group-msg:not(.is-mine) .group-msg-block.is-clips > .chat-clip-one {
+  margin-left: var(--fan-bleed, 0px);
 }
 
 .group-msg-block.is-voice {
@@ -90,4 +119,15 @@
 
 .group-msg.is-mine .voice-ticket {
   --voice-ticket-bg: #7838e9;
+}
+
+.group-msg-send {
+  margin: 4px 0 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.group-msg-send.is-failed {
+  color: #ffb4b4;
 }

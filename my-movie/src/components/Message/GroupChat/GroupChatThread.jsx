@@ -87,10 +87,26 @@ const GroupChatThread = ({
             {clips.length ? (
               <div className="group-msg-block is-clips">
                 <ChatClipFan clips={clips} onOpen={(index, origin) => onOpenClip?.(item, index, origin)} />
+                {item.status === 'sending' || item.status === 'failed' ? (
+                  <p className={`group-msg-send${item.status === 'failed' ? ' is-failed' : ''}`}>
+                    {item.status === 'failed'
+                      ? (lang === 'ru' ? 'Не отправлено' : 'Yuborilmadi')
+                      : (lang === 'ru' ? 'Отправляется' : 'Yuborilmoqda')}
+                    {item.status === 'sending' && Number(item.progress) > 0 ? ` ${Math.round(item.progress)}%` : ''}
+                  </p>
+                ) : null}
               </div>
             ) : photos.length ? (
               <div className="group-msg-block is-photos">
                 <ChatPhotoFan photos={photos} onOpen={(index, origin) => onOpenPhoto?.(item, index, origin)} />
+                {item.status === 'sending' || item.status === 'failed' ? (
+                  <p className={`group-msg-send${item.status === 'failed' ? ' is-failed' : ''}`}>
+                    {item.status === 'failed'
+                      ? (lang === 'ru' ? 'Не отправлено' : 'Yuborilmadi')
+                      : (lang === 'ru' ? 'Отправляется' : 'Yuborilmoqda')}
+                    {item.status === 'sending' && Number(item.progress) > 0 ? ` ${Math.round(item.progress)}%` : ''}
+                  </p>
+                ) : null}
               </div>
             ) : video?.url ? (
               <div className="group-msg-block is-video">

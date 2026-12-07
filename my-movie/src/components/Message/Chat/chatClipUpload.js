@@ -75,13 +75,15 @@ const probeClip = (file) => new Promise((resolve, reject) => {
   };
 });
 
-const uploadBlob = async (blob, contentType, filename) => {
+const uploadBlob = async (blob, contentType, filename, onProgress) => {
   const presign = await requestPresign({
     folder: 'chatClips',
     contentType,
     filename,
   });
-  await putFileToR2(presign.uploadUrl, blob, presign.headers || { 'Content-Type': contentType });
+  await putFileToR2(presign.uploadUrl, blob, presign.headers || { 'Content-Type': contentType }, {
+    onProgress,
+  });
   return presign.publicUrl;
 };
 
@@ -116,10 +118,10 @@ export const prepareChatClip = async (file) => {
   };
 };
 
-export const uploadChatClip = async (clip) => {
+export const uploadChatClip = async (clip, onProgress) => {
   const poster = await uploadBlob(clip.posterBlob, 'image/jpeg', 'poster.jpg');
   try {
-    const url = await uploadBlob(clip.file, clip.contentType, `chat.${clip.ext}`);
+    const url = await uploadBlob(clip.file, clip.contentType, `chat.${clip.ext}`, onProgress);
     return {
       url,
       poster,

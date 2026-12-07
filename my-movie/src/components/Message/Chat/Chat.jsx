@@ -39,7 +39,10 @@ import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
-import { deliverChatClips, retryChatClip, savedClipKey } from './chatClipSend';
+import { deliverChatClips, retryChatClip, resumeClipJobs, savedClipKey } from './chatClipSend';
+import { deliverChatPhotos, retryChatPhoto, resumePhotoJobs } from './chatPhotoSend';
+import { bindMediaRoom, chatOutboxKey, outboxRows } from './chatMediaOutbox';
+import { cancelVideoNoteSend, resumeVideoNotes, runVideoNoteSend } from './chatVideoNoteSend';
 import { clipCards } from './ChatClipFan';
 import './Chat.css';
 
@@ -147,8 +150,21 @@ const savedPhotoKey = (row) => (Array.isArray(row?.photos) ? row.photos : [])
   .filter((url) => url && !url.startsWith('blob:'))
   .join('|');
 
+const pendingVideoKey = (row) => {
+  const remote = String(row?.remoteUrl || row?.video?.url || '').trim();
+  return remote && !remote.startsWith('blob:') ? remote : '';
+};
+
 const pendingMatch = (row, item) => {
   if (item.voice?.duration) return row.voiceMessageId === item.id;
+  if (row.video?.url || row.uploading || item.video?.url) {
+    const saved = pendingVideoKey(item);
+    const local = pendingVideoKey(row);
+    return (row.status === 'sending' || row.uploading === true || row.status === 'failed')
+      && Boolean(local)
+      && local === saved
+      && sameId(row.senderId, item.senderId);
+  }
   if ((Array.isArray(row.clips) && row.clips.length) || savedClipKey(item)) {
     const saved = savedClipKey(item);
     const local = String(row.remoteClipKey || '');
@@ -170,30 +186,6 @@ const pendingMatch = (row, item) => {
   }
   return !row.voice && row.status === 'sending'
     && row.text === item.text && sameId(row.senderId, item.senderId);
-};
-
-const PHOTO_TYPES = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
-  'image/gif': 'gif',
-};
-
-const preparePhotoFile = async (file) => {
-  const type = String(file?.type || '').split(';')[0].trim().toLowerCase();
-  if (PHOTO_TYPES[type]) {
-    return file.type === type ? file : new File([file], file.name || `chat.${PHOTO_TYPES[type]}`, { type });
-  }
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  canvas.getContext('2d').drawImage(bitmap, 0, 0);
-  bitmap.close?.();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-  if (!blob) throw new Error('Rasm o‘qilmadi');
-  return new File([blob], 'chat.jpg', { type: 'image/jpeg' });
 };
 
 const dropMatchedPending = (rows, incoming) => {
@@ -229,7 +221,7 @@ const Chat = ({ userId }) => {
   const [textChoice, setTextChoice] = useState(readTextChoice);
   const [peerTyping, setPeerTyping] = useState(false);
   const [peerOnline, setPeerOnline] = useState(false);
-  const [pending, setPending] = useState([]);
+  const [pending, setPending] = useState(() => outboxRows(chatOutboxKey(userId)));
   const [replyTarget, setReplyTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [pins, setPins] = useState(() => {
@@ -272,9 +264,6 @@ const Chat = ({ userId }) => {
   const chatRef = useRef(null);
   const pendingRef = useRef(pending);
   const messagesRef = useRef(messages);
-  const videoUploadsRef = useRef(new Map());
-  const photoFilesRef = useRef(new Map());
-  const photoBusyRef = useRef(new Set());
   const photoSendFilesRef = useRef(new Map());
   const voiceUploadsRef = useRef(new Map());
   const voiceFilesRef = useRef(new Map());
@@ -294,6 +283,85 @@ const Chat = ({ userId }) => {
   const flyQuotesAwayRef = useRef(() => {});
   pendingRef.current = pending;
   messagesRef.current = messages;
+
+  useEffect(() => {
+    const key = chatOutboxKey(userId);
+    return bindMediaRoom(key, {
+      put: (row) => {
+        setPending((current) => {
+          const next = current.some((item) => item.id === row.id)
+            ? current.map((item) => (item.id === row.id ? { ...item, ...row } : item))
+            : [...current, row];
+          pendingRef.current = next;
+          return next;
+        });
+      },
+      drop: (id) => {
+        setPending((current) => {
+          const next = current.filter((item) => item.id !== id);
+          pendingRef.current = next;
+          return next;
+        });
+      },
+      restore: (rows) => {
+        setPending((current) => {
+          const known = new Set(rows.map((row) => row.id));
+          const next = [...current.filter((row) => !known.has(row.id)), ...rows];
+          pendingRef.current = next;
+          return next;
+        });
+      },
+    });
+  }, [userId]);
+
+  useEffect(() => {
+    const key = chatOutboxKey(userId);
+    if (!userId || !profile?.id) return;
+    resumeVideoNotes(key, {
+      postVideo: (video) => sendChatMessage(userId, '', null, '', '', video),
+      onSaved: ({ saved, preview, remote, duration, start, viewOnce, poster }) => {
+        const shown = saved.video?.url ? {
+          ...saved,
+          video: { ...saved.video, playback: preview },
+        } : {
+          ...saved,
+          video: {
+            url: remote,
+            duration,
+            start,
+            viewOnce,
+            ...(poster ? { poster } : {}),
+            playback: preview,
+          },
+        };
+        setMessages((current) => upsertMessage(current, shown));
+      },
+    });
+    resumeClipJobs(key, {
+      userId,
+      messagesRef,
+      setMessages,
+      upsertMessage,
+      keepLocalClips,
+      stashClipFiles: (clipKey, files) => {
+        if (clipKey && files?.length) clipSendFilesRef.current.set(clipKey, files);
+      },
+      onClipSaved: (localId, savedId) => {
+        setClipView((current) => (current?.id === localId ? { ...current, id: savedId } : current));
+      },
+    });
+    resumePhotoJobs(key, {
+      userId,
+      messagesRef,
+      setMessages,
+      upsertMessage,
+      keepLocalPhotos,
+      stashPhotoFiles: (photoKey, files) => {
+        if (photoKey && files?.length) photoSendFilesRef.current.set(photoKey, files);
+      },
+      postPhotos: (urls) => sendChatMessage(userId, '', null, '', '', null, urls),
+    });
+  }, [userId, profile?.id]);
   const paintEditRef = useRef(() => {});
   holdRef.current = hold;
 
@@ -592,6 +660,14 @@ const Chat = ({ userId }) => {
     return list.map((blob) => URL.createObjectURL(blob));
   };
 
+  const keepLocalPhotos = async (id, files) => {
+    const list = (Array.isArray(files) ? files : []).filter((blob) => blob instanceof Blob && blob.size);
+    if (!id || !list.length) return [];
+    photoHydrateRef.current.add(id);
+    await saveChatPhotoFiles(id, list);
+    return list.map((blob) => URL.createObjectURL(blob));
+  };
+
   const putPhotoLocal = (id, urls) => {
     setMessages((current) => current.map((row) => {
       if (row.id !== id) return row;
@@ -752,7 +828,7 @@ const Chat = ({ userId }) => {
       setBlockedByMe(false);
       setReady(false);
     }
-    setPending([]);
+    setPending(outboxRows(chatOutboxKey(userId)));
     setReplyTarget(null);
     setEditTarget(null);
     setVideoOpen(false);
@@ -1796,14 +1872,7 @@ const Chat = ({ userId }) => {
   };
 
   const cancelVideo = (localId) => {
-    const job = videoUploadsRef.current.get(localId);
-    if (!job || job.saving) return;
-    job.controller.abort();
-    if (job.preview) URL.revokeObjectURL(job.preview);
-    if (job.publicUrl) deleteUpload({ url: job.publicUrl }).catch(() => {});
-    if (job.posterUrl) deleteUpload({ url: job.posterUrl }).catch(() => {});
-    videoUploadsRef.current.delete(localId);
-    setPending((current) => current.filter((row) => row.id !== localId));
+    cancelVideoNoteSend(chatOutboxKey(userId), localId);
   };
 
   const sendVideo = async (clip) => {
@@ -1812,112 +1881,42 @@ const Chat = ({ userId }) => {
     const rawType = String(clip.type || blob.type || 'video/webm').split(';')[0].trim().toLowerCase();
     const contentType = ['video/mp4', 'video/webm', 'video/quicktime'].includes(rawType) ? rawType : 'video/webm';
     const ext = contentType === 'video/mp4' ? 'mp4' : contentType === 'video/quicktime' ? 'mov' : 'webm';
-    const file = new File([blob], `chat.${ext}`, { type: contentType });
     const start = Math.min(60, Math.max(0, Number(clip.start) || 0));
     let duration = Math.min(60, Math.max(0.1, Number(clip.duration) || 1));
     if (start + duration > 60) duration = Math.max(0.1, 60 - start);
-    const viewOnce = clip.viewOnce === true;
-    const posterTask = captureChatPoster(blob, start);
-    const preview = URL.createObjectURL(blob);
-    const localId = `local-${Date.now()}-${localSeq.current + 1}`;
     localSeq.current += 1;
-    const controller = new AbortController();
-    videoUploadsRef.current.set(localId, { controller, preview, publicUrl: '', uploaded: false });
+    const localId = `local-${Date.now()}-${localSeq.current}`;
     setVideoOpen(false);
-    setPending((current) => [...current, {
-      id: localId,
+    void runVideoNoteSend({
+      blob,
+      contentType,
+      ext,
+      start,
+      duration,
+      viewOnce: clip.viewOnce === true,
+      localId,
+      roomKey: chatOutboxKey(userId),
       senderId: profile?.id,
-      recipientId: userId,
-      text: '',
-      createdAt: new Date().toISOString(),
-      video: { url: preview, duration, viewOnce, start },
-      uploading: true,
-      progress: 0,
-    }]);
-    try {
-      const presign = await requestPresign({
-        folder: 'chatVideos',
-        contentType,
-        filename: `chat.${ext}`,
-      });
-      const job = videoUploadsRef.current.get(localId);
-      if (!job || controller.signal.aborted) return;
-      job.publicUrl = presign.publicUrl;
-      setPending((current) => current.map((row) => (
-        row.id === localId ? { ...row, remoteUrl: presign.publicUrl } : row
-      )));
-      await putFileToR2(presign.uploadUrl, file, presign.headers || { 'Content-Type': contentType }, {
-        signal: controller.signal,
-        onProgress: (ratio) => {
-          const progress = Math.min(99, Math.round((Number(ratio) || 0) * 100));
-          setPending((current) => current.map((row) => (
-            row.id === localId ? { ...row, progress } : row
-          )));
-        },
-      });
-      if (controller.signal.aborted || !videoUploadsRef.current.has(localId)) return;
-      job.uploaded = true;
-      setPending((current) => current.map((row) => (
-        row.id === localId ? { ...row, progress: 100 } : row
-      )));
-      let poster = '';
-      const posterBlob = await posterTask;
-      if (posterBlob && !controller.signal.aborted && videoUploadsRef.current.has(localId)) {
-        try {
-          const shot = new File([posterBlob], 'chat.jpg', { type: 'image/jpeg' });
-          const signed = await requestPresign({
-            folder: 'chatVideos',
-            contentType: 'image/jpeg',
-            filename: 'chat.jpg',
-          });
-          await putFileToR2(signed.uploadUrl, shot, signed.headers || { 'Content-Type': 'image/jpeg' }, {
-            signal: controller.signal,
-          });
-          poster = signed.publicUrl;
-          job.posterUrl = poster;
-        } catch (err) {
-          if (err?.name === 'AbortError' || controller.signal.aborted) throw err;
-          poster = '';
-        }
-      }
-      if (controller.signal.aborted || !videoUploadsRef.current.has(localId)) return;
-      job.saving = true;
-      const saved = await sendChatMessage(userId, '', null, '', '', {
-        url: presign.publicUrl,
-        duration,
-        start,
-        viewOnce,
-        ...(poster ? { poster } : {}),
-      });
-      if (!saved?.id) throw new Error('Video saqlanmadi');
-      saveChatVideoFile(saved.id, blob);
-      videoUploadsRef.current.delete(localId);
-      const shown = saved.video?.url ? {
-        ...saved,
-        video: { ...saved.video, playback: preview },
-      } : {
-        ...saved,
-        video: { url: presign.publicUrl, duration, start, viewOnce, ...(poster ? { poster } : {}), playback: preview },
-      };
-      setPending((current) => current.filter((row) => row.id !== localId));
-      setMessages((current) => upsertMessage(current, shown));
-    } catch (err) {
-      const job = videoUploadsRef.current.get(localId);
-      const savedAlready = messagesRef.current.some((row) => row.video?.url && row.video.url === job?.publicUrl);
-      if (savedAlready) {
-        if (job?.preview) URL.revokeObjectURL(job.preview);
-        videoUploadsRef.current.delete(localId);
-        setPending((current) => current.filter((row) => row.id !== localId));
-        return;
-      }
-      if (err?.name === 'AbortError' || controller.signal.aborted) return;
-      if (job?.uploaded && job.publicUrl) deleteUpload({ url: job.publicUrl }).catch(() => {});
-      if (job?.posterUrl) deleteUpload({ url: job.posterUrl }).catch(() => {});
-      if (job) job.saving = false;
-      setPending((current) => current.map((row) => (
-        row.id === localId ? { ...row, uploading: false, failed: true } : row
-      )));
-    }
+      peerId: userId,
+      postVideo: (video) => sendChatMessage(userId, '', null, '', '', video),
+      onSaved: ({ saved, preview, remote, duration: clipDuration, start: clipStart, viewOnce, poster }) => {
+        const shown = saved.video?.url ? {
+          ...saved,
+          video: { ...saved.video, playback: preview },
+        } : {
+          ...saved,
+          video: {
+            url: remote,
+            duration: clipDuration,
+            start: clipStart,
+            viewOnce,
+            ...(poster ? { poster } : {}),
+            playback: preview,
+          },
+        };
+        setMessages((current) => upsertMessage(current, shown));
+      },
+    });
   };
 
   const deliverVoice = async (row) => {
@@ -1972,100 +1971,27 @@ const Chat = ({ userId }) => {
     void deliverVoice(row);
   };
 
-  const sendPhotos = async (files, reuseId = '') => {
-    const picked = Array.from(files || []).filter(Boolean).slice(0, 10);
-    if (!picked.length || !isLoggedIn) return;
-    const localId = reuseId || `local-${Date.now()}-${localSeq.current + 1}`;
-    if (photoBusyRef.current.has(localId)) return;
-    photoBusyRef.current.add(localId);
-    if (!reuseId) localSeq.current += 1;
-    photoFilesRef.current.set(localId, picked);
-    const existing = pendingRef.current.find((row) => row.id === localId);
-    const previews = existing?.photos?.some((url) => String(url).startsWith('blob:'))
-      ? existing.photos
-      : picked.map((file) => URL.createObjectURL(file));
-    const stamp = (current) => {
-      const nextRow = {
-        id: localId,
-        senderId: profile?.id,
-        recipientId: userId,
-        text: '',
-        photos: previews,
-        createdAt: existing?.createdAt || new Date().toISOString(),
-        status: 'sending',
-      };
-      const next = current.some((item) => item.id === localId)
-        ? current.map((item) => (item.id === localId ? { ...item, ...nextRow } : item))
-        : [...current, nextRow];
-      pendingRef.current = next;
-      return next;
-    };
-    setPending(stamp);
-    const uploaded = [];
-    const readyFiles = [];
-    try {
-      for (const file of picked) {
-        const ready = await preparePhotoFile(file);
-        const ext = PHOTO_TYPES[ready.type] || 'jpg';
-        const presign = await requestPresign({
-          folder: 'chatPhotos',
-          contentType: ready.type,
-          filename: `chat.${ext}`,
-        });
-        await putFileToR2(presign.uploadUrl, ready, presign.headers || { 'Content-Type': ready.type });
-        readyFiles.push(ready);
-        uploaded.push(presign.publicUrl);
-      }
-      setPending((current) => {
-        const next = current.map((row) => (
-          row.id === localId ? { ...row, remotePhotos: uploaded } : row
-        ));
-        pendingRef.current = next;
-        return next;
-      });
-      photoSendFilesRef.current.set(uploaded.join('|'), readyFiles);
-      const saved = await sendChatMessage(userId, '', null, '', '', null, uploaded);
-      if (!saved?.id) throw new Error('Rasm saqlanmadi');
-      photoSendFilesRef.current.delete(uploaded.join('|'));
-      let photoLocal = messagesRef.current.find((row) => row.id === saved.id)?.photoLocal;
-      if (!photoLocal?.length && !photoHydrateRef.current.has(saved.id)) {
-        photoHydrateRef.current.add(saved.id);
-        await saveChatPhotoFiles(saved.id, readyFiles);
-        photoLocal = readyFiles.map((blob) => URL.createObjectURL(blob));
-      }
-      const already = messagesRef.current.some((row) => savedPhotoKey(row) === uploaded.join('|'));
-      previews.forEach((url) => {
-        if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
-      });
-      photoFilesRef.current.delete(localId);
-      if (!already) {
-        setMessages((current) => upsertMessage(current, {
-          ...saved,
-          photos: saved.photos?.length ? saved.photos : uploaded,
-          ...(photoLocal?.length ? { photoLocal } : {}),
-        }));
-      }
-      setPending((current) => current.filter((row) => row.id !== localId));
-    } catch (err) {
-      const savedAlready = messagesRef.current.some((row) => savedPhotoKey(row) === uploaded.join('|'));
-      if (savedAlready) {
-        previews.forEach((url) => {
-          if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
-        });
-        photoFilesRef.current.delete(localId);
-        setPending((current) => current.filter((row) => row.id !== localId));
-        return;
-      }
-      photoSendFilesRef.current.delete(uploaded.join('|'));
-      if (err?.status >= 400 && err.status < 500) {
-        uploaded.forEach((url) => deleteUpload({ url }).catch(() => {}));
-      }
-      setPending((current) => current.map((row) => (
-        row.id === localId ? { ...row, status: 'failed', sendError: err?.message || '', remotePhotos: undefined } : row
-      )));
-    } finally {
-      photoBusyRef.current.delete(localId);
-    }
+  const sendPhotos = (files, reuseId = '') => {
+    if (!isLoggedIn || !profile?.id) return;
+    void deliverChatPhotos({
+      files,
+      reuseId,
+      userId,
+      senderId: profile.id,
+      roomKey: chatOutboxKey(userId),
+      messagesRef,
+      setMessages,
+      upsertMessage,
+      keepLocalPhotos,
+      stashPhotoFiles: (key, blobs) => {
+        if (key && blobs?.length) photoSendFilesRef.current.set(key, blobs);
+      },
+      postPhotos: (urls) => sendChatMessage(userId, '', null, '', '', null, urls),
+      nextId: () => {
+        localSeq.current += 1;
+        return `local-${Date.now()}-${localSeq.current}`;
+      },
+    });
   };
 
   const sendClips = (files) => {
@@ -2073,8 +1999,7 @@ const Chat = ({ userId }) => {
       files,
       userId,
       senderId: profile?.id,
-      setPending,
-      pendingRef,
+      roomKey: chatOutboxKey(userId),
       messagesRef,
       setMessages,
       upsertMessage,
@@ -2107,14 +2032,21 @@ const Chat = ({ userId }) => {
         setClipView((current) => (current?.id === localId ? { ...current, id: savedId } : current));
       },
     })) return;
+    if (retryChatPhoto(localId, {
+      setPending,
+      pendingRef,
+      messagesRef,
+      setMessages,
+      upsertMessage,
+      keepLocalPhotos,
+      stashPhotoFiles: (key, blobs) => {
+        if (key && blobs?.length) photoSendFilesRef.current.set(key, blobs);
+      },
+      postPhotos: (urls) => sendChatMessage(userId, '', null, '', '', null, urls),
+    })) return;
     const row = pendingRef.current.find((item) => item.id === localId);
     if (row?.voice) {
       if (row.status === 'failed') void deliverVoice(row);
-      return;
-    }
-    const photoFiles = photoFilesRef.current.get(localId);
-    if (photoFiles?.length) {
-      if (row?.status === 'failed') void sendPhotos(photoFiles, localId);
       return;
     }
     let text = '';
