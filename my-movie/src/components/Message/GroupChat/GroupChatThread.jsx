@@ -1,5 +1,7 @@
 import React from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
+import VoiceMessageCard from '../Chat/Microphone/VoiceMessageCard';
+import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
 
 const sameId = (left, right) =>
@@ -20,7 +22,7 @@ const bodyOf = (item) => {
   return '';
 };
 
-const GroupChatThread = ({ messages = [], members = [], selfId = '' }) => {
+const GroupChatThread = ({ messages = [], members = [], selfId = '', groupId = '', lang = 'uz' }) => {
   const byId = new Map(
     (Array.isArray(members) ? members : []).map((person) => [String(person.id || ''), person])
   );
@@ -30,8 +32,10 @@ const GroupChatThread = ({ messages = [], members = [], selfId = '' }) => {
       {messages.map((item) => {
         const mine = sameId(item.senderId, selfId);
         const sender = byId.get(String(item.senderId || '')) || {};
+        const voice = item.voice;
         const body = bodyOf(item);
-        if (!body) return null;
+        if (!voice?.duration && !body) return null;
+        const failed = item.status === 'failed';
         return (
           <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`}>
             {mine ? null : (
@@ -43,7 +47,25 @@ const GroupChatThread = ({ messages = [], members = [], selfId = '' }) => {
                 />
               </span>
             )}
-            <div className="group-msg-block">{body}</div>
+            {voice?.duration ? (
+              <div className="group-msg-block is-voice">
+                <VoiceMessageCard
+                  id={item.voiceMessageId || item.id}
+                  duration={voice.duration}
+                  url={voice.url}
+                  blob={voice.blob}
+                  mine={mine}
+                  status={failed ? (lang === 'ru' ? 'Ошибка' : 'Xato') : item.status === 'sending' ? '…' : ''}
+                  senderName={sender.name}
+                  lang={lang}
+                  fetchUrl={groupId && item.id && !String(item.id).startsWith('local-')
+                    ? groupVoiceFetchUrl(groupId, item.id)
+                    : ''}
+                />
+              </div>
+            ) : (
+              <div className="group-msg-block">{body}</div>
+            )}
           </article>
         );
       })}

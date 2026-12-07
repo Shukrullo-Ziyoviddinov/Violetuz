@@ -41,6 +41,15 @@ const groupMessageSchema = new mongoose.Schema(
       maxlength: 180,
       default: '',
     },
+    voice: {
+      duration: Number,
+      url: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+        default: '',
+      },
+    },
   },
   {
     timestamps: true,

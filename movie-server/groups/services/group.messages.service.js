@@ -93,6 +93,12 @@ const toClientMessage = (row) => ({
   ...(row.animationId ? { animationId: String(row.animationId) } : {}),
   ...(row.gif ? { gif: String(row.gif) } : {}),
   ...(row.sticker ? { sticker: String(row.sticker) } : {}),
+  ...(row.voice?.duration ? {
+    voice: {
+      duration: Number(row.voice.duration),
+      ...(row.voice.url ? { url: String(row.voice.url) } : {}),
+    },
+  } : {}),
   createdAt: row.createdAt || null,
 });
 
@@ -131,6 +137,8 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
 };
 
 module.exports = {
+  assertMember,
+  toClientMessage,
   listGroupMessages,
   sendGroupMessage,
 };

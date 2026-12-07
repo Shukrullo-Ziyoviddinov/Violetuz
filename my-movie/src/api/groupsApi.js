@@ -85,3 +85,47 @@ export const sendGroupMessageRequest = async (groupId, payload) => {
   });
   return parseJson(res);
 };
+
+const voiceUploadErrors = {
+  VOICE_BUCKET_CONFIG: 'Ovozli xabar uchun serverdagi R2 ombori sozlanmagan.',
+  VOICE_BUCKET_MISSING: 'Ovozli xabar uchun sozlangan R2 bucket topilmadi.',
+  VOICE_BUCKET_ACCESS: 'Serverda ovozli xabarlar R2 bucket’iga yozish ruxsati yo‘q.',
+  VOICE_STORAGE_FAILED: 'R2 bilan bog‘lanib bo‘lmadi. Qayta urinib ko‘ring.',
+  VOICE_ENCODER_FAILED: 'Server ovozni tayyorlay olmadi. Qayta urinib ko‘ring.',
+};
+
+export const sendGroupVoiceRequest = async (groupId, blob, draftId, signal) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const draft = encodeURIComponent(String(draftId || '').trim());
+  const res = await fetch(`${API_BASE_URL}/groups/${id}/messages/voice/${draft}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'audio/wav' },
+    body: blob,
+    signal,
+  });
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  if (!res.ok || body?.success === false || !body?.data?.id) {
+    const err = new Error(body?.message || 'Ovozli xabar yuborilmadi');
+    err.status = res.status;
+    err.userMessage = voiceUploadErrors[body?.details?.code]
+      || (res.status === 413
+        ? 'Yozuv yuklash limitidan oshdi. Qisqaroq yozuv yuboring.'
+        : res.status >= 400 && res.status < 500 && body?.message
+          ? body.message
+          : 'Yuborilmadi. Qayta urinib ko‘ring.');
+    throw err;
+  }
+  return body.data;
+};
+
+export const groupVoiceFetchUrl = (groupId, messageId) => {
+  const gid = encodeURIComponent(String(groupId || '').trim());
+  const mid = encodeURIComponent(String(messageId || '').trim());
+  return `${API_BASE_URL}/groups/${gid}/messages/${mid}/voice`;
+};

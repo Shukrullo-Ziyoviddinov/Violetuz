@@ -1,13 +1,30 @@
-const { Router } = require('express');
+const { Router, raw } = require('express');
+const { rateLimit } = require('express-rate-limit');
 const { requireAuth } = require('../middleware/auth.middleware');
 const groupController = require('./controllers/group.controller');
+const { MAX_BYTES } = require('../message/microphone/voiceAudio');
 
 const router = Router();
+
+const limitVoiceUploads = rateLimit({
+  windowMs: 60_000,
+  limit: 15,
+  keyGenerator: (req) => String(req.authUser._id),
+  message: { success: false, message: 'Juda ko‘p so‘rov. Bir daqiqadan keyin urinib ko‘ring.' },
+});
 
 router.get('/username-available', requireAuth, groupController.checkUsername);
 router.get('/member-candidates', requireAuth, groupController.listMemberCandidates);
 router.get('/', requireAuth, groupController.listMyGroups);
 router.post('/', requireAuth, groupController.createGroup);
+router.post(
+  '/:id/messages/voice/:draftId',
+  requireAuth,
+  limitVoiceUploads,
+  raw({ type: 'audio/wav', limit: MAX_BYTES, inflate: false }),
+  groupController.sendVoice
+);
+router.get('/:id/messages/:messageId/voice', requireAuth, groupController.getVoice);
 router.get('/:id/messages', requireAuth, groupController.listMessages);
 router.post('/:id/messages', requireAuth, groupController.sendMessage);
 router.get('/:id', requireAuth, groupController.getGroup);

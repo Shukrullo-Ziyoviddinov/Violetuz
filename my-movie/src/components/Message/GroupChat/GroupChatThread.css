@@ -45,17 +45,34 @@
 }
 
 .group-msg-block {
-  padding: 0.55rem 0.75rem;
-  border-radius: 16px 16px 16px 4px;
-  background: #2a2140;
-  color: #fff;
-  font-size: 0.95rem;
-  line-height: 1.35;
+  padding: 8px 16px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--chat-bubble-in-fill, #2a2140);
+  color: var(--chat-text-color, #fff);
+  font-size: 0.98rem;
+  line-height: 1.15;
   word-break: break-word;
   white-space: pre-wrap;
+  overflow: hidden;
 }
 
 .group-msg.is-mine .group-msg-block {
-  border-radius: 16px 16px 4px 16px;
-  background: #7F00FF;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--chat-bubble-out-fill, #7F00FF);
+}
+
+.group-msg-block.is-voice {
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  width: min(362px, 88vw);
+  max-width: 100%;
+}
+
+.group-msg .voice-ticket {
+  --voice-ticket-bg: #2b2241;
+}
+
+.group-msg.is-mine .voice-ticket {
+  --voice-ticket-bg: #7838e9;
 }

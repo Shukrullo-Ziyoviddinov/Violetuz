@@ -2,6 +2,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
 const groupService = require('../services/group.service');
 const groupMessages = require('../services/group.messages.service');
+const groupVoice = require('../services/group.voice.service');
 
 const checkUsername = asyncHandler(async (req, res) => {
   const result = await groupService.checkGroupUsernameAvailability(req.query.username);
@@ -46,6 +47,28 @@ const sendMessage = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data }, 201);
 });
 
+const sendVoice = asyncHandler(async (req, res) => {
+  const data = await groupVoice.sendGroupVoice(
+    req.authUser?._id,
+    req.params.id,
+    req.params.draftId,
+    req.body
+  );
+  return sendSuccess(res, { data }, 201);
+});
+
+const getVoice = asyncHandler(async (req, res) => {
+  const audio = await groupVoice.readGroupVoice(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId,
+    req.get('Range'),
+    res
+  );
+  if (!audio) return undefined;
+  return groupVoice.pipeGroupVoice(audio, req, res);
+});
+
 module.exports = {
   checkUsername,
   createGroup,
@@ -54,4 +77,6 @@ module.exports = {
   getGroup,
   listMessages,
   sendMessage,
+  sendVoice,
+  getVoice,
 };

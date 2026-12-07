@@ -6,7 +6,7 @@ import VoiceIcon from './VoiceIcons';
 import { voiceTime } from './voiceWav';
 import './Voice.css';
 
-export default function VoiceMessageCard({ id, duration, url = '', blob, mine, status, senderName = '', lang = 'uz' }) {
+export default function VoiceMessageCard({ id, duration, url = '', blob, mine, status, senderName = '', lang = 'uz', fetchUrl = '' }) {
   const player = useRef(null);
   const downloadRef = useRef(null);
   const playAfterRef = useRef(false);
@@ -23,7 +23,7 @@ export default function VoiceMessageCard({ id, duration, url = '', blob, mine, s
   const who = mine ? (ru ? 'От вас' : 'Sizdan') : (ru ? `От ${person}` : `${person}dan`);
   const label = ru ? 'голосовое' : 'ovozli xabar';
   const publicUrl = /^https?:\/\//i.test(String(url || '').trim()) ? String(url).trim() : '';
-  const apiUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
+  const apiUrl = fetchUrl || resolveApiBaseUrl() + '/messages/' + encodeURIComponent(id) + '/voice';
   const playSrc = localUrl || undefined;
 
   useEffect(() => {

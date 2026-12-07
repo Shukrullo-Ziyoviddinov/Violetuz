@@ -6,7 +6,10 @@ import {
   fetchGroup,
   fetchGroupMessages,
   sendGroupMessageRequest,
+  sendGroupVoiceRequest,
 } from '../../../api/groupsApi';
+import { saveChatVoiceFile } from '../Chat/chatVideoFile';
+import { bubbleVars, readBubbleChoice } from '../Chat/chatBubbles';
 import { readWallpaper } from '../Chat/chatWallpaper';
 import ChatComposer from '../Chat/ChatComposer';
 import GroupChatHeader from './GroupChatHeader';
@@ -32,6 +35,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [ready, setReady] = useState(Boolean(seed?.id));
   const [failed, setFailed] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [bubbles, setBubbles] = useState(readBubbleChoice);
+  const voiceUploadsRef = useRef(new Map());
 
   const selfId = profile?.id || '';
 
@@ -111,6 +116,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     pinBottom();
   }, [messages.length]);
 
+  useEffect(() => {
+    const onBubbles = (event) => {
+      if (event.detail?.outgoing && event.detail?.incoming) setBubbles(event.detail);
+    };
+    window.addEventListener('violet-chat-bubbles', onBubbles);
+    return () => window.removeEventListener('violet-chat-bubbles', onBubbles);
+  }, []);
+
   const postMessage = useCallback(async (payload) => {
     if (!groupId || !isLoggedIn) return;
     try {
@@ -124,6 +137,57 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       // Composer o‘z matnini tozalagan; xato keyingi qadamda ko‘rsatiladi.
     }
   }, [groupId, isLoggedIn]);
+
+  const queueVoice = useCallback((blob, draftId, duration) => {
+    if (!groupId || !isLoggedIn || !blob) return;
+    const localId = `local-voice-${draftId}`;
+    const row = {
+      id: localId,
+      senderId: selfId,
+      groupId,
+      text: '',
+      createdAt: new Date().toISOString(),
+      voice: { duration, blob },
+      status: 'sending',
+    };
+    setMessages((current) => [...current, row]);
+
+    const deliver = async () => {
+      const uploads = voiceUploadsRef.current;
+      if (uploads.has(localId)) return;
+      const controller = new AbortController();
+      uploads.set(localId, controller);
+      try {
+        const bytes = new Blob([
+          `${String(selfId).toLowerCase()}:${String(groupId).toLowerCase()}:${draftId}:`,
+          blob,
+        ]);
+        const digest = await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer());
+        const voiceMessageId = Array.from(new Uint8Array(digest, 0, 12), (byte) =>
+          byte.toString(16).padStart(2, '0')).join('');
+        if (controller.signal.aborted) return;
+        setMessages((current) => current.map((item) => (
+          item.id === localId ? { ...item, voiceMessageId } : item
+        )));
+        const saved = await sendGroupVoiceRequest(groupId, blob, draftId, controller.signal);
+        if (controller.signal.aborted) return;
+        void saveChatVoiceFile(saved.id, blob, saved.voice?.url);
+        setMessages((current) => current
+          .filter((item) => item.id !== localId)
+          .concat([{ ...saved, voice: { ...saved.voice, blob } }]));
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setMessages((current) => current.map((item) => (
+          item.id === localId
+            ? { ...item, status: 'failed', sendError: error.userMessage }
+            : item
+        )));
+      } finally {
+        if (uploads.get(localId) === controller) uploads.delete(localId);
+      }
+    };
+    void deliver();
+  }, [groupId, isLoggedIn, selfId]);
 
   const notice = !authReady || !ready
     ? ''
@@ -142,6 +206,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       style={{
         backgroundColor: `rgb(${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b})`,
         ...(wallpaper.image ? { backgroundImage: `url(${wallpaper.image})` } : {}),
+        ...bubbleVars(bubbles),
         '--chat-header-rgb': `${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}`,
         '--chat-header-fill': `rgba(${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}, ${HEADER_ALPHA})`,
         '--chat-header-pill': `rgba(${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}, ${HEADER_PILL_ALPHA})`,
@@ -162,6 +227,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             messages={messages}
             members={group?.members}
             selfId={selfId}
+            groupId={group?.id}
+            lang={lang}
           />
         )}
       </div>
@@ -188,6 +255,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             if (!file) return;
             postMessage({ sticker: file });
           }}
+          onSendVoice={queueVoice}
         />
       ) : null}
     </section>
