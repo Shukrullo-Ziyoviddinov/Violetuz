@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchUserLookup } from '../../../api/userLookupApi';
+import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import './GroupAddMembers.css';
 
 const SEARCH_WAIT_MS = 350;
@@ -20,6 +21,8 @@ const GroupAddMembers = () => {
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
+  const [hits, setHits] = useState([]);
+  const [selected, setSelected] = useState([]);
 
   useEffect(
     () => () => {
@@ -38,6 +41,7 @@ const GroupAddMembers = () => {
     if (!clean) {
       reqIdRef.current += 1;
       setSearching(false);
+      setHits([]);
       return undefined;
     }
 
@@ -48,9 +52,13 @@ const GroupAddMembers = () => {
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        await fetchUserLookup(clean, controller.signal);
+        const rows = await fetchUserLookup(clean, controller.signal);
+        if (reqId !== reqIdRef.current) return;
+        setHits(Array.isArray(rows) ? rows.filter((item) => item?.id) : []);
       } catch (err) {
         if (err?.name === 'AbortError') return;
+        if (reqId !== reqIdRef.current) return;
+        setHits([]);
       } finally {
         if (reqId === reqIdRef.current) setSearching(false);
       }
@@ -60,6 +68,17 @@ const GroupAddMembers = () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
   }, [query]);
+
+  const selectedIds = new Set(selected.map((item) => item.id));
+
+  const pickUser = (person) => {
+    if (!person?.id || selectedIds.has(person.id)) return;
+    setSelected((prev) => [...prev, person]);
+  };
+
+  const dropUser = (id) => {
+    setSelected((prev) => prev.filter((item) => item.id !== id));
+  };
 
   return (
     <div className="group-add-members">
@@ -82,11 +101,72 @@ const GroupAddMembers = () => {
         ) : null}
       </div>
 
+      {selected.length ? (
+        <div className="group-add-picked-wrap">
+          <ScrollTouch className="group-add-picked">
+            {selected.map((person) => (
+              <div key={person.id} className="group-add-picked-item">
+                <div className="group-add-picked-avatar-wrap">
+                  {person.avatar ? (
+                    <img src={person.avatar} alt="" className="group-add-picked-avatar" />
+                  ) : (
+                    <span className="group-add-picked-avatar is-fallback" aria-hidden="true">
+                      {(person.name || person.username || '?').slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="group-add-picked-remove"
+                    aria-label={ru ? 'Убрать' : 'Olib tashlash'}
+                    onClick={() => dropUser(person.id)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <span className="group-add-picked-name">
+                  {person.name || person.username}
+                </span>
+              </div>
+            ))}
+          </ScrollTouch>
+        </div>
+      ) : null}
+
       {searching ? (
         <p className="group-add-members-hint">{ru ? 'Идёт поиск' : 'Qidirilmoqda'}</p>
       ) : null}
 
-      <div className="group-add-members-list" />
+      <div className="group-add-members-list">
+        {!searching && normalizeQuery(query) && hits.length === 0 ? (
+          <p className="group-add-members-empty">
+            {ru ? 'Никого не найдено' : 'Hech kim topilmadi'}
+          </p>
+        ) : null}
+        {!searching
+          ? hits.map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                className={`group-add-member${selectedIds.has(person.id) ? ' is-picked' : ''}`}
+                onClick={() => pickUser(person)}
+              >
+                {person.avatar ? (
+                  <img src={person.avatar} alt="" className="group-add-member-avatar" />
+                ) : (
+                  <span className="group-add-member-avatar is-fallback" aria-hidden="true">
+                    {(person.name || person.username || '?').slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div className="group-add-member-copy">
+                  <span className="group-add-member-name">{person.name || person.username}</span>
+                  {person.username ? (
+                    <span className="group-add-member-username">@{person.username}</span>
+                  ) : null}
+                </div>
+              </button>
+            ))
+          : null}
+      </div>
 
       <button type="button" className="group-add-members-save">
         {ru ? 'Сохранить' : 'Saqlash'}
