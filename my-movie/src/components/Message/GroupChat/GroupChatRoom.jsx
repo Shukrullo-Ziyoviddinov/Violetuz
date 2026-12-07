@@ -451,7 +451,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         blobs = await Promise.all(remote.map((url) => downloadRemoteFile(url)));
         if (blobs.some((blob) => !(blob instanceof Blob) || !blob.size)) throw new Error('Video yo‘q');
       }
-      clipSendFilesRef.current.delete(remote.join('|));
+      clipSendFilesRef.current.delete(remote.join('|'));
       await saveChatClipFiles(id, blobs);
       putClipLocal(id, blobs.map((blob) => URL.createObjectURL(blob)));
     } catch {
