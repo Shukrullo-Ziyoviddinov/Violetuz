@@ -9,8 +9,21 @@ import {
   sendGroupVoiceRequest,
   viewGroupVideoRequest,
 } from '../../../api/groupsApi';
-import { requestPresign, putFileToR2, deleteUpload } from '../../../api/uploadsApi';
-import { saveChatVoiceFile, saveChatVideoFile, captureChatPoster } from '../Chat/chatVideoFile';
+import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
+import {
+  saveChatVoiceFile,
+  saveChatVideoFile,
+  readChatVideoFile,
+  dropChatVideoFile,
+  captureChatPoster,
+  readChatVideoStill,
+  saveChatVideoStill,
+  dropChatVideoStill,
+  frameLooksBlank,
+  stillWasMissed,
+  rememberStillMiss,
+  captureRemoteStill,
+} from '../Chat/chatVideoFile';
 import { bubbleVars, readBubbleChoice } from '../Chat/chatBubbles';
 import { readWallpaper } from '../Chat/chatWallpaper';
 import ChatComposer from '../Chat/ChatComposer';
@@ -44,9 +57,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [playing, setPlaying] = useState(null);
   const voiceUploadsRef = useRef(new Map());
   const videoUploadsRef = useRef(new Map());
+  const videoHydrateRef = useRef(new Set());
+  const videoFetchesRef = useRef(new Set());
+  const messagesRef = useRef([]);
   const localSeq = useRef(0);
 
   const selfId = profile?.id || '';
+  messagesRef.current = messages;
 
   const pinBottom = () => {
     const node = threadRef.current;
@@ -86,9 +103,24 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       .then((rows) => {
         if (!alive) return;
         setMessages((current) => {
+          const prevById = new Map(current.map((row) => [row.id, row]));
           const locals = current.filter((row) => String(row.id || '').startsWith('local-'));
-          if (!locals.length) return rows;
-          return [...rows, ...locals];
+          const merged = (Array.isArray(rows) ? rows : []).map((row) => {
+            const previous = prevById.get(row.id);
+            if (!row.video?.url) return row;
+            const playback = previous?.video?.playback;
+            const still = previous?.video?.still;
+            return {
+              ...row,
+              ...(previous?.downloadProgress != null ? { downloadProgress: previous.downloadProgress } : {}),
+              video: {
+                ...row.video,
+                ...(playback ? { playback } : {}),
+                ...(still ? { still } : {}),
+              },
+            };
+          });
+          return locals.length ? [...merged, ...locals] : merged;
         });
       })
       .catch(() => {
@@ -201,6 +233,102 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     void deliver();
   }, [groupId, isLoggedIn, selfId]);
 
+  const putVideoLocal = (key, patch, url) => {
+    setMessages((current) => current.map((row) => {
+      if (row.id !== key || !row.video?.url || row.video[patch]) {
+        if (row.id === key && row.video?.[patch]) URL.revokeObjectURL(url);
+        return row;
+      }
+      return { ...row, video: { ...row.video, [patch]: url } };
+    }));
+  };
+
+  const attachSavedVideo = async (id) => {
+    const key = String(id || '').trim();
+    if (!key || videoHydrateRef.current.has(key)) return;
+    videoHydrateRef.current.add(key);
+    const blob = await readChatVideoFile(key);
+    if (blob?.size) {
+      putVideoLocal(key, 'playback', URL.createObjectURL(blob));
+      return;
+    }
+    const savedStill = await readChatVideoStill(key);
+    if (savedStill?.size && !(await frameLooksBlank(savedStill))) {
+      putVideoLocal(key, 'still', URL.createObjectURL(savedStill));
+      return;
+    }
+    if (savedStill?.size) dropChatVideoStill(key);
+    const row = messagesRef.current.find((item) => item.id === key);
+    const poster = String(row?.video?.poster || '');
+    if (poster) {
+      try {
+        const response = await fetch(poster);
+        const shot = response.ok ? await response.blob() : null;
+        if (shot?.size && String(shot.type || '').startsWith('image/')) {
+          await saveChatVideoStill(key, shot);
+          putVideoLocal(key, 'still', URL.createObjectURL(shot));
+        }
+      } catch {
+        /* Kadr manzili rasmda qoladi. */
+      }
+      return;
+    }
+    const remote = String(row?.video?.url || '');
+    if (!remote || remote.startsWith('blob:') || stillWasMissed(key)) return;
+    const shot = await captureRemoteStill(remote, row?.video?.start || 0);
+    if (!shot?.size || await frameLooksBlank(shot)) {
+      rememberStillMiss(key);
+      return;
+    }
+    await saveChatVideoStill(key, shot);
+    putVideoLocal(key, 'still', URL.createObjectURL(shot));
+  };
+
+  const downloadVideo = async (item) => {
+    const id = item?.id;
+    const source = String(item?.video?.url || '');
+    if (!id || !source || videoFetchesRef.current.has(id)) return '';
+    if (item.video?.playback || source.startsWith('blob:')) return item.video?.playback || source;
+    videoFetchesRef.current.add(id);
+    setMessages((current) => current.map((row) => (
+      row.id === id ? { ...row, downloadProgress: 0 } : row
+    )));
+    try {
+      const blob = await downloadRemoteFile(source, {
+        onProgress: (ratio) => {
+          const downloadProgress = Math.max(0, Math.min(99, Math.round((Number(ratio) || 0) * 100)));
+          setMessages((current) => current.map((row) => (
+            row.id === id ? { ...row, downloadProgress } : row
+          )));
+        },
+      });
+      if (!(blob instanceof Blob) || !blob.size) throw new Error('Yuklab bo‘lmadi');
+      await saveChatVideoFile(id, blob);
+      const playback = URL.createObjectURL(blob);
+      setMessages((current) => current.map((row) => (
+        row.id === id && row.video?.url
+          ? { ...row, downloadProgress: undefined, video: { ...row.video, playback } }
+          : row
+      )));
+      return playback;
+    } catch {
+      setMessages((current) => current.map((row) => (
+        row.id === id ? { ...row, downloadProgress: undefined } : row
+      )));
+      return '';
+    } finally {
+      videoFetchesRef.current.delete(id);
+    }
+  };
+
+  useEffect(() => {
+    messages.forEach((item) => {
+      if (item.video?.url && !item.video.playback && !String(item.video.url).startsWith('blob:')) {
+        void attachSavedVideo(item.id);
+      }
+    });
+  }, [messages]);
+
   const cancelVideoUpload = useCallback((id) => {
     const job = videoUploadsRef.current.get(id);
     job?.controller?.abort();
@@ -296,12 +424,17 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       });
       if (!saved?.id) throw new Error('Video saqlanmadi');
       saveChatVideoFile(saved.id, blob);
+      if (posterBlob?.size) saveChatVideoStill(saved.id, posterBlob);
       videoUploadsRef.current.delete(localId);
       setMessages((current) => current
         .filter((row) => row.id !== localId)
         .concat([{
           ...saved,
-          video: { ...(saved.video || {}), playback: preview },
+          video: {
+            ...(saved.video || {}),
+            playback: preview,
+            ...(posterBlob?.size ? { still: URL.createObjectURL(posterBlob) } : {}),
+          },
         }]));
     } catch (err) {
       const job = videoUploadsRef.current.get(localId);
@@ -355,10 +488,15 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             selfId={selfId}
             groupId={group?.id}
             lang={lang}
-            onOpenVideo={(item) => {
-              const source = item.video?.playback || item.video?.url;
-              if (!source) return;
+            onOpenVideo={async (item) => {
+              if (!item?.video || item.uploading || item.downloadProgress != null) return;
               const mine = String(item.senderId || '').toLowerCase() === String(selfId).toLowerCase();
+              let source = item.video.playback
+                || (String(item.video.url || '').startsWith('blob:') ? item.video.url : '');
+              if (!source) {
+                source = await downloadVideo(item);
+              }
+              if (!source) return;
               const sender = (group?.members || []).find((person) =>
                 String(person.id) === String(item.senderId)) || {};
               setPlaying({
@@ -372,6 +510,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
                 senderAvatar: mine ? (profile?.avatar || '') : (sender.avatar || ''),
               });
             }}
+            onDownloadVideo={downloadVideo}
             onCancelUpload={cancelVideoUpload}
           />
         )}
@@ -427,6 +566,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             if (!id || String(id).startsWith('local-') || playing.mine || !playing.viewOnce) return;
             viewGroupVideoRequest(groupId, id)
               .then(() => {
+                dropChatVideoFile(id);
                 setMessages((current) => current.filter((row) => row.id !== id));
                 setPlaying(null);
               })

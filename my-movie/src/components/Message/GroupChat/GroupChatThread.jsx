@@ -30,6 +30,7 @@ const GroupChatThread = ({
   groupId = '',
   lang = 'uz',
   onOpenVideo,
+  onDownloadVideo,
   onCancelUpload,
 }) => {
   const byId = new Map(
@@ -60,14 +61,18 @@ const GroupChatThread = ({
             {video?.url ? (
               <div className="group-msg-block is-video">
                 <ChatVideoNote
-                  url={video.playback || video.url}
-                  poster={video.poster || ''}
+                  url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
+                  poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || video.poster || '')}
+                  preview={!video.playback && !String(video.url || '').startsWith('blob:') && !video.still && !video.poster ? video.url : ''}
                   duration={video.duration}
                   start={video.start}
                   uploading={item.uploading === true}
                   failed={item.failed === true}
                   progress={item.progress || 0}
+                  fetching={!video.playback && !String(video.url || '').startsWith('blob:')}
+                  downloadProgress={item.downloadProgress}
                   onCancel={item.uploading || item.failed ? () => onCancelUpload?.(item.id) : undefined}
+                  onDownload={!item.uploading && !item.failed ? () => onDownloadVideo?.(item) : undefined}
                   onOpen={!item.uploading && !item.failed ? () => onOpenVideo?.(item) : undefined}
                 />
               </div>
