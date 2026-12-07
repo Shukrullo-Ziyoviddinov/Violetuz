@@ -1497,6 +1497,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         <ChatVideoRecorder
           lang={lang}
           peerName={group?.name || ''}
+          swapIn={Boolean(playing?.url)}
           onClose={() => setVideoOpen(false)}
           onSend={sendVideo}
         />
@@ -1542,7 +1543,20 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             setVideoBurst({ char: String(emoji?.char || ''), token: Date.now() });
           }}
           onMoreEmoji={() => setVideoEmojiOpen(true)}
-          onRecord={() => setVideoOpen(true)}
+          leaving={videoOpen}
+          onRecord={() => {
+            if (playing?.id && !String(playing.id).startsWith('local-')) {
+              const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
+                id: playing.id,
+                senderId: playing.senderId,
+                text: playing.text,
+                video: { url: playing.url, start: playing.start, duration: playing.duration },
+              };
+              beginReply(source);
+            }
+            setVideoEmojiOpen(false);
+            setVideoOpen(true);
+          }}
           coverOpen={videoEmojiOpen}
           onCoverBack={() => {
             if (reactionUiRef.current?.close) {

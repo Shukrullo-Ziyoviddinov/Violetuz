@@ -33,6 +33,7 @@ const ChatVideoPlayer = ({
   onClose,
   onWatched,
   nested = false,
+  leaving = false,
 }) => {
   const videoRef = useRef(null);
   const backdropRef = useRef(null);
@@ -53,8 +54,8 @@ const ChatVideoPlayer = ({
   onCoverBackRef.current = onCoverBack;
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetChatVideoPlay',
-    isOpen: true,
-    hasNested: coverOpen,
+    isOpen: !leaving,
+    hasNested: coverOpen && !leaving,
     onNestedBack: () => onCoverBackRef.current?.(),
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
@@ -86,6 +87,15 @@ const ChatVideoPlayer = ({
       window.clearTimeout(endTimer);
     };
   }, [burst]);
+
+  useEffect(() => {
+    if (!leaving) return undefined;
+    videoRef.current?.pause?.();
+    backdropRef.current?.pause?.();
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const timer = window.setTimeout(() => onCloseRef.current?.(), reduce ? 0 : 340);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
 
   const close = () => {
     releaseRef.current();
@@ -200,7 +210,7 @@ const ChatVideoPlayer = ({
   };
 
   return (
-    <div className={`chat-video-player${nested ? ' is-nested' : ''}`} role="dialog" aria-modal="true" aria-label="Video" onClick={onPlayerClick}>
+    <div className={`chat-video-player${nested ? ' is-nested' : ''}${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Video" onClick={onPlayerClick}>
       <video
         ref={backdropRef}
         className="chat-video-player-backdrop"

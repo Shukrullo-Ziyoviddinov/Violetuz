@@ -1849,6 +1849,8 @@ const Chat = ({ userId }) => {
     if (start + duration > 60) duration = Math.max(0.1, 60 - start);
     localSeq.current += 1;
     const localId = `local-${Date.now()}-${localSeq.current}`;
+    const replyTo = replyTarget;
+    setReplyTarget(null);
     setVideoOpen(false);
     void runVideoNoteSend({
       blob,
@@ -1861,7 +1863,7 @@ const Chat = ({ userId }) => {
       roomKey: chatOutboxKey(userId),
       senderId: profile?.id,
       peerId: userId,
-      postVideo: (video) => sendChatMessage(userId, '', null, '', '', video),
+      postVideo: (video) => sendChatMessage(userId, '', replyTo, '', '', video),
       onSaved: ({ saved, preview, remote, duration: clipDuration, start: clipStart, viewOnce, poster }) => {
         const shown = saved.video?.url ? {
           ...saved,
@@ -2236,7 +2238,20 @@ const Chat = ({ userId }) => {
             setVideoBurst({ char: String(emoji?.char || ''), token: Date.now() });
           }}
           onMoreEmoji={() => setVideoEmojiOpen(true)}
-          onRecord={() => setVideoOpen(true)}
+          leaving={videoOpen}
+          onRecord={() => {
+            if (playing?.id && !String(playing.id).startsWith('local-')) {
+              const source = messages.find((row) => sameId(row.id, playing.id)) || {
+                id: playing.id,
+                senderId: playing.senderId,
+                text: playing.text,
+                video: { url: playing.url, start: playing.start, duration: playing.duration },
+              };
+              beginReply(source);
+            }
+            setVideoEmojiOpen(false);
+            setVideoOpen(true);
+          }}
           coverOpen={videoEmojiOpen}
           onCoverBack={() => {
             if (reactionUiRef.current?.close) {
@@ -2582,6 +2597,7 @@ const Chat = ({ userId }) => {
         <ChatVideoRecorder
           lang={lang}
           peerName={peer?.name || ''}
+          swapIn={Boolean(playing?.url)}
           onClose={() => setVideoOpen(false)}
           onSend={sendVideo}
         />

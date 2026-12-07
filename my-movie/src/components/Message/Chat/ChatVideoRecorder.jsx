@@ -26,7 +26,7 @@ const recordingStream = (camera, processedTrack) => {
   }
 };
 
-const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend }) => {
+const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = false }) => {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
@@ -326,7 +326,7 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend }) => {
 
   if (phase === 'review' && clip) {
     return (
-      <div className="chat-video is-review" role="dialog" aria-modal="true" aria-label={ru ? 'Просмотр' : 'Ko‘rib chiqish'}>
+      <div className={`chat-video is-review${swapIn ? ' is-swap' : ''}`} role="dialog" aria-modal="true" aria-label={ru ? 'Просмотр' : 'Ko‘rib chiqish'}>
         <ChatVideoReview
           lang={lang}
           peerName={peerName}
@@ -339,7 +339,7 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend }) => {
   }
 
   return (
-    <div className="chat-video is-full" style={{ '--cam-ratio': frameRatio }} role="dialog" aria-modal="true" aria-label={ru ? 'Видеосообщение' : 'Video xabar'}>
+    <div className={`chat-video is-full${swapIn ? ' is-swap' : ''}`} style={{ '--cam-ratio': frameRatio }} role="dialog" aria-modal="true" aria-label={ru ? 'Видеосообщение' : 'Video xabar'}>
       <header className="chat-video-bar">
         <button type="button" className="chat-video-icon" onClick={close} aria-label={ru ? 'Закрыть' : 'Yopish'}>
           <svg viewBox="0 0 24 24" aria-hidden="true">

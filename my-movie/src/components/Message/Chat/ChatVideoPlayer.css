@@ -7,12 +7,23 @@
   justify-content: center;
   overflow: hidden;
   background: #120c18;
+  animation: chat-video-player-in 0.34s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+.chat-video-player.is-leaving {
+  z-index: 2290;
+  pointer-events: none;
+  animation: chat-video-player-out 0.34s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 .chat-video-player.is-nested {
   position: absolute;
   inset: 0;
   z-index: auto;
+}
+
+.chat-video-player.is-nested.is-leaving {
+  z-index: 0;
 }
 
 .chat-video-player-backdrop {
@@ -183,6 +194,16 @@
   100% { opacity: 0; transform: translate(-50%, -68%) scale(0.7); }
 }
 
+@keyframes chat-video-player-in {
+  0% { opacity: 0; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes chat-video-player-out {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); }
+}
+
 .chat-video-player-reply {
   position: absolute;
   left: 0;
@@ -350,6 +371,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .chat-video-player,
+  .chat-video-player.is-leaving {
+    animation: none;
+  }
+
   .chat-video-player-float.is-in,
   .chat-video-player-float.is-out {
     animation: none;
