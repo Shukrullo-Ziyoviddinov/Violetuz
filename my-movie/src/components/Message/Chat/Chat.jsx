@@ -18,6 +18,7 @@ import { bubbleVars, readBubbleChoice } from './chatBubbles';
 import { readTextChoice, textLookClass, textVars } from './chatTextFont';
 import { rememberEmoji } from './chatEmojis';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
+import useChatHoldSession from './useChatHoldSession';
 import ChatHeader from './ChatHeader';
 import ChatThread, { revealRepliedMessage } from './ChatThread';
 import ChatComposer from './ChatComposer';
@@ -228,11 +229,24 @@ const Chat = ({ userId }) => {
     const cached = readThread(userId, meId);
     return Array.isArray(cached?.pins) ? cached.pins : [];
   });
-  const [hold, setHold] = useState(null);
-  const [reactionOpen, setReactionOpen] = useState(false);
+  const {
+    hold,
+    reactionOpen,
+    setReactionOpen,
+    deleteOpen,
+    setDeleteOpen,
+    pinOpen,
+    setPinOpen,
+    holdRef,
+    holdUiRef,
+    reactionUiRef,
+    closeHoldRef,
+    dismissHoldRef,
+    releaseHold,
+    openHoldSheet,
+  } = useChatHoldSession({ historyKey: 'violetChatHold' });
   const [videoEmojiOpen, setVideoEmojiOpen] = useState(false);
   const [videoBurst, setVideoBurst] = useState(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [photoDeleteOpen, setPhotoDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [threadDeleteOpen, setThreadDeleteOpen] = useState(false);
@@ -241,7 +255,6 @@ const Chat = ({ userId }) => {
   const [blockBusy, setBlockBusy] = useState(false);
   const [blockedMe, setBlockedMe] = useState(() => readThread(userId, meId)?.blockedMe === true);
   const [blockedByMe, setBlockedByMe] = useState(() => readThread(userId, meId)?.blockedByMe === true);
-  const [pinOpen, setPinOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
   const [photoView, setPhotoView] = useState(null);
@@ -273,12 +286,7 @@ const Chat = ({ userId }) => {
   const clipHydrateRef = useRef(new Set());
   const clipSendFilesRef = useRef(new Map());
   const repliesRef = useRef(new Map());
-  const holdRef = useRef(null);
-  const holdUiRef = useRef(null);
   const photoUiRef = useRef(null);
-  const reactionUiRef = useRef(null);
-  const closeHoldRef = useRef(() => {});
-  const dismissHoldRef = useRef(() => {});
   const flyMessageAwayRef = useRef(() => {});
   const flyQuotesAwayRef = useRef(() => {});
   pendingRef.current = pending;
@@ -363,48 +371,6 @@ const Chat = ({ userId }) => {
     });
   }, [userId, profile?.id]);
   const paintEditRef = useRef(() => {});
-  holdRef.current = hold;
-
-  const closeHoldUi = () => {
-    setHold(null);
-    setReactionOpen(false);
-    setDeleteOpen(false);
-    setDeleteBusy(false);
-    setPinOpen(false);
-    setPinBusy(false);
-  };
-
-  dismissHoldRef.current = (after) => {
-    if (holdUiRef.current?.close) {
-      holdUiRef.current.close(after);
-      return;
-    }
-    after?.();
-  };
-
-  const { releaseAll } = useModalHardwareBack({
-    historyKey: 'violetChatHold',
-    isOpen: Boolean(hold),
-    hasNested: reactionOpen || deleteOpen || pinOpen,
-    onNestedBack: () => {
-      if (reactionUiRef.current?.close) {
-        reactionUiRef.current.close();
-        return;
-      }
-      if (pinOpen) {
-        setPinOpen(false);
-        return;
-      }
-      setReactionOpen(false);
-      setDeleteOpen(false);
-    },
-    onCloseFromHardware: () => dismissHoldRef.current(closeHoldUi),
-  });
-  const releaseHold = () => {
-    releaseAll();
-    closeHoldUi();
-  };
-  closeHoldRef.current = () => dismissHoldRef.current(releaseHold);
 
   const { releaseAll: releaseChatSettings } = useModalHardwareBack({
     historyKey: 'violetChatSettings',
@@ -1361,11 +1327,7 @@ const Chat = ({ userId }) => {
   };
 
   const openHold = ({ item, mine, quote, anchor }) => {
-    if (!item?.id || String(item.id).startsWith('local-')) return;
-    setReactionOpen(false);
-    setDeleteOpen(false);
-    setPinOpen(false);
-    setHold({
+    openHoldSheet({
       id: item.id,
       text: item.text,
       senderId: item.senderId,
@@ -1753,28 +1715,6 @@ const Chat = ({ userId }) => {
       });
     });
   };
-
-  useEffect(() => {
-    if (!hold) return undefined;
-    const onKey = (event) => {
-      if (event.key !== 'Escape') return;
-      if (reactionUiRef.current?.close) {
-        reactionUiRef.current.close();
-        return;
-      }
-      if (pinOpen) {
-        setPinOpen(false);
-        return;
-      }
-      if (deleteOpen) {
-        setDeleteOpen(false);
-        return;
-      }
-      dismissHoldRef.current(releaseHold);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [hold, deleteOpen, pinOpen, releaseHold]);
 
   const sendNow = (text, replyOverride = undefined) => {
     const replyTo = replyOverride === undefined ? replyTarget : replyOverride;

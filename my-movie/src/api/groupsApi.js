@@ -94,10 +94,11 @@ const voiceUploadErrors = {
   VOICE_ENCODER_FAILED: 'Server ovozni tayyorlay olmadi. Qayta urinib ko‘ring.',
 };
 
-export const sendGroupVoiceRequest = async (groupId, blob, draftId, signal) => {
+export const sendGroupVoiceRequest = async (groupId, blob, draftId, signal, replyTo = '') => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const draft = encodeURIComponent(String(draftId || '').trim());
-  const res = await fetch(`${API_BASE_URL}/groups/${id}/messages/voice/${draft}`, {
+  const reply = encodeURIComponent(String(replyTo || '').trim());
+  const res = await fetch(`${API_BASE_URL}/groups/${id}/messages/voice/${draft}${reply ? `?replyTo=${reply}` : ''}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'audio/wav' },
@@ -131,13 +132,56 @@ export const viewGroupVideoRequest = async (groupId, messageId) => {
   return parseJson(res);
 };
 
+const groupMessagePath = (groupId, messageId, extra = '') => {
+  const gid = encodeURIComponent(String(groupId || '').trim());
+  const mid = encodeURIComponent(String(messageId || '').trim());
+  return `/groups/${gid}/messages/${mid}${extra}`;
+};
+
+export const reactGroupMessageRequest = async (groupId, messageId, emoji, emojiId = '') => {
+  const res = await groupsFetch(groupMessagePath(groupId, messageId, '/react'), {
+    method: 'POST',
+    body: JSON.stringify({ emoji: String(emoji || ''), emojiId: String(emojiId || '') }),
+  });
+  return parseJson(res);
+};
+
+export const editGroupMessageRequest = async (groupId, messageId, text) => {
+  const res = await groupsFetch(groupMessagePath(groupId, messageId), {
+    method: 'PATCH',
+    body: JSON.stringify({ text: String(text || '') }),
+  });
+  return parseJson(res);
+};
+
+export const pinGroupMessageRequest = async (groupId, messageId, forAll = false) => {
+  const res = await groupsFetch(groupMessagePath(groupId, messageId, '/pin'), {
+    method: 'POST',
+    body: JSON.stringify({ forAll: forAll === true }),
+  });
+  return parseJson(res);
+};
+
+export const unpinGroupMessageRequest = async (groupId, messageId) => {
+  const res = await groupsFetch(groupMessagePath(groupId, messageId, '/unpin'), { method: 'POST' });
+  return parseJson(res);
+};
+
+export const deleteGroupMessageRequest = async (groupId, messageId, forAll = false) => {
+  const res = await groupsFetch(groupMessagePath(groupId, messageId, '/delete'), {
+    method: 'POST',
+    body: JSON.stringify({ forAll: forAll === true }),
+  });
+  return parseJson(res);
+};
+
 export const groupVoiceFetchUrl = (groupId, messageId) => {
   const gid = encodeURIComponent(String(groupId || '').trim());
   const mid = encodeURIComponent(String(messageId || '').trim());
   return `${API_BASE_URL}/groups/${gid}/messages/${mid}/voice`;
 };
 
-export const openGroupStream = ({ onItem, onRead, onReconnect }) => {
+export const openGroupStream = ({ onItem, onRead, onReact, onGone, onReconnect }) => {
   const source = new EventSource(`${API_BASE_URL}/groups/stream`, { withCredentials: true });
   let opened = false;
   source.onopen = () => {
@@ -156,6 +200,22 @@ export const openGroupStream = ({ onItem, onRead, onReconnect }) => {
     try {
       const item = JSON.parse(event.data);
       if (item?.groupId && item?.userId) onRead?.(item);
+    } catch {
+      /* Buzilgan qator tushib qoladi. */
+    }
+  });
+  source.addEventListener('group-react', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.id && item?.groupId && item?.userId) onReact?.(item);
+    } catch {
+      /* Buzilgan qator tushib qoladi. */
+    }
+  });
+  source.addEventListener('group-gone', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.id && item?.groupId) onGone?.(item);
     } catch {
       /* Buzilgan qator tushib qoladi. */
     }

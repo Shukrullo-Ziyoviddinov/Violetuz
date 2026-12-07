@@ -57,6 +57,24 @@ const publishGroupRead = (memberIds, payload) => {
   })}\n\n`);
 };
 
+const publishGroupReact = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  const id = String(payload?.id || '');
+  const userId = String(payload?.userId || '');
+  if (!groupId || !id || !userId) return 0;
+  return writeToMembers(memberIds, `event: group-react\ndata: ${JSON.stringify(payload)}\n\n`);
+};
+
+const publishGroupGone = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  const id = String(payload?.id || '');
+  if (!groupId || !id) return 0;
+  return writeToMembers(memberIds, `event: group-gone\ndata: ${JSON.stringify({
+    groupId,
+    id,
+  })}\n\n`);
+};
+
 const attachGroupStream = (userId, req, res) => {
   res.status(200);
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -92,4 +110,6 @@ module.exports = {
   attachGroupStream,
   publishGroupMessage,
   publishGroupRead,
+  publishGroupReact,
+  publishGroupGone,
 };

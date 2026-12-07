@@ -11,11 +11,42 @@
   gap: 0.4rem;
   max-width: min(82%, 22rem);
   align-self: flex-start;
+  -webkit-touch-callout: none;
 }
 
 .group-msg.is-mine {
   align-self: flex-end;
   align-items: flex-end;
+}
+
+.group-msg.is-held {
+  visibility: hidden;
+}
+
+.group-msg-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.group-msg.is-mine .group-msg-body {
+  align-items: flex-end;
+}
+
+.group-msg .chat-swipe {
+  max-width: 100%;
+}
+
+.group-msg:has(.chat-block.is-emoji) .chat-reacts,
+.group-msg:has(.chat-block.is-anim) .chat-reacts,
+.group-msg:has(.chat-block.is-gif) .chat-reacts,
+.group-msg:has(.chat-block.is-video) .chat-reacts,
+.group-msg:has(.chat-block.is-photos) .chat-reacts,
+.group-msg:has(.chat-block.is-clips) .chat-reacts {
+  margin-top: 1px;
 }
 
 .group-msg-avatar {
@@ -45,7 +76,7 @@
   font-weight: 700;
 }
 
-.group-msg > .chat-block {
+.group-msg .chat-block {
   max-width: 100%;
 }
 

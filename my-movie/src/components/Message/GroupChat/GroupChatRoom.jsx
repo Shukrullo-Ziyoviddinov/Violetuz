@@ -8,8 +8,16 @@ import {
   sendGroupMessageRequest,
   sendGroupVoiceRequest,
   viewGroupVideoRequest,
+  reactGroupMessageRequest,
+  editGroupMessageRequest,
+  pinGroupMessageRequest,
+  unpinGroupMessageRequest,
+  deleteGroupMessageRequest,
   openGroupStream,
+  groupVoiceFetchUrl,
 } from '../../../api/groupsApi';
+import { sendChatMessage, sendChatClips } from '../../../api/messagesApi';
+import { sendVoiceMessage } from '../Chat/Microphone/voiceApi';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import {
   saveChatVoiceFile,
@@ -29,19 +37,26 @@ import {
   readChatClipFiles,
 } from '../Chat/chatVideoFile';
 import { clipCards } from '../Chat/ChatClipFan';
-import { deliverChatClips, resumeClipJobs } from '../Chat/chatClipSend';
-import { deliverChatPhotos, resumePhotoJobs } from '../Chat/chatPhotoSend';
+import { deliverChatClips, resumeClipJobs, retryChatClip, savedClipKey } from '../Chat/chatClipSend';
+import { deliverChatPhotos, resumePhotoJobs, retryChatPhoto, savedPhotoSendKey } from '../Chat/chatPhotoSend';
 import { bindMediaRoom, groupOutboxKey, outboxRows } from '../Chat/chatMediaOutbox';
 import { cancelVideoNoteSend, resumeVideoNotes, runVideoNoteSend } from '../Chat/chatVideoNoteSend';
 import { bubbleVars, readBubbleChoice } from '../Chat/chatBubbles';
 import { readWallpaper } from '../Chat/chatWallpaper';
-import { gifByFile, gifId } from '../Chat/chatGifs';
+import { chatGifUrls, gifByFile, gifId } from '../Chat/chatGifs';
 import { stickerByFile, stickerId } from '../Chat/chatStickers';
+import { rememberEmoji } from '../Chat/chatEmojis';
+import useChatHoldSession from '../Chat/useChatHoldSession';
 import ChatComposer from '../Chat/ChatComposer';
 import ChatVideoRecorder from '../Chat/ChatVideoRecorder';
 import ChatVideoPlayer from '../Chat/ChatVideoPlayer';
 import ChatPhotoViewer from '../Chat/ChatPhotoViewer';
 import ChatClipViewer from '../Chat/ChatClipViewer';
+import ChatMessageHold from '../Chat/ChatMessageHold';
+import ChatReactionModal from '../Chat/ChatReactionModal';
+import ChatDeleteMessageModal from '../Chat/ChatDeleteMessageModal';
+import ChatPinMessageModal from '../Chat/ChatPinMessageModal';
+import { revealRepliedMessage } from '../Chat/ChatThread';
 import GroupChatHeader from './GroupChatHeader';
 import GroupChatThread from './GroupChatThread';
 import '../Chat/Chat.css';
@@ -53,6 +68,11 @@ const HEADER_PILL_ALPHA = 0.92;
 const HEADER_SHADOW_ALPHA = 0.35;
 const sameId = (left, right) =>
   String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
+
+const remoteHttp = (value) => {
+  const url = String(value || '').trim();
+  return url && /^https?:\/\//i.test(url) ? url : '';
+};
 
 const viewablePhotos = (item) => {
   const remote = (Array.isArray(item?.photos) ? item.photos : [])
@@ -104,6 +124,9 @@ const upsertGroupMessage = (current, item) => {
       ? { downloadProgress: prev.downloadProgress }
       : {}),
     reads: Array.isArray(item.reads) ? item.reads : prev.reads,
+    reactions: Array.isArray(item.reactions) ? item.reactions : prev.reactions,
+    replyTo: Object.prototype.hasOwnProperty.call(item, 'replyTo') ? item.replyTo : prev.replyTo,
+    pinned: prev.pinned === true,
   };
   return next;
 };
@@ -157,6 +180,27 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [playing, setPlaying] = useState(null);
   const [photoView, setPhotoView] = useState(null);
   const [clipView, setClipView] = useState(null);
+  const {
+    hold,
+    reactionOpen,
+    setReactionOpen,
+    deleteOpen,
+    setDeleteOpen,
+    pinOpen,
+    setPinOpen,
+    holdRef,
+    holdUiRef,
+    reactionUiRef,
+    closeHoldRef,
+    dismissHoldRef,
+    releaseHold,
+    openHoldSheet,
+  } = useChatHoldSession({ historyKey: 'violetGroupChatHold' });
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
+  const replyTargetRef = useRef(null);
   const voiceUploadsRef = useRef(new Map());
   const videoHydrateRef = useRef(new Set());
   const videoFetchesRef = useRef(new Set());
@@ -169,6 +213,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
 
   const selfId = profile?.id || '';
   messagesRef.current = messages;
+  replyTargetRef.current = replyTarget;
+
+  const withGroupReply = (payload) => {
+    const reply = replyTargetRef.current;
+    if (!reply?.id) return payload;
+    setReplyTarget(null);
+    return { ...payload, replyTo: { id: reply.id } };
+  };
 
   useEffect(() => {
     const key = groupOutboxKey(groupId);
@@ -192,7 +244,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     if (!groupId || !selfId) return;
     const key = groupOutboxKey(groupId);
     resumeVideoNotes(key, {
-      postVideo: (video) => sendGroupMessageRequest(groupId, { video }),
+      postVideo: (video) => sendGroupMessageRequest(groupId, withGroupReply({ video })),
       onSaved: ({ saved, preview, posterBlob, localId }) => {
         setMessages((current) => current
           .filter((row) => row.id !== localId && row.id !== saved.id)
@@ -215,7 +267,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       stashClipFiles: (clipKey, blobs) => {
         if (clipKey && blobs?.length) clipSendFilesRef.current.set(clipKey, blobs);
       },
-      postClips: (clips) => sendGroupMessageRequest(groupId, { clips }),
+      postClips: (clips) => sendGroupMessageRequest(groupId, withGroupReply({ clips })),
     });
     resumePhotoJobs(key, {
       userId: groupId,
@@ -226,7 +278,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       stashPhotoFiles: (photoKey, blobs) => {
         if (photoKey && blobs?.length) photoSendFilesRef.current.set(photoKey, blobs);
       },
-      postPhotos: (photos) => sendGroupMessageRequest(groupId, { photos }),
+      postPhotos: (photos) => sendGroupMessageRequest(groupId, withGroupReply({ photos })),
     });
   }, [groupId, selfId]);
 
@@ -331,6 +383,31 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           const next = dropId ? current.filter((row) => row.id !== dropId) : current;
           return upsertGroupMessage(next, item);
         });
+      },
+      onReact: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id) || !item.id || !item.userId) return;
+        setMessages((current) => current.map((row) => {
+          if (!sameId(row.id, item.id)) return row;
+          const rest = (row.reactions || []).filter((reaction) => !sameId(reaction.userId, item.userId));
+          if (!item.emoji) return { ...row, reactions: rest };
+          return {
+            ...row,
+            reactions: [...rest, {
+              userId: item.userId,
+              emoji: item.emoji,
+              ...(item.emojiId ? { emojiId: item.emojiId } : {}),
+              at: item.at,
+            }],
+          };
+        }));
+      },
+      onGone: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id) || !item.id) return;
+        const gone = String(item.id);
+        setMessages((current) => current
+          .filter((row) => !sameId(row.id, gone))
+          .map((row) => (sameId(row.replyTo?.id, gone) ? { ...row, replyTo: null } : row)));
+        if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
       },
       onRead: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
@@ -449,10 +526,24 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     return () => window.removeEventListener('violet-chat-bubbles', onBubbles);
   }, []);
 
-  const postMessage = useCallback(async (payload) => {
+  const postMessage = useCallback(async (payload, reuseId = '') => {
     if (!groupId || !isLoggedIn) return;
-    const localId = `local-${Date.now()}-${localSeq.current + 1}`;
-    localSeq.current += 1;
+    const localId = reuseId || `local-${Date.now()}-${localSeq.current + 1}`;
+    if (!reuseId) localSeq.current += 1;
+    const reply = payload?.replyTo || (!reuseId ? replyTargetRef.current : null);
+    const replyTo = reply?.id ? {
+      id: reply.id,
+      senderId: reply.senderId,
+      text: reply.text,
+      ...(reply.animationId ? { animationId: reply.animationId, animated: true } : {}),
+      ...(reply.gif ? { gif: reply.gif } : {}),
+      ...(reply.sticker ? { sticker: reply.sticker } : {}),
+      ...(reply.photo ? { photo: reply.photo } : {}),
+      ...(reply.clips?.length ? { clips: reply.clips } : {}),
+      ...(reply.video ? { video: reply.video } : {}),
+      ...(reply.animated ? { animated: true } : {}),
+    } : null;
+    if (!reuseId && replyTargetRef.current) setReplyTarget(null);
     const optimistic = {
       id: localId,
       senderId: selfId,
@@ -464,10 +555,19 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       ...(payload?.animated ? { animated: true } : {}),
       ...(payload?.gif ? { gif: payload.gif } : {}),
       ...(payload?.sticker ? { sticker: payload.sticker } : {}),
+      ...(replyTo ? { replyTo } : {}),
     };
-    setMessages((current) => [...current, optimistic]);
+    setMessages((current) => {
+      if (reuseId) {
+        return current.map((item) => (item.id === localId ? { ...item, ...optimistic, createdAt: item.createdAt } : item));
+      }
+      return [...current, optimistic];
+    });
     try {
-      const row = await sendGroupMessageRequest(groupId, payload);
+      const row = await sendGroupMessageRequest(groupId, {
+        ...payload,
+        ...(replyTo ? { replyTo: { id: replyTo.id } } : {}),
+      });
       if (!row?.id) {
         setMessages((current) => current.map((item) => (
           item.id === localId ? { ...item, status: 'failed' } : item
@@ -476,7 +576,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       }
       setMessages((current) => current
         .filter((item) => item.id !== localId && item.id !== row.id)
-        .concat([row]));
+        .concat([{ ...row, ...(replyTo && !row.replyTo ? { replyTo } : {}) }]));
     } catch {
       setMessages((current) => current.map((item) => (
         item.id === localId ? { ...item, status: 'failed' } : item
@@ -484,8 +584,77 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     }
   }, [groupId, isLoggedIn, selfId]);
 
+  const deliverGroupVoice = useCallback(async (row) => {
+    const localId = row?.id;
+    const blob = row?.voice?.blob;
+    if (!groupId || !isLoggedIn || !blob || !localId) return;
+    const uploads = voiceUploadsRef.current;
+    if (uploads.has(localId)) return;
+    const controller = new AbortController();
+    uploads.set(localId, controller);
+    const draftId = String(localId).startsWith('local-voice-')
+      ? localId.slice('local-voice-'.length)
+      : '';
+    setMessages((current) => current.map((item) => (
+      item.id === localId ? { ...item, status: 'sending', sendError: undefined } : item
+    )));
+    try {
+      const bytes = new Blob([
+        `${String(selfId).toLowerCase()}:${String(groupId).toLowerCase()}:${draftId}:`,
+        blob,
+      ]);
+      const digest = await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer());
+      const voiceMessageId = Array.from(new Uint8Array(digest, 0, 12), (byte) =>
+        byte.toString(16).padStart(2, '0')).join('');
+      if (controller.signal.aborted) return;
+      setMessages((current) => current.map((item) => (
+        item.id === localId ? { ...item, voiceMessageId } : item
+      )));
+      const saved = await sendGroupVoiceRequest(
+        groupId,
+        blob,
+        draftId,
+        controller.signal,
+        row.replyTo?.id || ''
+      );
+      if (controller.signal.aborted) return;
+      void saveChatVoiceFile(saved.id, blob, saved.voice?.url);
+      setMessages((current) => {
+        const kept = current.find((item) => item.id === saved.id);
+        const blobUrl = kept?.voice?.blob || blob;
+        return upsertGroupMessage(
+          current.filter((item) => item.id !== localId && item.id !== saved.id),
+          { ...saved, voice: { ...saved.voice, blob: blobUrl } }
+        );
+      });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setMessages((current) => current.map((item) => (
+        item.id === localId
+          ? { ...item, status: 'failed', sendError: error.userMessage }
+          : item
+      )));
+    } finally {
+      if (uploads.get(localId) === controller) uploads.delete(localId);
+    }
+  }, [groupId, isLoggedIn, selfId]);
+
   const queueVoice = useCallback((blob, draftId, duration) => {
     if (!groupId || !isLoggedIn || !blob) return;
+    const reply = replyTargetRef.current;
+    const replyTo = reply?.id ? {
+      id: reply.id,
+      senderId: reply.senderId,
+      text: reply.text,
+      ...(reply.animationId ? { animationId: reply.animationId, animated: true } : {}),
+      ...(reply.gif ? { gif: reply.gif } : {}),
+      ...(reply.sticker ? { sticker: reply.sticker } : {}),
+      ...(reply.photo ? { photo: reply.photo } : {}),
+      ...(reply.clips?.length ? { clips: reply.clips } : {}),
+      ...(reply.video ? { video: reply.video } : {}),
+      ...(reply.animated ? { animated: true } : {}),
+    } : null;
+    if (replyTargetRef.current) setReplyTarget(null);
     const localId = `local-voice-${draftId}`;
     const row = {
       id: localId,
@@ -495,50 +664,11 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       createdAt: new Date().toISOString(),
       voice: { duration, blob },
       status: 'sending',
+      ...(replyTo ? { replyTo } : {}),
     };
     setMessages((current) => [...current, row]);
-
-    const deliver = async () => {
-      const uploads = voiceUploadsRef.current;
-      if (uploads.has(localId)) return;
-      const controller = new AbortController();
-      uploads.set(localId, controller);
-      try {
-        const bytes = new Blob([
-          `${String(selfId).toLowerCase()}:${String(groupId).toLowerCase()}:${draftId}:`,
-          blob,
-        ]);
-        const digest = await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer());
-        const voiceMessageId = Array.from(new Uint8Array(digest, 0, 12), (byte) =>
-          byte.toString(16).padStart(2, '0')).join('');
-        if (controller.signal.aborted) return;
-        setMessages((current) => current.map((item) => (
-          item.id === localId ? { ...item, voiceMessageId } : item
-        )));
-        const saved = await sendGroupVoiceRequest(groupId, blob, draftId, controller.signal);
-        if (controller.signal.aborted) return;
-        void saveChatVoiceFile(saved.id, blob, saved.voice?.url);
-        setMessages((current) => {
-          const kept = current.find((item) => item.id === saved.id);
-          const blobUrl = kept?.voice?.blob || blob;
-          return upsertGroupMessage(
-            current.filter((item) => item.id !== localId && item.id !== saved.id),
-            { ...saved, voice: { ...saved.voice, blob: blobUrl } }
-          );
-        });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setMessages((current) => current.map((item) => (
-          item.id === localId
-            ? { ...item, status: 'failed', sendError: error.userMessage }
-            : item
-        )));
-      } finally {
-        if (uploads.get(localId) === controller) uploads.delete(localId);
-      }
-    };
-    void deliver();
-  }, [groupId, isLoggedIn, selfId]);
+    void deliverGroupVoice(row);
+  }, [deliverGroupVoice, groupId, isLoggedIn, selfId]);
 
   const putVideoLocal = (key, patch, url) => {
     setMessages((current) => current.map((row) => {
@@ -743,7 +873,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       roomKey: groupOutboxKey(groupId),
       senderId: selfId,
       groupId,
-      postVideo: (video) => sendGroupMessageRequest(groupId, { video }),
+      postVideo: (video) => sendGroupMessageRequest(groupId, withGroupReply({ video })),
       onSaved: ({ saved, preview, posterBlob, localId }) => {
         setMessages((current) => current
           .filter((row) => row.id !== localId && row.id !== saved.id)
@@ -782,7 +912,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       stashPhotoFiles: (key, blobs) => {
         if (key && blobs?.length) photoSendFilesRef.current.set(key, blobs);
       },
-      postPhotos: (photos) => sendGroupMessageRequest(groupId, { photos }),
+      postPhotos: (photos) => sendGroupMessageRequest(groupId, withGroupReply({ photos })),
       nextId: () => {
         localSeq.current += 1;
         return `local-${Date.now()}-${localSeq.current}`;
@@ -797,6 +927,60 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     await saveChatClipFiles(id, list);
     return list.map((blob) => URL.createObjectURL(blob));
   };
+
+  const retrySend = useCallback((localId) => {
+    const id = String(localId || '').trim();
+    if (!id.startsWith('local-') || !groupId) return;
+    if (retryChatClip(id, {
+      pendingRef: messagesRef,
+      messagesRef,
+      setMessages,
+      upsertMessage: upsertGroupMessage,
+      keepLocalClips,
+      stashClipFiles: (key, files) => {
+        if (key && files?.length) clipSendFilesRef.current.set(key, files);
+      },
+      setPending: setMessages,
+      fetchSaved: async (key) => {
+        const local = messagesRef.current.find((item) => savedClipKey(item) === key);
+        if (local?.id && !String(local.id).startsWith('local-')) return local;
+        const rows = await fetchGroupMessages(groupId);
+        return (rows || []).find((item) => savedClipKey(item) === key);
+      },
+    })) return;
+    if (retryChatPhoto(id, {
+      pendingRef: messagesRef,
+      messagesRef,
+      setMessages,
+      upsertMessage: upsertGroupMessage,
+      keepLocalPhotos,
+      stashPhotoFiles: (key, blobs) => {
+        if (key && blobs?.length) photoSendFilesRef.current.set(key, blobs);
+      },
+      postPhotos: (photos) => sendGroupMessageRequest(groupId, withGroupReply({ photos })),
+      setPending: setMessages,
+      fetchSaved: async (key) => {
+        const local = messagesRef.current.find((item) => savedPhotoSendKey(item) === key);
+        if (local?.id && !String(local.id).startsWith('local-')) return local;
+        const rows = await fetchGroupMessages(groupId);
+        return (rows || []).find((item) => savedPhotoSendKey(item) === key);
+      },
+    })) return;
+    const row = messagesRef.current.find((item) => item.id === id);
+    if (!row || row.status !== 'failed') return;
+    if (row.voice?.blob) {
+      void deliverGroupVoice(row);
+      return;
+    }
+    void postMessage({
+      text: row.text,
+      ...(row.animationId ? { animationId: row.animationId, animated: true } : {}),
+      ...(row.animated ? { animated: true } : {}),
+      ...(row.gif ? { gif: row.gif } : {}),
+      ...(row.sticker ? { sticker: row.sticker } : {}),
+      ...(row.replyTo ? { replyTo: row.replyTo } : {}),
+    }, id);
+  }, [deliverGroupVoice, groupId, postMessage]);
 
   const sendClips = useCallback((files) => {
     if (!isLoggedIn || !groupId || !selfId) return;
@@ -813,7 +997,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       stashClipFiles: (key, blobs) => {
         if (key && blobs?.length) clipSendFilesRef.current.set(key, blobs);
       },
-      postClips: (clips) => sendGroupMessageRequest(groupId, { clips }),
+      postClips: (clips) => sendGroupMessageRequest(groupId, withGroupReply({ clips })),
       nextId: () => {
         localSeq.current += 1;
         return `local-${Date.now()}-${localSeq.current}`;
@@ -823,6 +1007,275 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
 
   const memberOf = (id) =>
     (group?.members || []).find((person) => sameId(person.id, id)) || {};
+
+  const replyFrom = (item) => {
+    if (!item?.id || String(item.id).startsWith('local-')) return null;
+    const sourceVideo = item.video?.url ? item.video : null;
+    const video = sourceVideo ? {
+      url: sourceVideo.url,
+      ...(sourceVideo.still ? { still: sourceVideo.still } : {}),
+      ...(sourceVideo.poster ? { poster: sourceVideo.poster } : {}),
+      ...(sourceVideo.playback ? { playback: sourceVideo.playback } : {}),
+      start: Number(sourceVideo.start) || 0,
+      duration: Number(sourceVideo.duration) || 0,
+    } : null;
+    const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
+    const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
+    const clips = clipCards(item.clips);
+    const text = String(item.text || '').trim()
+      || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '')
+      || (item.voice?.duration ? 'Ovozli xabar' : '')
+      || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')
+      || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    if (!text) return null;
+    return {
+      id: item.id,
+      senderId: item.senderId,
+      text,
+      ...(photo ? { photo } : {}),
+      ...(clips.length ? { clips } : {}),
+      ...(video && !clips.length ? { video } : {}),
+      ...(item.animationId ? { animationId: item.animationId } : {}),
+      ...(item.gif ? { gif: item.gif } : {}),
+      ...(item.sticker ? { sticker: item.sticker } : {}),
+      ...(item.animated || item.animationId ? { animated: true } : {}),
+    };
+  };
+
+  const beginReply = (item) => {
+    const reply = replyFrom(item);
+    if (!reply) return false;
+    setEditTarget(null);
+    setReplyTarget(reply);
+    return true;
+  };
+
+  const beginEdit = (item) => {
+    const text = String(item?.text || '').trim();
+    if (!item?.id || !item?.mine || !text || String(item.id).startsWith('local-')) return false;
+    if (item.gif || item.animationId || item.animated || item.photos?.length || item.clips?.length || item.video?.url || item.voice) return false;
+    setReplyTarget(null);
+    setEditTarget({
+      id: item.id,
+      text,
+      preview: text,
+    });
+    return true;
+  };
+
+  const commitEdit = (text) => {
+    const target = editTarget;
+    if (!target?.id || !groupId) return;
+    const before = messages;
+    setMessages((current) => current.map((row) => (sameId(row.id, target.id) ? { ...row, text } : row)));
+    setEditTarget(null);
+    editGroupMessageRequest(groupId, target.id, text)
+      .then((saved) => {
+        if (saved?.id) setMessages((current) => upsertGroupMessage(current, saved));
+      })
+      .catch(() => {
+        setMessages(before);
+        setEditTarget(target);
+      });
+  };
+
+  const openHold = ({ item, mine, quote, anchor }) => {
+    const quoted = messages.find((row) => sameId(row.id, item.replyTo?.id));
+    openHoldSheet({
+      id: item.id,
+      text: item.text,
+      senderId: item.senderId,
+      mine,
+      quote,
+      replyId: item.replyTo?.id || '',
+      animated: item.animated === true,
+      animationId: item.animationId || '',
+      gif: item.gif || '',
+      sticker: item.sticker || '',
+      photos: item.photoLocal?.length ? item.photoLocal : (Array.isArray(item.photos) ? item.photos : []),
+      clips: Array.isArray(item.clips) ? item.clips : [],
+      video: item.video?.url ? item.video : null,
+      voice: item.voice,
+      voiceId: item.voiceMessageId || item.id,
+      fetchUrl: groupId && item.id && !String(item.id).startsWith('local-')
+        ? groupVoiceFetchUrl(groupId, item.id)
+        : '',
+      quoteAnimated: item.replyTo?.animated === true,
+      quoteAnimationId: item.replyTo?.animationId || '',
+      quoteGif: item.replyTo?.gif || '',
+      quoteSticker: item.replyTo?.sticker || '',
+      quoteVideo: quoted?.video || null,
+      quotePhotos: (() => {
+        const list = quoted?.photoLocal?.length ? quoted.photoLocal : quoted?.photos;
+        const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
+        if (shots.length) return shots;
+        const one = String(item.replyTo?.photo || '').trim();
+        return one ? [one] : [];
+      })(),
+      quoteClips: clipCards(quoted?.clips || item.replyTo?.clips),
+      anchor,
+      quoteSenderId: item.replyTo?.senderId || '',
+      pinned: item.pinned === true,
+    });
+  };
+
+  const copyHold = async () => {
+    const text = String(hold?.text || '');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    dismissHoldRef.current(releaseHold);
+  };
+
+  const shareHoldToPeople = async (ids) => {
+    const list = (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
+    const item = messagesRef.current.find((row) => sameId(row.id, holdRef.current?.id)) || holdRef.current;
+    if (!list.length || !item) return;
+    const photos = (Array.isArray(item.photos) ? item.photos : []).map((url) => remoteHttp(url?.url || url)).filter(Boolean);
+    const clips = clipCards(item.clips).filter((clip) => remoteHttp(clip.url) && (remoteHttp(clip.poster) || clip.poster));
+    const videoUrl = remoteHttp(item.video?.url);
+    const gifRaw = String(item.gif || '').trim();
+    const gif = chatGifUrls(gifRaw).find((url) => /^https?:\/\//i.test(url)) || gifRaw;
+    const animationId = String(item.animationId || '').trim();
+    const text = String(item.text || '').trim();
+    const voiceUrl = remoteHttp(item.voice?.url);
+    const voiceBlob = item.voice?.blob || null;
+    await Promise.all(list.map((id) => {
+      if (photos.length) return sendChatMessage(id, '', null, '', '', null, photos);
+      if (clips.length) return sendChatClips(id, clips);
+      if (videoUrl) {
+        return sendChatMessage(id, '', null, '', '', {
+          url: videoUrl,
+          duration: Number(item.video?.duration) || 0,
+          start: Number(item.video?.start) || 0,
+          viewOnce: item.video?.viewOnce === true,
+          ...(remoteHttp(item.video?.poster) ? { poster: remoteHttp(item.video.poster) } : {}),
+        });
+      }
+      if (gif) return sendChatMessage(id, '', null, '', gif);
+      if (stickerId(item.sticker)) return sendChatMessage(id, '', null, '', '', null, null, null, stickerId(item.sticker));
+      if (animationId) return sendChatMessage(id, '', null, animationId);
+      if (voiceUrl) {
+        return sendChatMessage(id, '', null, '', '', null, null, {
+          url: voiceUrl,
+          duration: Number(item.voice?.duration) || 0,
+        });
+      }
+      if (voiceBlob) return sendVoiceMessage(id, voiceBlob, `fwd-${Date.now()}-${id}`);
+      return sendChatMessage(id, text);
+    }));
+  };
+
+  const reactToMessage = (id, emoji) => {
+    const char = String(emoji?.char || '').trim();
+    if (!id || !char || !groupId || String(id).startsWith('local-')) return;
+    if (emoji?.id) rememberEmoji(emoji.id);
+    const me = String(profile?.id || '');
+    const source = messages.find((row) => sameId(row.id, id));
+    const before = source?.reactions || [];
+    const mine = before.find((row) => sameId(row.userId, me));
+    if (mine?.emoji === char) return;
+    const paint = (reactions) => {
+      setMessages((current) => current.map((row) => (sameId(row.id, id) ? { ...row, reactions } : row)));
+    };
+    const kept = before.filter((row) => !sameId(row.userId, me));
+    paint([...kept, {
+      userId: me,
+      emoji: char,
+      ...(emoji?.id ? { emojiId: emoji.id } : {}),
+      at: new Date().toISOString(),
+    }]);
+    reactGroupMessageRequest(groupId, id, char, emoji?.id || '')
+      .then((saved) => {
+        if (!saved?.id) return;
+        paint(saved.emoji ? [...kept, {
+          userId: saved.userId || me,
+          emoji: saved.emoji,
+          ...(saved.emojiId ? { emojiId: saved.emojiId } : {}),
+          at: saved.at,
+        }] : kept);
+      })
+      .catch(() => paint(before));
+  };
+
+  const reactToHold = (emoji) => {
+    reactToMessage(hold?.id, emoji);
+  };
+
+  const clearReaction = (item) => {
+    const id = item?.id;
+    if (!id || !groupId || String(id).startsWith('local-')) return;
+    const me = String(profile?.id || '');
+    const source = messages.find((row) => sameId(row.id, id)) || item;
+    const before = source?.reactions || [];
+    const kept = before.filter((row) => !sameId(row.userId, me));
+    if (kept.length === before.length) return;
+    const paint = (reactions) => {
+      setMessages((current) => current.map((row) => (sameId(row.id, id) ? { ...row, reactions } : row)));
+    };
+    paint(kept);
+    reactGroupMessageRequest(groupId, id, '')
+      .then((saved) => {
+        if (!saved?.id) return;
+        paint(saved.emoji ? [...kept, {
+          userId: saved.userId || me,
+          emoji: saved.emoji,
+          ...(saved.emojiId ? { emojiId: saved.emojiId } : {}),
+          at: saved.at,
+        }] : kept);
+      })
+      .catch(() => paint(before));
+  };
+
+  const confirmPin = (forAll) => {
+    const item = hold;
+    if (!item?.id || pinBusy || !groupId) return;
+    setPinBusy(true);
+    setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: true } : row)));
+    pinGroupMessageRequest(groupId, item.id, forAll === true)
+      .then(() => {
+        setPinOpen(false);
+        dismissHoldRef.current(releaseHold);
+      })
+      .catch(() => {
+        setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: item.pinned === true } : row)));
+      })
+      .finally(() => setPinBusy(false));
+  };
+
+  const unpinHold = () => {
+    const item = hold;
+    if (!item?.id || !groupId) return;
+    setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: false } : row)));
+    unpinGroupMessageRequest(groupId, item.id).catch(() => {
+      setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: true } : row)));
+    });
+    dismissHoldRef.current(releaseHold);
+  };
+
+  const confirmDelete = (forAll) => {
+    const item = hold;
+    if (!item?.id || deleteBusy || !groupId) return;
+    setDeleteBusy(true);
+    const gone = item.id;
+    const kept = messages;
+    setMessages((current) => current.filter((row) => !sameId(row.id, gone)));
+    deleteGroupMessageRequest(groupId, gone, forAll === true)
+      .then(() => {
+        setDeleteOpen(false);
+        dismissHoldRef.current(releaseHold);
+      })
+      .catch(() => setMessages(kept))
+      .finally(() => setDeleteBusy(false));
+  };
 
   const openPhotoView = (item, index, origin) => {
     const photos = viewablePhotos(item);
@@ -909,6 +1362,11 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       <div
         ref={threadRef}
         className="group-chat-thread"
+        onClick={(event) => {
+          const quote = event.target.closest?.('.chat-reply-quote');
+          if (!quote || !threadRef.current?.contains(quote)) return;
+          revealRepliedMessage(threadRef.current, quote.getAttribute('data-reply-id'));
+        }}
         onScroll={() => {
           if (pinningRef.current) return;
           const node = threadRef.current;
@@ -921,8 +1379,15 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             messages={messages}
             members={group?.members}
             selfId={selfId}
+            selfName={profile?.name || ''}
+            selfAvatar={profile?.avatar || ''}
             groupId={group?.id}
             lang={lang}
+            heldId={hold?.id || ''}
+            onHold={openHold}
+            onReply={beginReply}
+            onRetry={retrySend}
+            onClearReaction={clearReaction}
             onOpenVideo={async (item) => {
               if (!item?.video || item.uploading || item.downloadProgress != null) return;
               const mine = String(item.senderId || '').toLowerCase() === String(selfId).toLowerCase();
@@ -958,6 +1423,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           lang={lang}
           disabled={!canCompose}
           selfId={selfId}
+          peerName={group?.name || ''}
+          reply={editTarget ? null : replyTarget}
+          edit={editTarget}
+          onCancelReply={() => setReplyTarget(null)}
+          onCancelEdit={() => setEditTarget(null)}
+          onCommitEdit={commitEdit}
           onSend={(text) => postMessage({ text })}
           onSendAnimation={(item) => {
             const animationId = String(item?.id || '').trim();
@@ -1027,7 +1498,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           selfId={profile?.id}
           remotePhotos={photoView.remotePhotos || []}
           lang={lang}
-          onReply={() => false}
+          onReply={() => {
+            const item = messages.find((row) => sameId(row.id, photoView?.id));
+            if (!item) return false;
+            const ok = beginReply(item);
+            if (ok) setPhotoView(null);
+            return ok;
+          }}
           onClose={() => setPhotoView(null)}
         />
       ) : null}
@@ -1044,8 +1521,87 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           sentAt={viewedClipRow?.createdAt || clipView.sentAt || ''}
           selfId={profile?.id}
           lang={lang}
-          onReply={() => false}
+          onReply={() => {
+            const item = messages.find((row) => sameId(row.id, clipView?.id));
+            if (!item) return false;
+            const ok = beginReply(item);
+            if (ok) setClipView(null);
+            return ok;
+          }}
           onClose={() => setClipView(null)}
+        />
+      ) : null}
+      {hold ? (
+        <ChatMessageHold
+          ref={holdUiRef}
+          message={{
+            ...hold,
+            ...(messages.find((row) => row.id === hold.id)?.video ? { video: messages.find((row) => row.id === hold.id).video } : {}),
+            ...(messages.find((row) => row.id === hold.id)?.photoLocal?.length ? { photos: messages.find((row) => row.id === hold.id).photoLocal } : {}),
+            downloadProgress: messages.find((row) => row.id === hold.id)?.downloadProgress,
+            pinned: messages.find((row) => row.id === hold.id)?.pinned === true,
+          }}
+          anchor={hold.anchor}
+          lang={lang}
+          peerName={group?.name || ''}
+          selfId={profile?.id}
+          shareUrl={(() => {
+            const live = messages.find((row) => sameId(row.id, hold.id)) || hold;
+            const photo = (Array.isArray(live.photos) ? live.photos : []).map((url) => remoteHttp(url?.url || url)).find(Boolean);
+            if (photo) return photo;
+            const clip = remoteHttp(clipCards(live.clips)[0]?.url);
+            if (clip) return clip;
+            return chatGifUrls(live.gif || '').find((url) => /^https?:\/\//i.test(url)) || '';
+          })()}
+          onSharePeople={shareHoldToPeople}
+          onClose={releaseHold}
+          onDownloadVideo={downloadVideo}
+          onReply={() => {
+            beginReply(hold);
+            releaseHold();
+          }}
+          onCopy={copyHold}
+          onPin={() => setPinOpen(true)}
+          onUnpin={unpinHold}
+          onEdit={() => {
+            beginEdit(hold);
+            releaseHold();
+          }}
+          onDelete={() => setDeleteOpen(true)}
+          onPick={(emoji) => {
+            reactToHold(emoji);
+            releaseHold();
+          }}
+          onMore={() => setReactionOpen(true)}
+        />
+      ) : null}
+      {hold && reactionOpen ? (
+        <ChatReactionModal
+          ref={reactionUiRef}
+          lang={lang}
+          onClose={() => setReactionOpen(false)}
+          onPick={(emoji) => {
+            reactToHold(emoji);
+            dismissHoldRef.current(releaseHold);
+          }}
+        />
+      ) : null}
+      {hold && pinOpen ? (
+        <ChatPinMessageModal
+          peerName={group?.name}
+          lang={lang}
+          busy={pinBusy}
+          onClose={() => setPinOpen(false)}
+          onConfirm={confirmPin}
+        />
+      ) : null}
+      {hold && deleteOpen ? (
+        <ChatDeleteMessageModal
+          peerName={group?.name}
+          lang={lang}
+          busy={deleteBusy}
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={confirmDelete}
         />
       ) : null}
     </section>

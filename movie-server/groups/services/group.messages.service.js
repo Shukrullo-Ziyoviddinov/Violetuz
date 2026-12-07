@@ -1,9 +1,9 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
-const { publishGroupMessage, publishGroupRead } = require('../live');
+const { publishGroupMessage, publishGroupRead, publishGroupReact, publishGroupGone } = require('../live');
 const { clipsOf, clipList } = require('../../message/clips');
-const { badRequest, notFound } = require('../../utils/errors');
+const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { R2_PUBLIC_URL } = require('../../config/env');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
@@ -159,6 +159,59 @@ const videoOf = (raw) => {
   };
 };
 
+const hiddenFrom = (row, userId) => (row?.hiddenFor || []).some(
+  (item) => String(item || '').trim().toLowerCase() === String(userId || '').trim().toLowerCase()
+);
+
+const toReply = (value) => {
+  const text = String(value?.text || '').trim();
+  if (!text) return null;
+  const clips = clipList(value);
+  return {
+    id: String(value.messageId || value.id || ''),
+    senderId: String(value.senderId || ''),
+    text,
+    ...(value.animated || value.animationId ? { animated: true } : {}),
+    ...(value.animationId ? { animationId: String(value.animationId) } : {}),
+    ...(value.gif ? { gif: String(value.gif) } : {}),
+    ...(value.sticker ? { sticker: String(value.sticker) } : {}),
+    ...(String(value.photo || '').trim() ? { photo: String(value.photo).trim() } : {}),
+    ...(clips.length ? { clips } : {}),
+  };
+};
+
+const loadReply = async (groupId, rawReply) => {
+  const replyId = asId(rawReply?.id || rawReply?.messageId);
+  if (!USER_ID_RE.test(replyId) || !mongoose.Types.ObjectId.isValid(replyId)) return null;
+  const source = await GroupMessage.findOne({
+    _id: replyId,
+    groupId,
+  }).select('senderId text animated animationId gif sticker voice photos clips video').lean();
+  const sourceText = String(source?.text || '').trim()
+    || (source?.sticker ? 'Stiker' : '')
+    || (source?.gif ? 'GIF' : '')
+    || (source?.voice?.duration ? 'Ovozli xabar' : '')
+    || (source?.photos?.length ? 'Rasm' : '')
+    || (source?.clips?.length || source?.video?.url ? 'Video' : '');
+  if (!sourceText) return null;
+  const sourceAnimationId = animationIdOf(source?.animationId);
+  const sourceGif = gifOf(source?.gif);
+  const sourceSticker = stickerOf(source?.sticker);
+  const sourceClips = clipList(source);
+  const photo = String((Array.isArray(source?.photos) ? source.photos : []).find(Boolean) || '').trim();
+  return {
+    messageId: String(source._id),
+    senderId: String(source.senderId || ''),
+    text: sourceText.slice(0, TEXT_MAX),
+    ...(source.animated || sourceAnimationId ? { animated: true } : {}),
+    ...(sourceAnimationId ? { animationId: sourceAnimationId } : {}),
+    ...(sourceGif ? { gif: sourceGif } : {}),
+    ...(sourceSticker ? { sticker: sourceSticker } : {}),
+    ...(photo ? { photo } : {}),
+    ...(sourceClips.length ? { clips: sourceClips } : {}),
+  };
+};
+
 const viewerSawOnce = (row, viewerId) => {
   const viewOnce = row?.video?.viewOnce === true;
   if (!viewOnce) return false;
@@ -170,6 +223,9 @@ const viewerSawOnce = (row, viewerId) => {
 
 const toClientMessage = (row, viewerId = '') => {
   if (viewerSawOnce(row, viewerId)) return null;
+  if (viewerId && hiddenFrom(row, viewerId)) return null;
+  const viewer = String(viewerId || '').trim().toLowerCase();
+  const quoted = toReply(row.replyTo);
   return {
     id: String(row._id || row.id || ''),
     groupId: String(row.groupId || ''),
@@ -199,6 +255,16 @@ const toClientMessage = (row, viewerId = '') => {
       },
     } : {}),
     createdAt: row.createdAt || null,
+    ...(quoted ? { replyTo: quoted } : {}),
+    pinned: Boolean(viewer) && (row.pinnedFor || []).some(
+      (entry) => String(entry?.userId || '').trim().toLowerCase() === viewer
+    ),
+    reactions: (row.reactions || []).map((item) => ({
+      userId: String(item.userId || ''),
+      emoji: String(item.emoji || ''),
+      ...(item.emojiId ? { emojiId: String(item.emojiId) } : {}),
+      at: item.at || null,
+    })).filter((item) => item.userId && item.emoji),
     reads: (Array.isArray(row.reads) ? row.reads : [])
       .map((entry) => ({
         userId: String(entry?.userId || ''),
@@ -225,12 +291,15 @@ const markGroupRead = async (me, groupId) => {
 
 const listGroupMessages = async (userId, groupId) => {
   const { me, groupId: id, members } = await assertMember(userId, groupId);
-  const rows = await GroupMessage.find({ groupId: id })
+  const meOid = new mongoose.Types.ObjectId(me);
+  const rows = await GroupMessage.find({
+    groupId: id,
+    hiddenFor: { $nin: [meOid] },
+  })
     .sort({ createdAt: -1 })
     .limit(LIST_LIMIT)
     .lean();
   await markGroupRead(me, id);
-  const meOid = new mongoose.Types.ObjectId(me);
   const now = new Date();
   const marked = await GroupMessage.updateMany(
     { groupId: id, senderId: { $ne: meOid }, 'reads.userId': { $ne: meOid } },
@@ -272,6 +341,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     : cleanText(payload.text);
   const animated = Boolean(animationId)
     || (payload.animated === true && text.length <= 32 && !/\p{L}/u.test(text));
+  const replyTo = await loadReply(id, payload.replyTo);
 
   const row = await GroupMessage.create({
     groupId: id,
@@ -284,6 +354,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     ...(photos ? { photos } : {}),
     ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
+    ...(replyTo ? { replyTo } : {}),
   });
 
   await Group.updateOne({ _id: id }, { $set: { updatedAt: new Date() } });
@@ -315,10 +386,140 @@ const viewGroupVideo = async (userId, groupId, messageId) => {
   return { id: String(row._id) };
 };
 
+const loadGroupMessage = async (userId, groupId, messageId) => {
+  const { me, groupId: gid, members } = await assertMember(userId, groupId);
+  const id = requireObjectId(messageId, 'Xabar topilmadi');
+  const row = await GroupMessage.findOne({ _id: id, groupId: gid }).lean();
+  if (!row || hiddenFrom(row, me)) throw notFound('Xabar topilmadi');
+  return { me, groupId: gid, members, row };
+};
+
+const reactGroupMessage = async (userId, groupId, messageId, rawEmoji, rawEmojiId) => {
+  const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
+  const emoji = String(rawEmoji || '').trim();
+  if (emoji.length > 32) throw badRequest('Reaksiya noto‘g‘ri');
+  const emojiId = String(rawEmojiId || '').trim().slice(0, 32);
+  const mine = (row.reactions || []).find(
+    (item) => String(item.userId || '').trim().toLowerCase() === me
+  );
+  if (emoji && mine?.emoji === emoji) {
+    return {
+      id: String(row._id),
+      groupId: gid,
+      userId: me,
+      emoji: mine.emoji,
+      ...(mine.emojiId ? { emojiId: String(mine.emojiId) } : {}),
+      at: mine.at ? new Date(mine.at).toISOString() : null,
+    };
+  }
+  const user = new mongoose.Types.ObjectId(me);
+  await GroupMessage.updateOne({ _id: row._id }, { $pull: { reactions: { userId: user } } });
+  const at = new Date();
+  if (emoji) {
+    await GroupMessage.updateOne(
+      { _id: row._id },
+      { $push: { reactions: { userId: user, emoji, emojiId, at } } }
+    );
+  }
+  const payload = {
+    id: String(row._id),
+    groupId: gid,
+    userId: me,
+    emoji: emoji || '',
+    ...(emoji && emojiId ? { emojiId } : {}),
+    at: emoji ? at.toISOString() : null,
+  };
+  try {
+    publishGroupReact(members, payload);
+  } catch (_err) {
+    /* Reaksiya saqlangan. */
+  }
+  return payload;
+};
+
+const editGroupMessage = async (userId, groupId, messageId, rawText) => {
+  const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
+  if (String(row.senderId || '').trim().toLowerCase() !== me) throw notFound('Xabar topilmadi');
+  if (row.gif || row.sticker || row.animationId || row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration) {
+    throw badRequest('Bu xabarni tahrirlab bo‘lmaydi');
+  }
+  const text = cleanText(rawText);
+  const saved = await GroupMessage.findOneAndUpdate(
+    { _id: row._id, groupId: gid, senderId: new mongoose.Types.ObjectId(me) },
+    { $set: { text } },
+    { returnDocument: 'after' }
+  ).lean();
+  if (!saved) throw notFound('Xabar topilmadi');
+  const item = toClientMessage(saved, me);
+  if (item) {
+    try {
+      publishGroupMessage(members, item);
+    } catch (_err) {
+      /* Tahrir saqlangan. */
+    }
+  }
+  return item;
+};
+
+const pinGroupMessage = async (userId, groupId, messageId, forAll) => {
+  const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
+  const at = new Date();
+  const ids = forAll === true ? members : [me];
+  for (const id of ids) {
+    const user = new mongoose.Types.ObjectId(id);
+    await GroupMessage.updateOne({ _id: row._id }, { $pull: { pinnedFor: { userId: user } } });
+    await GroupMessage.updateOne({ _id: row._id }, { $push: { pinnedFor: { userId: user, at } } });
+  }
+  return { id: String(row._id), groupId: gid, pinned: true };
+};
+
+const unpinGroupMessage = async (userId, groupId, messageId) => {
+  const { me, groupId: gid, row } = await loadGroupMessage(userId, groupId, messageId);
+  await GroupMessage.updateOne(
+    { _id: row._id },
+    { $pull: { pinnedFor: { userId: new mongoose.Types.ObjectId(me) } } }
+  );
+  return { id: String(row._id), groupId: gid, pinned: false };
+};
+
+const removeGroupMessage = async (userId, groupId, messageId, forAll) => {
+  const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
+  if (forAll === true) {
+    const group = await Group.findById(gid).select('ownerId').lean();
+    const owner = String(group?.ownerId || '').trim().toLowerCase();
+    const sender = String(row.senderId || '').trim().toLowerCase();
+    if (me !== sender && me !== owner) {
+      throw createHttpError(403, 'Bu xabarni hammaga o‘chirib bo‘lmaydi');
+    }
+    await GroupMessage.updateMany(
+      { groupId: gid, 'replyTo.messageId': String(row._id) },
+      { $unset: { replyTo: 1 } }
+    );
+    await GroupMessage.deleteOne({ _id: row._id, groupId: gid });
+    try {
+      publishGroupGone(members, { groupId: gid, id: String(row._id) });
+    } catch (_err) {
+      /* O‘chirilgan. */
+    }
+    return { id: String(row._id), groupId: gid, forAll: true };
+  }
+  await GroupMessage.updateOne(
+    { _id: row._id, groupId: gid },
+    { $addToSet: { hiddenFor: new mongoose.Types.ObjectId(me) } }
+  );
+  return { id: String(row._id), groupId: gid, forAll: false };
+};
+
 module.exports = {
   assertMember,
   toClientMessage,
+  loadReply,
   listGroupMessages,
   sendGroupMessage,
   viewGroupVideo,
+  reactGroupMessage,
+  editGroupMessage,
+  pinGroupMessage,
+  unpinGroupMessage,
+  removeGroupMessage,
 };

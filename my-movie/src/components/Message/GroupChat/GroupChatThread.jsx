@@ -1,6 +1,10 @@
 import React from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ChatMessageBlock from '../Chat/ChatMessageBlock';
+import ChatReplySwipe from '../Chat/ChatReplySwipe';
+import ChatReactionChips from '../Chat/ChatReactionChips';
+import { beginChatHoldPress } from '../Chat/chatHoldPress';
+import useChatReactionPop from '../Chat/useChatReactionPop';
 import { clipCards } from '../Chat/ChatClipFan';
 import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
@@ -51,10 +55,24 @@ const formatClock = (value) => {
 };
 
 const sendCopy = (lang) => (lang === 'ru'
-  ? { sending: 'Отправляется', failed: 'Не отправлено', delivered: 'Доставлено' }
-  : { sending: 'Yuborilmoqda', failed: 'Yuborilmadi', delivered: 'Yetkazildi' });
+  ? { sending: 'Отправляется', failed: 'Не отправлено', retry: 'Повторить', delivered: 'Доставлено' }
+  : { sending: 'Yuborilmoqda', failed: 'Yuborilmadi', retry: 'Qayta urinish', delivered: 'Yetkazildi' });
 
-const GroupSendStatus = ({ item, lang, membersById }) => {
+const replyLabel = (item, mine, selfId, lang) => {
+  const quoteMine = sameId(item.replyTo?.senderId, selfId);
+  if (lang === 'ru') {
+    if (mine && quoteMine) return 'Ответ себе';
+    if (mine) return 'Ваш ответ';
+    if (quoteMine) return 'Вам ответили';
+    return 'Ответ';
+  }
+  if (mine && quoteMine) return 'O‘zingizga javob';
+  if (mine) return 'Sizning javobingiz';
+  if (quoteMine) return 'Sizga javob berdi';
+  return 'Javob';
+};
+
+const GroupSendStatus = ({ item, lang, membersById, onRetry }) => {
   const copy = sendCopy(lang);
   if (item.status === 'sending') {
     return (
@@ -66,10 +84,16 @@ const GroupSendStatus = ({ item, lang, membersById }) => {
   }
   if (item.status === 'failed') {
     return (
-      <p className="chat-send-status is-failed">
-        <span>{copy.failed}</span>
+      <button
+        type="button"
+        className="chat-send-status is-failed"
+        title={item.sendError}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => onRetry?.(item.id)}
+      >
+        <span>{`${copy.failed} · ${copy.retry}`}</span>
         {alertIcon}
-      </p>
+      </button>
     );
   }
   const clock = formatClock(item.createdAt);
@@ -112,17 +136,25 @@ const GroupChatThread = ({
   messages = [],
   members = [],
   selfId = '',
+  selfName = '',
+  selfAvatar = '',
   groupId = '',
   lang = 'uz',
+  heldId = '',
+  onHold,
+  onReply,
+  onClearReaction,
   onOpenVideo,
   onDownloadVideo,
   onOpenPhoto,
   onOpenClip,
   onCancelUpload,
+  onRetry,
 }) => {
   const byId = new Map(
     (Array.isArray(members) ? members : []).map((person) => [String(person.id || '').toLowerCase(), person])
   );
+  const pop = useChatReactionPop(messages);
 
   return (
     <div className="group-chat-list">
@@ -131,6 +163,7 @@ const GroupChatThread = ({
         const sender = byId.get(String(item.senderId || '').toLowerCase()) || {};
         const video = item.video;
         const text = String(item?.text || '').trim();
+        const quote = String(item.replyTo?.text || '').trim();
         const hasBubble = Boolean(
           item.voice?.duration
           || video?.url
@@ -148,10 +181,17 @@ const GroupChatThread = ({
         const status = item.video?.url && (item.uploading || item.failed)
           ? null
           : (mine
-            ? <GroupSendStatus item={item} lang={lang} membersById={byId} />
+            ? <GroupSendStatus item={item} lang={lang} membersById={byId} onRetry={onRetry} />
             : (clock ? <p className="chat-send-status is-in">{clock}</p> : null));
+        const quoted = messages.find((row) => sameId(row.id, item.replyTo?.id));
         return (
-          <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`} data-message-id={item.id}>
+          <article
+            key={item.id}
+            className={`group-msg${mine ? ' is-mine' : ''}${heldId && heldId === item.id ? ' is-held' : ''}`}
+            data-message-id={item.id}
+            onContextMenu={(event) => event.preventDefault()}
+            onPointerDown={(event) => beginChatHoldPress(event, { item, mine, quote, onHold })}
+          >
             {mine ? null : (
               <span className="group-msg-avatar" aria-hidden="true">
                 <UserAvatar
@@ -161,39 +201,78 @@ const GroupChatThread = ({
                 />
               </span>
             )}
-            <ChatMessageBlock
-              text={item.text}
-              mine={mine}
-              animated={item.animated === true}
-              animationId={item.animationId || ''}
-              gif={item.gif || ''}
-              sticker={item.sticker || ''}
-              photos={item.photos}
-              clips={clipShots(item)}
-              localPhotos={item.photoLocal}
-              onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
-              onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
-              photoCaching={item.photoCaching === true}
-              video={video?.url ? {
-                ...video,
-                still: video.still || video.poster || '',
-              } : null}
-              voice={item.voice?.duration ? item.voice : null}
-              voiceId={item.voiceMessageId || item.id}
-              fetchUrl={groupId && item.id && !String(item.id).startsWith('local-')
-                ? groupVoiceFetchUrl(groupId, item.id)
-                : ''}
-              senderName={sender.name}
-              lang={lang}
-              uploading={item.uploading === true}
-              failed={item.failed === true}
-              progress={item.progress || 0}
-              downloadProgress={item.downloadProgress}
-              onCancelUpload={item.uploading || item.failed ? () => onCancelUpload?.(item.id) : undefined}
-              onDownload={!item.uploading && !item.failed ? () => onDownloadVideo?.(item) : undefined}
-              onOpen={!item.uploading && !item.failed ? () => onOpenVideo?.(item) : undefined}
-              status={status}
-            />
+            <div className="group-msg-body">
+              {quote ? <p className="chat-reply-label">{replyLabel(item, mine, selfId, lang)}</p> : null}
+              <ChatReplySwipe
+                mine={mine}
+                onReply={() => {
+                  if (String(item.id || '').startsWith('local-')) return false;
+                  onReply?.(item);
+                  return true;
+                }}
+              >
+                <ChatMessageBlock
+                  text={item.text}
+                  mine={mine}
+                  held={heldId === item.id}
+                  quote={quote}
+                  replyId={item.replyTo?.id || ''}
+                  animated={item.animated === true}
+                  animationId={item.animationId || ''}
+                  gif={item.gif || ''}
+                  sticker={item.sticker || ''}
+                  photos={item.photos}
+                  clips={clipShots(item)}
+                  localPhotos={item.photoLocal}
+                  onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
+                  onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
+                  photoCaching={item.photoCaching === true}
+                  video={video?.url ? {
+                    ...video,
+                    still: video.still || video.poster || '',
+                  } : null}
+                  voice={item.voice?.duration ? item.voice : null}
+                  voiceId={item.voiceMessageId || item.id}
+                  fetchUrl={groupId && item.id && !String(item.id).startsWith('local-')
+                    ? groupVoiceFetchUrl(groupId, item.id)
+                    : ''}
+                  senderName={sender.name}
+                  lang={lang}
+                  uploading={item.uploading === true}
+                  failed={item.failed === true}
+                  progress={item.progress || 0}
+                  downloadProgress={item.downloadProgress}
+                  onCancelUpload={item.uploading || item.failed ? () => onCancelUpload?.(item.id) : undefined}
+                  onDownload={!item.uploading && !item.failed ? () => onDownloadVideo?.(item) : undefined}
+                  onOpen={!item.uploading && !item.failed ? () => onOpenVideo?.(item) : undefined}
+                  quoteAnimated={item.replyTo?.animated === true}
+                  quoteAnimationId={item.replyTo?.animationId || ''}
+                  quoteGif={item.replyTo?.gif || ''}
+                  quoteSticker={item.replyTo?.sticker || ''}
+                  quoteVideo={quoted?.video || null}
+                  quotePhotos={(() => {
+                    const list = quoted?.photoLocal?.length ? quoted.photoLocal : quoted?.photos;
+                    const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
+                    if (shots.length) return shots;
+                    const one = String(item.replyTo?.photo || '').trim();
+                    return one ? [one] : [];
+                  })()}
+                  quoteClips={clipCards(quoted?.clips || item.replyTo?.clips)}
+                  status={status}
+                />
+              </ChatReplySwipe>
+              <ChatReactionChips
+                reactions={item.reactions}
+                messageId={item.id}
+                selfId={selfId}
+                lang={lang}
+                pop={pop}
+                personOf={(userId, self) => (self
+                  ? { name: selfName, avatar: selfAvatar }
+                  : (byId.get(String(userId || '').toLowerCase()) || { name: '', avatar: '' }))}
+                onClear={() => onClearReaction?.(item)}
+              />
+            </div>
           </article>
         );
       })}

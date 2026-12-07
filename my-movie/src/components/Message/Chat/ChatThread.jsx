@@ -1,8 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import ChatMessageBlock from './ChatMessageBlock';
 import { clipCards } from './ChatClipFan';
 import ChatReplySwipe from './ChatReplySwipe';
+import ChatReactionChips from './ChatReactionChips';
+import { beginChatHoldPress } from './chatHoldPress';
+import useChatReactionPop from './useChatReactionPop';
 
 const clockIcon = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -181,57 +184,12 @@ export const revealRepliedMessage = (thread, messageId) => {
   block.addEventListener('animationend', done);
 };
 
-const reactionMap = (rows) => {
-  const next = new Map();
-  rows.forEach((item) => {
-    const mine = new Map();
-    (item.reactions || []).forEach((reaction) => {
-      if (!reaction?.emoji) return;
-      mine.set(String(reaction.userId || ''), reaction.emoji);
-    });
-    next.set(String(item.id), mine);
-  });
-  return next;
-};
-
 const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, onHold, heldId, peer, pins = [], selfName = '', selfAvatar = '', onClearReaction, onCancelUpload, onOpenVideo, onDownloadVideo, onOpenPhoto, onOpenClip, onOpenLinkImage }) => {
   const threadRef = useRef(null);
   const listRef = useRef(null);
   const stickRef = useRef(true);
   const openedRef = useRef(false);
-  const knownReactionsRef = useRef(null);
-  const primedRef = useRef(false);
-  const [pop, setPop] = useState(null);
-
-  useEffect(() => {
-    if (!messages.length) {
-      primedRef.current = false;
-      knownReactionsRef.current = new Map();
-      return undefined;
-    }
-    const next = reactionMap(messages);
-    if (!primedRef.current) {
-      primedRef.current = true;
-      knownReactionsRef.current = next;
-      return undefined;
-    }
-    let landed = null;
-    next.forEach((mine, id) => {
-      mine.forEach((emoji, userKey) => {
-        const prev = knownReactionsRef.current?.get(id)?.get(userKey);
-        if (prev !== emoji) landed = { id, userKey, emoji };
-      });
-    });
-    knownReactionsRef.current = next;
-    if (!landed) return undefined;
-    setPop({ ...landed, token: `${landed.id}:${landed.userKey}:${landed.emoji}:${Date.now()}` });
-    try {
-      navigator.vibrate?.(18);
-    } catch (_err) {
-      // Qurilma tebranishni qo‘llamasa emoji animatsiyasi baribir yuradi.
-    }
-    return undefined;
-  }, [messages]);
+  const pop = useChatReactionPop(messages);
 
   const pinningRef = useRef(false);
   const lastOutgoingRef = useRef('');
@@ -298,58 +256,13 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
         const clock = formatClock(item.createdAt);
         const quote = String(item.replyTo?.text || '').trim();
         const pinned = pins.some((pin) => sameId(pin.id, item.id));
-        const reactions = [...(item.reactions || [])]
-          .filter((reaction) => reaction?.emoji)
-          .sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0));
         return (
           <div
             key={item.id}
             className={`chat-item${mine ? ' is-mine' : ''}${heldId && heldId === item.id ? ' is-held' : ''}`}
             data-message-id={item.id}
             onContextMenu={(event) => event.preventDefault()}
-            onPointerDown={(event) => {
-              if (event.button != null && event.button !== 0) return;
-              if (String(item.id || '').startsWith('local-')) return;
-              const node = event.currentTarget;
-              const startX = event.clientX;
-              const startY = event.clientY;
-              const timer = window.setTimeout(() => {
-                if (!node.isConnected) return;
-                const block = node.querySelector('.chat-block') || node;
-                const glyph = block.classList?.contains('is-emoji')
-                  && !block.classList.contains('is-anim')
-                  && !block.classList.contains('is-gif')
-                  ? block.querySelector('.chat-emoji-still, .chat-emoji-solo, .chat-block-text')
-                  : null;
-                const rect = (glyph || block).getBoundingClientRect();
-                onHold?.({
-                  item,
-                  mine,
-                  quote,
-                  anchor: {
-                    top: rect.top,
-                    left: rect.left,
-                    right: rect.right,
-                    bottom: rect.bottom,
-                    width: rect.width,
-                  },
-                });
-              }, 420);
-              const move = (ev) => {
-                if (Math.hypot(ev.clientX - startX, ev.clientY - startY) <= 10) return;
-                window.clearTimeout(timer);
-                end();
-              };
-              const end = () => {
-                window.clearTimeout(timer);
-                window.removeEventListener('pointermove', move);
-                window.removeEventListener('pointerup', end);
-                window.removeEventListener('pointercancel', end);
-              };
-              window.addEventListener('pointermove', move);
-              window.addEventListener('pointerup', end);
-              window.addEventListener('pointercancel', end);
-            }}
+            onPointerDown={(event) => beginChatHoldPress(event, { item, mine, quote, onHold })}
           >
             {quote ? <p className="chat-reply-label">{replyLabel(item, mine, selfId, lang)}</p> : null}
             <ChatReplySwipe
@@ -409,60 +322,17 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                   : (clock || pinned ? <p className="chat-send-status is-in">{pinned ? pinMark : null}{clock}</p> : null))}
               />
             </ChatReplySwipe>
-            {reactions.length ? (
-              <span className="chat-reacts">
-                {reactions.map((reaction) => {
-                  const self = sameId(reaction.userId, selfId);
-                  const person = self
-                    ? { name: selfName, avatar: selfAvatar }
-                    : { name: peer?.name, avatar: peer?.avatar };
-                  const popping = pop
-                    && pop.id === String(item.id)
-                    && sameId(pop.userKey, reaction.userId)
-                    && pop.emoji === reaction.emoji;
-                  const body = (
-                    <>
-                      <span className="chat-react-avatar">
-                        <UserAvatar
-                          src={person.avatar}
-                          className="chat-react-avatar-img"
-                          alt=""
-                          fallback={<span>{initialsOf(person.name)}</span>}
-                        />
-                      </span>
-                      <span
-                        key={popping ? pop.token : 'emoji'}
-                        className={`chat-react-emoji${popping ? ' is-pop' : ''}`}
-                      >
-                        {reaction.emoji}
-                      </span>
-                    </>
-                  );
-                  if (!self) {
-                    return (
-                      <span key={reaction.userId} className="chat-react is-peer">
-                        {body}
-                      </span>
-                    );
-                  }
-                  return (
-                    <button
-                      key={reaction.userId}
-                      type="button"
-                      className="chat-react is-self"
-                      aria-label={lang === 'ru' ? 'Убрать реакцию' : 'Reaksiyani olish'}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onClearReaction?.(item);
-                      }}
-                    >
-                      {body}
-                    </button>
-                  );
-                })}
-              </span>
-            ) : null}
+            <ChatReactionChips
+              reactions={item.reactions}
+              messageId={item.id}
+              selfId={selfId}
+              lang={lang}
+              pop={pop}
+              personOf={(_userId, self) => (self
+                ? { name: selfName, avatar: selfAvatar }
+                : { name: peer?.name, avatar: peer?.avatar })}
+              onClear={() => onClearReaction?.(item)}
+            />
           </div>
         );
       })}

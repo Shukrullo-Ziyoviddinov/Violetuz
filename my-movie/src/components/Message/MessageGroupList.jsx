@@ -104,6 +104,11 @@ const MessageGroupList = ({ refresh = 0 }) => {
           return [next, ...current.filter((_, i) => i !== index)];
         });
       },
+      onGone: () => {
+        fetchMyGroups()
+          .then((rows) => setItems(rows))
+          .catch(() => {});
+      },
       onReconnect: () => {
         fetchMyGroups()
           .then((rows) => setItems(rows))

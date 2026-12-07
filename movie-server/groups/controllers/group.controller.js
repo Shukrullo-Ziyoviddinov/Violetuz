@@ -57,7 +57,8 @@ const sendVoice = asyncHandler(async (req, res) => {
     req.authUser?._id,
     req.params.id,
     req.params.draftId,
-    req.body
+    req.body,
+    req.query?.replyTo
   );
   return sendSuccess(res, { data }, 201);
 });
@@ -83,6 +84,56 @@ const viewVideo = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const reactMessage = asyncHandler(async (req, res) => {
+  const data = await groupMessages.reactGroupMessage(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId,
+    req.body?.emoji,
+    req.body?.emojiId
+  );
+  return sendSuccess(res, { data });
+});
+
+const editMessage = asyncHandler(async (req, res) => {
+  const data = await groupMessages.editGroupMessage(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId,
+    req.body?.text
+  );
+  return sendSuccess(res, { data });
+});
+
+const pinMessage = asyncHandler(async (req, res) => {
+  const data = await groupMessages.pinGroupMessage(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId,
+    req.body?.forAll === true || req.body?.forPeer === true
+  );
+  return sendSuccess(res, { data });
+});
+
+const unpinMessage = asyncHandler(async (req, res) => {
+  const data = await groupMessages.unpinGroupMessage(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId
+  );
+  return sendSuccess(res, { data });
+});
+
+const removeMessage = asyncHandler(async (req, res) => {
+  const data = await groupMessages.removeGroupMessage(
+    req.authUser?._id,
+    req.params.id,
+    req.params.messageId,
+    req.body?.forAll === true || req.body?.forPeer === true
+  );
+  return sendSuccess(res, { data });
+});
+
 module.exports = {
   checkUsername,
   createGroup,
@@ -95,4 +146,9 @@ module.exports = {
   sendVoice,
   getVoice,
   viewVideo,
+  reactMessage,
+  editMessage,
+  pinMessage,
+  unpinMessage,
+  removeMessage,
 };

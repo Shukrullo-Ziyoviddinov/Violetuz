@@ -280,7 +280,8 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
             link={message.link}
             video={message.video?.url ? message.video : null}
             voice={message.voice}
-            voiceId={message.id}
+            voiceId={message.voiceId || message.id}
+            fetchUrl={message.fetchUrl || ''}
             senderName={peerName}
             lang={lang}
             downloadProgress={message.downloadProgress}

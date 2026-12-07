@@ -27,6 +27,11 @@ router.post(
 );
 router.get('/:id/messages/:messageId/voice', requireAuth, groupController.getVoice);
 router.post('/:id/messages/:messageId/view', requireAuth, groupController.viewVideo);
+router.post('/:id/messages/:messageId/react', requireAuth, groupController.reactMessage);
+router.post('/:id/messages/:messageId/pin', requireAuth, groupController.pinMessage);
+router.post('/:id/messages/:messageId/unpin', requireAuth, groupController.unpinMessage);
+router.post('/:id/messages/:messageId/delete', requireAuth, groupController.removeMessage);
+router.patch('/:id/messages/:messageId', requireAuth, groupController.editMessage);
 router.get('/:id/messages', requireAuth, groupController.listMessages);
 router.post('/:id/messages', requireAuth, groupController.sendMessage);
 router.get('/:id', requireAuth, groupController.getGroup);

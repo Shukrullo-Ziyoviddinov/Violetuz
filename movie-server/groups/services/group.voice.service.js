@@ -2,7 +2,7 @@ const { createHash } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
-const { assertMember, toClientMessage } = require('./group.messages.service');
+const { assertMember, toClientMessage, loadReply } = require('./group.messages.service');
 const { publishGroupMessage } = require('../live');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { inspectVoice, encodeVoice } = require('../../message/microphone/voiceAudio');
@@ -19,7 +19,7 @@ const {
 const DRAFT_RE = /^[a-f0-9-]{36}$/i;
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 
-const sendGroupVoice = async (userId, groupId, draftId, body) => {
+const sendGroupVoice = async (userId, groupId, draftId, body, replyRaw) => {
   const { me, groupId: id, members } = await assertMember(userId, groupId);
   const draft = String(draftId || '').trim();
   if (!DRAFT_RE.test(draft)) throw badRequest('Xabar manzili xato');
@@ -33,7 +33,8 @@ const sendGroupVoice = async (userId, groupId, draftId, body) => {
     .slice(0, 24);
 
   const existing = await GroupMessage.findById(hashId).lean();
-  if (existing) return toClientMessage(existing);
+  if (existing) return toClientMessage(existing, me);
+  const replyTo = await loadReply(id, { id: replyRaw });
 
   const audio = await encodeVoice(body).catch((cause) => {
     const error = createHttpError(503, 'Server ovozni tayyorlay olmadi', { code: 'VOICE_ENCODER_FAILED' });
@@ -55,6 +56,7 @@ const sendGroupVoice = async (userId, groupId, draftId, body) => {
       groupId: id,
       senderId: me,
       voice: { duration, ...(voiceUrl ? { url: voiceUrl } : {}) },
+      ...(replyTo ? { replyTo } : {}),
     });
   } catch (error) {
     if (error.code !== 11000) throw error;
