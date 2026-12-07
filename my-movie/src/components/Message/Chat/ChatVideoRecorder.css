@@ -9,11 +9,17 @@
   padding: max(0.7rem, env(safe-area-inset-top, 0px)) 1.15rem max(1.2rem, env(safe-area-inset-bottom, 0px));
   background: #07070c;
   color: #fff;
-  animation: chat-video-in 0.38s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 
-.chat-video.is-swap {
-  animation-name: chat-video-swap-in;
+.chat-video-body {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: center center;
+  animation: chat-video-center-in 0.36s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 
 .chat-video-bar {
@@ -521,19 +527,13 @@
   stroke: none;
 }
 
-@keyframes chat-video-in {
-  0% { opacity: 0; transform: translateY(10%) scale(1.02); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes chat-video-swap-in {
-  0% { opacity: 0; transform: scale(1.06); }
+@keyframes chat-video-center-in {
+  0% { opacity: 0; transform: scale(0.92); }
   100% { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-video,
-  .chat-video.is-swap {
+  .chat-video-body {
     animation: none;
   }
 }

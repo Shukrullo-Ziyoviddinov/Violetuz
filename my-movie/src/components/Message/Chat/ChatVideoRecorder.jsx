@@ -327,6 +327,7 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
   if (phase === 'review' && clip) {
     return (
       <div className={`chat-video is-review${swapIn ? ' is-swap' : ''}`} role="dialog" aria-modal="true" aria-label={ru ? 'Просмотр' : 'Ko‘rib chiqish'}>
+        <div className="chat-video-body">
         <ChatVideoReview
           lang={lang}
           peerName={peerName}
@@ -334,12 +335,14 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
           onBack={retake}
           onSend={(item) => onSend?.(item)}
         />
+        </div>
       </div>
     );
   }
 
   return (
     <div className={`chat-video is-full${swapIn ? ' is-swap' : ''}`} style={{ '--cam-ratio': frameRatio }} role="dialog" aria-modal="true" aria-label={ru ? 'Видеосообщение' : 'Video xabar'}>
+      <div className="chat-video-body">
       <header className="chat-video-bar">
         <button type="button" className="chat-video-icon" onClick={close} aria-label={ru ? 'Закрыть' : 'Yopish'}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -428,6 +431,7 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

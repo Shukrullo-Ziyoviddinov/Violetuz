@@ -93,7 +93,7 @@ const ChatVideoPlayer = ({
     videoRef.current?.pause?.();
     backdropRef.current?.pause?.();
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const timer = window.setTimeout(() => onCloseRef.current?.(), reduce ? 0 : 340);
+    const timer = window.setTimeout(() => onCloseRef.current?.(), reduce ? 0 : 380);
     return () => window.clearTimeout(timer);
   }, [leaving]);
 
@@ -211,6 +211,8 @@ const ChatVideoPlayer = ({
 
   return (
     <div className={`chat-video-player${nested ? ' is-nested' : ''}${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Video" onClick={onPlayerClick}>
+      <div className="chat-video-player-veil" aria-hidden="true" />
+      <div className="chat-video-player-stage">
       <video
         ref={backdropRef}
         className="chat-video-player-backdrop"
@@ -307,6 +309,7 @@ const ChatVideoPlayer = ({
           </span>
         </label>
       </form>
+      </div>
     </div>
   );
 };

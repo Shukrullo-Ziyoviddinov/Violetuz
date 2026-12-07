@@ -6,14 +6,12 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #120c18;
-  animation: chat-video-player-in 0.34s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  background: #07070c;
 }
 
 .chat-video-player.is-leaving {
   z-index: 2290;
   pointer-events: none;
-  animation: chat-video-player-out 0.34s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 .chat-video-player.is-nested {
@@ -24,6 +22,28 @@
 
 .chat-video-player.is-nested.is-leaving {
   z-index: 0;
+}
+
+.chat-video-player-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #07070c;
+}
+
+.chat-video-player-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  animation: chat-video-center-in 0.36s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+.chat-video-player.is-leaving .chat-video-player-stage {
+  animation: chat-video-center-out 0.36s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 
 .chat-video-player-backdrop {
@@ -194,14 +214,14 @@
   100% { opacity: 0; transform: translate(-50%, -68%) scale(0.7); }
 }
 
-@keyframes chat-video-player-in {
-  0% { opacity: 0; transform: scale(1.04); }
+@keyframes chat-video-center-in {
+  0% { opacity: 0; transform: scale(0.92); }
   100% { opacity: 1; transform: scale(1); }
 }
 
-@keyframes chat-video-player-out {
+@keyframes chat-video-center-out {
   0% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 0; transform: scale(0.92); }
 }
 
 .chat-video-player-reply {
@@ -371,8 +391,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-video-player,
-  .chat-video-player.is-leaving {
+  .chat-video-player-stage,
+  .chat-video-player.is-leaving .chat-video-player-stage {
     animation: none;
   }
 
