@@ -160,6 +160,12 @@ const groupMessageSchema = new mongoose.Schema(
         width: { type: Number, min: 1, max: 8000 },
         height: { type: Number, min: 1, max: 8000 },
       }],
+      video: {
+        url: { type: String, trim: true, maxlength: 500, default: '' },
+        poster: { type: String, trim: true, maxlength: 500, default: '' },
+        duration: { type: Number, min: 0, max: 60, default: 0 },
+        start: { type: Number, min: 0, max: 60, default: 0 },
+      },
     },
   },
   {

@@ -185,6 +185,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [bubbles, setBubbles] = useState(readBubbleChoice);
   const [videoOpen, setVideoOpen] = useState(false);
   const [playing, setPlaying] = useState(null);
+  const [videoBurst, setVideoBurst] = useState(null);
+  const [videoEmojiOpen, setVideoEmojiOpen] = useState(false);
   const [photoView, setPhotoView] = useState(null);
   const [clipView, setClipView] = useState(null);
   const {
@@ -1434,8 +1436,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
               if (!source) return;
               const sender = (group?.members || []).find((person) =>
                 String(person.id) === String(item.senderId)) || {};
+              setVideoBurst(null);
+              setVideoEmojiOpen(false);
               setPlaying({
                 id: item.id,
+                senderId: item.senderId,
+                text: item.text,
                 url: source,
                 start: Number(item.video.start) || 0,
                 duration: Number(item.video.duration) || 0,
@@ -1505,7 +1511,51 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           senderName={playing.senderName}
           senderAvatar={playing.senderAvatar}
           lang={lang}
-          onClose={() => setPlaying(null)}
+          burst={videoBurst}
+          onMarkReply={() => {
+            if (!playing?.id || String(playing.id).startsWith('local-')) return;
+            const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
+              id: playing.id,
+              senderId: playing.senderId,
+              text: playing.text,
+              video: { url: playing.url, start: playing.start, duration: playing.duration },
+            };
+            beginReply(source);
+          }}
+          onSendReply={(text) => {
+            const body = String(text || '').trim();
+            if (!body || !playing?.id || String(playing.id).startsWith('local-')) return;
+            const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
+              id: playing.id,
+              senderId: playing.senderId,
+              text: playing.text,
+              video: { url: playing.url, start: playing.start, duration: playing.duration },
+            };
+            const reply = replyFrom(source);
+            if (!reply) return;
+            postMessage({ text: body, replyTo: reply });
+            setReplyTarget(null);
+          }}
+          onReact={(emoji) => {
+            if (!playing?.id) return;
+            reactToMessage(playing.id, emoji);
+            setVideoBurst({ char: String(emoji?.char || ''), token: Date.now() });
+          }}
+          onMoreEmoji={() => setVideoEmojiOpen(true)}
+          onRecord={() => setVideoOpen(true)}
+          coverOpen={videoEmojiOpen}
+          onCoverBack={() => {
+            if (reactionUiRef.current?.close) {
+              reactionUiRef.current.close();
+              return;
+            }
+            setVideoEmojiOpen(false);
+          }}
+          onClose={() => {
+            setVideoEmojiOpen(false);
+            setVideoBurst(null);
+            setPlaying(null);
+          }}
           onWatched={() => {
             const id = playing.id;
             if (!id || String(id).startsWith('local-') || playing.mine || !playing.viewOnce) return;
@@ -1628,12 +1678,21 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           onMore={() => setReactionOpen(true)}
         />
       ) : null}
-      {hold && reactionOpen ? (
+      {(hold && reactionOpen) || videoEmojiOpen ? (
         <ChatReactionModal
           ref={reactionUiRef}
           lang={lang}
-          onClose={() => setReactionOpen(false)}
+          onClose={() => {
+            setReactionOpen(false);
+            setVideoEmojiOpen(false);
+          }}
           onPick={(emoji) => {
+            if (videoEmojiOpen && playing?.id) {
+              reactToMessage(playing.id, emoji);
+              setVideoBurst({ char: String(emoji?.char || ''), token: Date.now() });
+              setVideoEmojiOpen(false);
+              return;
+            }
             reactToHold(emoji);
             dismissHoldRef.current(releaseHold);
           }}

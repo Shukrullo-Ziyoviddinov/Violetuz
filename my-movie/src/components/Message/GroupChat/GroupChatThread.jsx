@@ -256,7 +256,7 @@ const GroupChatThread = ({
                   quoteAnimationId={item.replyTo?.animationId || ''}
                   quoteGif={item.replyTo?.gif || ''}
                   quoteSticker={item.replyTo?.sticker || ''}
-                  quoteVideo={quoted?.video || null}
+                  quoteVideo={quoted?.video || item.replyTo?.video || null}
                   quotePhotos={(() => {
                     const list = quoted?.photoLocal?.length ? quoted.photoLocal : quoted?.photos;
                     const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);

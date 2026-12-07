@@ -177,6 +177,16 @@ const toReply = (value) => {
     ...(value.sticker ? { sticker: String(value.sticker) } : {}),
     ...(String(value.photo || '').trim() ? { photo: String(value.photo).trim() } : {}),
     ...(clips.length ? { clips } : {}),
+    ...(value.video?.url ? {
+      video: {
+        url: String(value.video.url),
+        duration: Number(value.video.duration) || 0,
+        start: Number(value.video.start) || 0,
+        ...(value.video.poster || value.video.still
+          ? { poster: String(value.video.poster || value.video.still) }
+          : {}),
+      },
+    } : {}),
   };
 };
 
@@ -209,6 +219,14 @@ const loadReply = async (groupId, rawReply) => {
     ...(sourceSticker ? { sticker: sourceSticker } : {}),
     ...(photo ? { photo } : {}),
     ...(sourceClips.length ? { clips: sourceClips } : {}),
+    ...(source.video?.url ? {
+      video: {
+        url: String(source.video.url),
+        duration: Number(source.video.duration) || 0,
+        start: Number(source.video.start) || 0,
+        ...(source.video.poster ? { poster: String(source.video.poster) } : {}),
+      },
+    } : {}),
   };
 };
 
