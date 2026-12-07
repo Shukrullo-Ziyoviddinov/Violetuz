@@ -48,7 +48,7 @@ class ChannelService {
     return stripMongoId(item);
   }
 
-  /** Kanal @username bandmi: userlar va boshqa kanallar o‘qiladi. */
+  /** Kanal @username bandmi: users, channels, groups — bir xil Violet qoida. */
   async checkUsernameAvailability(rawUsername, excludeChannelId = null) {
     return checkChannelUsernameAvailability(rawUsername, excludeChannelId);
   }

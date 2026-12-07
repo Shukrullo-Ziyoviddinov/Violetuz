@@ -1,6 +1,8 @@
 .group-create-form {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 1rem;
   padding: 0.35rem 1rem 1.15rem;
 }
@@ -71,6 +73,84 @@
   outline: none;
 }
 
+.group-create-username-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.group-create-username-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.group-create-username--with-icon {
+  padding-right: 2.6rem;
+}
+
+.group-create-username.is-ok {
+  border-color: rgba(76, 175, 80, 0.65);
+  box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+}
+
+.group-create-username.is-bad {
+  border-color: #e53935;
+  box-shadow: 0 0 0 2px rgba(229, 57, 53, 0.25);
+}
+
+.group-create-username-trailing {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.group-create-username-loader {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  animation: group-create-username-spin 0.7s linear infinite;
+}
+
+@keyframes group-create-username-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.group-create-username-ok {
+  color: #66bb6a;
+}
+
+.group-create-username-bad {
+  color: #ef5350;
+}
+
+.group-create-username-hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.group-create-username-hint.is-ok {
+  color: #81c784;
+}
+
+.group-create-username-hint.is-bad {
+  color: #ef9a9a;
+}
+
+.group-create-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #ef9a9a;
+}
+
 .group-create-name {
   flex: 1;
 }
@@ -137,7 +217,7 @@
 .group-create-save {
   width: 100%;
   min-height: 48px;
-  margin: 0.35rem 0 0;
+  margin-top: auto;
   padding: 0.75rem 1rem;
   border: none;
   border-radius: 12px;
@@ -149,13 +229,18 @@
   cursor: pointer;
 }
 
-.group-create-save:hover {
+.group-create-save:hover:not(:disabled) {
   background: #6800D6;
+}
+
+.group-create-save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 @media (max-width: 768px) {
   .group-create-form {
-    padding: 0.55rem 1rem 1.25rem;
+    padding: 0.55rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
     padding-left: max(1rem, env(safe-area-inset-left, 0px));
     padding-right: max(1rem, env(safe-area-inset-right, 0px));
   }

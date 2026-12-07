@@ -9,7 +9,7 @@ const { CHANNELS_JSON } = require('../config/paths');
 const {
   normalizeUsername,
   assertUsernameFormat,
-  userHoldsUsername,
+  isVioletUsernameTaken,
 } = require('../services/channelUsername');
 
 const seedChannels = async () => {
@@ -36,8 +36,8 @@ const seedChannels = async () => {
     }
     seenUsernames.add(usernameNormalized);
 
-    if (await userHoldsUsername(usernameNormalized)) {
-      throw new Error(`Channel username taken by a user: ${username}`);
+    if (await isVioletUsernameTaken(usernameNormalized)) {
+      throw new Error(`Channel username taken (user or group): ${username}`);
     }
 
     const channel = new Channel({

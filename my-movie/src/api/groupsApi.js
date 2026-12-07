@@ -1,0 +1,44 @@
+import { resolveApiBaseUrl } from './apiBase';
+
+const API_BASE_URL = resolveApiBaseUrl();
+
+const groupsFetch = (path, options = {}) =>
+  fetch(`${API_BASE_URL}${path}`, {
+    credentials: 'include',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+  });
+
+const parseJson = async (response) => {
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok || body?.success === false) {
+    const err = new Error(body?.message || 'Guruh so‘rovi muvaffaqiyatsiz');
+    err.status = response.status;
+    err.details = body?.details;
+    err.field = body?.details?.field;
+    throw err;
+  }
+  return body?.data ?? body;
+};
+
+export const checkGroupUsernameAvailable = async (username) => {
+  const q = encodeURIComponent(String(username || '').trim());
+  const res = await groupsFetch(`/groups/username-available?username=${q}`);
+  return parseJson(res);
+};
+
+export const createGroupRequest = async (payload) => {
+  const res = await groupsFetch('/groups', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return parseJson(res);
+};

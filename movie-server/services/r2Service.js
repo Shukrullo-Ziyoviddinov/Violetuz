@@ -53,9 +53,16 @@ const MIME_TO_EXT = Object.freeze({
 });
 
 /** Folders any logged-in client may use (profile avatar, chat video, chat photos) */
-const CLIENT_UPLOAD_FOLDERS = Object.freeze(['avatars', 'chatVideos', 'chatPhotos', 'chatClips']);
+const CLIENT_UPLOAD_FOLDERS = Object.freeze([
+  'avatars',
+  'groups',
+  'chatVideos',
+  'chatPhotos',
+  'chatClips',
+]);
 
 const FOLDER_CONTENT_TYPES = Object.freeze({
+  groups: Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']),
   chatVideos: Object.freeze(['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg']),
   chatPhotos: Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']),
   chatClips: Object.freeze(['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg']),
@@ -67,6 +74,7 @@ const FOLDER_CONTENT_TYPES = Object.freeze({
  *   video/  — trailers, shorts, banner videos, clips
  *   music/  — audio tracks
  *   avatars/ — user avatars only
+ *   groups/  — group avatars only
  *
  * Admin uploads MUST use img|video|music (same as seed/migrate), not parallel
  * entity folders like genres/ or banners/ for catalog fields.
@@ -78,6 +86,7 @@ const R2_FOLDERS = Object.freeze({
   video: 'video',
   music: 'music',
   avatars: 'avatars',
+  groups: 'groups',
   chatVideos: 'chatVideos',
   chatPhotos: 'chatPhotos',
   chatClips: 'chatClips',
@@ -317,7 +326,7 @@ const normalizeContentType = (contentType) => {
 };
 
 /**
- * Client may always use avatars/.
+ * Client may always use avatars/ and groups/.
  * Admins may use any allowed catalog folder.
  * Dev-only escape: R2_ALLOW_CATALOG_UPLOAD=true (ignored when NODE_ENV=production).
  */

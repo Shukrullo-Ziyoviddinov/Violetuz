@@ -1,0 +1,120 @@
+const mongoose = require('mongoose');
+const crypto = require('crypto');
+
+const USERNAME_RE = /^[a-zA-Z0-9_.]{3,30}$/;
+
+const groupSchema = new mongoose.Schema(
+  {
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 80,
+    },
+    /** Public R2 URL under groups/. Empty until a photo is uploaded. */
+    avatar: {
+      type: String,
+      trim: true,
+      maxlength: 800,
+      default: '',
+    },
+    visibility: {
+      type: String,
+      enum: ['secret', 'public'],
+      required: true,
+      default: 'secret',
+      index: true,
+    },
+    /** Display @username. Only public groups. */
+    username: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+      default: '',
+    },
+    usernameNormalized: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
+    /** Invite token for secret groups — generated on create. */
+    secretToken: {
+      type: String,
+      trim: true,
+    },
+    members: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+      ],
+      default: () => [],
+    },
+  },
+  {
+    timestamps: true,
+    collection: 'groups',
+  }
+);
+
+groupSchema.index(
+  { usernameNormalized: 1 },
+  { unique: true, sparse: true }
+);
+groupSchema.index(
+  { secretToken: 1 },
+  { unique: true, sparse: true }
+);
+
+groupSchema.pre('validate', function normalizeGroupIdentity() {
+  const visibility = this.visibility === 'public' ? 'public' : 'secret';
+  this.visibility = visibility;
+
+  if (visibility === 'public') {
+    const username = String(this.username || '').trim().replace(/^@+/, '');
+    this.username = username;
+    this.set('usernameNormalized', username.toLowerCase());
+    this.set('secretToken', undefined);
+    if (!USERNAME_RE.test(username) || username.includes('-')) {
+      this.invalidate('username', 'Username 3–30 belgi: harf, raqam, _ yoki .');
+    }
+  } else {
+    this.username = '';
+    this.set('usernameNormalized', undefined);
+    if (!this.secretToken) {
+      this.set('secretToken', crypto.randomBytes(16).toString('hex'));
+    }
+  }
+
+  const ownerId = this.ownerId;
+  if (ownerId && (!Array.isArray(this.members) || this.members.length === 0)) {
+    this.members = [ownerId];
+  }
+});
+
+groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false } = {}) {
+  const payload = {
+    id: String(this._id),
+    ownerId: String(this.ownerId),
+    name: this.name,
+    avatar: this.avatar || '',
+    visibility: this.visibility,
+    username: this.visibility === 'public' ? this.username : '',
+    createdAt: this.createdAt,
+  };
+  if (includeSecret && this.visibility === 'secret' && this.secretToken) {
+    payload.secretToken = this.secretToken;
+  }
+  return payload;
+};
+
+const Group = mongoose.models.Group || mongoose.model('Group', groupSchema);
+
+module.exports = Group;

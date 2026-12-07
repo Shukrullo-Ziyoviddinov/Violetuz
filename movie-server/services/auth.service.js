@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User.model');
-const { channelHoldsUsername } = require('./channelUsername');
+const { isVioletUsernameTaken, checkVioletUsernameAvailability } = require('./channelUsername');
 const AuthOtp = require('../models/AuthOtp.model');
 const DeviceAccountLink = require('../models/DeviceAccountLink.model');
 const { sendOtpEmail } = require('./brevoEmail.service');
@@ -54,30 +54,11 @@ const assertUsernameFormat = (username) => {
   }
 };
 
-const isUsernameTaken = async (usernameNormalized, excludeUserId = null) => {
-  const query = { usernameNormalized };
-  if (excludeUserId) {
-    query._id = { $ne: excludeUserId };
-  }
-  const existing = await User.findOne(query).select('_id').lean();
-  if (existing) return true;
-  return channelHoldsUsername(usernameNormalized);
-};
+const isUsernameTaken = (usernameNormalized, excludeUserId = null) =>
+  isVioletUsernameTaken(usernameNormalized, { excludeUserId });
 
-const checkUsernameAvailability = async (rawUsername, excludeUserId = null) => {
-  const username = normalizeUsername(rawUsername);
-  if (!username) {
-    throw badRequest('Username majburiy');
-  }
-  assertUsernameFormat(username);
-  const usernameNormalized = username.toLowerCase();
-  const taken = await isUsernameTaken(usernameNormalized, excludeUserId);
-  return {
-    username,
-    available: !taken,
-    message: taken ? 'Bu username band' : 'Username bo\'sh',
-  };
-};
+const checkUsernameAvailability = (rawUsername, excludeUserId = null) =>
+  checkVioletUsernameAvailability(rawUsername, { excludeUserId });
 
 const replaceOtp = async ({
   emailNormalized,

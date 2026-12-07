@@ -60,14 +60,16 @@ const MessageActionsModal = ({ onClose }) => {
     onCloseFromHardware: beginClose,
   });
 
-  const { releaseHistory: releaseCreateHistory } = useModalHardwareBack({
-    historyKey: 'violetGroupCreate',
-    isOpen: view === 'create' && !exiting,
-    onCloseFromHardware: goMain,
-  });
+  const { releaseHistory: releaseCreateHistory, abandonHistory: abandonCreateHistory } =
+    useModalHardwareBack({
+      historyKey: 'violetGroupCreate',
+      isOpen: view === 'create' && !exiting,
+      onCloseFromHardware: goMain,
+    });
 
   const requestClose = () => {
     if (closingRef.current) return;
+    if (viewRef.current === 'create') abandonCreateHistory();
     releaseHistory();
     beginClose();
   };
@@ -139,7 +141,7 @@ const MessageActionsModal = ({ onClose }) => {
   return createPortal(
     <div className={overlayClass} onClick={requestClose} role="presentation">
       <div
-        className={sheetClass}
+        className={`${sheetClass}${view === 'create' ? ' is-create' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="message-actions-title"
@@ -173,7 +175,7 @@ const MessageActionsModal = ({ onClose }) => {
                 </button>
               </div>
             ) : (
-              <GroupCreateForm />
+              <GroupCreateForm onCreated={requestClose} />
             )}
           </div>
         </div>

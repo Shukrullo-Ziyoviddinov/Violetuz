@@ -1,5 +1,6 @@
 const User = require('../models/User.model');
 const Channel = require('../models/Channel.model');
+const Group = require('../groups/models/Group.model');
 const { badRequest } = require('../utils/errors');
 
 /** Userdagi qoida bilan bir xil: 3–30, harf, raqam, _ yoki . */
@@ -16,9 +17,26 @@ const assertUsernameFormat = (username) => {
   }
 };
 
-/** Kanal kolleksiyasida shu @username bormi. Tahrirda o‘z kanalini chiqarib tashlash mumkin. */
+const asNormalized = (usernameNormalized) =>
+  String(usernameNormalized || '').trim().toLowerCase();
+
+/**
+ * Uch kolleksiya alohida qoladi (users / channels / groups).
+ * Faqat usernameNormalized stringi solishtiriladi — id lar aralashmaydi.
+ */
+const userHoldsUsername = async (usernameNormalized, excludeUserId = null) => {
+  const normalized = asNormalized(usernameNormalized);
+  if (!normalized) return false;
+
+  const query = { usernameNormalized: normalized };
+  if (excludeUserId) query._id = { $ne: excludeUserId };
+
+  const row = await User.findOne(query).select('_id').lean();
+  return Boolean(row);
+};
+
 const channelHoldsUsername = async (usernameNormalized, excludeChannelId = null) => {
-  const normalized = String(usernameNormalized || '').trim().toLowerCase();
+  const normalized = asNormalized(usernameNormalized);
   if (!normalized) return false;
 
   const query = { usernameNormalized: normalized };
@@ -29,20 +47,37 @@ const channelHoldsUsername = async (usernameNormalized, excludeChannelId = null)
   return Boolean(row);
 };
 
-/** User kolleksiyasidan faqat o‘qish: shu @username bandmi. User hujjatiga yozilmaydi. */
-const userHoldsUsername = async (usernameNormalized) => {
-  const normalized = String(usernameNormalized || '').trim().toLowerCase();
+const groupHoldsUsername = async (usernameNormalized, excludeGroupId = null) => {
+  const normalized = asNormalized(usernameNormalized);
   if (!normalized) return false;
 
-  const row = await User.findOne({ usernameNormalized: normalized }).select('_id').lean();
+  const query = { usernameNormalized: normalized };
+  if (excludeGroupId) query._id = { $ne: excludeGroupId };
+
+  const row = await Group.findOne(query).select('_id').lean();
   return Boolean(row);
 };
 
-/**
- * Kanal yaratish/tahrir oldidan. User yoki boshqa kanal olib qo‘ygan bo‘lsa band.
- * excludeChannelId — keyin adminka tahririda o‘sha kanalning o‘z nomi band chiqmasin.
- */
-const checkChannelUsernameAvailability = async (rawUsername, excludeChannelId = null) => {
+const isVioletUsernameTaken = async (
+  usernameNormalized,
+  { excludeUserId = null, excludeChannelId = null, excludeGroupId = null } = {}
+) => {
+  const normalized = asNormalized(usernameNormalized);
+  if (!normalized) return false;
+
+  const [byUser, byChannel, byGroup] = await Promise.all([
+    userHoldsUsername(normalized, excludeUserId),
+    channelHoldsUsername(normalized, excludeChannelId),
+    groupHoldsUsername(normalized, excludeGroupId),
+  ]);
+
+  return Boolean(byUser || byChannel || byGroup);
+};
+
+const checkVioletUsernameAvailability = async (
+  rawUsername,
+  excludes = {}
+) => {
   const username = normalizeUsername(rawUsername);
   if (!username) {
     throw badRequest('Username majburiy');
@@ -50,11 +85,7 @@ const checkChannelUsernameAvailability = async (rawUsername, excludeChannelId = 
   assertUsernameFormat(username);
 
   const usernameNormalized = username.toLowerCase();
-  const takenByUser = await userHoldsUsername(usernameNormalized);
-  const takenByChannel = takenByUser
-    ? false
-    : await channelHoldsUsername(usernameNormalized, excludeChannelId);
-  const taken = takenByUser || takenByChannel;
+  const taken = await isVioletUsernameTaken(usernameNormalized, excludes);
 
   return {
     username,
@@ -63,11 +94,18 @@ const checkChannelUsernameAvailability = async (rawUsername, excludeChannelId = 
   };
 };
 
+/** Kanal yaratish/tahrir: user, boshqa kanal, guruh. */
+const checkChannelUsernameAvailability = (rawUsername, excludeChannelId = null) =>
+  checkVioletUsernameAvailability(rawUsername, { excludeChannelId });
+
 module.exports = {
   USERNAME_RE,
   normalizeUsername,
   assertUsernameFormat,
   channelHoldsUsername,
   userHoldsUsername,
+  groupHoldsUsername,
+  isVioletUsernameTaken,
+  checkVioletUsernameAvailability,
   checkChannelUsernameAvailability,
 };
