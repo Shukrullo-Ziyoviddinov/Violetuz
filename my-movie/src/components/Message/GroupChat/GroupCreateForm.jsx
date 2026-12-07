@@ -95,6 +95,10 @@ const GroupCreateForm = () => {
           autoComplete="off"
         />
       ) : null}
+
+      <button type="button" className="group-create-save">
+        {ru ? 'Сохранить' : 'Saqlash'}
+      </button>
     </div>
   );
 };

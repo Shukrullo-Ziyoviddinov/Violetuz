@@ -54,9 +54,10 @@
 
 .group-create-name,
 .group-create-username {
-  flex: 1;
+  display: block;
+  width: 100%;
   min-width: 0;
-  height: 48px;
+  height: 56px;
   margin: 0;
   padding: 0 0.95rem;
   box-sizing: border-box;
@@ -66,7 +67,12 @@
   color: #fff;
   font: inherit;
   font-size: 0.95rem;
+  line-height: 56px;
   outline: none;
+}
+
+.group-create-name {
+  flex: 1;
 }
 
 .group-create-name::placeholder,
@@ -126,6 +132,25 @@
   font-size: 0.92rem;
   font-weight: 600;
   line-height: 1.2;
+}
+
+.group-create-save {
+  width: 100%;
+  min-height: 48px;
+  margin: 0.35rem 0 0;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 12px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.group-create-save:hover {
+  background: #6800D6;
 }
 
 @media (max-width: 768px) {

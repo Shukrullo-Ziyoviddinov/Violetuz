@@ -99,7 +99,8 @@ export function useModalHardwareBack({
 
       if (nestedRef.current) {
         onNestedRef.current?.();
-        window.history.pushState(withKey(window.history.state, key), '');
+        beginSkipPop();
+        if (!window.history.state?.[key]) window.history.go(1);
         ownedRef.current = true;
         return;
       }

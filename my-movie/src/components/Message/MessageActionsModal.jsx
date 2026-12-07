@@ -56,10 +56,14 @@ const MessageActionsModal = ({ onClose }) => {
 
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetMessageActions',
-    isOpen: true,
-    hasNested: view !== 'main',
-    onNestedBack: goMain,
+    isOpen: !exiting,
     onCloseFromHardware: beginClose,
+  });
+
+  const { releaseHistory: releaseCreateHistory } = useModalHardwareBack({
+    historyKey: 'violetGroupCreate',
+    isOpen: view === 'create' && !exiting,
+    onCloseFromHardware: goMain,
   });
 
   const requestClose = () => {
@@ -70,6 +74,7 @@ const MessageActionsModal = ({ onClose }) => {
 
   const onBack = () => {
     if (view !== 'main') {
+      releaseCreateHistory();
       goMain();
       return;
     }
@@ -106,6 +111,7 @@ const MessageActionsModal = ({ onClose }) => {
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
       if (viewRef.current !== 'main') {
+        releaseCreateHistory();
         goMain();
         return;
       }
