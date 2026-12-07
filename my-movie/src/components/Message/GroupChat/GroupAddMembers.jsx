@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchGroupMemberCandidates } from '../../../api/groupsApi';
 import { fetchUserLookup } from '../../../api/userLookupApi';
@@ -17,23 +17,11 @@ const normalizeQuery = (raw) =>
 const GroupAddMembers = () => {
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
-  const timerRef = useRef(null);
-  const abortRef = useRef(null);
-  const reqIdRef = useRef(0);
-
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [hits, setHits] = useState([]);
   const [suggested, setSuggested] = useState([]);
   const [selected, setSelected] = useState([]);
-
-  useEffect(
-    () => () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-      abortRef.current?.abort();
-    },
-    []
-  );
 
   useEffect(() => {
     let alive = true;
@@ -55,38 +43,31 @@ const GroupAddMembers = () => {
 
   useEffect(() => {
     const clean = normalizeQuery(query);
-
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-    abortRef.current?.abort();
-
     if (!clean) {
-      reqIdRef.current += 1;
       setSearching(false);
       setHits([]);
       return undefined;
     }
 
-    const reqId = ++reqIdRef.current;
+    const controller = new AbortController();
     setSearching(true);
-    timerRef.current = window.setTimeout(async () => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+    const timer = window.setTimeout(async () => {
       try {
         const rows = await fetchUserLookup(clean, controller.signal);
-        if (reqId !== reqIdRef.current) return;
+        if (controller.signal.aborted) return;
         setHits(Array.isArray(rows) ? rows.filter((item) => item?.id) : []);
       } catch (err) {
         if (err?.name === 'AbortError') return;
-        if (reqId !== reqIdRef.current) return;
+        if (controller.signal.aborted) return;
         setHits([]);
       } finally {
-        if (reqId === reqIdRef.current) setSearching(false);
+        if (!controller.signal.aborted) setSearching(false);
       }
     }, SEARCH_WAIT_MS);
 
     return () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [query]);
 
@@ -125,7 +106,12 @@ const GroupAddMembers = () => {
               aria-label={ru ? 'Очистить' : 'Tozalash'}
               onClick={() => setQuery('')}
             >
-              ×
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M18.3 5.71L12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.3 9.18 12 2.89 5.71 4.3 4.29l6.29 6.3 6.29-6.3z"
+                />
+              </svg>
             </button>
           </span>
         ) : null}

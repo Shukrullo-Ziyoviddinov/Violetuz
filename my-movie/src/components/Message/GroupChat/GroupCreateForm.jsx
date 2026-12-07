@@ -148,36 +148,38 @@ const GroupCreateForm = ({ onNext }) => {
 
   return (
     <div className="group-create-form">
-      <div className="group-create-identity">
-        <button
-          type="button"
-          className="group-create-photo"
-          aria-label={ru ? 'Добавить фото' : 'Rasm qo‘shish'}
-          onClick={() => fileRef.current?.click()}
-        >
-          {preview ? (
-            <img src={preview} alt="" className="group-create-photo-img" />
-          ) : (
-            <i className="fa-solid fa-image" aria-hidden="true" />
-          )}
-          <span className="group-create-photo-plus" aria-hidden="true">+</span>
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept={AVATAR_ACCEPT}
-          hidden
-          onChange={pickPhoto}
-        />
-        <input
-          type="text"
-          className="group-create-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder={ru ? 'Название группы' : 'Guruh nomi'}
-          autoComplete="off"
-          maxLength={80}
-        />
+      <div className="group-create-identity-box">
+        <div className="group-create-identity">
+          <button
+            type="button"
+            className="group-create-photo"
+            aria-label={ru ? 'Добавить фото' : 'Rasm qo‘shish'}
+            onClick={() => fileRef.current?.click()}
+          >
+            {preview ? (
+              <img src={preview} alt="" className="group-create-photo-img" />
+            ) : (
+              <i className="fa-solid fa-image" aria-hidden="true" />
+            )}
+            <span className="group-create-photo-plus" aria-hidden="true">+</span>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept={AVATAR_ACCEPT}
+            hidden
+            onChange={pickPhoto}
+          />
+          <input
+            type="text"
+            className="group-create-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={ru ? 'Название группы' : 'Guruh nomi'}
+            autoComplete="off"
+            maxLength={80}
+          />
+        </div>
       </div>
 
       <div className="group-create-visibility" role="radiogroup" aria-label={ru ? 'Тип группы' : 'Guruh turi'}>

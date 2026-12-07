@@ -7,6 +7,13 @@
   padding: 0.35rem 1rem 1.15rem;
 }
 
+.group-create-identity-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
 .group-create-identity {
   display: flex;
   align-items: center;
@@ -59,18 +66,27 @@
   display: block;
   width: 100%;
   min-width: 0;
-  height: 56px;
   margin: 0;
   padding: 0 0.95rem;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.06);
   color: #fff;
   font: inherit;
   font-size: 0.95rem;
-  line-height: 56px;
   outline: none;
+}
+
+.group-create-name {
+  height: 56px;
+  line-height: 56px;
+}
+
+.group-create-username,
+.group-create-username--with-icon {
+  height: 40px;
+  line-height: 40px;
 }
 
 .group-create-username-field {
@@ -170,11 +186,12 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  min-height: 52px;
+  height: 40px;
+  min-height: 40px;
   margin: 0;
-  padding: 0.7rem 0.85rem;
+  padding: 0 0.85rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
   color: #fff;
   font: inherit;

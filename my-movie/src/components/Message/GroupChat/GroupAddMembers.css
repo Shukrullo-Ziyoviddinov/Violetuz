@@ -18,7 +18,8 @@
   width: 100%;
   height: 48px;
   margin: 0;
-  padding: 0 2.8rem 0 0.95rem;
+  padding: 0 3.2rem 0 0.95rem;
+  appearance: none;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
@@ -30,8 +31,10 @@
 }
 
 .group-add-members-search::-webkit-search-cancel-button,
-.group-add-members-search::-ms-clear {
-  display: none;
+.group-add-members-search::-webkit-search-decoration,
+.group-add-members-search::-ms-clear,
+.group-add-members-search::-ms-reveal {
+  display: none !important;
   appearance: none;
   width: 0;
   height: 0;
@@ -49,17 +52,24 @@
 }
 
 .group-add-members-search-clear {
-  width: 22px;
-  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   margin: 0;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.22);
   color: #fff;
-  font-size: 16px;
-  line-height: 22px;
   cursor: pointer;
+}
+
+.group-add-members-search-clear svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 .group-add-members-loading {
