@@ -1,12 +1,18 @@
 import React from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
-import VoiceMessageCard from '../Chat/Microphone/VoiceMessageCard';
-import ChatVideoNote from '../Chat/ChatVideoNote';
-import ChatPhotoFan from '../Chat/ChatPhotoFan';
-import ChatClipFan, { clipCards } from '../Chat/ChatClipFan';
 import ChatMessageBlock from '../Chat/ChatMessageBlock';
+import { clipCards } from '../Chat/ChatClipFan';
 import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
+
+const clipShots = (item) => {
+  const cards = clipCards(item?.clips);
+  const local = Array.isArray(item?.clipLocal) ? item.clipLocal : [];
+  return cards.map((clip, index) => ({
+    ...clip,
+    url: String(local[index] || '').trim() || clip.url,
+  }));
+};
 
 const sameId = (left, right) =>
   String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
@@ -47,24 +53,6 @@ const formatClock = (value) => {
 const sendCopy = (lang) => (lang === 'ru'
   ? { sending: 'Отправляется', failed: 'Не отправлено', delivered: 'Доставлено' }
   : { sending: 'Yuborilmoqda', failed: 'Yuborilmadi', delivered: 'Yetkazildi' });
-
-const photoShots = (item) => {
-  const remote = (Array.isArray(item?.photos) ? item.photos : [])
-    .map((url) => String(url || '').trim())
-    .filter(Boolean);
-  const local = Array.isArray(item?.photoLocal) ? item.photoLocal : [];
-  if (!remote.length) return local.map((url) => String(url || '').trim()).filter(Boolean);
-  return remote.map((url, index) => String(local[index] || '').trim() || url);
-};
-
-const clipShots = (item) => {
-  const cards = clipCards(item?.clips);
-  const local = Array.isArray(item?.clipLocal) ? item.clipLocal : [];
-  return cards.map((clip, index) => ({
-    ...clip,
-    url: String(local[index] || '').trim() || clip.url,
-  }));
-};
 
 const GroupSendStatus = ({ item, lang, membersById }) => {
   const copy = sendCopy(lang);
@@ -141,16 +129,14 @@ const GroupChatThread = ({
       {messages.map((item) => {
         const mine = sameId(item.senderId, selfId);
         const sender = byId.get(String(item.senderId || '').toLowerCase()) || {};
-        const voice = item.voice;
         const video = item.video;
-        const photos = photoShots(item);
-        const clips = clipShots(item);
         const text = String(item?.text || '').trim();
         const hasBubble = Boolean(
-          voice?.duration
+          item.voice?.duration
           || video?.url
-          || photos.length
-          || clips.length
+          || item.photos?.length
+          || item.photoLocal?.length
+          || item.clips?.length
           || item.sticker
           || item.gif
           || item.animationId
@@ -158,8 +144,12 @@ const GroupChatThread = ({
           || text
         );
         if (!hasBubble) return null;
-        const failed = item.status === 'failed';
-        const status = mine ? <GroupSendStatus item={item} lang={lang} membersById={byId} /> : null;
+        const clock = formatClock(item.createdAt);
+        const status = item.video?.url && (item.uploading || item.failed)
+          ? null
+          : (mine
+            ? <GroupSendStatus item={item} lang={lang} membersById={byId} />
+            : (clock ? <p className="chat-send-status is-in">{clock}</p> : null));
         return (
           <article key={item.id} className={`group-msg${mine ? ' is-mine' : ''}`} data-message-id={item.id}>
             {mine ? null : (
@@ -171,63 +161,39 @@ const GroupChatThread = ({
                 />
               </span>
             )}
-            {clips.length ? (
-              <div className="group-msg-block is-clips">
-                <ChatClipFan clips={clips} onOpen={(index, origin) => onOpenClip?.(item, index, origin)} />
-                {status}
-              </div>
-            ) : photos.length ? (
-              <div className="group-msg-block is-photos">
-                <ChatPhotoFan photos={photos} onOpen={(index, origin) => onOpenPhoto?.(item, index, origin)} />
-                {status}
-              </div>
-            ) : video?.url ? (
-              <div className="group-msg-block is-video">
-                <ChatVideoNote
-                  url={video.playback || (String(video.url || '').startsWith('blob:') ? video.url : '')}
-                  poster={video.playback || String(video.url || '').startsWith('blob:') ? '' : (video.still || video.poster || '')}
-                  preview={!video.playback && !String(video.url || '').startsWith('blob:') && !video.still && !video.poster ? video.url : ''}
-                  duration={video.duration}
-                  start={video.start}
-                  uploading={item.uploading === true}
-                  failed={item.failed === true}
-                  progress={item.progress || 0}
-                  fetching={!video.playback && !String(video.url || '').startsWith('blob:')}
-                  downloadProgress={item.downloadProgress}
-                  onCancel={item.uploading || item.failed ? () => onCancelUpload?.(item.id) : undefined}
-                  onDownload={!item.uploading && !item.failed ? () => onDownloadVideo?.(item) : undefined}
-                  onOpen={!item.uploading && !item.failed ? () => onOpenVideo?.(item) : undefined}
-                />
-                {item.uploading || item.failed ? null : status}
-              </div>
-            ) : voice?.duration ? (
-              <div className="group-msg-block is-voice">
-                <VoiceMessageCard
-                  id={item.voiceMessageId || item.id}
-                  duration={voice.duration}
-                  url={voice.url}
-                  blob={voice.blob}
-                  mine={mine}
-                  status={failed ? (lang === 'ru' ? 'Ошибка' : 'Xato') : item.status === 'sending' ? '…' : ''}
-                  senderName={sender.name}
-                  lang={lang}
-                  fetchUrl={groupId && item.id && !String(item.id).startsWith('local-')
-                    ? groupVoiceFetchUrl(groupId, item.id)
-                    : ''}
-                />
-                {item.status === 'sending' || failed ? null : status}
-              </div>
-            ) : (
-              <ChatMessageBlock
-                text={item.text}
-                mine={mine}
-                animated={item.animated === true}
-                animationId={item.animationId || ''}
-                gif={item.gif || ''}
-                sticker={item.sticker || ''}
-                status={status}
-              />
-            )}
+            <ChatMessageBlock
+              text={item.text}
+              mine={mine}
+              animated={item.animated === true}
+              animationId={item.animationId || ''}
+              gif={item.gif || ''}
+              sticker={item.sticker || ''}
+              photos={item.photos}
+              clips={clipShots(item)}
+              localPhotos={item.photoLocal}
+              onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
+              onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
+              photoCaching={item.photoCaching === true}
+              video={video?.url ? {
+                ...video,
+                still: video.still || video.poster || '',
+              } : null}
+              voice={item.voice?.duration ? item.voice : null}
+              voiceId={item.voiceMessageId || item.id}
+              fetchUrl={groupId && item.id && !String(item.id).startsWith('local-')
+                ? groupVoiceFetchUrl(groupId, item.id)
+                : ''}
+              senderName={sender.name}
+              lang={lang}
+              uploading={item.uploading === true}
+              failed={item.failed === true}
+              progress={item.progress || 0}
+              downloadProgress={item.downloadProgress}
+              onCancelUpload={item.uploading || item.failed ? () => onCancelUpload?.(item.id) : undefined}
+              onDownload={!item.uploading && !item.failed ? () => onDownloadVideo?.(item) : undefined}
+              onOpen={!item.uploading && !item.failed ? () => onOpenVideo?.(item) : undefined}
+              status={status}
+            />
           </article>
         );
       })}

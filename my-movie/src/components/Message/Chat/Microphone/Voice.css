@@ -229,11 +229,14 @@
 .is-mine .voice-ticket-track i { background: #ffffff55; }
 .voice-ticket-track i.is-played, .is-mine .voice-ticket-track i.is-played { background: #fff; }
 .voice-ticket-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px; font-size: .8rem; }
-.chat-block.is-voice .voice-ticket-meta .chat-send-status {
+.chat-block.is-voice .voice-ticket-meta .chat-send-status,
+.group-msg .chat-block.is-voice .voice-ticket-meta .chat-send-status {
   position: static;
   float: none;
   margin: 0;
   padding: 0;
+  flex-shrink: 0;
+  margin-left: auto;
   white-space: normal;
   text-align: left;
 }

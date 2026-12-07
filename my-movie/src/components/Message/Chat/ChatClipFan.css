@@ -155,11 +155,15 @@
 }
 
 .chat-item.is-mine .chat-block-main > .chat-clip-fan,
-.chat-item.is-mine .chat-block-main > .chat-clip-one {
+.chat-item.is-mine .chat-block-main > .chat-clip-one,
+.group-msg.is-mine .chat-block-main > .chat-clip-fan,
+.group-msg.is-mine .chat-block-main > .chat-clip-one {
   margin-right: var(--fan-bleed, 0px);
 }
 
 .chat-item:not(.is-mine) .chat-block-main > .chat-clip-fan,
-.chat-item:not(.is-mine) .chat-block-main > .chat-clip-one {
+.chat-item:not(.is-mine) .chat-block-main > .chat-clip-one,
+.group-msg:not(.is-mine) .chat-block-main > .chat-clip-fan,
+.group-msg:not(.is-mine) .chat-block-main > .chat-clip-one {
   margin-left: var(--fan-bleed, 0px);
 }
