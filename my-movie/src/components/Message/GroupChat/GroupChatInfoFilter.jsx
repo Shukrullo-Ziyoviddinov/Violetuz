@@ -10,7 +10,7 @@ const FILTERS = [
   { id: 'links', uz: 'Havola', ru: 'Ссылки' },
 ];
 
-const GroupChatInfoFilter = ({ lang, memberCount = 0 }) => {
+const GroupChatInfoFilter = ({ lang, memberCount = 0, active = 'members', onChange }) => {
   const ru = lang === 'ru';
   const count = Number(memberCount) || 0;
 
@@ -22,15 +22,16 @@ const GroupChatInfoFilter = ({ lang, memberCount = 0 }) => {
         aria-label={ru ? 'Фильтр группы' : 'Guruh filteri'}
       >
         {FILTERS.map((row) => {
-          const active = row.id === 'members';
+          const on = active === row.id;
           const label = ru ? row.ru : row.uz;
           return (
             <button
               key={row.id}
               type="button"
               role="tab"
-              aria-selected={active}
-              className={`group-chat-info-filter-btn${active ? ' is-active' : ''}`}
+              aria-selected={on}
+              className={`group-chat-info-filter-btn${on ? ' is-active' : ''}`}
+              onClick={() => onChange?.(row.id)}
             >
               {row.id === 'members' ? `${label} ${count}` : label}
             </button>

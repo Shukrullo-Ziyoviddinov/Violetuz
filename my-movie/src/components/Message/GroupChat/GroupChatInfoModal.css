@@ -340,6 +340,16 @@
   color: #fff;
 }
 
+.group-chat-info-filter-empty {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 1.4rem 0.7rem 1.6rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 .group-chat-info-members {
   position: relative;
   z-index: 1;

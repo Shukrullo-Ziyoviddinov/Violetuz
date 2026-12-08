@@ -1,0 +1,18 @@
+.group-chat-info-media {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 0.15rem 0.7rem 1.2rem;
+  box-sizing: border-box;
+}
+
+.group-chat-info-media.is-empty {
+  min-height: 8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.group-chat-info-media .chat-media-group h3 {
+  margin: 0.2rem 0 0.45rem;
+}

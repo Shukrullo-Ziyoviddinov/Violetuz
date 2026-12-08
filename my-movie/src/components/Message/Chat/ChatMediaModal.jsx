@@ -763,4 +763,5 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
   );
 };
 
+export { collectMedia, MediaFace, clockOf };
 export default ChatMediaModal;

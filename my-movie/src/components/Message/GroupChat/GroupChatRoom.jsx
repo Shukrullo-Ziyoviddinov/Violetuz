@@ -2185,10 +2185,106 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         <GroupChatInfoModal
           group={group}
           lang={lang}
+          messages={messages}
+          selfId={selfId}
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
           onMenuOpenChange={setProfileMenuOpen}
           onClose={closeProfile}
+          onOpenPhoto={(messageId, index, origin, url, shots) => {
+            const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];
+            if (list.length) {
+              const at = list.findIndex((shot) => sameId(shot.messageId, messageId) && Number(shot.photoIndex) === Number(index));
+              const start = at >= 0 ? at : 0;
+              const shot = list[start];
+              setPhotoView({
+                id: shot.messageId,
+                index: start,
+                photos: list.map((item) => item.url),
+                gallery: list,
+                mine: shot.mine === true,
+                sentAt: shot.sentAt || '',
+                origin: {
+                  ...(origin || {}),
+                  mediaKey: `${shot.messageId}:${shot.photoIndex}`,
+                  mediaIndex: start,
+                  mediaKeys: list.map((item) => `${item.messageId}:${item.photoIndex}`),
+                },
+                remotePhotos: shot.remotePhotos || [],
+              });
+              return;
+            }
+            const item = messages.find((row) => sameId(row.id, messageId));
+            openPhotoView(item, index, origin, url);
+          }}
+          onOpenVideo={(item, origin, gallery) => {
+            if (item?.variant === 'note') {
+              const row = messages.find((message) => sameId(message.id, item.messageId));
+              const source = row?.video?.playback || row?.video?.url || item.url;
+              const local = String(source || '').startsWith('blob:');
+              if (!source || row?.uploading || row?.downloadProgress != null) return;
+              if (row && !sameId(row.senderId, profile?.id) && !row.video?.playback && !local) {
+                void downloadVideo(row).then((url) => {
+                  if (!url) return;
+                  const sender = memberOf(row.senderId);
+                  const mine = sameId(row.senderId, selfId);
+                  setVideoBurst(null);
+                  setPlaying({
+                    id: row.id,
+                    senderId: row.senderId,
+                    text: row.text,
+                    url,
+                    start: Number(row.video?.start || item.start) || 0,
+                    duration: Number(row.video?.duration || item.duration) || 0,
+                    viewOnce: row.video?.viewOnce === true,
+                    mine,
+                    senderName: mine ? (profile?.name || '') : (sender.name || ''),
+                    senderAvatar: mine ? (profile?.avatar || '') : (sender.avatar || ''),
+                  });
+                });
+                return;
+              }
+              const sender = memberOf(row?.senderId);
+              const mine = item.mine === true || sameId(row?.senderId, selfId);
+              setVideoBurst(null);
+              setPlaying({
+                id: item.messageId,
+                senderId: row?.senderId,
+                text: row?.text || '',
+                url: source,
+                start: Number(row?.video?.start || item.start) || 0,
+                duration: Number(row?.video?.duration || item.duration) || 0,
+                viewOnce: row?.video?.viewOnce === true,
+                mine,
+                senderName: mine ? (profile?.name || '') : (sender.name || ''),
+                senderAvatar: mine ? (profile?.avatar || '') : (sender.avatar || ''),
+              });
+              return;
+            }
+            const list = (Array.isArray(gallery) ? gallery : [])
+              .filter((row) => row?.variant === 'clip' && (row.url || row.poster));
+            if (!list.length) return;
+            const at = Math.max(0, list.findIndex((row) => row.id === item.id));
+            const shot = list[at] || list[0];
+            setClipView({
+              id: shot.messageId,
+              index: at,
+              clips: list.map((row) => ({
+                url: row.url,
+                poster: row.poster || row.preview || row.url,
+                duration: row.duration,
+              })),
+              gallery: list,
+              mine: shot.mine === true,
+              sentAt: shot.createdAt || '',
+              origin: origin ? {
+                ...origin,
+                mediaIndex: at,
+                mediaKey: shot.id,
+                mediaKeys: list.map((row) => row.id),
+              } : null,
+            });
+          }}
           onMenuSelect={(action) => {
             profileActionRef.current = action;
             closeProfile();

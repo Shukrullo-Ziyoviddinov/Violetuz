@@ -6,6 +6,7 @@ import { getShareUrl } from '../../../config/api';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 import GroupChatInfoFilter from './GroupChatInfoFilter';
+import GroupChatInfoMedia from './GroupChatInfoMedia';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -29,6 +30,10 @@ const GroupChatInfoModal = ({
   onExited,
   onOpenMember,
   onMenuSelect,
+  messages = [],
+  selfId = '',
+  onOpenPhoto,
+  onOpenVideo,
 }) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
@@ -48,6 +53,7 @@ const GroupChatInfoModal = ({
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [infoFilter, setInfoFilter] = useState('members');
   const [copied, setCopied] = useState(false);
   const menuId = useId();
   const copiedTimerRef = useRef(0);
@@ -249,36 +255,56 @@ const GroupChatInfoModal = ({
               <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
             </button>
           </div>
-          <GroupChatInfoFilter lang={lang} memberCount={memberCount} />
-          <div className="group-chat-info-members">
-            {members.map((person, index) => {
-              const id = String(person?.id || '').trim();
-              const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
-              return (
-                <button
-                  key={id || `member-${index}`}
-                  type="button"
-                  className="group-chat-info-member"
-                  onClick={() => {
-                    if (!id) return;
-                    onOpenMember?.(id);
-                  }}
-                >
-                  <UserAvatar
-                    src={person?.avatar}
-                    className="group-chat-info-member-avatar"
-                    fallback={<span>{initialsOf(label)}</span>}
-                  />
-                  <span className="group-chat-info-member-text">
-                    <span className="group-chat-info-member-name">{label}</span>
-                    {person?.username ? (
-                      <span className="group-chat-info-member-user">@{normalizeUsername(person.username)}</span>
-                    ) : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <GroupChatInfoFilter
+            lang={lang}
+            memberCount={memberCount}
+            active={infoFilter}
+            onChange={setInfoFilter}
+          />
+          {infoFilter === 'photos' || infoFilter === 'videos' ? (
+            <GroupChatInfoMedia
+              lang={lang}
+              kind={infoFilter === 'photos' ? 'image' : 'video'}
+              messages={messages}
+              selfId={selfId}
+              onOpenPhoto={onOpenPhoto}
+              onOpenVideo={onOpenVideo}
+            />
+          ) : infoFilter === 'members' ? (
+            <div className="group-chat-info-members">
+              {members.map((person, index) => {
+                const id = String(person?.id || '').trim();
+                const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
+                return (
+                  <button
+                    key={id || `member-${index}`}
+                    type="button"
+                    className="group-chat-info-member"
+                    onClick={() => {
+                      if (!id) return;
+                      onOpenMember?.(id);
+                    }}
+                  >
+                    <UserAvatar
+                      src={person?.avatar}
+                      className="group-chat-info-member-avatar"
+                      fallback={<span>{initialsOf(label)}</span>}
+                    />
+                    <span className="group-chat-info-member-text">
+                      <span className="group-chat-info-member-name">{label}</span>
+                      {person?.username ? (
+                        <span className="group-chat-info-member-user">@{normalizeUsername(person.username)}</span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="group-chat-info-filter-empty">
+              {ru ? 'Пока ничего нет' : 'Hozircha hech narsa yo‘q'}
+            </p>
+          )}
         </div>
       </section>
     </div>,
