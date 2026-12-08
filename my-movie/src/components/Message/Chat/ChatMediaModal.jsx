@@ -478,7 +478,7 @@ const EmptyIcon = ({ kind }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, layer = null, onClose, onExited, onOpenPhoto, onOpenVideo, voiceFetchUrl }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, fadeClosing = false, layer = null, onClose, onExited, onOpenPhoto, onOpenVideo, voiceFetchUrl }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -570,12 +570,13 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
     { id: 'link', label: ru ? 'Ссылки' : 'Havola' },
   ];
 
-  const opened = sheetOpen && !closing;
+  const slideAway = closing && !fadeClosing;
+  const opened = sheetOpen && !slideAway;
   const sheetClass = [
     'chat-media-sheet',
     mobile ? 'chat-media-sheet--mobile' : 'chat-media-sheet--desktop',
     opened ? 'is-open' : '',
-    closing ? 'is-closing' : '',
+    slideAway ? 'is-closing' : '',
   ].filter(Boolean).join(' ');
 
   const empty = ru
@@ -584,7 +585,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
 
   return createPortal(
     <div
-      className={`chat-media-overlay${opened ? ' is-open' : ''}${closing ? ' is-closing' : ''}${mobile ? '' : ' chat-media-overlay--desktop'}`}
+      className={`chat-media-overlay${opened || (sheetOpen && fadeClosing) ? ' is-open' : ''}${closing ? ' is-closing' : ''}${fadeClosing ? ' is-fade' : ''}${mobile ? '' : ' chat-media-overlay--desktop'}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current?.();
       }}

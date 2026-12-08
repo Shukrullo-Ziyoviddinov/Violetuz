@@ -23,6 +23,10 @@
   opacity: 0;
 }
 
+.chat-media-overlay.is-closing.is-fade {
+  transition: opacity 0.36s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
 .chat-media-overlay:not(.chat-media-overlay--desktop) {
   background: transparent;
 }

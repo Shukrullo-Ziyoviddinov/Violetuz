@@ -234,6 +234,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [mediaClosing, setMediaClosing] = useState(false);
+  const [mediaFadeClose, setMediaFadeClose] = useState(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -1244,6 +1245,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     revealChatRef.current = false;
     if (showProfile) closeProfile();
     if (showMedia) {
+      setMediaFadeClose(true);
       setMediaClosing(true);
       releaseMedia();
     }
@@ -1526,6 +1528,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       setShowMute(true);
     }
     if (action === 'media') {
+      setMediaFadeClose(false);
       setMediaClosing(false);
       setShowMedia(true);
     }
@@ -1758,10 +1761,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             const item = messages.find((row) => sameId(row.id, photoView?.id));
             if (!item) return false;
             const ok = beginReply(item);
-            if (ok) {
-              requestRevealChat();
-              revealChatIfNeeded();
-            }
+            if (ok) requestRevealChat();
             return ok;
           }}
           onClose={() => {
@@ -1797,10 +1797,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             const item = messages.find((row) => sameId(row.id, clipView?.id));
             if (!item) return false;
             const ok = beginReply(item);
-            if (ok) {
-              requestRevealChat();
-              revealChatIfNeeded();
-            }
+            if (ok) requestRevealChat();
             return ok;
           }}
           onClose={() => {
@@ -1872,6 +1869,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           messages={messages}
           voiceFetchUrl={(id) => groupVoiceFetchUrl(groupId, id)}
           closing={mediaClosing}
+          fadeClosing={mediaFadeClose}
           layer={
             viewedShots.length || (clipView && viewedClips.length) || playing?.url
               ? mediaViewers(true)
@@ -1973,6 +1971,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             openPhotoView(item, index, origin, url);
           }}
           onExited={() => {
+            setMediaFadeClose(false);
             setMediaClosing(false);
             setShowMedia(false);
           }}

@@ -266,6 +266,7 @@ const Chat = ({ userId }) => {
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [mediaClosing, setMediaClosing] = useState(false);
+  const [mediaFadeClose, setMediaFadeClose] = useState(false);
   const revealChatRef = useRef(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
@@ -1281,6 +1282,7 @@ const Chat = ({ userId }) => {
     if (!revealChatRef.current) return;
     revealChatRef.current = false;
     if (!showMedia) return;
+    setMediaFadeClose(true);
     setMediaClosing(true);
     releaseMedia();
   };
@@ -2132,10 +2134,7 @@ const Chat = ({ userId }) => {
             if (!source) return false;
             const shot = viewedShots[Math.min(Math.max(0, photoView.index), Math.max(0, viewedShots.length - 1))];
             const ok = beginReply(shot ? { ...source, photoLocal: [shot] } : source);
-            if (ok) {
-              requestRevealChat();
-              revealChatIfNeeded();
-            }
+            if (ok) requestRevealChat();
             return ok;
           }}
           deleteOpen={photoDeleteOpen}
@@ -2177,10 +2176,7 @@ const Chat = ({ userId }) => {
           onReply={() => {
             if (!viewedClip) return false;
             const ok = beginReply(viewedClip);
-            if (ok) {
-              requestRevealChat();
-              revealChatIfNeeded();
-            }
+            if (ok) requestRevealChat();
             return ok;
           }}
           deleteOpen={clipDeleteOpen}
@@ -2340,6 +2336,7 @@ const Chat = ({ userId }) => {
             setShowMute(true);
           }
           if (action === 'media') {
+            setMediaFadeClose(false);
             setMediaClosing(false);
             setShowMedia(true);
           }
@@ -2366,6 +2363,7 @@ const Chat = ({ userId }) => {
           selfId={profile?.id || ''}
           messages={shownMessages}
           closing={mediaClosing}
+          fadeClosing={mediaFadeClose}
           layer={
             viewedShots.length || (clipView && viewedClips.length) || playing?.url
               ? mediaViewers(true)
@@ -2443,6 +2441,7 @@ const Chat = ({ userId }) => {
             openPhotoView(item, index, origin, url);
           }}
           onExited={() => {
+            setMediaFadeClose(false);
             setMediaClosing(false);
             setShowMedia(false);
           }}
