@@ -5,6 +5,7 @@ import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
+import GroupChatInfoFilter from './GroupChatInfoFilter';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -248,6 +249,7 @@ const GroupChatInfoModal = ({
               <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
             </button>
           </div>
+          <GroupChatInfoFilter lang={lang} memberCount={memberCount} />
           <div className="group-chat-info-members">
             {members.map((person, index) => {
               const id = String(person?.id || '').trim();
