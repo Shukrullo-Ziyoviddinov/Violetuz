@@ -29,7 +29,7 @@
   flex-direction: column;
   width: 100%;
   box-sizing: border-box;
-  background: #0b0714;
+  background: #000;
   color: #fff;
   overflow: hidden;
 }
@@ -70,7 +70,8 @@
   min-height: 44px;
   padding: 0.35rem 0.55rem;
   box-sizing: border-box;
-  background: color-mix(in srgb, rgb(var(--group-color, 88, 28, 135)) 72%, black);
+  background: #000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .group-chat-members-back {
@@ -110,7 +111,7 @@
   margin: 0.55rem 0.85rem 0.35rem;
   padding: 0.62rem 0.85rem;
   border-radius: 999px;
-  background: rgba(88, 28, 135, 0.55);
+  background: #0000;
   color: rgba(255, 255, 255, 0.72);
 }
 
