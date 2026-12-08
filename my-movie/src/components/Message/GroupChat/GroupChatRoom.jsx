@@ -224,6 +224,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [pinBusy, setPinBusy] = useState(false);
   const [reactsId, setReactsId] = useState('');
   const [showProfile, setShowProfile] = useState(false);
+  const [profileClosing, setProfileClosing] = useState(false);
+  const profileMemberRef = useRef('');
   const [showMute, setShowMute] = useState(false);
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
@@ -284,7 +286,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const { releaseAll: releaseProfile } = useModalHardwareBack({
     historyKey: 'violetGroupChatInfo',
     isOpen: showProfile,
-    onCloseFromHardware: () => setShowProfile(false),
+    onCloseFromHardware: () => setProfileClosing(true),
   });
 
   const { releaseAll: releaseGroupHide, abandonHistory: abandonGroupHide } = useModalHardwareBack({
@@ -1795,9 +1797,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           }
           navigate(-1);
         }}
-        onOpenProfile={() => setShowProfile(true)}
+        onOpenProfile={() => {
+          setProfileClosing(false);
+          setShowProfile(true);
+        }}
         onMenuSelect={(action) => {
           if (action === 'profile') {
+            setProfileClosing(false);
             setShowProfile(true);
             return;
           }
@@ -1969,6 +1975,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             lang={lang}
             heldId={hold?.id || ''}
             onHold={openHold}
+            onOpenSender={(id) => navigate(`/user/${encodeURIComponent(id)}`)}
             onReply={beginReply}
             onRetry={retrySend}
             onToggleReaction={toggleReaction}
@@ -2161,14 +2168,18 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         <GroupChatInfoModal
           group={group}
           lang={lang}
-          onClose={() => {
-            releaseProfile();
+          closing={profileClosing}
+          onClose={releaseProfile}
+          onExited={() => {
+            const memberId = profileMemberRef.current;
+            profileMemberRef.current = '';
+            setProfileClosing(false);
             setShowProfile(false);
+            if (memberId) navigate(`/user/${encodeURIComponent(memberId)}`);
           }}
           onOpenMember={(id) => {
+            profileMemberRef.current = id;
             releaseProfile();
-            setShowProfile(false);
-            navigate(`/user/${encodeURIComponent(id)}`);
           }}
         />
       ) : null}

@@ -169,6 +169,7 @@ const GroupChatThread = ({
   onOpenClip,
   onCancelUpload,
   onRetry,
+  onOpenSender,
 }) => {
   const byId = new Map(
     (Array.isArray(members) ? members : []).map((person) => [String(person.id || '').toLowerCase(), person])
@@ -214,13 +215,24 @@ const GroupChatThread = ({
           >
             <div className="group-msg-row">
             {mine ? null : (
-              <span className="group-msg-avatar" aria-hidden="true">
+              <button
+                type="button"
+                className="group-msg-avatar"
+                aria-label={sender.name || ''}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const id = String(item.senderId || sender.id || '').trim();
+                  if (!id) return;
+                  onOpenSender?.(id);
+                }}
+              >
                 <UserAvatar
                   src={sender.avatar}
                   className="group-msg-avatar-img"
                   fallback={<span className="group-msg-avatar-fallback">{initialsOf(sender.name)}</span>}
                 />
-              </span>
+              </button>
             )}
             <div className="group-msg-body">
               {quote ? <p className="chat-reply-label">{replyLabel(item, mine, selfId, lang)}</p> : null}

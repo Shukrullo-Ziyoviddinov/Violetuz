@@ -74,11 +74,15 @@
 .group-msg-avatar {
   width: 28px;
   height: 28px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
   flex-shrink: 0;
   align-self: flex-end;
   overflow: hidden;
   background: #3a2a58;
+  color: inherit;
+  cursor: pointer;
 }
 
 .group-msg:has(.chat-block.is-photos.has-status) .group-msg-avatar,
