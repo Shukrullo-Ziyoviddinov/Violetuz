@@ -54,6 +54,7 @@ const GroupChatMemberActionsModal = ({
   closing: closingProp = false,
   onClose,
   onExited,
+  onSelect,
 }) => {
   const ru = lang === 'ru';
   const powers = groupMemberPowers({
@@ -225,7 +226,11 @@ const GroupChatMemberActionsModal = ({
             <button
               key={row.id}
               type="button"
-              className={`group-chat-member-actions-row${row.danger ? ' is-danger' : ''}`}
+              className={`group-chat-member-actions-row${row.danger ? ' is-danger' : ''}${row.id === 'profile' || row.id === 'message' ? ' is-live' : ''}`}
+              onClick={() => {
+                if (row.id !== 'profile' && row.id !== 'message') return;
+                onSelect?.(row.id);
+              }}
             >
               <i className={row.icon} aria-hidden="true" />
               <span className="group-chat-member-actions-row-text">

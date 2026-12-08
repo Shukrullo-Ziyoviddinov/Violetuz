@@ -139,6 +139,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.group-chat-member-actions-row.is-live {
+  cursor: pointer;
+}
+
 .group-chat-member-actions-row i {
   flex-shrink: 0;
   width: 1.15rem;

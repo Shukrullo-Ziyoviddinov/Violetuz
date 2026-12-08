@@ -40,6 +40,7 @@ const GroupChatInfoModal = ({
   onClose,
   onExited,
   onOpenMember,
+  onOpenChat,
   onMenuSelect,
   messages = [],
   selfId = '',
@@ -442,6 +443,15 @@ const GroupChatInfoModal = ({
           }
           closing={closing}
           onClose={() => setActionPerson(null)}
+          onSelect={(action) => {
+            const id = String(actionPerson?.id || '').trim();
+            if (!id) return;
+            if (action === 'profile') {
+              onOpenMember?.(id);
+              return;
+            }
+            if (action === 'message') onOpenChat?.(actionPerson);
+          }}
         />
       ) : null}
     </div>,

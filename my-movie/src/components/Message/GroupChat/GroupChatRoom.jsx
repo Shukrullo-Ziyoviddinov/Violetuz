@@ -64,6 +64,7 @@ import ChatSettingsModal from '../Chat/ChatSettingsModal';
 import ChatMuteModal from '../Chat/ChatMuteModal';
 import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
+import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
@@ -227,6 +228,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [profileClosing, setProfileClosing] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
+  const profileChatRef = useRef(null);
   const profileActionRef = useRef('');
   const revealChatRef = useRef(false);
   const closeProfileMenuRef = useRef(() => {});
@@ -310,6 +312,21 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     setProfileMenuOpen(false);
     setProfileClosing(true);
     releaseProfile();
+  };
+
+  const leaveProfileTo = (next) => {
+    if (profileClosing) return;
+    profileMemberRef.current = next?.memberId || '';
+    profileChatRef.current = next?.chat || null;
+    profileActionRef.current = '';
+    setProfileMenuOpen(false);
+    setProfileClosing(true);
+    abandonProfile();
+    drainModalHistory([
+      'violetGroupChatMemberActions',
+      'violetGroupChatMembers',
+      'violetGroupChatInfo',
+    ]);
   };
 
   const { releaseAll: releaseGroupHide, abandonHistory: abandonGroupHide } = useModalHardwareBack({
@@ -2334,18 +2351,37 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           }}
           onExited={() => {
             const memberId = profileMemberRef.current;
+            const chatPeer = profileChatRef.current;
             const action = profileActionRef.current;
             profileMemberRef.current = '';
+            profileChatRef.current = null;
             profileActionRef.current = '';
             setProfileMenuOpen(false);
             setProfileClosing(false);
             setShowProfile(false);
             if (memberId) navigate(`/user/${encodeURIComponent(memberId)}`);
-            else if (action) applyGroupMenu(action);
+            else if (chatPeer?.id) {
+              prefetchChatThread(chatPeer.id, selfId);
+              navigate(`/chats/${encodeURIComponent(chatPeer.id)}`, { state: { peer: chatPeer } });
+            } else if (action) applyGroupMenu(action);
           }}
           onOpenMember={(id) => {
-            profileMemberRef.current = id;
-            closeProfile();
+            const memberId = String(id || '').trim();
+            if (!memberId) return;
+            leaveProfileTo({ memberId });
+          }}
+          onOpenChat={(person) => {
+            const id = String(person?.id || '').trim();
+            if (!id) return;
+            prefetchChatThread(id, selfId);
+            leaveProfileTo({
+              chat: {
+                id,
+                name: String(person?.name || '').trim(),
+                username: String(person?.username || '').trim(),
+                avatar: String(person?.avatar || '').trim(),
+              },
+            });
           }}
         />
       ) : null}
