@@ -73,6 +73,7 @@ const GroupChatInfoModal = ({
   const [infoFilter, setInfoFilter] = useState('members');
   const [membersOpen, setMembersOpen] = useState(() => restoreMembers === true);
   const [membersClosing, setMembersClosing] = useState(false);
+  const [membersMount, setMembersMount] = useState(0);
   const [actionPerson, setActionPerson] = useState(null);
   const [copied, setCopied] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
@@ -331,6 +332,7 @@ const GroupChatInfoModal = ({
               className="group-chat-info-tool"
               onClick={() => {
                 setMembersClosing(false);
+                setMembersMount((n) => n + 1);
                 setMembersOpen(true);
               }}
             >
@@ -415,6 +417,7 @@ const GroupChatInfoModal = ({
       </section>
       {membersOpen ? (
         <GroupChatMembersModal
+          key={membersMount}
           lang={lang}
           members={members}
           memberCount={memberCount}

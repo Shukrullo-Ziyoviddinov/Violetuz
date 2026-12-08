@@ -227,6 +227,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [reactsId, setReactsId] = useState('');
   const infoKeepRef = useRef(takeGroupInfoKeep(groupId));
   const [showProfile, setShowProfile] = useState(() => Boolean(infoKeepRef.current));
+  const [restoreMembers, setRestoreMembers] = useState(() => infoKeepRef.current?.membersOpen === true);
   const [profileClosing, setProfileClosing] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
@@ -261,6 +262,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const selfId = profile?.id || '';
   messagesRef.current = messages;
   replyTargetRef.current = replyTarget;
+
+  useEffect(() => {
+    if (!showProfile || !restoreMembers) return undefined;
+    setRestoreMembers(false);
+    return undefined;
+  }, [showProfile, restoreMembers]);
 
   const { releaseAll: releaseChatSettings } = useModalHardwareBack({
     historyKey: 'violetGroupChatSettings',
@@ -2249,7 +2256,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           lang={lang}
           messages={messages}
           selfId={selfId}
-          restoreMembers={infoKeepRef.current?.membersOpen === true}
+          restoreMembers={restoreMembers}
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
           onMenuOpenChange={setProfileMenuOpen}

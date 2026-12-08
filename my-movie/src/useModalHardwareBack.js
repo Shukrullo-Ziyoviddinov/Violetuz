@@ -7,6 +7,20 @@ let skipPopGen = 0;
 
 const stackTop = () => modalStack[modalStack.length - 1];
 
+/** Bir popstate da nested listenerlar stackni ketma-ket o‘qimasin. */
+let popTargetKey;
+let popTargetGen = 0;
+
+const popTargetOf = () => {
+  if (popTargetKey !== undefined) return popTargetKey;
+  popTargetKey = stackTop() || '';
+  const gen = ++popTargetGen;
+  queueMicrotask(() => {
+    if (popTargetGen === gen) popTargetKey = undefined;
+  });
+  return popTargetKey;
+};
+
 const removeKey = (key) => {
   const i = modalStack.lastIndexOf(key);
   if (i >= 0) modalStack.splice(i, 1);
@@ -20,9 +34,41 @@ const withKey = (state, key) => ({
 const beginSkipPop = () => {
   skipPopClose = true;
   const gen = ++skipPopGen;
-  window.setTimeout(() => {
+  const clear = () => {
     if (skipPopGen === gen) skipPopClose = false;
-  }, 0);
+  };
+  const onPop = () => {
+    window.removeEventListener('popstate', onPop);
+    queueMicrotask(clear);
+  };
+  window.addEventListener('popstate', onPop);
+  window.setTimeout(() => {
+    window.removeEventListener('popstate', onPop);
+    clear();
+  }, 120);
+};
+
+/** History.back qiladi, lekin ochiq modal yopilmaydi. */
+export const skipModalHistoryBack = (onDone) => {
+  skipPopClose = true;
+  const gen = ++skipPopGen;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (skipPopGen === gen) skipPopClose = false;
+    onDone?.();
+  };
+  const onPop = () => {
+    window.removeEventListener('popstate', onPop);
+    queueMicrotask(finish);
+  };
+  window.addEventListener('popstate', onPop);
+  window.history.back();
+  window.setTimeout(() => {
+    window.removeEventListener('popstate', onPop);
+    finish();
+  }, 120);
 };
 
 /**
@@ -95,7 +141,7 @@ export function useModalHardwareBack({
         return;
       }
 
-      if (stackTop() !== key) return;
+      if (popTargetOf() !== key) return;
 
       if (nestedRef.current) {
         onNestedRef.current?.();
