@@ -15,6 +15,7 @@ const createGroup = asyncHandler(async (req, res) => {
   const data = await groupService.createGroup({
     ownerId,
     name: req.body?.name,
+    description: req.body?.description,
     avatar: req.body?.avatar,
     visibility: req.body?.visibility,
     username: req.body?.username,

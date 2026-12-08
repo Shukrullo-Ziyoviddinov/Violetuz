@@ -15,6 +15,7 @@ const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 
 const NAME_MAX = 80;
+const DESC_MAX = 200;
 const MEMBERS_MAX = 256;
 
 const checkGroupUsernameAvailability = (rawUsername, excludeGroupId = null) =>
@@ -40,7 +41,7 @@ const collectMemberIds = async (owner, rawIds) => {
   return [owner, ...extras.map((id) => new mongoose.Types.ObjectId(id))];
 };
 
-const createGroup = async ({ ownerId, name, avatar, visibility, username, memberIds }) => {
+const createGroup = async ({ ownerId, name, avatar, description, visibility, username, memberIds }) => {
   const owner = ownerId;
   if (!owner) {
     throw badRequest('Guruh yaratuvchi kerak');
@@ -52,6 +53,11 @@ const createGroup = async ({ ownerId, name, avatar, visibility, username, member
   }
   if (trimmedName.length > NAME_MAX) {
     throw badRequest(`Guruh nomi ${NAME_MAX} belgidan oshmasin`);
+  }
+
+  const trimmedDesc = String(description || '').trim();
+  if (trimmedDesc.length > DESC_MAX) {
+    throw badRequest(`Tavsif ${DESC_MAX} belgidan oshmasin`);
   }
 
   const vis = String(visibility || 'secret').trim() === 'public' ? 'public' : 'secret';
@@ -67,6 +73,7 @@ const createGroup = async ({ ownerId, name, avatar, visibility, username, member
   const doc = {
     ownerId: owner,
     name: trimmedName,
+    description: trimmedDesc,
     avatar: avatarUrl || '',
     visibility: vis,
     members,

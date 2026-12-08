@@ -50,7 +50,8 @@
 }
 
 .message-actions-sheet.is-create {
-  min-height: min(80vh, 560px);
+  min-height: min(88vh, 720px);
+  max-height: min(92vh, 820px);
 }
 
 .message-actions-header {

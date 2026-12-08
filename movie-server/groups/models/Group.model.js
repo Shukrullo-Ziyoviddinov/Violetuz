@@ -17,6 +17,12 @@ const groupSchema = new mongoose.Schema(
       trim: true,
       maxlength: 80,
     },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: '',
+    },
     /** Public R2 URL under groups/. Empty until a photo is uploaded. */
     avatar: {
       type: String,
@@ -119,6 +125,7 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
     id: String(this._id),
     ownerId: String(this.ownerId),
     name: this.name,
+    description: this.description || '',
     avatar: this.avatar || '',
     visibility: this.visibility,
     username: this.visibility === 'public' ? this.username : '',

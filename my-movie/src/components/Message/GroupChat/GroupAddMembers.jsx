@@ -108,6 +108,7 @@ const GroupAddMembers = ({ getDraft, onCreated }) => {
       }
       await createGroupRequest({
         name,
+        description: String(draft.description || '').trim(),
         visibility: draft.visibility === 'public' ? 'public' : 'secret',
         username: draft.username || '',
         avatar,
