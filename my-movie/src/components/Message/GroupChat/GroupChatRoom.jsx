@@ -1538,22 +1538,50 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         : '';
 
   const canCompose = Boolean(ready && isLoggedIn && group && !failed);
+  const gallery = Array.isArray(photoView?.gallery) && photoView.gallery.length ? photoView.gallery : null;
+  const galleryAt = gallery
+    ? Math.min(Math.max(0, Number(photoView.index) || 0), gallery.length - 1)
+    : 0;
   const viewedPhoto = photoView
-    ? messages.find((row) => sameId(row.id, photoView.id))
+    ? messages.find((row) => sameId(row.id, gallery ? gallery[galleryAt].messageId : photoView.id))
     : null;
-  const viewedShots = viewedPhoto ? viewablePhotos(viewedPhoto) : (photoView?.photos || []);
-  const photoSender = viewedPhoto || photoView;
-  const photoPerson = photoSender?.mine || sameId(photoSender?.senderId, selfId)
+  const liveShots = gallery ? [] : viewablePhotos(viewedPhoto);
+  const viewedShots = gallery
+    ? gallery.map((shot) => shot.url)
+    : (liveShots.length ? liveShots : (photoView?.photos || []));
+  const viewedMine = viewedPhoto
+    ? sameId(viewedPhoto.senderId, selfId)
+    : (gallery ? gallery[galleryAt].mine === true : photoView?.mine === true);
+  const viewedRemote = gallery
+    ? (gallery[galleryAt].remotePhotos || [])
+    : (Array.isArray(viewedPhoto?.photos) && viewedPhoto.photos.length
+      ? viewedPhoto.photos
+      : (photoView?.remotePhotos || []));
+  const photoPerson = viewedMine
     ? { name: profile?.name || '', avatar: profile?.avatar || '' }
-    : memberOf(photoSender?.senderId);
+    : memberOf(viewedPhoto?.senderId || photoView?.senderId);
+  const clipGallery = Array.isArray(clipView?.gallery) && clipView.gallery.length ? clipView.gallery : null;
+  const clipGalleryAt = clipGallery
+    ? Math.min(Math.max(0, Number(clipView.index) || 0), clipGallery.length - 1)
+    : 0;
   const viewedClipRow = clipView
-    ? messages.find((row) => sameId(row.id, clipView.id))
+    ? messages.find((row) => sameId(row.id, clipGallery ? clipGallery[clipGalleryAt].messageId : clipView.id))
     : null;
-  const viewedClips = viewedClipRow ? viewableClips(viewedClipRow) : (clipView?.clips || []);
-  const clipSender = viewedClipRow || clipView;
-  const clipPerson = clipSender?.mine || sameId(clipSender?.senderId, selfId)
+  const viewedClips = clipGallery
+    ? clipGallery.map((shot) => ({
+      url: shot.url,
+      poster: shot.poster || shot.preview || shot.url,
+      duration: shot.duration,
+      width: 0,
+      height: 0,
+    }))
+    : viewableClips(viewedClipRow || clipView);
+  const viewedClipMine = viewedClipRow
+    ? sameId(viewedClipRow.senderId, selfId)
+    : (clipGallery ? clipGallery[clipGalleryAt].mine === true : clipView?.mine === true);
+  const clipPerson = viewedClipMine
     ? { name: profile?.name || '', avatar: profile?.avatar || '' }
-    : memberOf(clipSender?.senderId);
+    : memberOf(viewedClipRow?.senderId || clipView?.senderId);
 
   const pins = useMemo(
     () => messages
@@ -1669,12 +1697,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
               senderId: current.senderId,
             };
           })}
-          mine={sameId(photoSender?.senderId, selfId) || photoView.mine === true}
+          mine={viewedMine}
           personName={photoPerson.name || ''}
           avatar={photoPerson.avatar || ''}
-          sentAt={viewedPhoto?.createdAt || photoView.sentAt || ''}
+          sentAt={viewedPhoto?.createdAt || photoView.sentAt || gallery?.[galleryAt]?.sentAt || ''}
           selfId={profile?.id}
-          remotePhotos={photoView.remotePhotos || []}
+          remotePhotos={viewedRemote}
           lang={lang}
           onReply={() => {
             const item = messages.find((row) => sameId(row.id, photoView?.id));
@@ -1693,8 +1721,17 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           index={clipView.index}
           messageId={clipView.id}
           origin={clipView.origin || null}
-          onIndex={(index) => setClipView((current) => (current ? { ...current, index } : current))}
-          mine={sameId(clipSender?.senderId, selfId) || clipView.mine === true}
+          onIndex={(index) => setClipView((current) => {
+            if (!current) return current;
+            const next = current.gallery?.[index];
+            return {
+              ...current,
+              index,
+              id: next?.messageId || current.id,
+              mine: next ? next.mine === true : current.mine,
+            };
+          })}
+          mine={viewedClipMine}
           personName={clipPerson.name || ''}
           avatar={clipPerson.avatar || ''}
           sentAt={viewedClipRow?.createdAt || clipView.sentAt || ''}
