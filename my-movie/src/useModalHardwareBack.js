@@ -124,3 +124,36 @@ export function useModalHardwareBack({
     releaseAll,
   };
 }
+
+/** Modal yopilgach qolgan history yozuvlarini birma-bir pop qiladi. */
+export const drainModalHistory = (keys, onDone) => {
+  const list = (Array.isArray(keys) ? keys : [keys]).map((key) => String(key || '')).filter(Boolean);
+  list.forEach(removeKey);
+  const leftover = () => {
+    const state = window.history.state;
+    if (!state || typeof state !== 'object') return false;
+    return list.some((key) => state[key]);
+  };
+  const finish = () => {
+    beginSkipPop();
+    onDone?.();
+  };
+  if (!leftover()) {
+    finish();
+    return;
+  }
+  let hops = 0;
+  const onPop = () => {
+    hops += 1;
+    if (leftover() && hops < 6) {
+      beginSkipPop();
+      window.history.back();
+      return;
+    }
+    window.removeEventListener('popstate', onPop);
+    finish();
+  };
+  window.addEventListener('popstate', onPop);
+  beginSkipPop();
+  window.history.back();
+};

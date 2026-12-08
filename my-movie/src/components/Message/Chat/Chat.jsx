@@ -17,7 +17,7 @@ import { clearThreadCache, loadChatThread, readThread, rememberThread } from './
 import { bubbleVars, readBubbleChoice } from './chatBubbles';
 import { readTextChoice, textLookClass, textVars } from './chatTextFont';
 import { rememberEmoji } from './chatEmojis';
-import { useModalHardwareBack } from '../../../useModalHardwareBack';
+import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import useChatHoldSession from './useChatHoldSession';
 import ChatHeader from './ChatHeader';
 import ChatThread, { revealRepliedMessage } from './ChatThread';
@@ -397,11 +397,17 @@ const Chat = ({ userId }) => {
     onCloseFromHardware: () => setMuteClosing(true),
   });
 
-  const { releaseAll: releaseMedia } = useModalHardwareBack({
+  const { releaseAll: releaseMedia, abandonHistory: abandonMedia } = useModalHardwareBack({
     historyKey: 'violetChatMedia',
     isOpen: showMedia,
     onCloseFromHardware: () => setMediaClosing(true),
   });
+
+  const closeMedia = () => {
+    if (mediaClosing) return;
+    setMediaClosing(true);
+    releaseMedia();
+  };
 
   const { releaseAll: releaseThreadDelete, abandonHistory: abandonThreadDelete } = useModalHardwareBack({
     historyKey: 'violetChatDeleteThread',
@@ -1284,7 +1290,10 @@ const Chat = ({ userId }) => {
     if (!showMedia) return;
     setMediaFadeClose(true);
     setMediaClosing(true);
-    releaseMedia();
+    abandonMedia();
+    drainModalHistory(
+      ['violetChatPhotoView', 'violetChatClipView', 'violetChatMedia'],
+    );
   };
 
   const beginEdit = (item) => {
@@ -2297,7 +2306,7 @@ const Chat = ({ userId }) => {
         peer={peer}
         onBack={() => {
           if (showMedia) {
-            releaseMedia();
+            closeMedia();
             return;
           }
           if (showMute) {
@@ -2369,7 +2378,7 @@ const Chat = ({ userId }) => {
               ? mediaViewers(true)
               : null
           }
-          onClose={releaseMedia}
+          onClose={closeMedia}
           onOpenVideo={(item, origin, gallery) => {
             if (item?.variant === 'note') {
               const row = shownMessages.find((message) => sameId(message.id, item.messageId));

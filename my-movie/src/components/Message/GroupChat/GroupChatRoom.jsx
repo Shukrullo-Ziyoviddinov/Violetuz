@@ -63,7 +63,7 @@ import ChatPinnedBar from '../Chat/ChatPinnedBar';
 import ChatSettingsModal from '../Chat/ChatSettingsModal';
 import ChatMuteModal from '../Chat/ChatMuteModal';
 import ChatMediaModal from '../Chat/ChatMediaModal';
-import { useModalHardwareBack } from '../../../useModalHardwareBack';
+import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
@@ -282,13 +282,19 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     onCloseFromHardware: () => setMuteClosing(true),
   });
 
-  const { releaseAll: releaseMedia } = useModalHardwareBack({
+  const { releaseAll: releaseMedia, abandonHistory: abandonMedia } = useModalHardwareBack({
     historyKey: 'violetGroupChatMedia',
     isOpen: showMedia,
     onCloseFromHardware: () => setMediaClosing(true),
   });
 
-  const { releaseAll: releaseProfile } = useModalHardwareBack({
+  const closeMedia = () => {
+    if (mediaClosing) return;
+    setMediaClosing(true);
+    releaseMedia();
+  };
+
+  const { releaseAll: releaseProfile, abandonHistory: abandonProfile } = useModalHardwareBack({
     historyKey: 'violetGroupChatInfo',
     isOpen: showProfile,
     hasNested: profileMenuOpen,
@@ -1243,12 +1249,23 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const revealChatIfNeeded = () => {
     if (!revealChatRef.current) return;
     revealChatRef.current = false;
-    if (showProfile) closeProfile();
+    if (showProfile) {
+      setProfileMenuOpen(false);
+      setProfileClosing(true);
+      abandonProfile();
+    }
     if (showMedia) {
       setMediaFadeClose(true);
       setMediaClosing(true);
-      releaseMedia();
+      abandonMedia();
     }
+    drainModalHistory([
+      'violetChatPhotoView',
+      'violetChatClipView',
+      'violetChatMedia',
+      'violetGroupChatMedia',
+      'violetGroupChatInfo',
+    ]);
   };
 
   const beginEdit = (item) => {
@@ -1830,7 +1847,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         group={group}
         onBack={() => {
           if (showMedia) {
-            releaseMedia();
+            closeMedia();
             return;
           }
           if (showMute) {
@@ -1875,7 +1892,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
               ? mediaViewers(true)
               : null
           }
-          onClose={releaseMedia}
+          onClose={closeMedia}
           onOpenVideo={(item, origin, gallery) => {
             if (item?.variant === 'note') {
               const row = messages.find((message) => sameId(message.id, item.messageId));

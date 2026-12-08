@@ -158,6 +158,7 @@ const ChatPhotoViewer = forwardRef(({
       return;
     }
     if (center && flyRef.current.closeCenter) {
+      abandonRef.current?.();
       flyRef.current.closeCenter(finishClose);
       return;
     }
