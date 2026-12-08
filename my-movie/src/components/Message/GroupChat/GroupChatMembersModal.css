@@ -46,6 +46,12 @@
   transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.2, 1);
 }
 
+.group-chat-members-overlay.is-restored,
+.group-chat-members-sheet.is-restored {
+  transition: none !important;
+  animation: none !important;
+}
+
 .group-chat-members-sheet.is-mobile.is-closing {
   pointer-events: none;
 }

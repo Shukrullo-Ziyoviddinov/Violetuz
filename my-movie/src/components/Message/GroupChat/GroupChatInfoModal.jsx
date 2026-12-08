@@ -44,6 +44,7 @@ const GroupChatInfoModal = ({
   onOpenChat,
   onVisitMember,
   restoreMembers = false,
+  restored = false,
   onMenuSelect,
   messages = [],
   selfId = '',
@@ -68,7 +69,7 @@ const GroupChatInfoModal = ({
     ? { '--group-color': `${avatarColor.r}, ${avatarColor.g}, ${avatarColor.b}` }
     : undefined;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(() => restored === true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoFilter, setInfoFilter] = useState('members');
   const [membersOpen, setMembersOpen] = useState(() => restoreMembers === true);
@@ -185,6 +186,10 @@ const GroupChatInfoModal = ({
   }, []);
 
   useEffect(() => {
+    if (restored) {
+      setSheetOpen(true);
+      return undefined;
+    }
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => setSheetOpen(true));
@@ -193,7 +198,7 @@ const GroupChatInfoModal = ({
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, []);
+  }, [restored]);
 
   useEffect(() => {
     if (!closing) return undefined;
@@ -224,6 +229,7 @@ const GroupChatInfoModal = ({
     'group-chat-info-overlay',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
+    restored ? 'is-restored' : '',
     mobile ? '' : 'is-desktop',
   ].filter(Boolean).join(' ');
   const sheetClass = [
@@ -231,6 +237,7 @@ const GroupChatInfoModal = ({
     mobile ? 'is-mobile' : 'is-desktop',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
+    restored ? 'is-restored' : '',
     avatarColor ? 'has-color' : '',
   ].filter(Boolean).join(' ');
 
@@ -418,6 +425,7 @@ const GroupChatInfoModal = ({
       {membersOpen ? (
         <GroupChatMembersModal
           key={membersMount}
+          restored={restoreMembers === true && membersMount === 0}
           lang={lang}
           members={members}
           memberCount={memberCount}
