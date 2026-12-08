@@ -419,6 +419,7 @@
 
 .group-chat-info-member-avatar {
   position: relative;
+  z-index: 0;
   width: 2.75rem;
   height: 2.75rem;
   flex: 0 0 auto;

@@ -201,6 +201,7 @@
 
 .group-chat-members-avatar {
   position: relative;
+  z-index: 0;
   width: 2.4rem;
   height: 2.4rem;
   flex: 0 0 auto;

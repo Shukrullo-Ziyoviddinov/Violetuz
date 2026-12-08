@@ -88,12 +88,16 @@
 
 .chat-header-avatar {
   position: relative;
+  z-index: 0;
   width: 40px;
   height: 40px;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .chat-header-avatar-face {
+  position: relative;
+  z-index: 0;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -113,7 +117,10 @@
 }
 
 .chat-header-avatar-img,
-.chat-header-avatar-face img {
+.chat-header-avatar-face img,
+.chat-header-avatar .user-avatar {
+  position: relative;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -122,6 +129,7 @@
 
 .chat-header-dot {
   position: absolute;
+  z-index: 2;
   right: -1px;
   bottom: -1px;
   width: 12px;
@@ -129,6 +137,7 @@
   border-radius: 50%;
   background: #22c55e;
   box-shadow: 0 0 0 2px var(--chat-header-ring, #14101f);
+  pointer-events: none;
 }
 
 .chat-header-dot.is-blocked {

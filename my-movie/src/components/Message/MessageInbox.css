@@ -77,6 +77,7 @@
 
 .message-inbox-avatar .chat-header-dot {
   position: absolute;
+  z-index: 2;
   right: -1px;
   bottom: -1px;
   width: 12px;
@@ -84,6 +85,7 @@
   border-radius: 50%;
   background: #22c55e;
   box-shadow: 0 0 0 2px #0a0a0a;
+  pointer-events: none;
 }
 
 .message-inbox-avatar .chat-header-dot.is-blocked {

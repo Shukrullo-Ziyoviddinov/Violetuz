@@ -79,6 +79,7 @@
 
 .group-chat-member-actions-avatar {
   position: relative;
+  z-index: 0;
   width: 52px;
   height: 52px;
   flex-shrink: 0;
