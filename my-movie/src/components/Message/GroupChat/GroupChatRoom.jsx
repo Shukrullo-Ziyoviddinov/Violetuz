@@ -65,6 +65,7 @@ import ChatMuteModal from '../Chat/ChatMuteModal';
 import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { prefetchChatThread } from '../Chat/chatThreadCache';
+import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
@@ -224,7 +225,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
   const [reactsId, setReactsId] = useState('');
-  const [showProfile, setShowProfile] = useState(false);
+  const infoKeepRef = useRef(takeGroupInfoKeep(groupId));
+  const [showProfile, setShowProfile] = useState(() => Boolean(infoKeepRef.current));
   const [profileClosing, setProfileClosing] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
@@ -2247,6 +2249,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           lang={lang}
           messages={messages}
           selfId={selfId}
+          restored={Boolean(infoKeepRef.current)}
+          restoreMembers={infoKeepRef.current?.membersOpen === true}
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
           onMenuOpenChange={setProfileMenuOpen}
@@ -2382,6 +2386,25 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
                 avatar: String(person?.avatar || '').trim(),
               },
             });
+          }}
+          onVisitMember={(kind, person) => {
+            const id = String(person?.id || '').trim();
+            if (!id) return;
+            if (kind === 'message') {
+              prefetchChatThread(id, selfId);
+              navigate(`/chats/${encodeURIComponent(id)}`, {
+                state: {
+                  peer: {
+                    id,
+                    name: String(person?.name || '').trim(),
+                    username: String(person?.username || '').trim(),
+                    avatar: String(person?.avatar || '').trim(),
+                  },
+                },
+              });
+              return;
+            }
+            navigate(`/user/${encodeURIComponent(id)}`);
           }}
         />
       ) : null}

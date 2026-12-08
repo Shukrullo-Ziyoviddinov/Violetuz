@@ -38,6 +38,7 @@ const GroupChatMembersModal = ({
   selfId = '',
   onlineIds = {},
   colorStyle,
+  restored = false,
   closing = false,
   onClose,
   onExited,
@@ -53,7 +54,7 @@ const GroupChatMembersModal = ({
   const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
   const isAdminMember = (person) => Boolean(owner) && memberKeyOf(person) === owner;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(() => restored === true);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const isOnlineMember = (person) => {
@@ -99,6 +100,7 @@ const GroupChatMembersModal = ({
   }, []);
 
   useEffect(() => {
+    if (restored) return undefined;
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => setSheetOpen(true));
@@ -107,7 +109,7 @@ const GroupChatMembersModal = ({
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, []);
+  }, [restored]);
 
   useEffect(() => {
     if (!closing) return undefined;

@@ -4,7 +4,16 @@
   z-index: 1600;
   background: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.34s ease;
+}
+
+.group-chat-member-actions-overlay.is-open {
   opacity: 1;
+}
+
+.group-chat-member-actions-overlay.is-open.is-closing {
+  opacity: 0;
 }
 
 .group-chat-member-actions-sheet {
@@ -34,7 +43,7 @@
   opacity: 1;
 }
 
-.group-chat-member-actions-sheet.is-closing {
+.group-chat-member-actions-sheet.is-open.is-closing {
   transform: translate(-50%, -50%) scale(0.96);
   opacity: 0;
   pointer-events: none;
@@ -176,19 +185,6 @@
 }
 
 @media (max-width: 768px) {
-  .group-chat-member-actions-overlay {
-    opacity: 0;
-    transition: opacity 0.34s ease;
-  }
-
-  .group-chat-member-actions-overlay.is-open {
-    opacity: 1;
-  }
-
-  .group-chat-member-actions-overlay.is-closing {
-    opacity: 0;
-  }
-
   .group-chat-member-actions-sheet {
     top: auto;
     bottom: 0;
@@ -197,7 +193,7 @@
     width: 100%;
     max-width: 100%;
     max-height: 85vh;
-    overflow-y: auto;
+    overflow: hidden;
     padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
     border-radius: 20px 20px 0 0;
     border-bottom: none;
@@ -210,10 +206,17 @@
 
   .group-chat-member-actions-sheet.is-open {
     transform: translate3d(0, var(--drag-y, 0px), 0);
+    transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.2, 1);
   }
 
-  .group-chat-member-actions-sheet.is-closing {
+  .group-chat-member-actions-sheet.is-open.is-closing {
     transform: translate3d(0, 100%, 0);
+    transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+    pointer-events: none;
+  }
+
+  .group-chat-member-actions-list {
+    overflow-y: auto;
   }
 
   .group-chat-member-actions-handle {

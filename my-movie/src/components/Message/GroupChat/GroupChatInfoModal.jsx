@@ -10,6 +10,7 @@ import GroupChatInfoFilter from './GroupChatInfoFilter';
 import GroupChatInfoMedia from './GroupChatInfoMedia';
 import GroupChatMembersModal from './GroupChatMembersModal';
 import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
+import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -41,6 +42,9 @@ const GroupChatInfoModal = ({
   onExited,
   onOpenMember,
   onOpenChat,
+  onVisitMember,
+  restored = false,
+  restoreMembers = false,
   onMenuSelect,
   messages = [],
   selfId = '',
@@ -65,10 +69,10 @@ const GroupChatInfoModal = ({
     ? { '--group-color': `${avatarColor.r}, ${avatarColor.g}, ${avatarColor.b}` }
     : undefined;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(() => restored === true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoFilter, setInfoFilter] = useState('members');
-  const [membersOpen, setMembersOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(() => restoreMembers === true);
   const [membersClosing, setMembersClosing] = useState(false);
   const [actionPerson, setActionPerson] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -88,6 +92,7 @@ const GroupChatInfoModal = ({
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   const onMenuOpenChangeRef = useRef(onMenuOpenChange);
+  const leaveAfterActionRef = useRef(null);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
   onMenuOpenChangeRef.current = onMenuOpenChange;
@@ -180,6 +185,7 @@ const GroupChatInfoModal = ({
   }, []);
 
   useEffect(() => {
+    if (restored) return undefined;
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => setSheetOpen(true));
@@ -188,7 +194,7 @@ const GroupChatInfoModal = ({
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, []);
+  }, [restored]);
 
   useEffect(() => {
     if (!closing) return undefined;
@@ -418,6 +424,7 @@ const GroupChatInfoModal = ({
           selfId={selfId}
           onlineIds={onlineIds}
           colorStyle={colorStyle}
+          restored={restoreMembers === true}
           closing={membersClosing}
           onClose={() => setMembersClosing(true)}
           onExited={() => {
@@ -442,15 +449,18 @@ const GroupChatInfoModal = ({
             || actionPerson?.online === true
           }
           closing={closing}
-          onClose={() => setActionPerson(null)}
+          onClose={() => {
+            const pending = leaveAfterActionRef.current;
+            leaveAfterActionRef.current = null;
+            setActionPerson(null);
+            if (!pending?.action || !pending?.person) return;
+            rememberGroupInfoKeep(group?.id, {
+              membersOpen: membersOpen && !membersClosing,
+            });
+            onVisitMember?.(pending.action === 'message' ? 'message' : 'profile', pending.person);
+          }}
           onSelect={(action) => {
-            const id = String(actionPerson?.id || '').trim();
-            if (!id) return;
-            if (action === 'profile') {
-              onOpenMember?.(id);
-              return;
-            }
-            if (action === 'message') onOpenChat?.(actionPerson);
+            leaveAfterActionRef.current = { action, person: actionPerson };
           }}
         />
       ) : null}

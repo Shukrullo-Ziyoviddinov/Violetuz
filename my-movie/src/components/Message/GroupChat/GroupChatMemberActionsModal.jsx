@@ -88,15 +88,12 @@ const GroupChatMemberActionsModal = ({
     if (exitingRef.current) return;
     exitingRef.current = true;
     setExiting(true);
-    setSheetOpen(false);
-    setDragY(0);
-    dragYRef.current = 0;
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose]);
 
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetGroupChatMemberActions',
-    isOpen: !exiting,
+    isOpen: true,
     onCloseFromHardware: beginClose,
   });
 
@@ -230,6 +227,7 @@ const GroupChatMemberActionsModal = ({
               onClick={() => {
                 if (row.id !== 'profile' && row.id !== 'message') return;
                 onSelect?.(row.id);
+                requestClose();
               }}
             >
               <i className={row.icon} aria-hidden="true" />
