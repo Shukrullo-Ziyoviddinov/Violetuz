@@ -7,11 +7,18 @@
 
 .group-msg {
   display: flex;
-  align-items: flex-end;
-  gap: 0.4rem;
+  flex-direction: column;
+  align-items: flex-start;
   max-width: min(82%, 22rem);
   align-self: flex-start;
   -webkit-touch-callout: none;
+}
+
+.group-msg-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  max-width: 100%;
 }
 
 .group-msg.is-held,
@@ -22,6 +29,10 @@
 .group-msg.is-mine {
   align-self: flex-end;
   align-items: flex-end;
+}
+
+.group-msg.is-mine .group-msg-row {
+  justify-content: flex-end;
 }
 
 .group-msg-body {
@@ -42,6 +53,14 @@
   max-width: 100%;
 }
 
+.group-msg .group-reacts {
+  margin-left: calc(28px + 0.4rem);
+}
+
+.group-msg.is-mine .group-reacts {
+  margin-left: 0;
+}
+
 .group-msg:has(.chat-block.is-emoji) .group-reacts,
 .group-msg:has(.chat-block.is-anim) .group-reacts,
 .group-msg:has(.chat-block.is-gif) .group-reacts,
@@ -57,8 +76,19 @@
   height: 28px;
   border-radius: 50%;
   flex-shrink: 0;
+  align-self: flex-end;
   overflow: hidden;
   background: #3a2a58;
+}
+
+.group-msg:has(.chat-block.is-photos.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-clips.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-gif.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-video.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-emoji.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-sticker.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-anim.has-status) .group-msg-avatar {
+  margin-bottom: 1.05rem;
 }
 
 .group-msg-avatar-img,

@@ -1,6 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
 import UserAvatar from '../../UserAvatar/UserAvatar';
-import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 
@@ -12,9 +11,12 @@ const initialsOf = (name) => {
 };
 
 const GroupChatHeader = ({ group, onBack, lang, filmCount = 0, onMenuSelect, onOpenProfile }) => {
+  const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
-  const username = normalizeUsername(group?.username);
-  const usernameLabel = username ? `@${username}` : '';
+  const memberCount = Array.isArray(group?.members) && group.members.length
+    ? group.members.length
+    : Number(group?.memberCount) || 0;
+  const memberLabel = `${memberCount} ${ru ? 'подписчиков' : 'obunachi'}`;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const groupKey = group?.id || '';
@@ -52,7 +54,7 @@ const GroupChatHeader = ({ group, onBack, lang, filmCount = 0, onMenuSelect, onO
 
   return (
     <header className={`chat-header${menuOpen ? ' is-menu-open' : ''}`}>
-      <button type="button" className="chat-back" onClick={onBack} aria-label={lang === 'ru' ? 'Назад' : 'Orqaga'}>
+      <button type="button" className="chat-back" onClick={onBack} aria-label={ru ? 'Назад' : 'Orqaga'}>
         ‹
       </button>
       {name ? (
@@ -68,7 +70,7 @@ const GroupChatHeader = ({ group, onBack, lang, filmCount = 0, onMenuSelect, onO
           </span>
           <span className="chat-header-text">
             <span className="chat-header-name">{name}</span>
-            {usernameLabel ? <span className="chat-header-username">{usernameLabel}</span> : null}
+            <span className="chat-header-username">{memberLabel}</span>
           </span>
         </button>
       ) : null}
@@ -85,7 +87,7 @@ const GroupChatHeader = ({ group, onBack, lang, filmCount = 0, onMenuSelect, onO
           <button
             type="button"
             className={`chat-header-more${menuOpen ? ' is-open' : ''}`}
-            aria-label={lang === 'ru' ? 'Ещё' : 'Yana'}
+            aria-label={ru ? 'Ещё' : 'Yana'}
             aria-expanded={menuOpen}
             aria-controls={menuId}
             onClick={() => (menuOpen ? releaseAll() : setMenuOpen(true))}

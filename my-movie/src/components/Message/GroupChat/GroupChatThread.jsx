@@ -212,6 +212,7 @@ const GroupChatThread = ({
             onContextMenu={(event) => event.preventDefault()}
             onPointerDown={(event) => beginChatHoldPress(event, { item, mine, quote, onHold })}
           >
+            <div className="group-msg-row">
             {mine ? null : (
               <span className="group-msg-avatar" aria-hidden="true">
                 <UserAvatar
@@ -281,16 +282,17 @@ const GroupChatThread = ({
                   status={status}
                 />
               </ChatReplySwipe>
-              <GroupChatReactionChips
-                reactions={item.reactions}
-                messageId={item.id}
-                selfId={selfId}
-                lang={lang}
-                pop={pop}
-                onToggle={(emoji) => onToggleReaction?.(item, emoji)}
-                onMore={() => onOpenReactions?.(item)}
-              />
             </div>
+            </div>
+            <GroupChatReactionChips
+              reactions={item.reactions}
+              messageId={item.id}
+              selfId={selfId}
+              lang={lang}
+              pop={pop}
+              onToggle={(emoji) => onToggleReaction?.(item, emoji)}
+              onMore={() => onOpenReactions?.(item)}
+            />
           </article>
         );
       })}
