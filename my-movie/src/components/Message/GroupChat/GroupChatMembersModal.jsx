@@ -55,6 +55,7 @@ const GroupChatMembersModal = ({
   const isAdminMember = (person) => Boolean(owner) && memberKeyOf(person) === owner;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(() => restored === true);
+  const [skipEnter, setSkipEnter] = useState(() => restored === true);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const isOnlineMember = (person) => {
@@ -100,6 +101,12 @@ const GroupChatMembersModal = ({
   }, []);
 
   useEffect(() => {
+    if (!skipEnter) return undefined;
+    const timer = window.setTimeout(() => setSkipEnter(false), 80);
+    return () => window.clearTimeout(timer);
+  }, [skipEnter]);
+
+  useEffect(() => {
     if (restored) {
       setSheetOpen(true);
       return undefined;
@@ -140,7 +147,7 @@ const GroupChatMembersModal = ({
     'group-chat-members-overlay',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
-    restored ? 'is-restored' : '',
+    skipEnter && !closing ? 'is-restored' : '',
     mobile ? '' : 'is-desktop',
   ].filter(Boolean).join(' ');
   const sheetClass = [
@@ -148,7 +155,7 @@ const GroupChatMembersModal = ({
     mobile ? 'is-mobile' : 'is-desktop',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
-    restored ? 'is-restored' : '',
+    skipEnter && !closing ? 'is-restored' : '',
   ].filter(Boolean).join(' ');
 
   return createPortal(

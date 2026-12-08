@@ -73,6 +73,7 @@ const GroupChatInfoModal = ({
     : undefined;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(() => restored === true);
+  const [skipEnter, setSkipEnter] = useState(() => restored === true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoFilter, setInfoFilter] = useState('members');
   const [membersOpen, setMembersOpen] = useState(() => restoreMembers === true);
@@ -206,6 +207,12 @@ const GroupChatInfoModal = ({
   }, []);
 
   useEffect(() => {
+    if (!skipEnter) return undefined;
+    const timer = window.setTimeout(() => setSkipEnter(false), 80);
+    return () => window.clearTimeout(timer);
+  }, [skipEnter]);
+
+  useEffect(() => {
     if (restored) {
       setSheetOpen(true);
       return undefined;
@@ -249,7 +256,7 @@ const GroupChatInfoModal = ({
     'group-chat-info-overlay',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
-    restored ? 'is-restored' : '',
+    skipEnter && !closing ? 'is-restored' : '',
     mobile ? '' : 'is-desktop',
   ].filter(Boolean).join(' ');
   const sheetClass = [
@@ -257,7 +264,7 @@ const GroupChatInfoModal = ({
     mobile ? 'is-mobile' : 'is-desktop',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
-    restored ? 'is-restored' : '',
+    skipEnter && !closing ? 'is-restored' : '',
     avatarColor ? 'has-color' : '',
   ].filter(Boolean).join(' ');
 
