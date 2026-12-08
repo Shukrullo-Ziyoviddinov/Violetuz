@@ -227,8 +227,9 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [reactsId, setReactsId] = useState('');
   const infoKeepRef = useRef(takeGroupInfoKeep(groupId));
   const restoredInfoRef = useRef(Boolean(infoKeepRef.current));
-  const restoreMembersRef = useRef(infoKeepRef.current?.membersOpen === true);
   const [showProfile, setShowProfile] = useState(() => Boolean(infoKeepRef.current));
+  const [membersSheetOpen, setMembersSheetOpen] = useState(false);
+  const closeMembersSheetRef = useRef(() => {});
   const [profileClosing, setProfileClosing] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
@@ -303,8 +304,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const { releaseAll: releaseProfile, abandonHistory: abandonProfile } = useModalHardwareBack({
     historyKey: 'violetGroupChatInfo',
     isOpen: showProfile,
-    hasNested: profileMenuOpen,
-    onNestedBack: () => closeProfileMenuRef.current?.(),
+    hasNested: profileMenuOpen || membersSheetOpen,
+    onNestedBack: () => {
+      if (profileMenuOpen) {
+        closeProfileMenuRef.current?.();
+        return;
+      }
+      closeMembersSheetRef.current?.();
+    },
     onCloseFromHardware: () => {
       setProfileMenuOpen(false);
       setProfileClosing(true);
@@ -2251,11 +2258,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           lang={lang}
           messages={messages}
           selfId={selfId}
-          restoreMembers={restoreMembersRef.current}
+          restoreMembers={false}
           restored={restoredInfoRef.current}
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
+          closeMembersRef={closeMembersSheetRef}
           onMenuOpenChange={setProfileMenuOpen}
+          onMembersOpenChange={setMembersSheetOpen}
           onClose={closeProfile}
           onOpenPhoto={(messageId, index, origin, url, shots) => {
             const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];
@@ -2363,7 +2372,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             profileChatRef.current = null;
             profileActionRef.current = '';
             restoredInfoRef.current = false;
-            restoreMembersRef.current = false;
+            setMembersSheetOpen(false);
             setProfileMenuOpen(false);
             setProfileClosing(false);
             setShowProfile(false);

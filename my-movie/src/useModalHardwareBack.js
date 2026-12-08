@@ -8,18 +8,21 @@ let skipPopGen = 0;
 const stackTop = () => modalStack[modalStack.length - 1];
 
 /** Bir popstate da nested listenerlar stackni ketma-ket o‘qimasin. */
-let popTargetKey;
-let popTargetGen = 0;
+let popTargetKey = '';
+let popCaptureBound = false;
 
-const popTargetOf = () => {
-  if (popTargetKey !== undefined) return popTargetKey;
-  popTargetKey = stackTop() || '';
-  const gen = ++popTargetGen;
-  queueMicrotask(() => {
-    if (popTargetGen === gen) popTargetKey = undefined;
-  });
-  return popTargetKey;
+const bindPopCapture = () => {
+  if (popCaptureBound || typeof window === 'undefined') return;
+  popCaptureBound = true;
+  window.addEventListener('popstate', () => {
+    popTargetKey = skipPopClose ? '' : (stackTop() || '');
+    queueMicrotask(() => {
+      popTargetKey = '';
+    });
+  }, true);
 };
+
+bindPopCapture();
 
 const removeKey = (key) => {
   const i = modalStack.lastIndexOf(key);
@@ -141,7 +144,7 @@ export function useModalHardwareBack({
         return;
       }
 
-      if (popTargetOf() !== key) return;
+      if ((popTargetKey || stackTop()) !== key) return;
 
       if (nestedRef.current) {
         onNestedRef.current?.();
