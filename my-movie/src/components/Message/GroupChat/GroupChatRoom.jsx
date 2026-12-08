@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
@@ -55,6 +55,8 @@ import ChatMessageHold from '../Chat/ChatMessageHold';
 import ChatReactionModal from '../Chat/ChatReactionModal';
 import ChatDeleteMessageModal from '../Chat/ChatDeleteMessageModal';
 import ChatPinMessageModal from '../Chat/ChatPinMessageModal';
+import ChatPinnedBar from '../Chat/ChatPinnedBar';
+import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import GroupChatHeader from './GroupChatHeader';
 import GroupChatThread from './GroupChatThread';
@@ -132,7 +134,8 @@ const upsertGroupMessage = (current, item) => {
       return previous.length ? previous : incoming;
     })(),
     replyTo: Object.prototype.hasOwnProperty.call(item, 'replyTo') ? item.replyTo : prev.replyTo,
-    pinned: prev.pinned === true,
+    pinned: Object.prototype.hasOwnProperty.call(item, 'pinned') ? item.pinned === true : prev.pinned === true,
+    pinnedAt: Object.prototype.hasOwnProperty.call(item, 'pinnedAt') ? item.pinnedAt : prev.pinnedAt,
   };
   return next;
 };
@@ -411,6 +414,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             }],
           };
         }));
+      },
+      onPin: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id) || !item.id) return;
+        setMessages((current) => current.map((row) => (
+          sameId(row.id, item.id)
+            ? { ...row, pinned: item.pinned === true, pinnedAt: item.pinnedAt || row.pinnedAt }
+            : row
+        )));
       },
       onGone: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.id) return;
@@ -1241,15 +1252,22 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const confirmPin = (forAll) => {
     const item = hold;
     if (!item?.id || pinBusy || !groupId) return;
+    const live = messagesRef.current.find((row) => sameId(row.id, item.id)) || item;
     setPinBusy(true);
-    setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: true } : row)));
+    setMessages((current) => current.map((row) => (
+      sameId(row.id, item.id) ? { ...row, pinned: true, pinnedAt: new Date().toISOString() } : row
+    )));
     pinGroupMessageRequest(groupId, item.id, forAll === true)
       .then(() => {
         setPinOpen(false);
         dismissHoldRef.current(releaseHold);
       })
       .catch(() => {
-        setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: item.pinned === true } : row)));
+        setMessages((current) => current.map((row) => (
+          sameId(row.id, item.id)
+            ? { ...row, pinned: live.pinned === true, pinnedAt: live.pinnedAt }
+            : row
+        )));
       })
       .finally(() => setPinBusy(false));
   };
@@ -1257,9 +1275,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const unpinHold = () => {
     const item = hold;
     if (!item?.id || !groupId) return;
-    setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: false } : row)));
+    const live = messagesRef.current.find((row) => sameId(row.id, item.id)) || item;
+    setMessages((current) => current.map((row) => (
+      sameId(row.id, item.id) ? { ...row, pinned: false, pinnedAt: undefined } : row
+    )));
     unpinGroupMessageRequest(groupId, item.id).catch(() => {
-      setMessages((current) => current.map((row) => (sameId(row.id, item.id) ? { ...row, pinned: true } : row)));
+      setMessages((current) => current.map((row) => (
+        sameId(row.id, item.id) ? { ...row, pinned: true, pinnedAt: live.pinnedAt } : row
+      )));
     });
     dismissHoldRef.current(releaseHold);
   };
@@ -1340,6 +1363,15 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     ? { name: profile?.name || '', avatar: profile?.avatar || '' }
     : memberOf(clipSender?.senderId);
 
+  const pins = useMemo(
+    () => messages
+      .filter((row) => row.pinned === true && !String(row.id || '').startsWith('local-'))
+      .map((row) => pinDraftOf(row, lang))
+      .filter(Boolean)
+      .sort((left, right) => new Date(right.at || 0) - new Date(left.at || 0)),
+    [messages, lang]
+  );
+
   return (
     <section
       ref={roomRef}
@@ -1361,6 +1393,11 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         group={group}
         onBack={() => navigate(-1)}
         onMenuSelect={() => {}}
+      />
+      <ChatPinnedBar
+        pins={pins}
+        lang={lang}
+        onJump={(id) => revealRepliedMessage(threadRef.current, id)}
       />
       <div
         ref={threadRef}

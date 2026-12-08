@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
-const { publishGroupMessage, publishGroupRead, publishGroupReact, publishGroupGone } = require('../live');
+const { publishGroupMessage, publishGroupRead, publishGroupReact, publishGroupGone, publishGroupPin } = require('../live');
 const { clipsOf, clipList } = require('../../message/clips');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { R2_PUBLIC_URL } = require('../../config/env');
@@ -252,6 +252,11 @@ const toClientMessage = (row, viewerId = '') => {
   if (viewerSawOnce(row, viewerId)) return null;
   if (viewerId && hiddenFrom(row, viewerId)) return null;
   const viewer = String(viewerId || '').trim().toLowerCase();
+  const pinFor = viewer
+    ? (row.pinnedFor || []).find(
+      (entry) => String(entry?.userId || '').trim().toLowerCase() === viewer
+    )
+    : null;
   const quoted = toReply(row.replyTo);
   return {
     id: String(row._id || row.id || ''),
@@ -283,9 +288,8 @@ const toClientMessage = (row, viewerId = '') => {
     } : {}),
     createdAt: row.createdAt || null,
     ...(quoted ? { replyTo: quoted } : {}),
-    pinned: Boolean(viewer) && (row.pinnedFor || []).some(
-      (entry) => String(entry?.userId || '').trim().toLowerCase() === viewer
-    ),
+    pinned: Boolean(pinFor),
+    ...(pinFor?.at ? { pinnedAt: pinFor.at } : {}),
     reactions: reactionsOf(row),
     reads: (Array.isArray(row.reads) ? row.reads : [])
       .map((entry) => ({
@@ -503,7 +507,19 @@ const pinGroupMessage = async (userId, groupId, messageId, forAll) => {
     await GroupMessage.updateOne({ _id: row._id }, { $pull: { pinnedFor: { userId: user } } });
     await GroupMessage.updateOne({ _id: row._id }, { $push: { pinnedFor: { userId: user, at } } });
   }
-  return { id: String(row._id), groupId: gid, pinned: true };
+  if (forAll === true) {
+    try {
+      publishGroupPin(members, {
+        groupId: gid,
+        id: String(row._id),
+        pinned: true,
+        pinnedAt: at,
+      });
+    } catch (_err) {
+      /* Qadalgan. */
+    }
+  }
+  return { id: String(row._id), groupId: gid, pinned: true, pinnedAt: at };
 };
 
 const unpinGroupMessage = async (userId, groupId, messageId) => {

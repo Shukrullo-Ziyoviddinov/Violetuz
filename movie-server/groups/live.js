@@ -65,6 +65,18 @@ const publishGroupReact = (memberIds, payload) => {
   return writeToMembers(memberIds, `event: group-react\ndata: ${JSON.stringify(payload)}\n\n`);
 };
 
+const publishGroupPin = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  const id = String(payload?.id || '');
+  if (!groupId || !id) return 0;
+  return writeToMembers(memberIds, `event: group-pin\ndata: ${JSON.stringify({
+    groupId,
+    id,
+    pinned: payload.pinned === true,
+    pinnedAt: payload.pinnedAt || new Date().toISOString(),
+  })}\n\n`);
+};
+
 const publishGroupGone = (memberIds, payload) => {
   const groupId = String(payload?.groupId || '');
   const id = String(payload?.id || '');
@@ -112,4 +124,5 @@ module.exports = {
   publishGroupRead,
   publishGroupReact,
   publishGroupGone,
+  publishGroupPin,
 };

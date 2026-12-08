@@ -55,6 +55,13 @@ const readIcon = (
   </svg>
 );
 
+const pinMark = (
+  <svg className="chat-send-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+    <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
+    <path d="M12 11.8V20" strokeLinecap="round" />
+  </svg>
+);
+
 const formatClock = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -79,11 +86,13 @@ const replyLabel = (item, mine, selfId, lang) => {
   return 'Javob';
 };
 
-const GroupSendStatus = ({ item, lang, membersById, onRetry }) => {
+const GroupSendStatus = ({ item, lang, membersById, onRetry, pinned = false }) => {
   const copy = sendCopy(lang);
+  const mark = pinned ? pinMark : null;
   if (item.status === 'sending') {
     return (
       <p className="chat-send-status">
+        {mark}
         <span>{Number.isFinite(Number(item.progress)) && Number(item.progress) > 0 ? `${copy.sending} ${Math.round(item.progress)}%` : copy.sending}</span>
         {clockIcon}
       </p>
@@ -98,6 +107,7 @@ const GroupSendStatus = ({ item, lang, membersById, onRetry }) => {
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => onRetry?.(item.id)}
       >
+        {mark}
         <span>{`${copy.failed} · ${copy.retry}`}</span>
         {alertIcon}
       </button>
@@ -112,6 +122,7 @@ const GroupSendStatus = ({ item, lang, membersById, onRetry }) => {
   if (readers.length) {
     return (
       <p className="chat-send-status is-read">
+        {mark}
         {readIcon}
         <span>{clock ? `${clock} · ${copy.read}` : copy.read}</span>
         <span className="chat-send-avatars">
@@ -134,6 +145,7 @@ const GroupSendStatus = ({ item, lang, membersById, onRetry }) => {
   }
   return (
     <p className="chat-send-status">
+      {mark}
       <span>{clock ? `${clock} · ${copy.delivered}` : copy.delivered}</span>
       {checkIcon}
     </p>
@@ -185,11 +197,12 @@ const GroupChatThread = ({
         );
         if (!hasBubble) return null;
         const clock = formatClock(item.createdAt);
+        const pinned = item.pinned === true;
         const status = item.video?.url && (item.uploading || item.failed)
           ? null
           : (mine
-            ? <GroupSendStatus item={item} lang={lang} membersById={byId} onRetry={onRetry} />
-            : (clock ? <p className="chat-send-status is-in">{clock}</p> : null));
+            ? <GroupSendStatus item={item} lang={lang} membersById={byId} onRetry={onRetry} pinned={pinned} />
+            : (clock || pinned ? <p className="chat-send-status is-in">{pinned ? pinMark : null}{clock}</p> : null));
         const quoted = messages.find((row) => sameId(row.id, item.replyTo?.id));
         return (
           <article
