@@ -42,6 +42,8 @@ const GroupChatMembersModal = ({
   onClose,
   onExited,
   onOpenMember,
+  onOpenActions,
+  actionsOpen = false,
 }) => {
   const ru = lang === 'ru';
   const people = Array.isArray(members) ? members : [];
@@ -115,12 +117,12 @@ const GroupChatMembersModal = ({
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key !== 'Escape' || closing) return;
+      if (event.key !== 'Escape' || closing || actionsOpen) return;
       onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [closing]);
+  }, [actionsOpen, closing]);
 
   const close = () => {
     if (closing) return;
@@ -196,6 +198,7 @@ const GroupChatMembersModal = ({
             const id = String(person?.id || '').trim();
             const key = String(person?.id || '').trim().toLowerCase();
             const blocked = person?.blockedMe === true;
+            const mine = Boolean(me) && key === me;
             const isOwner = Boolean(owner) && key === owner;
             const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
             return (
@@ -216,7 +219,7 @@ const GroupChatMembersModal = ({
                     />
                     {blocked ? (
                       <span className="group-chat-members-dot is-blocked" />
-                    ) : onlineIds[key] ? (
+                    ) : isOnlineMember(person) ? (
                       <span className="group-chat-members-dot" />
                     ) : null}
                   </span>
@@ -228,14 +231,19 @@ const GroupChatMembersModal = ({
                   </span>
                   {isOwner ? <span className="group-chat-member-owner">{ownerBadge}</span> : null}
                 </button>
-                <button
-                  type="button"
-                  className="group-chat-members-more"
-                  aria-label={ru ? 'Ещё' : 'Yana'}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
-                </button>
+                {mine ? null : (
+                  <button
+                    type="button"
+                    className="group-chat-members-more"
+                    aria-label={ru ? 'Ещё' : 'Yana'}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenActions?.(person);
+                    }}
+                  >
+                    <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             );
           })}

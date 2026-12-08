@@ -9,6 +9,7 @@ import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 import GroupChatInfoFilter from './GroupChatInfoFilter';
 import GroupChatInfoMedia from './GroupChatInfoMedia';
 import GroupChatMembersModal from './GroupChatMembersModal';
+import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -68,6 +69,7 @@ const GroupChatInfoModal = ({
   const [infoFilter, setInfoFilter] = useState('members');
   const [membersOpen, setMembersOpen] = useState(false);
   const [membersClosing, setMembersClosing] = useState(false);
+  const [actionPerson, setActionPerson] = useState(null);
   const [copied, setCopied] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
@@ -199,6 +201,7 @@ const GroupChatInfoModal = ({
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
       if (closing) return;
+      if (actionPerson) return;
       if (membersOpen && !membersClosing) return;
       if (menuOpen) {
         setMenuOpen(false);
@@ -208,7 +211,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [closing, membersClosing, membersOpen, menuOpen]);
+  }, [actionPerson, closing, membersClosing, membersOpen, menuOpen]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -230,7 +233,7 @@ const GroupChatInfoModal = ({
       className={overlayClass}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (closing) return;
+        if (closing || actionPerson) return;
         onCloseRef.current?.();
       }}
     >
@@ -247,7 +250,7 @@ const GroupChatInfoModal = ({
             type="button"
             className="group-chat-info-back"
             onClick={() => {
-              if (closing) return;
+              if (closing || actionPerson) return;
               onCloseRef.current?.();
             }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
@@ -351,6 +354,8 @@ const GroupChatInfoModal = ({
                 const id = String(person?.id || '').trim();
                 const key = memberIdOf(person);
                 const blocked = person?.blockedMe === true;
+                const mine = Boolean(selfId) && key === String(selfId).trim().toLowerCase();
+                const live = mine || onlineIds[key] === true || person?.online === true;
                 const owner = Boolean(ownerId) && key === ownerId;
                 const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
                 return (
@@ -369,7 +374,7 @@ const GroupChatInfoModal = ({
                           className="group-chat-info-member-avatar-img"
                           fallback={<span>{initialsOf(label)}</span>}
                         />
-                        <MemberPresenceDot blocked={blocked} online={onlineIds[key] === true} />
+                        <MemberPresenceDot blocked={blocked} online={live} />
                       </span>
                       <span className="group-chat-info-member-text">
                         <span className="group-chat-info-member-name">{label}</span>
@@ -379,14 +384,19 @@ const GroupChatInfoModal = ({
                       </span>
                       {owner ? <span className="group-chat-member-owner">{ownerBadge}</span> : null}
                     </button>
-                    <button
-                      type="button"
-                      className="group-chat-info-member-more"
-                      aria-label={ru ? 'Ещё' : 'Yana'}
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
-                    </button>
+                    {mine ? null : (
+                      <button
+                        type="button"
+                        className="group-chat-info-member-more"
+                        aria-label={ru ? 'Ещё' : 'Yana'}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setActionPerson(person);
+                        }}
+                      >
+                        <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -414,6 +424,24 @@ const GroupChatInfoModal = ({
             setMembersClosing(false);
           }}
           onOpenMember={onOpenMember}
+          onOpenActions={setActionPerson}
+          actionsOpen={Boolean(actionPerson)}
+        />
+      ) : null}
+      {actionPerson ? (
+        <GroupChatMemberActionsModal
+          lang={lang}
+          person={actionPerson}
+          meId={selfId}
+          ownerId={ownerId}
+          adminIds={Array.isArray(group?.adminIds) ? group.adminIds : []}
+          online={
+            memberIdOf(actionPerson) === String(selfId || '').trim().toLowerCase()
+            || onlineIds[memberIdOf(actionPerson)] === true
+            || actionPerson?.online === true
+          }
+          closing={closing}
+          onClose={() => setActionPerson(null)}
         />
       ) : null}
     </div>,
