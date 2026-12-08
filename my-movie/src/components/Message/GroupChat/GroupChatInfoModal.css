@@ -383,22 +383,25 @@
   position: relative;
   width: 2.4rem;
   height: 2.4rem;
-  border-radius: 50%;
-  overflow: visible;
   flex: 0 0 auto;
-  background: #241c38;
+  overflow: visible;
+  background: transparent;
 }
 
 .group-chat-info-member-avatar-img,
 .group-chat-info-member-avatar .user-avatar {
+  position: relative;
+  z-index: 0;
   width: 100%;
   height: 100%;
   border-radius: 50%;
   overflow: hidden;
+  background: #241c38;
 }
 
 .group-chat-info-member-dot {
   position: absolute;
+  z-index: 2;
   right: -1px;
   bottom: -1px;
   width: 11px;
