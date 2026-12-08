@@ -32,8 +32,11 @@ import {
   captureRemoteStill,
   saveChatPhotoFiles,
   readChatPhotoFiles,
+  dropChatPhotoFiles,
   saveChatClipFiles,
   readChatClipFiles,
+  dropChatClipFiles,
+  dropChatVoiceFile,
 } from '../Chat/chatVideoFile';
 import { clipCards } from '../Chat/ChatClipFan';
 import { deliverChatClips, resumeClipJobs, retryChatClip, savedClipKey } from '../Chat/chatClipSend';
@@ -58,6 +61,7 @@ import ChatPinMessageModal from '../Chat/ChatPinMessageModal';
 import ChatPinnedBar from '../Chat/ChatPinnedBar';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
+import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
 import GroupChatThread from './GroupChatThread';
 import GroupChatReactionsModal from './GroupChatReactionsModal';
@@ -221,6 +225,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const photoSendFilesRef = useRef(new Map());
   const clipSendFilesRef = useRef(new Map());
   const messagesRef = useRef([]);
+  const flyMessageAwayRef = useRef(() => {});
+  const flyingIdsRef = useRef(new Set());
   const localSeq = useRef(0);
 
   const selfId = profile?.id || '';
@@ -232,6 +238,56 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     if (!reply?.id) return payload;
     setReplyTarget(null);
     return { ...payload, replyTo: { id: reply.id } };
+  };
+
+  const dropQuotedReply = (id) => {
+    const strip = (row) => (sameId(row?.replyTo?.id, id) ? { ...row, replyTo: null } : row);
+    setMessages((current) => current.map(strip));
+    setReplyTarget((current) => (sameId(current?.id, id) ? null : current));
+  };
+
+  const flyQuotesAway = (id) => {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof CSS !== 'undefined' && CSS.escape) {
+      const nodes = document.querySelectorAll(`.chat-reply-quote[data-reply-id="${CSS.escape(String(id))}"]`);
+      const layers = [...nodes].map((node) => shatterElement(node)).filter(Boolean);
+      window.setTimeout(() => layers.forEach((layer) => layer.remove()), SHATTER_MS);
+    }
+    dropQuotedReply(id);
+  };
+
+  flyMessageAwayRef.current = (id, after) => {
+    const key = String(id);
+    if (flyingIdsRef.current.has(key)) return;
+    flyingIdsRef.current.add(key);
+    const finish = () => {
+      flyingIdsRef.current.delete(key);
+      setMessages((current) => current
+        .filter((row) => !sameId(row.id, id))
+        .map((row) => (sameId(row.replyTo?.id, id) ? { ...row, replyTo: null } : row)));
+      after?.();
+    };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finish();
+      return;
+    }
+    if (holdRef.current?.id && sameId(holdRef.current.id, id) && holdUiRef.current?.shatter) {
+      holdUiRef.current.shatter(finish);
+      return;
+    }
+    const escaped = window.CSS?.escape ? CSS.escape(String(id)) : String(id).replace(/"/g, '');
+    const row = threadRef.current?.querySelector(`[data-message-id="${escaped}"]`)
+      || document.querySelector(`[data-message-id="${escaped}"]`);
+    const block = row?.querySelector('.chat-block') || row;
+    const layer = block ? shatterElement(block) : null;
+    if (!row || !layer) {
+      finish();
+      return;
+    }
+    row.classList.add('is-shattering');
+    window.setTimeout(() => {
+      layer.remove();
+      finish();
+    }, SHATTER_MS);
   };
 
   useEffect(() => {
@@ -426,10 +482,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       onGone: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.id) return;
         const gone = String(item.id);
-        setMessages((current) => current
-          .filter((row) => !sameId(row.id, gone))
-          .map((row) => (sameId(row.replyTo?.id, gone) ? { ...row, replyTo: null } : row)));
-        if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
+        if (!messagesRef.current.some((row) => sameId(row.id, gone))) {
+          if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
+          return;
+        }
+        flyQuotesAway(gone);
+        flyMessageAwayRef.current(gone, () => {
+          if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
+        });
       },
       onRead: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
@@ -1290,17 +1350,44 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const confirmDelete = (forAll) => {
     const item = hold;
     if (!item?.id || deleteBusy || !groupId) return;
-    setDeleteBusy(true);
     const gone = item.id;
-    const kept = messages;
-    setMessages((current) => current.filter((row) => !sameId(row.id, gone)));
-    deleteGroupMessageRequest(groupId, gone, forAll === true)
-      .then(() => {
-        setDeleteOpen(false);
-        dismissHoldRef.current(releaseHold);
+    const kept = messagesRef.current.find((row) => sameId(row.id, gone)) || item;
+    const quoted = messagesRef.current.filter((row) => sameId(row?.replyTo?.id, gone));
+    setDeleteBusy(true);
+    setDeleteOpen(false);
+    let failed = false;
+    const request = deleteGroupMessageRequest(groupId, gone, forAll === true)
+      .catch(() => {
+        failed = true;
       })
-      .catch(() => setMessages(kept))
       .finally(() => setDeleteBusy(false));
+    if (forAll) flyQuotesAway(gone);
+    flyMessageAwayRef.current(gone, () => {
+      releaseHold();
+      request.then(() => {
+        if (!failed) {
+          (kept?.photoLocal || []).forEach((url) => {
+            if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+          });
+          dropChatVideoFile(gone);
+          photoHydrateRef.current.delete(gone);
+          void dropChatPhotoFiles(gone);
+          void dropChatClipFiles(gone);
+          void dropChatVoiceFile(gone);
+          return;
+        }
+        setMessages((current) => {
+          const restored = current.some((row) => sameId(row.id, gone))
+            ? current
+            : [...current, kept].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+          if (!forAll || !quoted.length) return restored;
+          return restored.map((row) => {
+            const previous = quoted.find((entry) => sameId(entry.id, row.id));
+            return previous ? { ...row, replyTo: previous.replyTo } : row;
+          });
+        });
+      });
+    });
   };
 
   const openPhotoView = (item, index, origin) => {

@@ -14,13 +14,14 @@
   -webkit-touch-callout: none;
 }
 
+.group-msg.is-held,
+.group-msg.is-shattering {
+  visibility: hidden;
+}
+
 .group-msg.is-mine {
   align-self: flex-end;
   align-items: flex-end;
-}
-
-.group-msg.is-held {
-  visibility: hidden;
 }
 
 .group-msg-body {

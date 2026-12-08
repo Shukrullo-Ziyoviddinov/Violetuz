@@ -2,7 +2,9 @@ const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
 const { publishGroupMessage, publishGroupRead, publishGroupReact, publishGroupGone, publishGroupPin } = require('../live');
-const { clipsOf, clipList } = require('../../message/clips');
+const { clipsOf, clipList, dropStoredClips } = require('../../message/clips');
+const { dropStoredVideo, dropStoredPhotos } = require('../../message/view');
+const { dropStoredVoice } = require('../../message/microphone/voiceStorage');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { R2_PUBLIC_URL } = require('../../config/env');
 
@@ -544,7 +546,12 @@ const removeGroupMessage = async (userId, groupId, messageId, forAll) => {
       { groupId: gid, 'replyTo.messageId': String(row._id) },
       { $unset: { replyTo: 1 } }
     );
+    await dropStoredVideo(row.video);
+    await dropStoredPhotos(row.photos);
+    await dropStoredClips(row.clips);
+    const goneId = String(row._id);
     await GroupMessage.deleteOne({ _id: row._id, groupId: gid });
+    if (row.voice?.duration) await dropStoredVoice(row.voice, goneId);
     try {
       publishGroupGone(members, { groupId: gid, id: String(row._id) });
     } catch (_err) {
