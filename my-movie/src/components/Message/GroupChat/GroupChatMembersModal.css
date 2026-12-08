@@ -1,0 +1,204 @@
+.group-chat-members-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.group-chat-members-overlay.is-open {
+  opacity: 1;
+}
+
+.group-chat-members-overlay.is-closing {
+  opacity: 0;
+}
+
+.group-chat-members-overlay.is-desktop {
+  align-items: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.group-chat-members-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  background: #0b0714;
+  color: #fff;
+  overflow: hidden;
+}
+
+.group-chat-members-sheet.is-mobile {
+  height: 100%;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.group-chat-members-sheet.is-mobile.is-open {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.group-chat-members-sheet.is-mobile.is-closing {
+  pointer-events: none;
+}
+
+.group-chat-members-sheet.is-desktop {
+  width: min(420px, calc(100% - 2rem));
+  height: min(720px, calc(100dvh - 3rem));
+  border-radius: 20px;
+  animation: group-chat-members-in 0.25s ease-out;
+}
+
+.group-chat-members-sheet.is-desktop.is-closing {
+  animation: group-chat-members-out 0.22s ease-in forwards;
+  pointer-events: none;
+}
+
+.group-chat-members-top {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  box-sizing: border-box;
+  background: color-mix(in srgb, rgb(var(--group-color, 88, 28, 135)) 72%, black);
+}
+
+.group-chat-members-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-members-title {
+  margin: 0;
+  min-width: 0;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.group-chat-members-title span {
+  font-weight: 700;
+}
+
+.group-chat-members-search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.55rem 0.85rem 0.35rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(88, 28, 135, 0.55);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.group-chat-members-search i {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+}
+
+.group-chat-members-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.group-chat-members-search input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.group-chat-members-list {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0.15rem 0.7rem 1.2rem;
+  box-sizing: border-box;
+}
+
+.group-chat-members-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 0.45rem 0.35rem;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-chat-members-row:hover {
+  background: rgba(127, 0, 255, 0.14);
+}
+
+.group-chat-members-avatar {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  background: #241c38;
+}
+
+.group-chat-members-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.group-chat-members-name {
+  font-weight: 600;
+}
+
+.group-chat-members-user {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+@keyframes group-chat-members-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes group-chat-members-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-chat-members-overlay,
+  .group-chat-members-sheet.is-mobile,
+  .group-chat-members-sheet.is-desktop {
+    transition: none;
+    animation: none;
+  }
+}

@@ -1,0 +1,38 @@
+.group-chat-members-filter {
+  min-width: 0;
+  padding: 0.15rem 0.85rem 0.55rem;
+  box-sizing: border-box;
+}
+
+.group-chat-members-filter-scroll {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.group-chat-members-filter-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: #1a1a1f;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-members-filter-btn.is-active {
+  background: #1e03d24d;
+  border-color: #1f16cc99;
+  color: #fff;
+}

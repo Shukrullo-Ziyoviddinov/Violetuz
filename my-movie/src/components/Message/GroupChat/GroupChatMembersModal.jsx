@@ -1,0 +1,176 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import UserAvatar from '../../UserAvatar/UserAvatar';
+import { normalizeUsername } from '../../../store/slices/userUtils';
+import { useModalHardwareBack } from '../../../useModalHardwareBack';
+import GroupChatMembersFilter from './GroupChatMembersFilter';
+import './GroupChatMembersModal.css';
+
+const MOBILE_QUERY = '(max-width: 768px)';
+const CLOSE_MS = 380;
+
+const initialsOf = (name) => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
+
+const GroupChatMembersModal = ({
+  lang,
+  members = [],
+  memberCount = 0,
+  colorStyle,
+  closing = false,
+  onClose,
+  onExited,
+  onOpenMember,
+}) => {
+  const ru = lang === 'ru';
+  const people = Array.isArray(members) ? members : [];
+  const count = people.length || Number(memberCount) || 0;
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const onCloseRef = useRef(onClose);
+  const onExitedRef = useRef(onExited);
+  onCloseRef.current = onClose;
+  onExitedRef.current = onExited;
+  const { releaseAll } = useModalHardwareBack({
+    historyKey: 'violetGroupChatMembers',
+    isOpen: true,
+    onCloseFromHardware: () => onCloseRef.current?.(),
+  });
+
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_QUERY);
+    const apply = () => setMobile(media.matches);
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, []);
+
+  useEffect(() => {
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => setSheetOpen(true));
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!closing) return undefined;
+    const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [closing]);
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || closing) return;
+      onCloseRef.current?.();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [closing]);
+
+  const close = () => {
+    if (closing) return;
+    onCloseRef.current?.();
+    releaseAll();
+  };
+
+  const opened = sheetOpen && !closing;
+  const overlayClass = [
+    'group-chat-members-overlay',
+    opened ? 'is-open' : '',
+    closing ? 'is-closing' : '',
+    mobile ? '' : 'is-desktop',
+  ].filter(Boolean).join(' ');
+  const sheetClass = [
+    'group-chat-members-sheet',
+    mobile ? 'is-mobile' : 'is-desktop',
+    opened ? 'is-open' : '',
+    closing ? 'is-closing' : '',
+  ].filter(Boolean).join(' ');
+
+  return createPortal(
+    <div
+      className={overlayClass}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget || closing) return;
+        close();
+      }}
+    >
+      <section
+        className={sheetClass}
+        style={colorStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="group-chat-members-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="group-chat-members-top">
+          <button
+            type="button"
+            className="group-chat-members-back"
+            onClick={close}
+            aria-label={ru ? 'Назад' : 'Orqaga'}
+          >
+            <i className="fa-solid fa-angle-left" aria-hidden="true" />
+          </button>
+          <h2 id="group-chat-members-title" className="group-chat-members-title">
+            {ru ? 'Участники' : 'A’zolar'}
+            <span> · {count}</span>
+          </h2>
+        </header>
+        <label className="group-chat-members-search">
+          <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={ru ? 'Поиск участников' : 'A’zolarni qidirish'}
+            autoComplete="off"
+            enterKeyHint="search"
+          />
+        </label>
+        <GroupChatMembersFilter lang={lang} memberCount={count} />
+        <div className="group-chat-members-list">
+          {people.map((person, index) => {
+            const id = String(person?.id || '').trim();
+            const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
+            return (
+              <button
+                key={id || `member-${index}`}
+                type="button"
+                className="group-chat-members-row"
+                onClick={() => {
+                  if (!id) return;
+                  onOpenMember?.(id);
+                }}
+              >
+                <UserAvatar
+                  src={person?.avatar}
+                  className="group-chat-members-avatar"
+                  fallback={<span>{initialsOf(label)}</span>}
+                />
+                <span className="group-chat-members-text">
+                  <span className="group-chat-members-name">{label}</span>
+                  {person?.username ? (
+                    <span className="group-chat-members-user">@{normalizeUsername(person.username)}</span>
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </div>,
+    document.body
+  );
+};
+
+export default GroupChatMembersModal;

@@ -7,6 +7,7 @@ import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 import GroupChatInfoFilter from './GroupChatInfoFilter';
 import GroupChatInfoMedia from './GroupChatInfoMedia';
+import GroupChatMembersModal from './GroupChatMembersModal';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -54,6 +55,8 @@ const GroupChatInfoModal = ({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoFilter, setInfoFilter] = useState('members');
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [membersClosing, setMembersClosing] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuId = useId();
   const copiedTimerRef = useRef(0);
@@ -124,6 +127,7 @@ const GroupChatInfoModal = ({
   useEffect(() => {
     if (!closing) return undefined;
     setMenuOpen(false);
+    setMembersClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -132,6 +136,7 @@ const GroupChatInfoModal = ({
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
       if (closing) return;
+      if (membersOpen && !membersClosing) return;
       if (menuOpen) {
         setMenuOpen(false);
         return;
@@ -140,7 +145,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+  }, [closing, membersClosing, membersOpen, menuOpen]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -250,7 +255,14 @@ const GroupChatInfoModal = ({
               <i className="fa-solid fa-user-plus" aria-hidden="true" />
               <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
             </button>
-            <button type="button" className="group-chat-info-tool">
+            <button
+              type="button"
+              className="group-chat-info-tool"
+              onClick={() => {
+                setMembersClosing(false);
+                setMembersOpen(true);
+              }}
+            >
               <i className="fa-solid fa-users" aria-hidden="true" />
               <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
             </button>
@@ -307,6 +319,21 @@ const GroupChatInfoModal = ({
           )}
         </div>
       </section>
+      {membersOpen ? (
+        <GroupChatMembersModal
+          lang={lang}
+          members={members}
+          memberCount={memberCount}
+          colorStyle={colorStyle}
+          closing={membersClosing}
+          onClose={() => setMembersClosing(true)}
+          onExited={() => {
+            setMembersOpen(false);
+            setMembersClosing(false);
+          }}
+          onOpenMember={onOpenMember}
+        />
+      ) : null}
     </div>,
     document.body
   );
