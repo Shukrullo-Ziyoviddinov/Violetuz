@@ -50,11 +50,18 @@ export const createGroupRequest = async (payload) => {
   return parseJson(res);
 };
 
+let myGroupsCache = { at: 0, items: null };
+
 export const fetchMyGroups = async () => {
+  if (myGroupsCache.items && Date.now() - myGroupsCache.at < 30_000) {
+    return myGroupsCache.items;
+  }
   const res = await groupsFetch('/groups');
   const data = await parseJson(res);
   const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-  return items.filter((item) => item && item.id);
+  const list = items.filter((item) => item && item.id);
+  myGroupsCache = { at: Date.now(), items: list };
+  return list;
 };
 
 export const fetchGroup = async (groupId) => {

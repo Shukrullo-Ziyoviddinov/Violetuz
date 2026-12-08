@@ -7,6 +7,7 @@ import ShareButton from '../../ShareButton/ShareButton';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { fetchMyGroups } from '../../../api/groupsApi';
 import { groupSharePickId } from './chatHoldShare';
+import { warmAvatars } from '../../UserAvatar/UserAvatar';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 
 const QUICK = ['1f44d', '2764', '1f602', '1f62e', '1f37f', '1f525'];
@@ -91,6 +92,9 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
       .filter(Boolean);
     return [...groupRows, ...userRows];
   }, [following, groups, selfId]);
+  useEffect(() => {
+    warmAvatars(sharePeople.map((row) => row.avatar));
+  }, [sharePeople]);
   const quick = QUICK.map((id) => emojiFromId(id)).filter(Boolean);
   const stageRef = useRef(null);
   const closingRef = useRef(false);
