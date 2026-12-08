@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
+import { useDominantColor } from '../../../hooks/useDominantColor';
+import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -14,18 +16,57 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const GroupChatInfoModal = ({ group, lang, closing = false, onClose, onExited, onOpenMember }) => {
+const GroupChatInfoModal = ({
+  group,
+  lang,
+  filmCount = 0,
+  closing = false,
+  closeMenuRef,
+  onMenuOpenChange,
+  onClose,
+  onExited,
+  onOpenMember,
+  onMenuSelect,
+}) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
   const username = normalizeUsername(group?.username);
   const description = String(group?.description || '').trim();
   const members = Array.isArray(group?.members) ? group.members : [];
+  const memberCount = members.length || Number(group?.memberCount) || 0;
+  const avatarSrc = String(group?.avatar || '').trim();
+  const avatarColor = useDominantColor(avatarSrc || null);
+  const colorStyle = avatarColor
+    ? { '--group-color': `${avatarColor.r}, ${avatarColor.g}, ${avatarColor.b}` }
+    : undefined;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
+  const onMenuOpenChangeRef = useRef(onMenuOpenChange);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
+  onMenuOpenChangeRef.current = onMenuOpenChange;
+
+  useEffect(() => {
+    if (!closeMenuRef) return undefined;
+    closeMenuRef.current = () => setMenuOpen(false);
+    return () => {
+      closeMenuRef.current = () => {};
+    };
+  }, [closeMenuRef]);
+
+  useEffect(() => {
+    onMenuOpenChangeRef.current?.(menuOpen);
+    return () => onMenuOpenChangeRef.current?.(false);
+  }, [menuOpen]);
+
+  const closeMenuThen = (after) => {
+    setMenuOpen(false);
+    after?.();
+  };
 
   useEffect(() => {
     const media = window.matchMedia(MOBILE_QUERY);
@@ -36,25 +77,35 @@ const GroupChatInfoModal = ({ group, lang, closing = false, onClose, onExited, o
   }, []);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => setSheetOpen(true));
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => setSheetOpen(true));
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
   }, []);
 
   useEffect(() => {
     if (!closing) return undefined;
+    setMenuOpen(false);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key === 'Escape') onCloseRef.current?.();
+      if (event.key !== 'Escape') return;
+      if (menuOpen) {
+        setMenuOpen(false);
+        return;
+      }
+      onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [menuOpen]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -68,69 +119,95 @@ const GroupChatInfoModal = ({ group, lang, closing = false, onClose, onExited, o
     mobile ? 'is-mobile' : 'is-desktop',
     opened ? 'is-open' : '',
     closing ? 'is-closing' : '',
+    avatarColor ? 'has-color' : '',
   ].filter(Boolean).join(' ');
 
   return createPortal(
     <div
       className={overlayClass}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onCloseRef.current?.();
+        if (event.target !== event.currentTarget) return;
+        if (menuOpen) {
+          setMenuOpen(false);
+          return;
+        }
+        onCloseRef.current?.();
       }}
     >
       <section
         className={sheetClass}
+        style={colorStyle}
         role="dialog"
         aria-modal="true"
         aria-labelledby="group-chat-info-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="group-chat-info-head">
+        <header className={`group-chat-info-top${menuOpen ? ' is-menu-open' : ''}`}>
           <button
             type="button"
             className="group-chat-info-back"
-            onClick={() => onCloseRef.current?.()}
+            onClick={() => {
+              if (menuOpen) {
+                setMenuOpen(false);
+                return;
+              }
+              onCloseRef.current?.();
+            }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
           >
-            ‹
+            <i className="fa-solid fa-angle-left" aria-hidden="true" />
           </button>
-          <span className="group-chat-info-heading">
-            <strong id="group-chat-info-title">{ru ? 'Группа' : 'Guruh'}</strong>
-            <span>{name}</span>
-          </span>
-          {mobile ? null : (
-            <button
-              type="button"
-              className="group-chat-info-x"
-              onClick={() => onCloseRef.current?.()}
-              aria-label={ru ? 'Закрыть' : 'Yopish'}
-            >
-              ×
-            </button>
-          )}
+          <span className="group-chat-info-top-space" />
+          <button
+            type="button"
+            className={`group-chat-info-more${menuOpen ? ' is-open' : ''}`}
+            aria-label={ru ? 'Ещё' : 'Yana'}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+          </button>
+          <GroupChatHeaderMenu
+            id={menuId}
+            open={menuOpen}
+            lang={lang}
+            filmCount={filmCount}
+            hideProfile
+            onClose={() => setMenuOpen(false)}
+            onSelect={(action) => {
+              closeMenuThen(() => {
+                if (action === 'profile') return;
+                onMenuSelect?.(action);
+              });
+            }}
+          />
         </header>
-        <div className="group-chat-info-body">
-          <span className="group-chat-info-avatar" aria-hidden="true">
-            <UserAvatar
-              src={group?.avatar}
-              className="group-chat-info-avatar-img"
-              fallback={<span>{initialsOf(name)}</span>}
-            />
-          </span>
-          <h2>{name}</h2>
-          {username ? <p className="group-chat-info-user">@{username}</p> : null}
-          {description ? <p className="group-chat-info-desc">{description}</p> : null}
-          <p className="group-chat-info-count">
-            {ru
-              ? `${members.length} подписчиков`
-              : `${members.length} obunachi`}
-          </p>
+        <div className="group-chat-info-scroll">
+          <div className="group-chat-info-hero">
+            <span className="group-chat-info-face" aria-hidden="true">
+              <UserAvatar
+                src={avatarSrc}
+                className="group-chat-info-face-img"
+                fallback={<span>{initialsOf(name)}</span>}
+              />
+            </span>
+            <div className="group-chat-info-copy">
+              <h2 id="group-chat-info-title">{name}</h2>
+              {username ? <p className="group-chat-info-user">@{username}</p> : null}
+              <p className="group-chat-info-count">
+                {memberCount} {ru ? 'подписчиков' : 'obunachi'}
+              </p>
+            </div>
+            {description ? <p className="group-chat-info-bio">{description}</p> : null}
+          </div>
           <div className="group-chat-info-members">
-            {members.map((person) => {
+            {members.map((person, index) => {
               const id = String(person?.id || '').trim();
               const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
               return (
                 <button
-                  key={id || label}
+                  key={id || `member-${index}`}
                   type="button"
                   className="group-chat-info-member"
                   onClick={() => {

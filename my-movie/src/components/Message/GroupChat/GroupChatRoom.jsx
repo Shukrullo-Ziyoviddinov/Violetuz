@@ -225,7 +225,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [reactsId, setReactsId] = useState('');
   const [showProfile, setShowProfile] = useState(false);
   const [profileClosing, setProfileClosing] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
+  const profileActionRef = useRef('');
+  const closeProfileMenuRef = useRef(() => {});
   const [showMute, setShowMute] = useState(false);
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
@@ -286,6 +289,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const { releaseAll: releaseProfile } = useModalHardwareBack({
     historyKey: 'violetGroupChatInfo',
     isOpen: showProfile,
+    hasNested: profileMenuOpen,
+    onNestedBack: () => closeProfileMenuRef.current?.(),
     onCloseFromHardware: () => setProfileClosing(true),
   });
 
@@ -1484,6 +1489,24 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       .catch(() => setGroupHideBusy(false));
   };
 
+  const applyGroupMenu = (action) => {
+    if (action === 'profile') {
+      setProfileClosing(false);
+      setShowProfile(true);
+      return;
+    }
+    if (action === 'background') setShowChatSettings(true);
+    if (action === 'mute') {
+      setMuteClosing(false);
+      setShowMute(true);
+    }
+    if (action === 'media') {
+      setMediaClosing(false);
+      setShowMedia(true);
+    }
+    if (action === 'clear') setGroupHideOpen(true);
+  };
+
   const openPhotoView = (item, index, origin, url) => {
     const href = String(url || '').trim();
     if (!item && href) {
@@ -1801,23 +1824,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           setProfileClosing(false);
           setShowProfile(true);
         }}
-        onMenuSelect={(action) => {
-          if (action === 'profile') {
-            setProfileClosing(false);
-            setShowProfile(true);
-            return;
-          }
-          if (action === 'background') setShowChatSettings(true);
-          if (action === 'mute') {
-            setMuteClosing(false);
-            setShowMute(true);
-          }
-          if (action === 'media') {
-            setMediaClosing(false);
-            setShowMedia(true);
-          }
-          if (action === 'clear') setGroupHideOpen(true);
-        }}
+        onMenuSelect={applyGroupMenu}
       />
       {showMedia ? (
         <ChatMediaModal
@@ -2169,13 +2176,23 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           group={group}
           lang={lang}
           closing={profileClosing}
+          closeMenuRef={closeProfileMenuRef}
+          onMenuOpenChange={setProfileMenuOpen}
           onClose={releaseProfile}
+          onMenuSelect={(action) => {
+            profileActionRef.current = action;
+            releaseProfile();
+          }}
           onExited={() => {
             const memberId = profileMemberRef.current;
+            const action = profileActionRef.current;
             profileMemberRef.current = '';
+            profileActionRef.current = '';
+            setProfileMenuOpen(false);
             setProfileClosing(false);
             setShowProfile(false);
             if (memberId) navigate(`/user/${encodeURIComponent(memberId)}`);
+            else if (action) applyGroupMenu(action);
           }}
           onOpenMember={(id) => {
             profileMemberRef.current = id;

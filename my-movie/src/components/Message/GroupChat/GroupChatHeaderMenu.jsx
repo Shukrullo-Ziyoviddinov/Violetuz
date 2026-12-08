@@ -76,7 +76,7 @@ const menuRows = (ru, filmCount) => {
   ];
 };
 
-const GroupChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect }) => {
+const GroupChatHeaderMenu = ({ id, open, lang, filmCount = 0, hideProfile = false, onClose, onSelect }) => {
   const ru = lang === 'ru';
   const onCloseRef = useRef(onClose);
   const onSelectRef = useRef(onSelect);
@@ -108,7 +108,7 @@ const GroupChatHeaderMenu = ({ id, open, lang, filmCount = 0, onClose, onSelect 
       >
         <div className="chat-header-menu">
           <div className="chat-header-menu-body" role="menu" aria-label={ru ? 'Действия группы' : 'Guruh amallari'}>
-            {menuRows(ru, filmCount).map((row) => (
+            {menuRows(ru, filmCount).filter((row) => !(hideProfile && row.id === 'profile')).map((row) => (
               row.rule ? (
                 <div key={row.id} className="chat-header-menu-rule" role="separator" />
               ) : (
