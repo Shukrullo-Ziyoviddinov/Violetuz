@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
@@ -14,6 +14,18 @@ const initialsOf = (name) => {
   if (!parts.length) return '';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
+
+const memberSearchHaystack = (person) => {
+  const name = String(person?.name || '').trim().toLowerCase();
+  const username = normalizeUsername(person?.username).toLowerCase();
+  return `${name} ${username}`.trim();
+};
+
+const memberMatchesQuery = (person, query) => {
+  const needle = normalizeUsername(query).toLowerCase();
+  if (!needle) return true;
+  return memberSearchHaystack(person).includes(needle);
 };
 
 const GroupChatMembersModal = ({
@@ -32,6 +44,10 @@ const GroupChatMembersModal = ({
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const shown = useMemo(
+    () => people.filter((person) => memberMatchesQuery(person, query)),
+    [people, query]
+  );
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   onCloseRef.current = onClose;
@@ -139,7 +155,7 @@ const GroupChatMembersModal = ({
         </label>
         <GroupChatMembersFilter lang={lang} memberCount={count} />
         <div className="group-chat-members-list">
-          {people.map((person, index) => {
+          {shown.map((person, index) => {
             const id = String(person?.id || '').trim();
             const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
             return (
