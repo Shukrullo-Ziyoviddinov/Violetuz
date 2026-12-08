@@ -27,7 +27,7 @@
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
-  cursor: default;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 

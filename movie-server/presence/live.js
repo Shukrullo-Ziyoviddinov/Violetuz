@@ -29,10 +29,8 @@ const writeEvent = (res, payload) => {
 const publish = (targetId, online) => {
   const watchers = subscribers.get(targetId);
   if (!watchers?.size) return;
-  const { hidesPresenceFrom } = require('../message/block');
   const payload = { userId: targetId, online: online === true };
   for (const watcherId of [...watchers]) {
-    if (hidesPresenceFrom(targetId, watcherId)) continue;
     const bucket = connections.get(watcherId);
     if (!bucket?.size) continue;
     for (const res of [...bucket]) {

@@ -1,8 +1,9 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
+import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 import GroupChatInfoFilter from './GroupChatInfoFilter';
@@ -18,6 +19,14 @@ const initialsOf = (name) => {
   if (!parts.length) return '';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
+
+const memberIdOf = (person) => String(person?.id || '').trim().toLowerCase();
+
+const MemberPresenceDot = ({ blocked = false, online = false }) => {
+  if (blocked) return <span className="group-chat-info-member-dot is-blocked" />;
+  if (online) return <span className="group-chat-info-member-dot" />;
+  return null;
 };
 
 const GroupChatInfoModal = ({
@@ -58,7 +67,18 @@ const GroupChatInfoModal = ({
   const [membersOpen, setMembersOpen] = useState(false);
   const [membersClosing, setMembersClosing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
+  const watchKey = useMemo(() => {
+    const me = String(selfId || '').trim().toLowerCase();
+    return members
+      .filter((person) => {
+        const id = memberIdOf(person);
+        return /^[a-f0-9]{24}$/.test(id) && id !== me;
+      })
+      .map(memberIdOf)
+      .join(',');
+  }, [members, selfId]);
   const copiedTimerRef = useRef(0);
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
@@ -104,6 +124,47 @@ const GroupChatInfoModal = ({
     window.clearTimeout(copiedTimerRef.current);
     copiedTimerRef.current = window.setTimeout(() => setCopied(false), 1600);
   };
+
+  useEffect(() => {
+    if (!watchKey) {
+      setOnlineIds({});
+      return undefined;
+    }
+    const ids = watchKey.split(',');
+    setOnlineIds((prev) => {
+      const next = { ...prev };
+      members.forEach((person) => {
+        const id = memberIdOf(person);
+        if (person?.online === true) next[id] = true;
+      });
+      return next;
+    });
+    let cancelled = false;
+    ids.forEach((id) => {
+      watchPresence(id)
+        .then((online) => {
+          if (cancelled) return;
+          setOnlineIds((prev) => ({ ...prev, [id]: online === true }));
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setOnlineIds((prev) => ({ ...prev, [id]: false }));
+        });
+    });
+    const onPresence = (event) => {
+      const id = String(event.detail?.userId || '').trim().toLowerCase();
+      if (!ids.includes(id)) return;
+      setOnlineIds((prev) => ({ ...prev, [id]: event.detail?.online === true }));
+    };
+    window.addEventListener('violet-presence', onPresence);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('violet-presence', onPresence);
+      ids.forEach((id) => {
+        unwatchPresence(id).catch(() => {});
+      });
+    };
+  }, [watchKey]);
 
   useEffect(() => {
     const media = window.matchMedia(MOBILE_QUERY);
@@ -286,6 +347,8 @@ const GroupChatInfoModal = ({
             <div className="group-chat-info-members">
               {members.map((person, index) => {
                 const id = String(person?.id || '').trim();
+                const key = memberIdOf(person);
+                const blocked = person?.blockedMe === true;
                 const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
                 return (
                   <button
@@ -297,11 +360,14 @@ const GroupChatInfoModal = ({
                       onOpenMember?.(id);
                     }}
                   >
-                    <UserAvatar
-                      src={person?.avatar}
-                      className="group-chat-info-member-avatar"
-                      fallback={<span>{initialsOf(label)}</span>}
-                    />
+                    <span className="group-chat-info-member-avatar">
+                      <UserAvatar
+                        src={person?.avatar}
+                        className="group-chat-info-member-avatar-img"
+                        fallback={<span>{initialsOf(label)}</span>}
+                      />
+                      <MemberPresenceDot blocked={blocked} online={onlineIds[key] === true} />
+                    </span>
                     <span className="group-chat-info-member-text">
                       <span className="group-chat-info-member-name">{label}</span>
                       {person?.username ? (
@@ -324,6 +390,8 @@ const GroupChatInfoModal = ({
           lang={lang}
           members={members}
           memberCount={memberCount}
+          selfId={selfId}
+          onlineIds={onlineIds}
           colorStyle={colorStyle}
           closing={membersClosing}
           onClose={() => setMembersClosing(true)}

@@ -8,9 +8,16 @@ const FILTERS = [
   { id: 'online', uz: 'Onlinelar', ru: 'Онлайн' },
 ];
 
-const GroupChatMembersFilter = ({ lang, memberCount = 0 }) => {
+const GroupChatMembersFilter = ({
+  lang,
+  memberCount = 0,
+  onlineCount = 0,
+  active = 'all',
+  onChange,
+}) => {
   const ru = lang === 'ru';
   const count = Number(memberCount) || 0;
+  const live = Number(onlineCount) || 0;
 
   return (
     <div className="group-chat-members-filter">
@@ -20,17 +27,21 @@ const GroupChatMembersFilter = ({ lang, memberCount = 0 }) => {
         aria-label={ru ? 'Фильтр участников' : 'A’zolar filteri'}
       >
         {FILTERS.map((row) => {
-          const active = row.id === 'all';
+          const selected = row.id === active;
           const label = ru ? row.ru : row.uz;
           return (
             <button
               key={row.id}
               type="button"
               role="tab"
-              aria-selected={active}
-              className={`group-chat-members-filter-btn${active ? ' is-active' : ''}`}
+              aria-selected={selected}
+              className={`group-chat-members-filter-btn${selected ? ' is-active' : ''}`}
+              onClick={() => {
+                if (row.id === 'admins') return;
+                onChange?.(row.id);
+              }}
             >
-              {row.id === 'all' ? `${label} ${count}` : label}
+              {row.id === 'all' ? `${label} ${count}` : row.id === 'online' ? `${label} ${live}` : label}
             </button>
           );
         })}

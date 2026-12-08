@@ -13,6 +13,8 @@ const {
 } = require('../../services/channelUsername');
 const { badRequest, notFound } = require('../../utils/errors');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
+const { blockMapFor } = require('../../message/block');
+const { isOnline } = require('../../presence/live');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 const SECRET_SLUG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -313,18 +315,27 @@ const getGroupForMember = async (userId, groupId) => {
   if (!group) throw notFound('Guruh topilmadi');
 
   const memberIds = (group.members || []).map((row) => String(row));
-  const users = memberIds.length
-    ? await User.find({ _id: { $in: memberIds } }).select('name username avatar').lean()
-    : [];
+  const [users, { blockedMe }] = await Promise.all([
+    memberIds.length
+      ? User.find({ _id: { $in: memberIds } }).select('name username avatar').lean()
+      : Promise.resolve([]),
+    blockMapFor(me),
+  ]);
   const byId = new Map(users.map((user) => [String(user._id), user]));
 
   return {
     ...group.toPublicJSON({ includeSecret: true }),
     members: memberIds.map((memberId) => {
       const user = byId.get(memberId);
-      return user
+      const person = user
         ? toCandidate(user)
         : { id: memberId, name: '', username: '', avatar: '' };
+      const key = String(memberId).trim().toLowerCase();
+      const online = isOnline(key);
+      if (blockedMe.has(key)) {
+        return { ...person, blockedMe: true, online };
+      }
+      return online ? { ...person, online } : person;
     }),
   };
 };

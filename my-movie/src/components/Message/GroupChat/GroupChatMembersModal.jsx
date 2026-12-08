@@ -28,10 +28,14 @@ const memberMatchesQuery = (person, query) => {
   return memberSearchHaystack(person).includes(needle);
 };
 
+const memberKeyOf = (person) => String(person?.id || '').trim().toLowerCase();
+
 const GroupChatMembersModal = ({
   lang,
   members = [],
   memberCount = 0,
+  selfId = '',
+  onlineIds = {},
   colorStyle,
   closing = false,
   onClose,
@@ -41,12 +45,29 @@ const GroupChatMembersModal = ({
   const ru = lang === 'ru';
   const people = Array.isArray(members) ? members : [];
   const count = people.length || Number(memberCount) || 0;
+  const me = String(selfId || '').trim().toLowerCase();
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const isOnlineMember = (person) => {
+    const id = memberKeyOf(person);
+    if (!id) return false;
+    if (me && id === me) return true;
+    if (onlineIds[id] === true) return true;
+    return person?.online === true;
+  };
+  const onlineCount = useMemo(
+    () => people.filter(isOnlineMember).length,
+    [people, onlineIds, me]
+  );
   const shown = useMemo(
-    () => people.filter((person) => memberMatchesQuery(person, query)),
-    [people, query]
+    () => people.filter((person) => {
+      if (!memberMatchesQuery(person, query)) return false;
+      if (filter === 'online') return isOnlineMember(person);
+      return true;
+    }),
+    [people, query, filter, onlineIds, me]
   );
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
@@ -153,10 +174,18 @@ const GroupChatMembersModal = ({
             enterKeyHint="search"
           />
         </label>
-        <GroupChatMembersFilter lang={lang} memberCount={count} />
+        <GroupChatMembersFilter
+          lang={lang}
+          memberCount={count}
+          onlineCount={onlineCount}
+          active={filter}
+          onChange={setFilter}
+        />
         <div className="group-chat-members-list">
           {shown.map((person, index) => {
             const id = String(person?.id || '').trim();
+            const key = String(person?.id || '').trim().toLowerCase();
+            const blocked = person?.blockedMe === true;
             const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
             return (
               <button
@@ -168,11 +197,18 @@ const GroupChatMembersModal = ({
                   onOpenMember?.(id);
                 }}
               >
-                <UserAvatar
-                  src={person?.avatar}
-                  className="group-chat-members-avatar"
-                  fallback={<span>{initialsOf(label)}</span>}
-                />
+                <span className="group-chat-members-avatar">
+                  <UserAvatar
+                    src={person?.avatar}
+                    className="group-chat-members-avatar-img"
+                    fallback={<span>{initialsOf(label)}</span>}
+                  />
+                  {blocked ? (
+                    <span className="group-chat-members-dot is-blocked" />
+                  ) : onlineIds[key] ? (
+                    <span className="group-chat-members-dot" />
+                  ) : null}
+                </span>
                 <span className="group-chat-members-text">
                   <span className="group-chat-members-name">{label}</span>
                   {person?.username ? (
