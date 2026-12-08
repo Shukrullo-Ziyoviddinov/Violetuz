@@ -2132,7 +2132,10 @@ const Chat = ({ userId }) => {
             if (!source) return false;
             const shot = viewedShots[Math.min(Math.max(0, photoView.index), Math.max(0, viewedShots.length - 1))];
             const ok = beginReply(shot ? { ...source, photoLocal: [shot] } : source);
-            if (ok) requestRevealChat();
+            if (ok) {
+              requestRevealChat();
+              revealChatIfNeeded();
+            }
             return ok;
           }}
           deleteOpen={photoDeleteOpen}
@@ -2174,7 +2177,10 @@ const Chat = ({ userId }) => {
           onReply={() => {
             if (!viewedClip) return false;
             const ok = beginReply(viewedClip);
-            if (ok) requestRevealChat();
+            if (ok) {
+              requestRevealChat();
+              revealChatIfNeeded();
+            }
             return ok;
           }}
           deleteOpen={clipDeleteOpen}

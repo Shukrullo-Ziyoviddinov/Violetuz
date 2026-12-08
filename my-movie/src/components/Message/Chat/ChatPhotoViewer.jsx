@@ -143,7 +143,7 @@ const ChatPhotoViewer = forwardRef(({
     finishClose();
   };
 
-  const beginClose = () => {
+  const beginClose = (center = false) => {
     if (shatteringRef.current) return;
     if (closingRef.current) {
       if (Date.now() - closingAtRef.current > 280) dismiss();
@@ -155,6 +155,10 @@ const ChatPhotoViewer = forwardRef(({
     setClosing(true);
     if (!flyRef.current) {
       finishClose();
+      return;
+    }
+    if (center && flyRef.current.closeCenter) {
+      flyRef.current.closeCenter(finishClose);
       return;
     }
     flyRef.current.close(finishClose);
@@ -169,7 +173,7 @@ const ChatPhotoViewer = forwardRef(({
   const openReply = () => {
     if (onReplyRef.current?.() === false) return;
     setMenuOpen(false);
-    beginClose();
+    beginClose(true);
   };
 
   const openDelete = () => {

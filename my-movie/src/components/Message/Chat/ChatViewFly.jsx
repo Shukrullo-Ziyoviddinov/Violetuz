@@ -428,6 +428,51 @@ const ChatViewFly = forwardRef(({
         onDone?.();
       };
     },
+    closeCenter: (onDone) => {
+      closingRef.current = true;
+      stopClipAnim();
+      stopCover();
+      clearClip();
+      const shell = shellOf();
+      if (shell) {
+        shell.style.backgroundColor = 'transparent';
+        shell.style.transition = `background ${FADE_MS}ms ${HERO_EASE}`;
+      }
+      const hero = heroRef.current;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const slide = stageRef?.current?.querySelectorAll('.chat-photo-view-slide')[indexRef.current];
+      const media = slide?.querySelector('img, video');
+      const mediaBox = media?.getBoundingClientRect();
+      const from = mediaBox && mediaBox.width >= 2 && mediaBox.height >= 2
+        ? mediaBox
+        : (hero ? hero.getBoundingClientRect() : null);
+      const backup = window.setTimeout(() => onDone?.(), FADE_MS + 80);
+      backupRef.current = backup;
+      if (reduce || !hero || !from || from.width < 2 || from.height < 2) {
+        window.clearTimeout(backup);
+        onDone?.();
+        return;
+      }
+      motionRef.current?.cancel();
+      hero.style.visibility = 'visible';
+      hero.style.zIndex = '4';
+      hero.style.left = `${from.left}px`;
+      hero.style.top = `${from.top}px`;
+      hero.style.width = `${from.width}px`;
+      hero.style.height = `${from.height}px`;
+      hero.style.transformOrigin = 'center center';
+      hero.style.transform = 'none';
+      onFlyingRef.current?.(true);
+      const motion = hero.animate([
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: 'scale(0.86)', opacity: 0 },
+      ], { duration: FADE_MS, easing: HERO_EASE, fill: 'forwards' });
+      motionRef.current = motion;
+      motion.onfinish = () => {
+        window.clearTimeout(backup);
+        onDone?.();
+      };
+    },
   }), [stageRef]);
 
   useLayoutEffect(() => {

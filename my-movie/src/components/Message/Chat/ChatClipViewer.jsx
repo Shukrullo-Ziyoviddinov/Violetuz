@@ -152,7 +152,7 @@ const ChatClipViewer = ({
     finishClose();
   };
 
-  const beginClose = () => {
+  const beginClose = (center = false) => {
     if (closingRef.current) {
       if (Date.now() - closingAtRef.current > 280) dismiss();
       return;
@@ -167,6 +167,10 @@ const ChatClipViewer = ({
       finishClose();
       return;
     }
+    if (center && flyRef.current.closeCenter) {
+      flyRef.current.closeCenter(finishClose);
+      return;
+    }
     flyRef.current.close(finishClose);
   };
   beginCloseRef.current = beginClose;
@@ -179,7 +183,7 @@ const ChatClipViewer = ({
   const openReply = () => {
     if (onReplyRef.current?.() === false) return;
     setMenuOpen(false);
-    beginClose();
+    beginClose(true);
   };
 
   const openDelete = () => {

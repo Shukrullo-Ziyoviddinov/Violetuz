@@ -1758,7 +1758,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             const item = messages.find((row) => sameId(row.id, photoView?.id));
             if (!item) return false;
             const ok = beginReply(item);
-            if (ok) requestRevealChat();
+            if (ok) {
+              requestRevealChat();
+              revealChatIfNeeded();
+            }
             return ok;
           }}
           onClose={() => {
@@ -1794,7 +1797,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             const item = messages.find((row) => sameId(row.id, clipView?.id));
             if (!item) return false;
             const ok = beginReply(item);
-            if (ok) requestRevealChat();
+            if (ok) {
+              requestRevealChat();
+              revealChatIfNeeded();
+            }
             return ok;
           }}
           onClose={() => {
