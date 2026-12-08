@@ -238,6 +238,16 @@ const GroupChatInfoModal = ({
             </div>
             {description ? <p className="group-chat-info-bio">{description}</p> : null}
           </div>
+          <div className="group-chat-info-tools">
+            <button type="button" className="group-chat-info-tool">
+              <i className="fa-solid fa-user-plus" aria-hidden="true" />
+              <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
+            </button>
+            <button type="button" className="group-chat-info-tool">
+              <i className="fa-solid fa-filter" aria-hidden="true" />
+              <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
+            </button>
+          </div>
           <div className="group-chat-info-members">
             {members.map((person, index) => {
               const id = String(person?.id || '').trim();
