@@ -228,6 +228,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
   const profileActionRef = useRef('');
+  const revealChatRef = useRef(false);
   const closeProfileMenuRef = useRef(() => {});
   const [showMute, setShowMute] = useState(false);
   const [muteClosing, setMuteClosing] = useState(false);
@@ -1234,6 +1235,20 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     return true;
   };
 
+  const requestRevealChat = () => {
+    revealChatRef.current = Boolean(showProfile || showMedia);
+  };
+
+  const revealChatIfNeeded = () => {
+    if (!revealChatRef.current) return;
+    revealChatRef.current = false;
+    if (showProfile) closeProfile();
+    if (showMedia) {
+      setMediaClosing(true);
+      releaseMedia();
+    }
+  };
+
   const beginEdit = (item) => {
     const text = String(item?.text || '').trim();
     if (!item?.id || !item?.mine || !text || String(item.id).startsWith('local-')) return false;
@@ -1743,10 +1758,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             const item = messages.find((row) => sameId(row.id, photoView?.id));
             if (!item) return false;
             const ok = beginReply(item);
-            if (ok) setPhotoView(null);
+            if (ok) requestRevealChat();
             return ok;
           }}
-          onClose={() => setPhotoView(null)}
+          onClose={() => {
+            setPhotoView(null);
+            revealChatIfNeeded();
+          }}
         />
       ) : null}
       {clipView && viewedClips.length ? (
@@ -1776,10 +1794,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             const item = messages.find((row) => sameId(row.id, clipView?.id));
             if (!item) return false;
             const ok = beginReply(item);
-            if (ok) setClipView(null);
+            if (ok) requestRevealChat();
             return ok;
           }}
-          onClose={() => setClipView(null)}
+          onClose={() => {
+            setClipView(null);
+            revealChatIfNeeded();
+          }}
         />
       ) : null}
     </>

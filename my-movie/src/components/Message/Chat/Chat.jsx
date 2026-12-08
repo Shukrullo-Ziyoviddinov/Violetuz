@@ -266,6 +266,7 @@ const Chat = ({ userId }) => {
   const [muteClosing, setMuteClosing] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [mediaClosing, setMediaClosing] = useState(false);
+  const revealChatRef = useRef(false);
   const [showChatSettings, setShowChatSettings] = useState(false);
   const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
@@ -1272,6 +1273,18 @@ const Chat = ({ userId }) => {
     return true;
   };
 
+  const requestRevealChat = () => {
+    revealChatRef.current = Boolean(showMedia);
+  };
+
+  const revealChatIfNeeded = () => {
+    if (!revealChatRef.current) return;
+    revealChatRef.current = false;
+    if (!showMedia) return;
+    setMediaClosing(true);
+    releaseMedia();
+  };
+
   const beginEdit = (item) => {
     const text = String(item?.text || '').trim();
     if (!item?.id || !item?.mine || !text || String(item.id).startsWith('local-')) return false;
@@ -2112,12 +2125,15 @@ const Chat = ({ userId }) => {
           onClose={() => {
             setPhotoDeleteOpen(false);
             setPhotoView(null);
+            revealChatIfNeeded();
           }}
           onReply={() => {
             const source = viewedPhoto;
             if (!source) return false;
             const shot = viewedShots[Math.min(Math.max(0, photoView.index), Math.max(0, viewedShots.length - 1))];
-            return beginReply(shot ? { ...source, photoLocal: [shot] } : source);
+            const ok = beginReply(shot ? { ...source, photoLocal: [shot] } : source);
+            if (ok) requestRevealChat();
+            return ok;
           }}
           deleteOpen={photoDeleteOpen}
           onDelete={() => setPhotoDeleteOpen(true)}
@@ -2150,13 +2166,16 @@ const Chat = ({ userId }) => {
           onClose={() => {
             setClipDeleteOpen(false);
             setClipView(null);
+            revealChatIfNeeded();
           }}
           onShareClips={(ids, clips) => Promise.all(
             ids.map((id) => sendChatClips(id, clips))
           )}
           onReply={() => {
             if (!viewedClip) return false;
-            return beginReply(viewedClip);
+            const ok = beginReply(viewedClip);
+            if (ok) requestRevealChat();
+            return ok;
           }}
           deleteOpen={clipDeleteOpen}
           onDelete={() => setClipDeleteOpen(true)}

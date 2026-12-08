@@ -179,7 +179,7 @@ const ChatClipViewer = ({
   const openReply = () => {
     if (onReplyRef.current?.() === false) return;
     setMenuOpen(false);
-    dismiss();
+    beginClose();
   };
 
   const openDelete = () => {
