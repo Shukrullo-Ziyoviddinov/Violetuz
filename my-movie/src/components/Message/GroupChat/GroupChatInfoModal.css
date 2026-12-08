@@ -233,6 +233,49 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
+.group-chat-info-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-info-link span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-chat-info-link .fa-link {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #c4b5fd;
+}
+
+.group-chat-info-link .fa-copy,
+.group-chat-info-link .fa-check {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: rgba(196, 181, 253, 0.9);
+}
+
+.group-chat-info-link.is-copied .fa-check {
+  color: #a78bfa;
+}
+
 .group-chat-info-bio {
   grid-column: 1 / -1;
   width: 100%;

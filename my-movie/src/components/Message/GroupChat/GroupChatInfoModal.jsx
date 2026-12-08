@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
+import { getShareUrl } from '../../../config/api';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
 import './GroupChatInfoModal.css';
@@ -31,6 +32,8 @@ const GroupChatInfoModal = ({
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
   const username = normalizeUsername(group?.username);
+  const shareUrl = username ? getShareUrl(`/${username}`) : '';
+  const shareHost = shareUrl.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
   const description = String(group?.description || '').trim();
   const members = Array.isArray(group?.members) ? group.members : [];
   const memberCount = members.length || Number(group?.memberCount) || 0;
@@ -42,7 +45,9 @@ const GroupChatInfoModal = ({
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const menuId = useId();
+  const copiedTimerRef = useRef(0);
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   const onMenuOpenChangeRef = useRef(onMenuOpenChange);
@@ -66,6 +71,26 @@ const GroupChatInfoModal = ({
   const closeMenuThen = (after) => {
     setMenuOpen(false);
     after?.();
+  };
+
+  useEffect(() => () => window.clearTimeout(copiedTimerRef.current), []);
+
+  const copyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = shareUrl;
+      area.setAttribute('readonly', '');
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopied(true);
+    window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = window.setTimeout(() => setCopied(false), 1600);
   };
 
   useEffect(() => {
@@ -189,7 +214,20 @@ const GroupChatInfoModal = ({
             </span>
             <div className="group-chat-info-copy">
               <h2 id="group-chat-info-title">{name}</h2>
-              {username ? <p className="group-chat-info-user">@{username}</p> : null}
+              {shareHost ? (
+                <button
+                  type="button"
+                  className={`group-chat-info-link${copied ? ' is-copied' : ''}`}
+                  onClick={copyShareUrl}
+                  aria-label={copied
+                    ? (ru ? 'Ссылка скопирована' : 'Havola nusxa olindi')
+                    : (ru ? 'Копировать ссылку' : 'Havolani nusxalash')}
+                >
+                  <i className="fa-solid fa-link" aria-hidden="true" />
+                  <span>{shareHost}</span>
+                  <i className={`fa-${copied ? 'solid fa-check' : 'regular fa-copy'}`} aria-hidden="true" />
+                </button>
+              ) : null}
               <p className="group-chat-info-count">
                 {memberCount} {ru ? 'подписчиков' : 'obunachi'}
               </p>
