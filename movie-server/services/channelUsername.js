@@ -58,6 +58,17 @@ const groupHoldsUsername = async (usernameNormalized, excludeGroupId = null) => 
   return Boolean(row);
 };
 
+const groupHoldsSecretToken = async (slug, excludeGroupId = null) => {
+  const normalized = asNormalized(slug);
+  if (!normalized) return false;
+
+  const query = { secretToken: normalized };
+  if (excludeGroupId) query._id = { $ne: excludeGroupId };
+
+  const row = await Group.findOne(query).select('_id').lean();
+  return Boolean(row);
+};
+
 const isVioletUsernameTaken = async (
   usernameNormalized,
   { excludeUserId = null, excludeChannelId = null, excludeGroupId = null } = {}
@@ -65,13 +76,14 @@ const isVioletUsernameTaken = async (
   const normalized = asNormalized(usernameNormalized);
   if (!normalized) return false;
 
-  const [byUser, byChannel, byGroup] = await Promise.all([
+  const [byUser, byChannel, byGroup, bySecret] = await Promise.all([
     userHoldsUsername(normalized, excludeUserId),
     channelHoldsUsername(normalized, excludeChannelId),
     groupHoldsUsername(normalized, excludeGroupId),
+    groupHoldsSecretToken(normalized, excludeGroupId),
   ]);
 
-  return Boolean(byUser || byChannel || byGroup);
+  return Boolean(byUser || byChannel || byGroup || bySecret);
 };
 
 const checkVioletUsernameAvailability = async (
@@ -105,6 +117,7 @@ module.exports = {
   channelHoldsUsername,
   userHoldsUsername,
   groupHoldsUsername,
+  groupHoldsSecretToken,
   isVioletUsernameTaken,
   checkVioletUsernameAvailability,
   checkChannelUsernameAvailability,

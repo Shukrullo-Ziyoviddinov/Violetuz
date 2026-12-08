@@ -31,8 +31,10 @@ const GroupChatInfoModal = ({
 }) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
+  const isPublic = group?.visibility === 'public';
   const username = normalizeUsername(group?.username);
-  const shareUrl = username ? getShareUrl(`/${username}`) : '';
+  const secretToken = String(group?.secretToken || '').trim();
+  const shareUrl = !isPublic && secretToken ? getShareUrl(`/${secretToken}`) : '';
   const shareHost = shareUrl.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
   const description = String(group?.description || '').trim();
   const members = Array.isArray(group?.members) ? group.members : [];
@@ -214,7 +216,9 @@ const GroupChatInfoModal = ({
             </span>
             <div className="group-chat-info-copy">
               <h2 id="group-chat-info-title">{name}</h2>
-              {shareHost ? (
+              {isPublic && username ? (
+                <p className="group-chat-info-user">@{username}</p>
+              ) : shareHost ? (
                 <button
                   type="button"
                   className={`group-chat-info-link${copied ? ' is-copied' : ''}`}

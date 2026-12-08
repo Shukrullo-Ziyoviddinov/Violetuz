@@ -114,7 +114,13 @@ groupSchema.pre('validate', function normalizeGroupIdentity() {
     this.username = '';
     this.set('usernameNormalized', undefined);
     if (!this.secretToken) {
-      this.set('secretToken', crypto.randomBytes(16).toString('hex'));
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      const bytes = crypto.randomBytes(6);
+      let slug = '';
+      for (let i = 0; i < 6; i += 1) slug += chars[bytes[i] % chars.length];
+      this.set('secretToken', slug);
+    } else {
+      this.set('secretToken', String(this.secretToken).trim().toLowerCase());
     }
   }
 

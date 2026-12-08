@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
@@ -8,11 +9,32 @@ const {
   normalizeUsername,
   assertUsernameFormat,
   checkVioletUsernameAvailability,
+  isVioletUsernameTaken,
 } = require('../../services/channelUsername');
 const { badRequest, notFound } = require('../../utils/errors');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
+const SECRET_SLUG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const SECRET_SLUG_LEN = 6;
+
+const randomSecretSlug = () => {
+  const bytes = crypto.randomBytes(SECRET_SLUG_LEN);
+  let slug = '';
+  for (let i = 0; i < SECRET_SLUG_LEN; i += 1) {
+    slug += SECRET_SLUG_CHARS[bytes[i] % SECRET_SLUG_CHARS.length];
+  }
+  return slug;
+};
+
+const allocateSecretSlug = async (excludeGroupId = null) => {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const slug = randomSecretSlug();
+    const taken = await isVioletUsernameTaken(slug, { excludeGroupId });
+    if (!taken) return slug;
+  }
+  throw badRequest('Guruh yaratilmadi');
+};
 
 const NAME_MAX = 80;
 const DESC_MAX = 200;
@@ -87,6 +109,8 @@ const createGroup = async ({ ownerId, name, avatar, description, visibility, use
       throw badRequest('Bu username band', { field: 'username' });
     }
     doc.username = cleanUsername;
+  } else {
+    doc.secretToken = await allocateSecretSlug();
   }
 
   try {
@@ -97,6 +121,9 @@ const createGroup = async ({ ownerId, name, avatar, description, visibility, use
       const key = err.keyPattern && Object.keys(err.keyPattern)[0];
       if (key === 'usernameNormalized') {
         throw badRequest('Bu username band', { field: 'username' });
+      }
+      if (key === 'secretToken') {
+        throw badRequest('Guruh yaratilmadi');
       }
       throw badRequest('Guruh yaratilmadi');
     }
@@ -292,7 +319,7 @@ const getGroupForMember = async (userId, groupId) => {
   const byId = new Map(users.map((user) => [String(user._id), user]));
 
   return {
-    ...group.toPublicJSON(),
+    ...group.toPublicJSON({ includeSecret: true }),
     members: memberIds.map((memberId) => {
       const user = byId.get(memberId);
       return user
