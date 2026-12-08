@@ -244,7 +244,7 @@ const GroupChatInfoModal = ({
               <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
             </button>
             <button type="button" className="group-chat-info-tool">
-              <i className="fa-solid fa-filter" aria-hidden="true" />
+              <i className="fa-solid fa-users" aria-hidden="true" />
               <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
             </button>
           </div>
