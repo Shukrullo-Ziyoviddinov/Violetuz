@@ -12,12 +12,14 @@ const GroupChatMembersFilter = ({
   lang,
   memberCount = 0,
   onlineCount = 0,
+  adminCount = 0,
   active = 'all',
   onChange,
 }) => {
   const ru = lang === 'ru';
   const count = Number(memberCount) || 0;
   const live = Number(onlineCount) || 0;
+  const admins = Number(adminCount) || 0;
 
   return (
     <div className="group-chat-members-filter">
@@ -36,12 +38,9 @@ const GroupChatMembersFilter = ({
               role="tab"
               aria-selected={selected}
               className={`group-chat-members-filter-btn${selected ? ' is-active' : ''}`}
-              onClick={() => {
-                if (row.id === 'admins') return;
-                onChange?.(row.id);
-              }}
+              onClick={() => onChange?.(row.id)}
             >
-              {row.id === 'all' ? `${label} ${count}` : row.id === 'online' ? `${label} ${live}` : label}
+              {row.id === 'all' ? `${label} ${count}` : row.id === 'online' ? `${label} ${live}` : row.id === 'admins' ? `${label} ${admins}` : label}
             </button>
           );
         })}

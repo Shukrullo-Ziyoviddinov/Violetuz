@@ -55,6 +55,8 @@ const GroupChatInfoModal = ({
   const description = String(group?.description || '').trim();
   const members = Array.isArray(group?.members) ? group.members : [];
   const memberCount = members.length || Number(group?.memberCount) || 0;
+  const ownerId = String(group?.ownerId || '').trim().toLowerCase();
+  const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
   const avatarSrc = String(group?.avatar || '').trim();
   const avatarColor = useDominantColor(avatarSrc || null);
   const colorStyle = avatarColor
@@ -349,32 +351,43 @@ const GroupChatInfoModal = ({
                 const id = String(person?.id || '').trim();
                 const key = memberIdOf(person);
                 const blocked = person?.blockedMe === true;
+                const owner = Boolean(ownerId) && key === ownerId;
                 const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
                 return (
-                  <button
-                    key={id || `member-${index}`}
-                    type="button"
-                    className="group-chat-info-member"
-                    onClick={() => {
-                      if (!id) return;
-                      onOpenMember?.(id);
-                    }}
-                  >
-                    <span className="group-chat-info-member-avatar">
-                      <UserAvatar
-                        src={person?.avatar}
-                        className="group-chat-info-member-avatar-img"
-                        fallback={<span>{initialsOf(label)}</span>}
-                      />
-                      <MemberPresenceDot blocked={blocked} online={onlineIds[key] === true} />
-                    </span>
-                    <span className="group-chat-info-member-text">
-                      <span className="group-chat-info-member-name">{label}</span>
-                      {person?.username ? (
-                        <span className="group-chat-info-member-user">@{normalizeUsername(person.username)}</span>
-                      ) : null}
-                    </span>
-                  </button>
+                  <div key={id || `member-${index}`} className="group-chat-info-member">
+                    <button
+                      type="button"
+                      className="group-chat-info-member-main"
+                      onClick={() => {
+                        if (!id) return;
+                        onOpenMember?.(id);
+                      }}
+                    >
+                      <span className="group-chat-info-member-avatar">
+                        <UserAvatar
+                          src={person?.avatar}
+                          className="group-chat-info-member-avatar-img"
+                          fallback={<span>{initialsOf(label)}</span>}
+                        />
+                        <MemberPresenceDot blocked={blocked} online={onlineIds[key] === true} />
+                      </span>
+                      <span className="group-chat-info-member-text">
+                        <span className="group-chat-info-member-name">{label}</span>
+                        {person?.username ? (
+                          <span className="group-chat-info-member-user">@{normalizeUsername(person.username)}</span>
+                        ) : null}
+                      </span>
+                      {owner ? <span className="group-chat-member-owner">{ownerBadge}</span> : null}
+                    </button>
+                    <button
+                      type="button"
+                      className="group-chat-info-member-more"
+                      aria-label={ru ? 'Ещё' : 'Yana'}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -390,6 +403,7 @@ const GroupChatInfoModal = ({
           lang={lang}
           members={members}
           memberCount={memberCount}
+          ownerId={ownerId}
           selfId={selfId}
           onlineIds={onlineIds}
           colorStyle={colorStyle}

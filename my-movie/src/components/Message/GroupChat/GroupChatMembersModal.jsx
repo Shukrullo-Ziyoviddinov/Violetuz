@@ -34,6 +34,7 @@ const GroupChatMembersModal = ({
   lang,
   members = [],
   memberCount = 0,
+  ownerId = '',
   selfId = '',
   onlineIds = {},
   colorStyle,
@@ -46,6 +47,9 @@ const GroupChatMembersModal = ({
   const people = Array.isArray(members) ? members : [];
   const count = people.length || Number(memberCount) || 0;
   const me = String(selfId || '').trim().toLowerCase();
+  const owner = String(ownerId || '').trim().toLowerCase();
+  const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
+  const isAdminMember = (person) => Boolean(owner) && memberKeyOf(person) === owner;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -61,13 +65,18 @@ const GroupChatMembersModal = ({
     () => people.filter(isOnlineMember).length,
     [people, onlineIds, me]
   );
+  const adminCount = useMemo(
+    () => people.filter(isAdminMember).length,
+    [people, owner]
+  );
   const shown = useMemo(
     () => people.filter((person) => {
       if (!memberMatchesQuery(person, query)) return false;
       if (filter === 'online') return isOnlineMember(person);
+      if (filter === 'admins') return isAdminMember(person);
       return true;
     }),
-    [people, query, filter, onlineIds, me]
+    [people, query, filter, onlineIds, me, owner]
   );
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
@@ -178,6 +187,7 @@ const GroupChatMembersModal = ({
           lang={lang}
           memberCount={count}
           onlineCount={onlineCount}
+          adminCount={adminCount}
           active={filter}
           onChange={setFilter}
         />
@@ -186,36 +196,47 @@ const GroupChatMembersModal = ({
             const id = String(person?.id || '').trim();
             const key = String(person?.id || '').trim().toLowerCase();
             const blocked = person?.blockedMe === true;
+            const isOwner = Boolean(owner) && key === owner;
             const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
             return (
-              <button
-                key={id || `member-${index}`}
-                type="button"
-                className="group-chat-members-row"
-                onClick={() => {
-                  if (!id) return;
-                  onOpenMember?.(id);
-                }}
-              >
-                <span className="group-chat-members-avatar">
-                  <UserAvatar
-                    src={person?.avatar}
-                    className="group-chat-members-avatar-img"
-                    fallback={<span>{initialsOf(label)}</span>}
-                  />
-                  {blocked ? (
-                    <span className="group-chat-members-dot is-blocked" />
-                  ) : onlineIds[key] ? (
-                    <span className="group-chat-members-dot" />
-                  ) : null}
-                </span>
-                <span className="group-chat-members-text">
-                  <span className="group-chat-members-name">{label}</span>
-                  {person?.username ? (
-                    <span className="group-chat-members-user">@{normalizeUsername(person.username)}</span>
-                  ) : null}
-                </span>
-              </button>
+              <div key={id || `member-${index}`} className="group-chat-members-row">
+                <button
+                  type="button"
+                  className="group-chat-members-main"
+                  onClick={() => {
+                    if (!id) return;
+                    onOpenMember?.(id);
+                  }}
+                >
+                  <span className="group-chat-members-avatar">
+                    <UserAvatar
+                      src={person?.avatar}
+                      className="group-chat-members-avatar-img"
+                      fallback={<span>{initialsOf(label)}</span>}
+                    />
+                    {blocked ? (
+                      <span className="group-chat-members-dot is-blocked" />
+                    ) : onlineIds[key] ? (
+                      <span className="group-chat-members-dot" />
+                    ) : null}
+                  </span>
+                  <span className="group-chat-members-text">
+                    <span className="group-chat-members-name">{label}</span>
+                    {person?.username ? (
+                      <span className="group-chat-members-user">@{normalizeUsername(person.username)}</span>
+                    ) : null}
+                  </span>
+                  {isOwner ? <span className="group-chat-member-owner">{ownerBadge}</span> : null}
+                </button>
+                <button
+                  type="button"
+                  className="group-chat-members-more"
+                  aria-label={ru ? 'Ещё' : 'Yana'}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+                </button>
+              </div>
             );
           })}
         </div>
