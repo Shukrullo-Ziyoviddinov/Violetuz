@@ -43,7 +43,6 @@ const GroupChatInfoModal = ({
   onOpenMember,
   onOpenChat,
   onVisitMember,
-  restored = false,
   restoreMembers = false,
   onMenuSelect,
   messages = [],
@@ -69,7 +68,7 @@ const GroupChatInfoModal = ({
     ? { '--group-color': `${avatarColor.r}, ${avatarColor.g}, ${avatarColor.b}` }
     : undefined;
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
-  const [sheetOpen, setSheetOpen] = useState(() => restored === true);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoFilter, setInfoFilter] = useState('members');
   const [membersOpen, setMembersOpen] = useState(() => restoreMembers === true);
@@ -185,7 +184,6 @@ const GroupChatInfoModal = ({
   }, []);
 
   useEffect(() => {
-    if (restored) return undefined;
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => setSheetOpen(true));
@@ -194,7 +192,7 @@ const GroupChatInfoModal = ({
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, [restored]);
+  }, []);
 
   useEffect(() => {
     if (!closing) return undefined;
@@ -424,7 +422,6 @@ const GroupChatInfoModal = ({
           selfId={selfId}
           onlineIds={onlineIds}
           colorStyle={colorStyle}
-          restored={restoreMembers === true}
           closing={membersClosing}
           onClose={() => setMembersClosing(true)}
           onExited={() => {

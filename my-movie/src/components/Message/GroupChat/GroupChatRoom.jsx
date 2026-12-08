@@ -2249,7 +2249,6 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           lang={lang}
           messages={messages}
           selfId={selfId}
-          restored={Boolean(infoKeepRef.current)}
           restoreMembers={infoKeepRef.current?.membersOpen === true}
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}

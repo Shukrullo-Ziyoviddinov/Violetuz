@@ -88,6 +88,9 @@ const GroupChatMemberActionsModal = ({
     if (exitingRef.current) return;
     exitingRef.current = true;
     setExiting(true);
+    setSheetOpen(false);
+    setDragY(0);
+    dragYRef.current = 0;
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose]);
 
