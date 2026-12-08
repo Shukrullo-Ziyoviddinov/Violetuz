@@ -16,8 +16,7 @@ import {
   openGroupStream,
   groupVoiceFetchUrl,
 } from '../../../api/groupsApi';
-import { sendChatMessage, sendChatClips } from '../../../api/messagesApi';
-import { sendVoiceMessage } from '../Chat/Microphone/voiceApi';
+import { forwardHoldItem } from '../Chat/chatHoldShare';
 import { requestPresign, putFileToR2, deleteUpload, downloadRemoteFile } from '../../../api/uploadsApi';
 import {
   saveChatVoiceFile,
@@ -1149,42 +1148,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   };
 
   const shareHoldToPeople = async (ids) => {
-    const list = (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
     const item = messagesRef.current.find((row) => sameId(row.id, holdRef.current?.id)) || holdRef.current;
-    if (!list.length || !item) return;
-    const photos = (Array.isArray(item.photos) ? item.photos : []).map((url) => remoteHttp(url?.url || url)).filter(Boolean);
-    const clips = clipCards(item.clips).filter((clip) => remoteHttp(clip.url) && (remoteHttp(clip.poster) || clip.poster));
-    const videoUrl = remoteHttp(item.video?.url);
-    const gifRaw = String(item.gif || '').trim();
-    const gif = chatGifUrls(gifRaw).find((url) => /^https?:\/\//i.test(url)) || gifRaw;
-    const animationId = String(item.animationId || '').trim();
-    const text = String(item.text || '').trim();
-    const voiceUrl = remoteHttp(item.voice?.url);
-    const voiceBlob = item.voice?.blob || null;
-    await Promise.all(list.map((id) => {
-      if (photos.length) return sendChatMessage(id, '', null, '', '', null, photos);
-      if (clips.length) return sendChatClips(id, clips);
-      if (videoUrl) {
-        return sendChatMessage(id, '', null, '', '', {
-          url: videoUrl,
-          duration: Number(item.video?.duration) || 0,
-          start: Number(item.video?.start) || 0,
-          viewOnce: item.video?.viewOnce === true,
-          ...(remoteHttp(item.video?.poster) ? { poster: remoteHttp(item.video.poster) } : {}),
-        });
-      }
-      if (gif) return sendChatMessage(id, '', null, '', gif);
-      if (stickerId(item.sticker)) return sendChatMessage(id, '', null, '', '', null, null, null, stickerId(item.sticker));
-      if (animationId) return sendChatMessage(id, '', null, animationId);
-      if (voiceUrl) {
-        return sendChatMessage(id, '', null, '', '', null, null, {
-          url: voiceUrl,
-          duration: Number(item.voice?.duration) || 0,
-        });
-      }
-      if (voiceBlob) return sendVoiceMessage(id, voiceBlob, `fwd-${Date.now()}-${id}`);
-      return sendChatMessage(id, text);
-    }));
+    await forwardHoldItem(item, ids);
   };
 
   const applyOwnReaction = (id, me, mine) => {

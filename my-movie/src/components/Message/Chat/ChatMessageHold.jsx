@@ -5,6 +5,8 @@ import ChatMessageBlock from './ChatMessageBlock';
 import GroupChatHoldReads from '../GroupChat/GroupChatHoldReads';
 import ShareButton from '../../ShareButton/ShareButton';
 import { useFollowingItems } from '../../../context/FollowingContext';
+import { fetchMyGroups } from '../../../api/groupsApi';
+import { groupSharePickId } from './chatHoldShare';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 
 const QUICK = ['1f44d', '2764', '1f602', '1f62e', '1f37f', '1f525'];
@@ -50,17 +52,45 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
   );
   const shareRef = useRef(null);
   const following = useFollowingItems();
-  const sharePeople = useMemo(() => (
-    (Array.isArray(following) ? following : [])
+  const [groups, setGroups] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    fetchMyGroups()
+      .then((rows) => {
+        if (alive) setGroups(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (alive) setGroups([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const sharePeople = useMemo(() => {
+    const groupRows = (Array.isArray(groups) ? groups : [])
+      .filter((row) => row?.id)
+      .map((row) => {
+        const name = String(row.name || '').trim();
+        if (!name) return null;
+        return {
+          id: groupSharePickId(row.id),
+          name,
+          avatar: String(row.avatar || '').trim(),
+          kind: 'group',
+        };
+      })
+      .filter(Boolean);
+    const userRows = (Array.isArray(following) ? following : [])
       .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== String(selfId || ''))
       .map((row) => {
         const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
         const name = String(snap.name || '').trim();
         if (!name) return null;
-        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim() };
+        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim(), kind: 'user' };
       })
-      .filter(Boolean)
-  ), [following, selfId]);
+      .filter(Boolean);
+    return [...groupRows, ...userRows];
+  }, [following, groups, selfId]);
   const quick = QUICK.map((id) => emojiFromId(id)).filter(Boolean);
   const stageRef = useRef(null);
   const closingRef = useRef(false);

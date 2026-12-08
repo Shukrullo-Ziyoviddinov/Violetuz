@@ -591,10 +591,19 @@ const ShareButton = forwardRef(({
         <div className="share-modal-body">
           {userQuery.trim() ? (
             <UserSearchResults
-              users={userHits}
+              users={[
+                ...sharePeople.filter((row) => (
+                  row.kind === 'group'
+                  && String(row.name || '').toLowerCase().includes(userQuery.trim().toLowerCase())
+                )),
+                ...userHits,
+              ]}
               selectedIds={picked}
               onToggle={togglePerson}
-              loading={!userLookupDone}
+              loading={!userLookupDone && !sharePeople.some((row) => (
+                row.kind === 'group'
+                && String(row.name || '').toLowerCase().includes(userQuery.trim().toLowerCase())
+              ))}
               loadingLabel={String(i18n.language || '').startsWith('ru') ? 'Идёт поиск' : 'Qidirilmoqda'}
               emptyLabel={userLookupDone ? (String(i18n.language || '').startsWith('ru') ? 'Ничего не найдено' : 'Topilmadi') : ''}
             />
