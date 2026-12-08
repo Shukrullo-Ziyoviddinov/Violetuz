@@ -10,7 +10,6 @@ import GroupChatInfoFilter from './GroupChatInfoFilter';
 import GroupChatInfoMedia from './GroupChatInfoMedia';
 import GroupChatMembersModal from './GroupChatMembersModal';
 import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
-import { skipModalHistoryBack } from '../../../useModalHardwareBack';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
 
@@ -489,18 +488,10 @@ const GroupChatInfoModal = ({
             leaveAfterActionRef.current = null;
             setActionPerson(null);
             if (!pending?.action || !pending?.person) return;
-            rememberGroupInfoKeep(group?.id, { membersOpen: false });
-            const visit = () => {
-              onVisitMember?.(pending.action === 'message' ? 'message' : 'profile', pending.person);
-            };
-            const hadMembers = Boolean(window.history.state?.violetGroupChatMembers);
-            setMembersOpen(false);
-            setMembersClosing(false);
-            if (hadMembers) {
-              skipModalHistoryBack(visit);
-              return;
-            }
-            visit();
+            rememberGroupInfoKeep(group?.id, {
+              membersOpen: membersOpen && !membersClosing,
+            });
+            onVisitMember?.(pending.action === 'message' ? 'message' : 'profile', pending.person);
           }}
           onSelect={(action) => {
             leaveAfterActionRef.current = { action, person: actionPerson };

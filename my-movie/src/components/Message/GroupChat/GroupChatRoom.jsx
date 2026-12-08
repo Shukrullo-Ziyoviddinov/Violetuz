@@ -227,8 +227,9 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [reactsId, setReactsId] = useState('');
   const infoKeepRef = useRef(takeGroupInfoKeep(groupId));
   const restoredInfoRef = useRef(Boolean(infoKeepRef.current));
+  const restoreMembersRef = useRef(infoKeepRef.current?.membersOpen === true);
   const [showProfile, setShowProfile] = useState(() => Boolean(infoKeepRef.current));
-  const [membersSheetOpen, setMembersSheetOpen] = useState(false);
+  const [membersSheetOpen, setMembersSheetOpen] = useState(() => infoKeepRef.current?.membersOpen === true);
   const closeMembersSheetRef = useRef(() => {});
   const [profileClosing, setProfileClosing] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -2258,7 +2259,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           lang={lang}
           messages={messages}
           selfId={selfId}
-          restoreMembers={false}
+          restoreMembers={restoreMembersRef.current}
           restored={restoredInfoRef.current}
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
@@ -2372,6 +2373,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             profileChatRef.current = null;
             profileActionRef.current = '';
             restoredInfoRef.current = false;
+            restoreMembersRef.current = false;
             setMembersSheetOpen(false);
             setProfileMenuOpen(false);
             setProfileClosing(false);
