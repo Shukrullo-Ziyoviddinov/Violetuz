@@ -34,6 +34,7 @@ router.post('/:id/messages/:messageId/delete', requireAuth, groupController.remo
 router.patch('/:id/messages/:messageId', requireAuth, groupController.editMessage);
 router.get('/:id/messages', requireAuth, groupController.listMessages);
 router.post('/:id/messages', requireAuth, groupController.sendMessage);
+router.post('/:id/hide', requireAuth, groupController.hideGroup);
 router.get('/:id', requireAuth, groupController.getGroup);
 
 module.exports = router;

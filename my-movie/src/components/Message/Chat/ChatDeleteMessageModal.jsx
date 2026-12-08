@@ -9,6 +9,8 @@ const ChatDeleteMessageModal = ({
   front = false,
   title,
   question,
+  hideCheck = false,
+  cancelLabel,
   onClose,
   onConfirm,
 }) => {
@@ -17,6 +19,7 @@ const ChatDeleteMessageModal = ({
   const name = String(peerName || '').trim() || (ru ? 'собеседника' : 'suhbatdosh');
   const heading = title || (ru ? 'Удалить сообщение' : 'Xabarni o‘chirish');
   const body = question || (ru ? 'Вы действительно хотите удалить сообщение?' : 'Haqiqatdan ham xabarni o‘chermoqchimisiz?');
+  const cancel = cancelLabel || (ru ? 'Отмена' : 'Bekor qilish');
 
   return createPortal(
       <div className={`chat-delete-modal${front ? ' is-front' : ''}`} role="presentation" onClick={onClose}>
@@ -29,21 +32,23 @@ const ChatDeleteMessageModal = ({
       >
         <h2 id="chat-delete-title">{heading}</h2>
         <p>{body}</p>
-        <label className="chat-delete-check">
-          <input
-            type="checkbox"
-            checked={forPeer}
-            onChange={(event) => setForPeer(event.target.checked)}
-          />
-          <span>
-            {ru ? 'Удалить и для ' : null}
-            <strong className="chat-delete-name">{name}</strong>
-            {ru ? null : ' uchun ham o‘chirilsin'}
-          </span>
-        </label>
-        <div className="chat-delete-actions">
-          <button type="button" onClick={onClose} disabled={busy}>{ru ? 'Отмена' : 'Bekor qilish'}</button>
-          <button type="button" className="is-danger" onClick={() => onConfirm(forPeer)} disabled={busy}>
+        {hideCheck ? null : (
+          <label className="chat-delete-check">
+            <input
+              type="checkbox"
+              checked={forPeer}
+              onChange={(event) => setForPeer(event.target.checked)}
+            />
+            <span>
+              {ru ? 'Удалить и для ' : null}
+              <strong className="chat-delete-name">{name}</strong>
+              {ru ? null : ' uchun ham o‘chirilsin'}
+            </span>
+          </label>
+        )}
+        <div className={`chat-delete-actions${hideCheck ? ' is-plain' : ''}`}>
+          <button type="button" onClick={onClose} disabled={busy}>{cancel}</button>
+          <button type="button" className="is-danger" onClick={() => onConfirm(hideCheck ? false : forPeer)} disabled={busy}>
             {ru ? 'Удалить' : 'O‘chirish'}
           </button>
         </div>

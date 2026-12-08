@@ -80,6 +80,10 @@
   border-radius: 999px;
   background: var(--chat-header-pill, rgba(20, 16, 31, 0.92));
   box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .chat-header-avatar {

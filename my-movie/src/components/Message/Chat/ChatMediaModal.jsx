@@ -283,7 +283,7 @@ const MediaFace = ({ item, onMiss }) => {
   );
 };
 
-const VoiceTicket = ({ item, ru, username, active = false, onActive }) => {
+const VoiceTicket = ({ item, ru, username, active = false, onActive, voiceFetchUrl }) => {
   const player = useRef(null);
   const downloadRef = useRef(null);
   const playAfterRef = useRef(false);
@@ -296,7 +296,8 @@ const VoiceTicket = ({ item, ru, username, active = false, onActive }) => {
   const voiceId = item.messageId || String(item.id || '').replace(/^voice:/, '');
   const file = item.blob || (cached?.id === voiceId ? cached.file : null);
   const publicUrl = /^https?:\/\//i.test(String(item.url || '').trim()) ? String(item.url).trim() : '';
-  const apiUrl = resolveApiBaseUrl() + '/messages/' + encodeURIComponent(voiceId) + '/voice';
+  const apiUrl = (typeof voiceFetchUrl === 'function' && voiceFetchUrl(voiceId))
+    || `${resolveApiBaseUrl()}/messages/${encodeURIComponent(voiceId)}/voice`;
   const who = String(username || '').trim();
   const title = item.mine
     ? (ru ? 'Голосовое от вас' : 'Sizdan ovozli xabar')
@@ -477,7 +478,7 @@ const EmptyIcon = ({ kind }) => {
   );
 };
 
-const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, layer = null, onClose, onExited, onOpenPhoto, onOpenVideo }) => {
+const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', messages = [], closing = false, layer = null, onClose, onExited, onOpenPhoto, onOpenVideo, voiceFetchUrl }) => {
   const ru = lang === 'ru';
   const name = peerName || (ru ? 'Собеседник' : 'Suhbatdosh');
   const username = String(peerUsername || '').trim().replace(/^@+/, '') || name;
@@ -651,6 +652,7 @@ const ChatMediaModal = ({ lang, peerName = '', peerUsername = '', selfId = '', m
                       username={username}
                       active={voicePlay === item.id}
                       onActive={() => setVoicePlay(item.id)}
+                      voiceFetchUrl={voiceFetchUrl}
                     />
                   ))}
                 </div>

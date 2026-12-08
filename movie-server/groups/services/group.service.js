@@ -186,7 +186,10 @@ const listMyGroups = async (ownerId) => {
     throw badRequest('Hisob topilmadi');
   }
   const meOid = new mongoose.Types.ObjectId(me);
-  const rows = await Group.find({ members: meOid }).sort({ updatedAt: -1, createdAt: -1 });
+  const rows = await Group.find({
+    members: meOid,
+    hiddenFor: { $nin: [meOid] },
+  }).sort({ updatedAt: -1, createdAt: -1 });
   if (!rows.length) return [];
   const ids = rows.map((row) => row._id);
   const [lastRows, unreadRows] = await Promise.all([
@@ -299,10 +302,33 @@ const getGroupForMember = async (userId, groupId) => {
   };
 };
 
+const hideGroupForMe = async (userId, groupId) => {
+  const me = String(userId || '').trim();
+  const id = String(groupId || '').trim();
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const meOid = new mongoose.Types.ObjectId(me);
+  const group = await Group.findOne({ _id: id, members: meOid }).select('_id').lean();
+  if (!group) throw notFound('Guruh topilmadi');
+  await Group.updateOne(
+    { _id: group._id },
+    {
+      $pull: { members: meOid, reads: { userId: meOid } },
+      $addToSet: { hiddenFor: meOid },
+    }
+  );
+  return { id: String(group._id), hidden: true };
+};
+
 module.exports = {
   checkGroupUsernameAvailability,
   createGroup,
   listMemberCandidates,
   listMyGroups,
   getGroupForMember,
+  hideGroupForMe,
 };

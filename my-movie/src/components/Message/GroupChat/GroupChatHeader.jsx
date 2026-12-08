@@ -11,7 +11,7 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const GroupChatHeader = ({ group, onBack, lang, onMenuSelect }) => {
+const GroupChatHeader = ({ group, onBack, lang, filmCount = 0, onMenuSelect, onOpenProfile }) => {
   const name = String(group?.name || '').trim();
   const username = normalizeUsername(group?.username);
   const usernameLabel = username ? `@${username}` : '';
@@ -56,7 +56,7 @@ const GroupChatHeader = ({ group, onBack, lang, onMenuSelect }) => {
         ‹
       </button>
       {name ? (
-        <span className="chat-header-person">
+        <button type="button" className="chat-header-person" onClick={() => onOpenProfile?.()}>
           <span className="chat-header-avatar" aria-hidden="true">
             <span className="chat-header-avatar-face">
               <UserAvatar
@@ -70,7 +70,7 @@ const GroupChatHeader = ({ group, onBack, lang, onMenuSelect }) => {
             <span className="chat-header-name">{name}</span>
             {usernameLabel ? <span className="chat-header-username">{usernameLabel}</span> : null}
           </span>
-        </span>
+        </button>
       ) : null}
       {name ? (
         <span className="chat-header-tools">
@@ -88,19 +88,18 @@ const GroupChatHeader = ({ group, onBack, lang, onMenuSelect }) => {
             aria-label={lang === 'ru' ? 'Ещё' : 'Yana'}
             aria-expanded={menuOpen}
             aria-controls={menuId}
-            onClick={() => {
-              if (menuOpen) releaseAll();
-            }}
+            onClick={() => (menuOpen ? releaseAll() : setMenuOpen(true))}
           >
             <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
           </button>
         </span>
       ) : null}
-      {name && menuOpen ? (
+      {name ? (
         <GroupChatHeaderMenu
           id={menuId}
           open={menuOpen}
           lang={lang}
+          filmCount={filmCount}
           onClose={() => releaseAll()}
           onSelect={(action) => {
             closeMenuThen(() => onMenuSelect?.(action));

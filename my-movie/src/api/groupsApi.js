@@ -64,6 +64,17 @@ export const fetchMyGroups = async () => {
   return list;
 };
 
+export const forgetMyGroupsCache = () => {
+  myGroupsCache = { at: 0, items: null };
+};
+
+export const hideGroupRequest = async (groupId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/hide`, { method: 'POST' });
+  forgetMyGroupsCache();
+  return parseJson(res);
+};
+
 export const fetchGroup = async (groupId) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}`);

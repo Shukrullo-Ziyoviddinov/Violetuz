@@ -73,6 +73,10 @@
   gap: 0.5rem;
 }
 
+.chat-delete-actions.is-plain {
+  margin-top: 1rem;
+}
+
 .chat-delete-actions button {
   border: none;
   border-radius: 999px;

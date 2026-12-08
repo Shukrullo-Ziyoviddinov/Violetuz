@@ -39,6 +39,11 @@ const getGroup = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const hideGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.hideGroupForMe(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data });
+});
+
 const streamMessages = (req, res) => {
   attachGroupStream(req.authUser?._id, req, res);
 };
@@ -142,6 +147,7 @@ module.exports = {
   listMyGroups,
   streamMessages,
   getGroup,
+  hideGroup,
   listMessages,
   sendMessage,
   sendVoice,

@@ -63,6 +63,10 @@ const groupSchema = new mongoose.Schema(
       ],
       default: () => [],
     },
+    hiddenFor: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    }],
     reads: {
       type: [
         {

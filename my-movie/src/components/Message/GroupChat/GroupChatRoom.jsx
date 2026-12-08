@@ -13,6 +13,7 @@ import {
   pinGroupMessageRequest,
   unpinGroupMessageRequest,
   deleteGroupMessageRequest,
+  hideGroupRequest,
   openGroupStream,
   groupVoiceFetchUrl,
 } from '../../../api/groupsApi';
@@ -59,10 +60,15 @@ import ChatReactionModal from '../Chat/ChatReactionModal';
 import ChatDeleteMessageModal from '../Chat/ChatDeleteMessageModal';
 import ChatPinMessageModal from '../Chat/ChatPinMessageModal';
 import ChatPinnedBar from '../Chat/ChatPinnedBar';
+import ChatSettingsModal from '../Chat/ChatSettingsModal';
+import ChatMuteModal from '../Chat/ChatMuteModal';
+import ChatMediaModal from '../Chat/ChatMediaModal';
+import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
+import GroupChatInfoModal from './GroupChatInfoModal';
 import GroupChatThread from './GroupChatThread';
 import GroupChatReactionsModal from './GroupChatReactionsModal';
 import '../Chat/Chat.css';
@@ -180,7 +186,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const { i18n } = useTranslation();
   const { isLoggedIn, authReady, profile } = useAuth();
   const lang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
-  const wallpaper = readWallpaper();
+  const [wallTick, setWallTick] = useState(0);
+  const wallpaper = useMemo(() => readWallpaper(), [wallTick]);
   const headerRgb = wallpaper.color || HEADER_FALLBACK;
   const roomRef = useRef(null);
   const threadRef = useRef(null);
@@ -216,6 +223,17 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
   const [reactsId, setReactsId] = useState('');
+  const [showProfile, setShowProfile] = useState(false);
+  const [showMute, setShowMute] = useState(false);
+  const [muteClosing, setMuteClosing] = useState(false);
+  const [showMedia, setShowMedia] = useState(false);
+  const [mediaClosing, setMediaClosing] = useState(false);
+  const [showChatSettings, setShowChatSettings] = useState(false);
+  const [chatSettingsExiting, setChatSettingsExiting] = useState(false);
+  const [chatSettingsNested, setChatSettingsNested] = useState(false);
+  const [groupHideOpen, setGroupHideOpen] = useState(false);
+  const [groupHideBusy, setGroupHideBusy] = useState(false);
+  const closeChatColorRef = useRef(null);
   const replyTargetRef = useRef(null);
   const voiceUploadsRef = useRef(new Map());
   const videoHydrateRef = useRef(new Set());
@@ -232,6 +250,72 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const selfId = profile?.id || '';
   messagesRef.current = messages;
   replyTargetRef.current = replyTarget;
+
+  const { releaseAll: releaseChatSettings } = useModalHardwareBack({
+    historyKey: 'violetGroupChatSettings',
+    isOpen: showChatSettings,
+    hasNested: chatSettingsNested,
+    onNestedBack: () => closeChatColorRef.current?.(),
+    onCloseFromHardware: () => {
+      if (window.innerWidth > 768) {
+        setChatSettingsExiting(false);
+        setChatSettingsNested(false);
+        setShowChatSettings(false);
+        setWallTick((value) => value + 1);
+        setBubbles(readBubbleChoice());
+        return;
+      }
+      setChatSettingsExiting(true);
+    },
+  });
+
+  const { releaseAll: releaseMute } = useModalHardwareBack({
+    historyKey: 'violetGroupChatMute',
+    isOpen: showMute,
+    onCloseFromHardware: () => setMuteClosing(true),
+  });
+
+  const { releaseAll: releaseMedia } = useModalHardwareBack({
+    historyKey: 'violetGroupChatMedia',
+    isOpen: showMedia,
+    onCloseFromHardware: () => setMediaClosing(true),
+  });
+
+  const { releaseAll: releaseProfile } = useModalHardwareBack({
+    historyKey: 'violetGroupChatInfo',
+    isOpen: showProfile,
+    onCloseFromHardware: () => setShowProfile(false),
+  });
+
+  const { releaseAll: releaseGroupHide, abandonHistory: abandonGroupHide } = useModalHardwareBack({
+    historyKey: 'violetGroupChatHide',
+    isOpen: groupHideOpen,
+    onCloseFromHardware: () => {
+      if (groupHideBusy) return;
+      setGroupHideOpen(false);
+    },
+  });
+
+  const leaveHiddenGroup = useCallback(() => {
+    abandonGroupHide();
+    setGroupHideOpen(false);
+    setGroupHideBusy(false);
+    const goInbox = () => navigate('/messages', { replace: true });
+    if (window.history.state?.violetGroupChatHide) {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        window.removeEventListener('popstate', finish);
+        goInbox();
+      };
+      window.addEventListener('popstate', finish);
+      window.history.back();
+      window.setTimeout(finish, 120);
+      return;
+    }
+    goInbox();
+  }, [abandonGroupHide, navigate]);
 
   const withGroupReply = (payload) => {
     const reply = replyTargetRef.current;
@@ -1390,7 +1474,28 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     });
   };
 
-  const openPhotoView = (item, index, origin) => {
+  const confirmHideGroup = () => {
+    if (!groupId || groupHideBusy) return;
+    setGroupHideBusy(true);
+    hideGroupRequest(groupId)
+      .then(() => leaveHiddenGroup())
+      .catch(() => setGroupHideBusy(false));
+  };
+
+  const openPhotoView = (item, index, origin, url) => {
+    const href = String(url || '').trim();
+    if (!item && href) {
+      setPhotoView({
+        id: '',
+        index: 0,
+        photos: [href],
+        mine: false,
+        sentAt: '',
+        origin: origin || null,
+        remotePhotos: [href],
+      });
+      return;
+    }
     const photos = viewablePhotos(item);
     if (!photos.length) return;
     void attachSavedPhotos(item);
@@ -1459,6 +1564,155 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     [messages, lang]
   );
 
+  const mediaViewers = (nested) => (
+    <>
+      {playing?.url ? (
+        <ChatVideoPlayer
+          url={playing.url}
+          start={playing.start}
+          duration={playing.duration}
+          viewOnce={playing.viewOnce}
+          mine={playing.mine}
+          senderName={playing.senderName}
+          senderAvatar={playing.senderAvatar}
+          lang={lang}
+          burst={videoBurst}
+          nested={nested}
+          onMarkReply={() => {
+            if (!playing?.id || String(playing.id).startsWith('local-')) return;
+            const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
+              id: playing.id,
+              senderId: playing.senderId,
+              text: playing.text,
+              video: { url: playing.url, start: playing.start, duration: playing.duration },
+            };
+            beginReply(source);
+          }}
+          onSendReply={(text) => {
+            const body = String(text || '').trim();
+            if (!body || !playing?.id || String(playing.id).startsWith('local-')) return;
+            const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
+              id: playing.id,
+              senderId: playing.senderId,
+              text: playing.text,
+              video: { url: playing.url, start: playing.start, duration: playing.duration },
+            };
+            const reply = replyFrom(source);
+            if (!reply) return;
+            postMessage({ text: body, replyTo: reply });
+            setReplyTarget(null);
+          }}
+          onReact={(emoji) => {
+            if (!playing?.id) return;
+            reactToMessage(playing.id, emoji);
+            setVideoBurst({ char: String(emoji?.char || ''), token: Date.now() });
+          }}
+          onMoreEmoji={() => setVideoEmojiOpen(true)}
+          leaving={videoOpen}
+          onRecord={() => {
+            if (playing?.id && !String(playing.id).startsWith('local-')) {
+              const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
+                id: playing.id,
+                senderId: playing.senderId,
+                text: playing.text,
+                video: { url: playing.url, start: playing.start, duration: playing.duration },
+              };
+              beginReply(source);
+            }
+            setVideoEmojiOpen(false);
+            setVideoOpen(true);
+          }}
+          coverOpen={videoEmojiOpen}
+          onCoverBack={() => {
+            if (reactionUiRef.current?.close) {
+              reactionUiRef.current.close();
+              return;
+            }
+            setVideoEmojiOpen(false);
+          }}
+          onClose={() => {
+            setVideoEmojiOpen(false);
+            setVideoBurst(null);
+            setPlaying(null);
+          }}
+          onWatched={() => {
+            const id = playing.id;
+            if (!id || String(id).startsWith('local-') || playing.mine || !playing.viewOnce) return;
+            viewGroupVideoRequest(groupId, id)
+              .then(() => {
+                dropChatVideoFile(id);
+                setMessages((current) => current.filter((row) => row.id !== id));
+                setPlaying(null);
+              })
+              .catch(() => setPlaying(null));
+          }}
+        />
+      ) : null}
+      {photoView && viewedShots.length ? (
+        <ChatPhotoViewer
+          nested={nested}
+          photos={viewedShots}
+          index={photoView.index}
+          messageId={photoView.id}
+          origin={photoView.origin || null}
+          onIndex={(index) => setPhotoView((current) => {
+            if (!current) return current;
+            const shot = current.gallery?.[index];
+            if (!shot) return { ...current, index };
+            return {
+              ...current,
+              index,
+              id: shot.messageId,
+              mine: shot.mine === true,
+              sentAt: shot.sentAt || '',
+              remotePhotos: shot.remotePhotos || [],
+              senderId: current.senderId,
+            };
+          })}
+          mine={sameId(photoSender?.senderId, selfId) || photoView.mine === true}
+          personName={photoPerson.name || ''}
+          avatar={photoPerson.avatar || ''}
+          sentAt={viewedPhoto?.createdAt || photoView.sentAt || ''}
+          selfId={profile?.id}
+          remotePhotos={photoView.remotePhotos || []}
+          lang={lang}
+          onReply={() => {
+            const item = messages.find((row) => sameId(row.id, photoView?.id));
+            if (!item) return false;
+            const ok = beginReply(item);
+            if (ok) setPhotoView(null);
+            return ok;
+          }}
+          onClose={() => setPhotoView(null)}
+        />
+      ) : null}
+      {clipView && viewedClips.length ? (
+        <ChatClipViewer
+          nested={nested}
+          clips={viewedClips}
+          index={clipView.index}
+          messageId={clipView.id}
+          origin={clipView.origin || null}
+          onIndex={(index) => setClipView((current) => (current ? { ...current, index } : current))}
+          mine={sameId(clipSender?.senderId, selfId) || clipView.mine === true}
+          personName={clipPerson.name || ''}
+          avatar={clipPerson.avatar || ''}
+          sentAt={viewedClipRow?.createdAt || clipView.sentAt || ''}
+          selfId={profile?.id}
+          lang={lang}
+          onReply={() => {
+            const item = messages.find((row) => sameId(row.id, clipView?.id));
+            if (!item) return false;
+            const ok = beginReply(item);
+            if (ok) setClipView(null);
+            return ok;
+          }}
+          onClose={() => setClipView(null)}
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <section
       ref={roomRef}
@@ -1478,9 +1732,177 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       <GroupChatHeader
         lang={lang}
         group={group}
-        onBack={() => navigate(-1)}
-        onMenuSelect={() => {}}
+        onBack={() => {
+          if (showMedia) {
+            releaseMedia();
+            return;
+          }
+          if (showMute) {
+            releaseMute();
+            return;
+          }
+          if (showChatSettings) {
+            releaseChatSettings();
+            return;
+          }
+          if (showProfile) {
+            releaseProfile();
+            return;
+          }
+          if (groupHideOpen) {
+            if (!groupHideBusy) {
+              releaseGroupHide();
+              setGroupHideOpen(false);
+            }
+            return;
+          }
+          navigate(-1);
+        }}
+        onOpenProfile={() => setShowProfile(true)}
+        onMenuSelect={(action) => {
+          if (action === 'profile') {
+            setShowProfile(true);
+            return;
+          }
+          if (action === 'background') setShowChatSettings(true);
+          if (action === 'mute') {
+            setMuteClosing(false);
+            setShowMute(true);
+          }
+          if (action === 'media') {
+            setMediaClosing(false);
+            setShowMedia(true);
+          }
+          if (action === 'clear') setGroupHideOpen(true);
+        }}
       />
+      {showMedia ? (
+        <ChatMediaModal
+          lang={lang}
+          peerName={group?.name || ''}
+          peerUsername={group?.username || ''}
+          selfId={profile?.id || ''}
+          messages={messages}
+          voiceFetchUrl={(id) => groupVoiceFetchUrl(groupId, id)}
+          closing={mediaClosing}
+          layer={
+            viewedShots.length || (clipView && viewedClips.length) || playing?.url
+              ? mediaViewers(true)
+              : null
+          }
+          onClose={releaseMedia}
+          onOpenVideo={(item, origin, gallery) => {
+            if (item?.variant === 'note') {
+              const row = messages.find((message) => sameId(message.id, item.messageId));
+              const source = row?.video?.playback || row?.video?.url || item.url;
+              const local = String(source || '').startsWith('blob:');
+              if (!source || row?.uploading || row?.downloadProgress != null) return;
+              if (row && !sameId(row.senderId, profile?.id) && !row.video?.playback && !local) {
+                void downloadVideo(row).then((url) => {
+                  if (!url) return;
+                  const sender = memberOf(row.senderId);
+                  const mine = sameId(row.senderId, selfId);
+                  setVideoBurst(null);
+                  setPlaying({
+                    id: row.id,
+                    senderId: row.senderId,
+                    text: row.text,
+                    url,
+                    start: Number(row.video?.start || item.start) || 0,
+                    duration: Number(row.video?.duration || item.duration) || 0,
+                    viewOnce: row.video?.viewOnce === true,
+                    mine,
+                    senderName: mine ? (profile?.name || '') : (sender.name || ''),
+                    senderAvatar: mine ? (profile?.avatar || '') : (sender.avatar || ''),
+                  });
+                });
+                return;
+              }
+              const sender = memberOf(row?.senderId);
+              const mine = item.mine === true || sameId(row?.senderId, selfId);
+              setVideoBurst(null);
+              setPlaying({
+                id: item.messageId,
+                senderId: row?.senderId,
+                text: row?.text || '',
+                url: source,
+                start: Number(row?.video?.start || item.start) || 0,
+                duration: Number(row?.video?.duration || item.duration) || 0,
+                viewOnce: row?.video?.viewOnce === true,
+                mine,
+                senderName: mine ? (profile?.name || '') : (sender.name || ''),
+                senderAvatar: mine ? (profile?.avatar || '') : (sender.avatar || ''),
+              });
+              return;
+            }
+            const list = (Array.isArray(gallery) ? gallery : [])
+              .filter((row) => row?.variant === 'clip' && (row.url || row.poster));
+            if (!list.length) return;
+            const at = Math.max(0, list.findIndex((row) => row.id === item.id));
+            const shot = list[at] || list[0];
+            setClipView({
+              id: shot.messageId,
+              index: at,
+              clips: list.map((row) => ({
+                url: row.url,
+                poster: row.poster || row.preview || row.url,
+                duration: row.duration,
+              })),
+              gallery: list,
+              mine: shot.mine === true,
+              sentAt: shot.createdAt || '',
+              origin: origin ? {
+                ...origin,
+                mediaIndex: at,
+                mediaKey: shot.id,
+                mediaKeys: list.map((row) => row.id),
+              } : null,
+            });
+          }}
+          onOpenPhoto={(messageId, index, origin, url, shots) => {
+            const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];
+            if (list.length) {
+              const at = list.findIndex((shot) => sameId(shot.messageId, messageId) && Number(shot.photoIndex) === Number(index));
+              const start = at >= 0 ? at : 0;
+              const shot = list[start];
+              setPhotoView({
+                id: shot.messageId,
+                index: start,
+                photos: list.map((item) => item.url),
+                gallery: list,
+                mine: shot.mine === true,
+                sentAt: shot.sentAt || '',
+                origin: {
+                  ...(origin || {}),
+                  mediaKey: `${shot.messageId}:${shot.photoIndex}`,
+                  mediaIndex: start,
+                  mediaKeys: list.map((item) => `${item.messageId}:${item.photoIndex}`),
+                },
+                remotePhotos: shot.remotePhotos || [],
+              });
+              return;
+            }
+            const item = messages.find((row) => sameId(row.id, messageId));
+            openPhotoView(item, index, origin, url);
+          }}
+          onExited={() => {
+            setMediaClosing(false);
+            setShowMedia(false);
+          }}
+        />
+      ) : null}
+      {showMute ? (
+        <ChatMuteModal
+          lang={lang}
+          peerName={group?.name || ''}
+          closing={muteClosing}
+          onClose={releaseMute}
+          onExited={() => {
+            setMuteClosing(false);
+            setShowMute(false);
+          }}
+        />
+      ) : null}
       <ChatPinnedBar
         pins={pins}
         lang={lang}
@@ -1591,134 +2013,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           onSend={sendVideo}
         />
       ) : null}
-      {playing?.url ? (
-        <ChatVideoPlayer
-          url={playing.url}
-          start={playing.start}
-          duration={playing.duration}
-          viewOnce={playing.viewOnce}
-          mine={playing.mine}
-          senderName={playing.senderName}
-          senderAvatar={playing.senderAvatar}
-          lang={lang}
-          burst={videoBurst}
-          onMarkReply={() => {
-            if (!playing?.id || String(playing.id).startsWith('local-')) return;
-            const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
-              id: playing.id,
-              senderId: playing.senderId,
-              text: playing.text,
-              video: { url: playing.url, start: playing.start, duration: playing.duration },
-            };
-            beginReply(source);
-          }}
-          onSendReply={(text) => {
-            const body = String(text || '').trim();
-            if (!body || !playing?.id || String(playing.id).startsWith('local-')) return;
-            const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
-              id: playing.id,
-              senderId: playing.senderId,
-              text: playing.text,
-              video: { url: playing.url, start: playing.start, duration: playing.duration },
-            };
-            const reply = replyFrom(source);
-            if (!reply) return;
-            postMessage({ text: body, replyTo: reply });
-            setReplyTarget(null);
-          }}
-          onReact={(emoji) => {
-            if (!playing?.id) return;
-            reactToMessage(playing.id, emoji);
-            setVideoBurst({ char: String(emoji?.char || ''), token: Date.now() });
-          }}
-          onMoreEmoji={() => setVideoEmojiOpen(true)}
-          leaving={videoOpen}
-          onRecord={() => {
-            if (playing?.id && !String(playing.id).startsWith('local-')) {
-              const source = messagesRef.current.find((row) => sameId(row.id, playing.id)) || {
-                id: playing.id,
-                senderId: playing.senderId,
-                text: playing.text,
-                video: { url: playing.url, start: playing.start, duration: playing.duration },
-              };
-              beginReply(source);
-            }
-            setVideoEmojiOpen(false);
-            setVideoOpen(true);
-          }}
-          coverOpen={videoEmojiOpen}
-          onCoverBack={() => {
-            if (reactionUiRef.current?.close) {
-              reactionUiRef.current.close();
-              return;
-            }
-            setVideoEmojiOpen(false);
-          }}
-          onClose={() => {
-            setVideoEmojiOpen(false);
-            setVideoBurst(null);
-            setPlaying(null);
-          }}
-          onWatched={() => {
-            const id = playing.id;
-            if (!id || String(id).startsWith('local-') || playing.mine || !playing.viewOnce) return;
-            viewGroupVideoRequest(groupId, id)
-              .then(() => {
-                dropChatVideoFile(id);
-                setMessages((current) => current.filter((row) => row.id !== id));
-                setPlaying(null);
-              })
-              .catch(() => setPlaying(null));
-          }}
-        />
-      ) : null}
-      {photoView && viewedShots.length ? (
-        <ChatPhotoViewer
-          photos={viewedShots}
-          index={photoView.index}
-          messageId={photoView.id}
-          origin={photoView.origin || null}
-          onIndex={(index) => setPhotoView((current) => (current ? { ...current, index } : current))}
-          mine={sameId(photoSender?.senderId, selfId) || photoView.mine === true}
-          personName={photoPerson.name || ''}
-          avatar={photoPerson.avatar || ''}
-          sentAt={viewedPhoto?.createdAt || photoView.sentAt || ''}
-          selfId={profile?.id}
-          remotePhotos={photoView.remotePhotos || []}
-          lang={lang}
-          onReply={() => {
-            const item = messages.find((row) => sameId(row.id, photoView?.id));
-            if (!item) return false;
-            const ok = beginReply(item);
-            if (ok) setPhotoView(null);
-            return ok;
-          }}
-          onClose={() => setPhotoView(null)}
-        />
-      ) : null}
-      {clipView && viewedClips.length ? (
-        <ChatClipViewer
-          clips={viewedClips}
-          index={clipView.index}
-          messageId={clipView.id}
-          origin={clipView.origin || null}
-          onIndex={(index) => setClipView((current) => (current ? { ...current, index } : current))}
-          mine={sameId(clipSender?.senderId, selfId) || clipView.mine === true}
-          personName={clipPerson.name || ''}
-          avatar={clipPerson.avatar || ''}
-          sentAt={viewedClipRow?.createdAt || clipView.sentAt || ''}
-          selfId={profile?.id}
-          lang={lang}
-          onReply={() => {
-            const item = messages.find((row) => sameId(row.id, clipView?.id));
-            if (!item) return false;
-            const ok = beginReply(item);
-            if (ok) setClipView(null);
-            return ok;
-          }}
-          onClose={() => setClipView(null)}
-        />
-      ) : null}
+      {showMedia ? null : mediaViewers(false)}
       {hold ? (
         <ChatMessageHold
           ref={holdUiRef}
@@ -1810,6 +2105,36 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           onConfirm={confirmPin}
         />
       ) : null}
+      {showChatSettings ? (
+        <ChatSettingsModal
+          closing={chatSettingsExiting}
+          onClose={releaseChatSettings}
+          onExited={() => {
+            setChatSettingsExiting(false);
+            setChatSettingsNested(false);
+            setShowChatSettings(false);
+            setWallTick((value) => value + 1);
+            setBubbles(readBubbleChoice());
+          }}
+          onNestedChange={setChatSettingsNested}
+          closeColorRef={closeChatColorRef}
+        />
+      ) : null}
+      {showProfile ? (
+        <GroupChatInfoModal
+          group={group}
+          lang={lang}
+          onClose={() => {
+            releaseProfile();
+            setShowProfile(false);
+          }}
+          onOpenMember={(id) => {
+            releaseProfile();
+            setShowProfile(false);
+            navigate(`/user/${encodeURIComponent(id)}`);
+          }}
+        />
+      ) : null}
       {hold && deleteOpen ? (
         <ChatDeleteMessageModal
           peerName={group?.name}
@@ -1817,6 +2142,24 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           busy={deleteBusy}
           onClose={() => setDeleteOpen(false)}
           onConfirm={confirmDelete}
+        />
+      ) : null}
+      {groupHideOpen ? (
+        <ChatDeleteMessageModal
+          lang={lang}
+          busy={groupHideBusy}
+          hideCheck
+          title={lang === 'ru' ? 'Удалить группу' : 'Guruhni o‘chirish'}
+          question={lang === 'ru'
+            ? 'Вы действительно хотите удалить эту группу?'
+            : 'Chindan ham bu guruhni o‘chirishga aminmisiz?'}
+          cancelLabel={lang === 'ru' ? 'Нет' : 'Yo‘q'}
+          onClose={() => {
+            if (groupHideBusy) return;
+            releaseGroupHide();
+            setGroupHideOpen(false);
+          }}
+          onConfirm={confirmHideGroup}
         />
       ) : null}
       {reactsId ? (
