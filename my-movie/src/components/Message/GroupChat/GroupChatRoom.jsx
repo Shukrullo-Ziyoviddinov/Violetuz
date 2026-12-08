@@ -291,8 +291,18 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     isOpen: showProfile,
     hasNested: profileMenuOpen,
     onNestedBack: () => closeProfileMenuRef.current?.(),
-    onCloseFromHardware: () => setProfileClosing(true),
+    onCloseFromHardware: () => {
+      setProfileMenuOpen(false);
+      setProfileClosing(true);
+    },
   });
+
+  const closeProfile = () => {
+    if (profileClosing) return;
+    setProfileMenuOpen(false);
+    setProfileClosing(true);
+    releaseProfile();
+  };
 
   const { releaseAll: releaseGroupHide, abandonHistory: abandonGroupHide } = useModalHardwareBack({
     historyKey: 'violetGroupChatHide',
@@ -1808,7 +1818,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             return;
           }
           if (showProfile) {
-            releaseProfile();
+            closeProfile();
             return;
           }
           if (groupHideOpen) {
@@ -2178,10 +2188,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
           onMenuOpenChange={setProfileMenuOpen}
-          onClose={releaseProfile}
+          onClose={closeProfile}
           onMenuSelect={(action) => {
             profileActionRef.current = action;
-            releaseProfile();
+            closeProfile();
           }}
           onExited={() => {
             const memberId = profileMemberRef.current;
@@ -2196,7 +2206,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           }}
           onOpenMember={(id) => {
             profileMemberRef.current = id;
-            releaseProfile();
+            closeProfile();
           }}
         />
       ) : null}

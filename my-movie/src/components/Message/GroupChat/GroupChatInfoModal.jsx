@@ -97,6 +97,7 @@ const GroupChatInfoModal = ({
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
+      if (closing) return;
       if (menuOpen) {
         setMenuOpen(false);
         return;
@@ -127,10 +128,7 @@ const GroupChatInfoModal = ({
       className={overlayClass}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (menuOpen) {
-          setMenuOpen(false);
-          return;
-        }
+        if (closing) return;
         onCloseRef.current?.();
       }}
     >
@@ -147,10 +145,7 @@ const GroupChatInfoModal = ({
             type="button"
             className="group-chat-info-back"
             onClick={() => {
-              if (menuOpen) {
-                setMenuOpen(false);
-                return;
-              }
+              if (closing) return;
               onCloseRef.current?.();
             }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
