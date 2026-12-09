@@ -75,11 +75,11 @@ export const hideGroupRequest = async (groupId) => {
   return parseJson(res);
 };
 
-export const appointGroupAdmin = async (groupId, { userId, title } = {}) => {
+export const appointGroupAdmin = async (groupId, { userId, title, rights } = {}) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/admins`, {
     method: 'POST',
-    body: JSON.stringify({ userId, title }),
+    body: JSON.stringify({ userId, title, rights }),
   });
   return parseJson(res);
 };

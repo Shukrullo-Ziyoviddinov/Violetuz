@@ -48,6 +48,7 @@ const appointAdmin = asyncHandler(async (req, res) => {
   const data = await groupService.appointAdmin(req.authUser?._id, req.params.id, {
     userId: req.body?.userId,
     title: req.body?.title,
+    rights: req.body?.rights,
   });
   return sendSuccess(res, { data });
 });

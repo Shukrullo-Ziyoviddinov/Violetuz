@@ -43,6 +43,24 @@ const DESC_MAX = 200;
 const MEMBERS_MAX = 256;
 const ADMIN_TITLE_MAX = 40;
 const DEFAULT_ADMIN_TITLE = 'Admin lavozimi';
+const ADMIN_RIGHT_KEYS = [
+  'deleteMessages',
+  'kickMembers',
+  'blockMembers',
+  'restrictMembers',
+  'manageSession',
+  'pinMessage',
+  'appointAdmins',
+];
+
+const normalizeAdminRights = (raw) => {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const rights = {};
+  ADMIN_RIGHT_KEYS.forEach((key) => {
+    rights[key] = src[key] === true;
+  });
+  return rights;
+};
 
 const normalizeAdminTitle = (raw) => {
   const title = String(raw || '').trim().slice(0, ADMIN_TITLE_MAX);
@@ -363,7 +381,7 @@ const getGroupForMember = async (userId, groupId) => {
   };
 };
 
-const appointAdmin = async (ownerId, groupId, { userId, title } = {}) => {
+const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) => {
   const me = memberKey(ownerId);
   const gid = memberKey(groupId);
   const target = memberKey(userId);
@@ -406,6 +424,7 @@ const appointAdmin = async (ownerId, groupId, { userId, title } = {}) => {
   group.admins.push({
     userId: new mongoose.Types.ObjectId(target),
     title: normalizeAdminTitle(title),
+    rights: normalizeAdminRights(rights),
   });
   group.markModified('admins');
   await group.save();

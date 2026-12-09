@@ -128,6 +128,29 @@ export const groupRoleOf = ({ userId, ownerId, adminIds = [] }) => {
 export const isGroupStaff = (role) =>
   role === GROUP_ROLE.owner || role === GROUP_ROLE.admin;
 
+export const adminRightsOf = (group, userId) => {
+  const id = idOf(userId);
+  if (!id) return {};
+  const rows = Array.isArray(group?.admins) ? group.admins : [];
+  const hit = rows.find((row) => idOf(row?.userId || row?.id) === id);
+  const rights = hit?.rights;
+  return rights && typeof rights === 'object' && !Array.isArray(rights) ? rights : {};
+};
+
+export const groupCanWipeMessage = ({
+  meId,
+  senderId,
+  ownerId,
+  group,
+}) => {
+  const me = idOf(meId);
+  const sender = idOf(senderId);
+  if (!me) return false;
+  if (sender && me === sender) return true;
+  if (me === idOf(ownerId || group?.ownerId)) return true;
+  return adminRightsOf(group, me).deleteMessages === true;
+};
+
 export const groupMemberPowers = ({
   meId,
   targetId,

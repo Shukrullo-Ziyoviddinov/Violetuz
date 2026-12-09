@@ -111,6 +111,7 @@ const GroupChatAppointAdminModal = ({
       const row = await appointGroupAdmin(groupId, {
         userId: id,
         title,
+        rights,
       });
       onAppointed?.(row);
       onCloseRef.current?.();

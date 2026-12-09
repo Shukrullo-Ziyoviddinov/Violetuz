@@ -533,13 +533,22 @@ const unpinGroupMessage = async (userId, groupId, messageId) => {
   return { id: String(row._id), groupId: gid, pinned: false };
 };
 
+const canWipeGroupMessage = (me, row, group) => {
+  const sender = String(row?.senderId || '').trim().toLowerCase();
+  if (me && sender && me === sender) return true;
+  const owner = String(group?.ownerId || '').trim().toLowerCase();
+  if (me && owner && me === owner) return true;
+  const admin = (Array.isArray(group?.admins) ? group.admins : []).find(
+    (rowAdmin) => String(rowAdmin?.userId || '').trim().toLowerCase() === me
+  );
+  return admin?.rights?.deleteMessages === true;
+};
+
 const removeGroupMessage = async (userId, groupId, messageId, forAll) => {
   const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
   if (forAll === true) {
-    const group = await Group.findById(gid).select('ownerId').lean();
-    const owner = String(group?.ownerId || '').trim().toLowerCase();
-    const sender = String(row.senderId || '').trim().toLowerCase();
-    if (me !== sender && me !== owner) {
+    const group = await Group.findById(gid).select('ownerId admins').lean();
+    if (!canWipeGroupMessage(me, row, group)) {
       throw createHttpError(403, 'Bu xabarni hammaga o‘chirib bo‘lmaydi');
     }
     await GroupMessage.updateMany(

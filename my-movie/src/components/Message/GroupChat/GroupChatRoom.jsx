@@ -66,6 +66,7 @@ import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
+import { groupCanWipeMessage } from './groupChatPowers';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
@@ -265,6 +266,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const selfId = profile?.id || '';
   messagesRef.current = messages;
   replyTargetRef.current = replyTarget;
+  const canWipeHold = groupCanWipeMessage({
+    meId: selfId,
+    senderId: hold?.senderId,
+    ownerId: group?.ownerId,
+    group,
+  });
 
   const { releaseAll: releaseChatSettings } = useModalHardwareBack({
     historyKey: 'violetGroupChatSettings',
@@ -2205,7 +2212,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             beginEdit(hold);
             releaseHold();
           }}
-          onDelete={() => setDeleteOpen(true)}
+          onDelete={() => {
+            if (canWipeHold) {
+              setDeleteOpen(true);
+              return;
+            }
+            confirmDelete(false);
+          }}
           onPick={(emoji) => {
             reactToHold(emoji);
             releaseHold();

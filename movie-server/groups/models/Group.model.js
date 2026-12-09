@@ -77,6 +77,10 @@ const groupSchema = new mongoose.Schema(
             maxlength: 40,
             default: '',
           },
+          rights: {
+            type: mongoose.Schema.Types.Mixed,
+            default: () => ({}),
+          },
         },
       ],
       default: () => [],
@@ -161,6 +165,15 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
     adminIds: (Array.isArray(this.admins) ? this.admins : [])
       .map((row) => String(row?.userId || '').trim())
       .filter(Boolean),
+    admins: (Array.isArray(this.admins) ? this.admins : [])
+      .map((row) => ({
+        userId: String(row?.userId || '').trim(),
+        title: String(row?.title || '').trim(),
+        rights: row?.rights && typeof row.rights === 'object' && !Array.isArray(row.rights)
+          ? row.rights
+          : {},
+      }))
+      .filter((row) => row.userId),
     createdAt: this.createdAt,
   };
   if (includeSecret && this.visibility === 'secret' && this.secretToken) {
