@@ -1,0 +1,304 @@
+.group-chat-appoint-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1700;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.group-chat-appoint-overlay.is-open {
+  opacity: 1;
+}
+
+.group-chat-appoint-overlay.is-closing {
+  opacity: 0;
+}
+
+.group-chat-appoint-overlay.is-desktop {
+  align-items: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.group-chat-appoint-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  background: #0b0714;
+  color: #fff;
+  overflow: hidden;
+}
+
+.group-chat-appoint-sheet.is-mobile {
+  height: 100%;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.group-chat-appoint-sheet.is-mobile.is-open {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.group-chat-appoint-sheet.is-mobile.is-closing {
+  pointer-events: none;
+}
+
+.group-chat-appoint-sheet.is-desktop {
+  width: min(420px, calc(100% - 2rem));
+  height: min(760px, calc(100dvh - 3rem));
+  border-radius: 20px;
+  animation: group-chat-appoint-in 0.25s ease-out;
+}
+
+.group-chat-appoint-sheet.is-desktop.is-closing {
+  animation: group-chat-appoint-out 0.22s ease-in forwards;
+  pointer-events: none;
+}
+
+.group-chat-appoint-top {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 0.4rem 0.55rem;
+  box-sizing: border-box;
+}
+
+.group-chat-appoint-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.group-chat-appoint-heading {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.group-chat-appoint-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.35rem 1rem 1rem;
+}
+
+.group-chat-appoint-person {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 18px;
+  background: #161022;
+}
+
+.group-chat-appoint-avatar {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #3b2a78;
+}
+
+.group-chat-appoint-avatar-img,
+.group-chat-appoint-avatar .user-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.group-chat-appoint-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.group-chat-appoint-name {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.group-chat-appoint-sub {
+  font-size: 0.82rem;
+  color: #7a39ea;
+}
+
+.group-chat-appoint-chip {
+  flex-shrink: 0;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #3a1d73;
+  color: #c4a8ff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.group-chat-appoint-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 1rem 0 1.15rem;
+}
+
+.group-chat-appoint-label {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.group-chat-appoint-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid #7f00ff;
+  border-radius: 14px;
+  background: #120c1f;
+}
+
+.group-chat-appoint-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 0.98rem;
+  outline: none;
+}
+
+.group-chat-appoint-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: #7a39ea;
+  cursor: pointer;
+}
+
+.group-chat-appoint-rights-label {
+  margin: 0 0 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.group-chat-appoint-rights {
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+}
+
+.group-chat-appoint-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.group-chat-appoint-right-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.group-chat-appoint-right-sub {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.group-chat-appoint-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #2a2438;
+  cursor: pointer;
+}
+
+.group-chat-appoint-switch.is-on {
+  background: #0312ea6f;
+}
+
+.group-chat-appoint-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s ease;
+}
+
+.group-chat-appoint-switch.is-on .group-chat-appoint-knob {
+  transform: translateX(20px);
+}
+
+.group-chat-appoint-error {
+  margin: 0.9rem 0 0;
+  color: #f87171;
+  font-size: 0.85rem;
+}
+
+.group-chat-appoint-foot {
+  flex-shrink: 0;
+  padding: 0.75rem 1rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
+}
+
+.group-chat-appoint-save {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 999px;
+  background: #7f00ff;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-chat-appoint-save:hover:not(:disabled) {
+  background: #6800d6;
+}
+
+.group-chat-appoint-save:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+@keyframes group-chat-appoint-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes group-chat-appoint-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.96); }
+}

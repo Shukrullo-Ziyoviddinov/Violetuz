@@ -6,17 +6,98 @@
  * if (owner) ni komponentlarga tarqatilmaydi.
  *
  * Rollar (yuqoridan pastga): owner > admin > member.
- * Hozir serverda faqat ownerId bor; adminIds keyin keladi, bo‘sh bo‘lsa
- * staff faqat egasi. O‘ziga (self) hech qanday a’zo amali yo‘q.
+ * Adminlarni faqat egasi tayinlaydi. adminIds / adminTitle guruh
+ * hujjatidan keladi. O‘ziga (self) hech qanday a’zo amali yo‘q.
  *
  * Bu fayl himoya emas: kick/admin API serverda ham shu qoida bilan
- * tekshiriladi. JSX, matn, so‘rov yo‘q — faqat rol va ruxsat.
+ * tekshiriladi. JSX va so‘rov yo‘q — rol, ruxsat va huquq ro‘yxati.
  */
 
 export const GROUP_ROLE = {
   owner: 'owner',
   admin: 'admin',
   member: 'member',
+};
+
+export const DEFAULT_ADMIN_TITLE = 'Admin lavozimi';
+export const ADMIN_TITLE_MAX = 40;
+
+/** Huquq tugmalari — saqlash keyingi qadam. */
+export const GROUP_ADMIN_RIGHTS = [
+  {
+    id: 'deleteMessages',
+    uz: 'Xabarlarni o‘chirish',
+    ru: 'Удалять сообщения',
+    subUz: 'Boshqalarning xabarlarini',
+    subRu: 'Чужие сообщения',
+    defaultOn: true,
+  },
+  {
+    id: 'kickMembers',
+    uz: 'A’zolarni chiqarish',
+    ru: 'Исключать участников',
+    subUz: 'Guruhdan chiqarish',
+    subRu: 'Исключить из группы',
+    defaultOn: true,
+  },
+  {
+    id: 'blockMembers',
+    uz: 'A’zolarni bloklash',
+    ru: 'Блокировать участников',
+    subUz: 'Guruhda ko‘rinmasin',
+    subRu: 'Скрыть в группе',
+    defaultOn: true,
+  },
+  {
+    id: 'restrictMembers',
+    uz: 'Yozishni cheklash',
+    ru: 'Запретить писать',
+    subUz: '1 soat · 1 kun · doimiy',
+    subRu: '1 час · 1 день · навсегда',
+    defaultOn: true,
+  },
+  {
+    id: 'manageSession',
+    uz: 'Seansni boshqarish',
+    ru: 'Управлять сеансом',
+    subUz: 'Host bo‘lish, pauza, film tanlash',
+    subRu: 'Хост, пауза, выбор фильма',
+    defaultOn: true,
+  },
+  {
+    id: 'pinMessage',
+    uz: 'Xabarni qadash',
+    ru: 'Закреплять сообщение',
+    subUz: 'Tepaga mahkamlash',
+    subRu: 'Закрепить сверху',
+    defaultOn: false,
+  },
+  {
+    id: 'appointAdmins',
+    uz: 'Adminlarni tayinlash',
+    ru: 'Назначать админов',
+    subUz: 'Boshqa admin qo‘shish',
+    subRu: 'Добавить другого админа',
+    defaultOn: false,
+  },
+];
+
+export const adminIdsOf = (group) => {
+  const fromGroup = Array.isArray(group?.adminIds) ? group.adminIds : [];
+  const fromAdmins = Array.isArray(group?.admins)
+    ? group.admins.map((row) => row?.userId || row?.id || row)
+    : [];
+  return [...fromGroup, ...fromAdmins];
+};
+
+export const adminTitleOf = (person, group) => {
+  const typed = String(person?.adminTitle || '').trim();
+  if (typed) return typed;
+  const id = idOf(person?.id);
+  if (!id) return '';
+  const rows = Array.isArray(group?.admins) ? group.admins : [];
+  const hit = rows.find((row) => idOf(row?.userId || row?.id) === id);
+  return String(hit?.title || '').trim();
 };
 
 const RANK = {
@@ -64,7 +145,7 @@ export const groupMemberPowers = ({
   return {
     viewProfile: !self,
     message: !self,
-    promoteAdmin: !self && staff && targetRole === GROUP_ROLE.member,
+    promoteAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.member,
     restrict: !self && staff && below,
     kick: !self && staff && below,
     block: !self && staff,

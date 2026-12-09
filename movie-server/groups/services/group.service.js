@@ -41,6 +41,25 @@ const allocateSecretSlug = async (excludeGroupId = null) => {
 const NAME_MAX = 80;
 const DESC_MAX = 200;
 const MEMBERS_MAX = 256;
+const ADMIN_TITLE_MAX = 40;
+const DEFAULT_ADMIN_TITLE = 'Admin lavozimi';
+
+const normalizeAdminTitle = (raw) => {
+  const title = String(raw || '').trim().slice(0, ADMIN_TITLE_MAX);
+  return title || DEFAULT_ADMIN_TITLE;
+};
+
+const memberKey = (value) => String(value || '').trim().toLowerCase();
+
+const adminTitleMap = (group) => {
+  const map = new Map();
+  (Array.isArray(group?.admins) ? group.admins : []).forEach((row) => {
+    const id = memberKey(row?.userId);
+    const title = String(row?.title || '').trim();
+    if (id && title) map.set(id, title);
+  });
+  return map;
+};
 
 const checkGroupUsernameAvailability = (rawUsername, excludeGroupId = null) =>
   checkVioletUsernameAvailability(rawUsername, { excludeGroupId });
@@ -322,6 +341,7 @@ const getGroupForMember = async (userId, groupId) => {
     blockMapFor(me),
   ]);
   const byId = new Map(users.map((user) => [String(user._id), user]));
+  const titles = adminTitleMap(group);
 
   return {
     ...group.toPublicJSON({ includeSecret: true }),
@@ -332,12 +352,64 @@ const getGroupForMember = async (userId, groupId) => {
         : { id: memberId, name: '', username: '', avatar: '' };
       const key = String(memberId).trim().toLowerCase();
       const online = isOnline(key);
+      const adminTitle = titles.get(key) || '';
+      const extra = adminTitle ? { adminTitle } : {};
       if (blockedMe.has(key)) {
-        return { ...person, blockedMe: true, online };
+        return { ...person, ...extra, blockedMe: true, online };
       }
-      return online ? { ...person, online } : person;
+      if (online) return { ...person, ...extra, online };
+      return extra.adminTitle ? { ...person, ...extra } : person;
     }),
   };
+};
+
+const appointAdmin = async (ownerId, groupId, { userId, title } = {}) => {
+  const me = memberKey(ownerId);
+  const gid = memberKey(groupId);
+  const target = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  if (!USER_ID_RE.test(target) || !mongoose.Types.ObjectId.isValid(target)) {
+    throw badRequest('A’zo topilmadi');
+  }
+  if (me === target) {
+    throw badRequest('O‘zingizni admin qila olmaysiz');
+  }
+
+  const group = await Group.findOne({
+    _id: gid,
+    members: new mongoose.Types.ObjectId(me),
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  if (memberKey(group.ownerId) !== me) {
+    throw badRequest('Adminni faqat guruh egasi tayinlaydi');
+  }
+  if (memberKey(group.ownerId) === target) {
+    throw badRequest('Guruh egasi allaqachon egasi');
+  }
+
+  const memberIds = (group.members || []).map((row) => memberKey(row));
+  if (!memberIds.includes(target)) {
+    throw badRequest('Bu odam guruhda yo‘q');
+  }
+
+  const already = (group.admins || []).some((row) => memberKey(row?.userId) === target);
+  if (already) {
+    throw badRequest('Bu a’zo allaqachon admin');
+  }
+
+  if (!Array.isArray(group.admins)) group.admins = [];
+  group.admins.push({
+    userId: new mongoose.Types.ObjectId(target),
+    title: normalizeAdminTitle(title),
+  });
+  group.markModified('admins');
+  await group.save();
+  return getGroupForMember(me, gid);
 };
 
 const hideGroupForMe = async (userId, groupId) => {
@@ -355,7 +427,7 @@ const hideGroupForMe = async (userId, groupId) => {
   await Group.updateOne(
     { _id: group._id },
     {
-      $pull: { members: meOid, reads: { userId: meOid } },
+      $pull: { members: meOid, reads: { userId: meOid }, admins: { userId: meOid } },
       $addToSet: { hiddenFor: meOid },
     }
   );
@@ -368,5 +440,6 @@ module.exports = {
   listMemberCandidates,
   listMyGroups,
   getGroupForMember,
+  appointAdmin,
   hideGroupForMe,
 };

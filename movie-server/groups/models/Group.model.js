@@ -63,6 +63,24 @@ const groupSchema = new mongoose.Schema(
       ],
       default: () => [],
     },
+    admins: {
+      type: [
+        {
+          userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: true,
+          },
+          title: {
+            type: String,
+            trim: true,
+            maxlength: 40,
+            default: '',
+          },
+        },
+      ],
+      default: () => [],
+    },
     hiddenFor: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -140,6 +158,9 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
     visibility: this.visibility,
     username: this.visibility === 'public' ? this.username : '',
     memberCount: Array.isArray(this.members) ? this.members.length : 0,
+    adminIds: (Array.isArray(this.admins) ? this.admins : [])
+      .map((row) => String(row?.userId || '').trim())
+      .filter(Boolean),
     createdAt: this.createdAt,
   };
   if (includeSecret && this.visibility === 'secret' && this.secretToken) {

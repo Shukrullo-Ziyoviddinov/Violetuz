@@ -335,6 +335,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     setProfileClosing(true);
     abandonProfile();
     drainModalHistory([
+      'violetGroupChatAppointAdmin',
       'violetGroupChatMemberActions',
       'violetGroupChatMembers',
       'violetGroupChatInfo',
@@ -1293,6 +1294,9 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       'violetChatClipView',
       'violetChatMedia',
       'violetGroupChatMedia',
+      'violetGroupChatAppointAdmin',
+      'violetGroupChatMemberActions',
+      'violetGroupChatMembers',
       'violetGroupChatInfo',
     ]);
   };
@@ -2266,6 +2270,9 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           closeMembersRef={closeMembersSheetRef}
           onMenuOpenChange={setProfileMenuOpen}
           onMembersOpenChange={setMembersSheetOpen}
+          onGroupChange={(row) => {
+            if (row?.id) setGroup(row);
+          }}
           onClose={closeProfile}
           onOpenPhoto={(messageId, index, origin, url, shots) => {
             const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];

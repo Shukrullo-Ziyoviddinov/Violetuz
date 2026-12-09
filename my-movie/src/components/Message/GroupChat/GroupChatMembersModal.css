@@ -258,6 +258,23 @@
   text-transform: uppercase;
 }
 
+.group-chat-member-title {
+  flex-shrink: 0;
+  max-width: 7.5rem;
+  padding: 0.18rem 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1.5px solid #c4a8ff;
+  border-radius: 999px;
+  background: transparent;
+  color: #c4a8ff;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
 .group-chat-members-name {
   font-weight: 600;
 }

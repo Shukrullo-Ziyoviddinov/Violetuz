@@ -35,6 +35,7 @@ const GroupChatMembersModal = ({
   members = [],
   memberCount = 0,
   ownerId = '',
+  adminIds = [],
   selfId = '',
   onlineIds = {},
   colorStyle,
@@ -52,7 +53,21 @@ const GroupChatMembersModal = ({
   const me = String(selfId || '').trim().toLowerCase();
   const owner = String(ownerId || '').trim().toLowerCase();
   const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
-  const isAdminMember = (person) => Boolean(owner) && memberKeyOf(person) === owner;
+  const adminSet = useMemo(() => {
+    const set = new Set();
+    (Array.isArray(adminIds) ? adminIds : []).forEach((id) => {
+      const key = String(id || '').trim().toLowerCase();
+      if (key) set.add(key);
+    });
+    return set;
+  }, [adminIds]);
+  const isAdminMember = (person) => {
+    const id = memberKeyOf(person);
+    if (!id) return false;
+    if (id === owner) return true;
+    if (adminSet.has(id)) return true;
+    return Boolean(String(person?.adminTitle || '').trim());
+  };
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(() => restored === true);
   const [skipEnter, setSkipEnter] = useState(() => restored === true);
@@ -71,7 +86,7 @@ const GroupChatMembersModal = ({
   );
   const adminCount = useMemo(
     () => people.filter(isAdminMember).length,
-    [people, owner]
+    [people, owner, adminSet]
   );
   const shown = useMemo(
     () => people.filter((person) => {
@@ -80,7 +95,7 @@ const GroupChatMembersModal = ({
       if (filter === 'admins') return isAdminMember(person);
       return true;
     }),
-    [people, query, filter, onlineIds, me, owner]
+    [people, query, filter, onlineIds, me, owner, adminSet]
   );
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
@@ -214,6 +229,7 @@ const GroupChatMembersModal = ({
             const blocked = person?.blockedMe === true;
             const mine = Boolean(me) && key === me;
             const isOwner = Boolean(owner) && key === owner;
+            const title = String(person?.adminTitle || '').trim();
             const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
             return (
               <div key={id || `member-${index}`} className="group-chat-members-row">
@@ -243,7 +259,11 @@ const GroupChatMembersModal = ({
                       <span className="group-chat-members-user">@{normalizeUsername(person.username)}</span>
                     ) : null}
                   </span>
-                  {isOwner ? <span className="group-chat-member-owner">{ownerBadge}</span> : null}
+                  {isOwner ? (
+                    <span className="group-chat-member-owner">{ownerBadge}</span>
+                  ) : title ? (
+                    <span className="group-chat-member-title">{title}</span>
+                  ) : null}
                 </button>
                 {mine ? null : (
                   <button

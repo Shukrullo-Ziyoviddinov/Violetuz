@@ -35,6 +35,7 @@ router.patch('/:id/messages/:messageId', requireAuth, groupController.editMessag
 router.get('/:id/messages', requireAuth, groupController.listMessages);
 router.post('/:id/messages', requireAuth, groupController.sendMessage);
 router.post('/:id/hide', requireAuth, groupController.hideGroup);
+router.post('/:id/admins', requireAuth, groupController.appointAdmin);
 router.get('/:id', requireAuth, groupController.getGroup);
 
 module.exports = router;

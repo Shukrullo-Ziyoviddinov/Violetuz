@@ -10,6 +10,8 @@ import GroupChatInfoFilter from './GroupChatInfoFilter';
 import GroupChatInfoMedia from './GroupChatInfoMedia';
 import GroupChatMembersModal from './GroupChatMembersModal';
 import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
+import GroupChatAppointAdminModal from './GroupChatAppointAdminModal';
+import { adminIdsOf, adminTitleOf } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
 
@@ -52,6 +54,7 @@ const GroupChatInfoModal = ({
   selfId = '',
   onOpenPhoto,
   onOpenVideo,
+  onGroupChange,
 }) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
@@ -64,6 +67,7 @@ const GroupChatInfoModal = ({
   const members = Array.isArray(group?.members) ? group.members : [];
   const memberCount = members.length || Number(group?.memberCount) || 0;
   const ownerId = String(group?.ownerId || '').trim().toLowerCase();
+  const adminIds = adminIdsOf(group);
   const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
   const avatarSrc = String(group?.avatar || '').trim();
   const avatarColor = useDominantColor(avatarSrc || null);
@@ -79,6 +83,8 @@ const GroupChatInfoModal = ({
   const [membersClosing, setMembersClosing] = useState(false);
   const [membersMount, setMembersMount] = useState(0);
   const [actionPerson, setActionPerson] = useState(null);
+  const [appointPerson, setAppointPerson] = useState(null);
+  const [appointClosing, setAppointClosing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
@@ -230,6 +236,7 @@ const GroupChatInfoModal = ({
     if (!closing) return undefined;
     setMenuOpen(false);
     setMembersClosing(true);
+    if (appointPerson) setAppointClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -239,6 +246,7 @@ const GroupChatInfoModal = ({
       if (event.key !== 'Escape') return;
       if (closing) return;
       if (actionPerson) return;
+      if (appointPerson && !appointClosing) return;
       if (membersOpen && !membersClosing) return;
       if (menuOpen) {
         setMenuOpen(false);
@@ -248,7 +256,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [actionPerson, closing, membersClosing, membersOpen, menuOpen]);
+  }, [actionPerson, appointClosing, appointPerson, closing, membersClosing, membersOpen, menuOpen]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -272,7 +280,7 @@ const GroupChatInfoModal = ({
       className={overlayClass}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (closing || actionPerson) return;
+        if (closing || actionPerson || appointPerson) return;
         onCloseRef.current?.();
       }}
     >
@@ -289,7 +297,7 @@ const GroupChatInfoModal = ({
             type="button"
             className="group-chat-info-back"
             onClick={() => {
-              if (closing || actionPerson) return;
+              if (closing || actionPerson || appointPerson) return;
               onCloseRef.current?.();
             }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
@@ -397,6 +405,7 @@ const GroupChatInfoModal = ({
                 const mine = Boolean(selfId) && key === String(selfId).trim().toLowerCase();
                 const live = mine || onlineIds[key] === true || person?.online === true;
                 const owner = Boolean(ownerId) && key === ownerId;
+                const title = adminTitleOf(person, group);
                 const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
                 return (
                   <div key={id || `member-${index}`} className="group-chat-info-member">
@@ -422,7 +431,11 @@ const GroupChatInfoModal = ({
                           <span className="group-chat-info-member-user">@{normalizeUsername(person.username)}</span>
                         ) : null}
                       </span>
-                      {owner ? <span className="group-chat-member-owner">{ownerBadge}</span> : null}
+                      {owner ? (
+                        <span className="group-chat-member-owner">{ownerBadge}</span>
+                      ) : title ? (
+                        <span className="group-chat-member-title">{title}</span>
+                      ) : null}
                     </button>
                     {mine ? null : (
                       <button
@@ -456,6 +469,7 @@ const GroupChatInfoModal = ({
           members={members}
           memberCount={memberCount}
           ownerId={ownerId}
+          adminIds={adminIds}
           selfId={selfId}
           onlineIds={onlineIds}
           colorStyle={colorStyle}
@@ -467,7 +481,7 @@ const GroupChatInfoModal = ({
           }}
           onOpenMember={onOpenMember}
           onOpenActions={setActionPerson}
-          actionsOpen={Boolean(actionPerson)}
+          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson)}
         />
       ) : null}
       {actionPerson ? (
@@ -476,7 +490,7 @@ const GroupChatInfoModal = ({
           person={actionPerson}
           meId={selfId}
           ownerId={ownerId}
-          adminIds={Array.isArray(group?.adminIds) ? group.adminIds : []}
+          adminIds={adminIds}
           online={
             memberIdOf(actionPerson) === String(selfId || '').trim().toLowerCase()
             || onlineIds[memberIdOf(actionPerson)] === true
@@ -488,6 +502,11 @@ const GroupChatInfoModal = ({
             leaveAfterActionRef.current = null;
             setActionPerson(null);
             if (!pending?.action || !pending?.person) return;
+            if (pending.action === 'admin') {
+              setAppointClosing(false);
+              setAppointPerson(pending.person);
+              return;
+            }
             rememberGroupInfoKeep(group?.id, {
               membersOpen: membersOpen && !membersClosing,
             });
@@ -495,6 +514,22 @@ const GroupChatInfoModal = ({
           }}
           onSelect={(action) => {
             leaveAfterActionRef.current = { action, person: actionPerson };
+          }}
+        />
+      ) : null}
+      {appointPerson ? (
+        <GroupChatAppointAdminModal
+          lang={lang}
+          groupId={group?.id}
+          person={appointPerson}
+          closing={appointClosing || closing}
+          onClose={() => setAppointClosing(true)}
+          onExited={() => {
+            setAppointPerson(null);
+            setAppointClosing(false);
+          }}
+          onAppointed={(row) => {
+            if (row?.id) onGroupChange?.(row);
           }}
         />
       ) : null}
