@@ -59,6 +59,18 @@ export const wallpaperVars = (color) => {
   return { '--chat-header-rgb': `${rgb.r}, ${rgb.g}, ${rgb.b}` };
 };
 
+export const wallpaperPageStyle = (wallpaper = readWallpaper()) => {
+  const image = String(wallpaper?.image || DEFAULT_CHAT_BG).trim();
+  const color = wallpaper?.color;
+  return {
+    ...wallpaperVars(color),
+    ...(color && Number.isFinite(color.r)
+      ? { backgroundColor: `rgb(${color.r}, ${color.g}, ${color.b})` }
+      : {}),
+    ...(image ? { backgroundImage: `url(${image})` } : {}),
+  };
+};
+
 export const prefetchWallpaper = (image) => {
   const src = absSrc(image || readWallpaper().image);
   if (!src || typeof Image === 'undefined') return;

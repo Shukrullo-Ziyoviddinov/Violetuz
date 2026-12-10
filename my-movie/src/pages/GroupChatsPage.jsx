@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import GroupChatRoom from '../components/Message/GroupChat/GroupChatRoom';
-import { readWallpaper, wallpaperVars } from '../components/Message/Chat/chatWallpaper';
+import { readWallpaper, wallpaperPageStyle } from '../components/Message/Chat/chatWallpaper';
 import useChatPageShell from './useChatPageShell';
 import './ChatsPage.css';
 
@@ -17,12 +17,7 @@ const GroupChatsPage = () => {
   return (
     <div
       className="chats-page"
-      style={{
-        ...wallpaperVars(wallpaper.color),
-        backgroundColor: wallpaper.color
-          ? `rgb(${wallpaper.color.r}, ${wallpaper.color.g}, ${wallpaper.color.b})`
-          : undefined,
-      }}
+      style={wallpaperPageStyle(wallpaper)}
     >
       <GroupChatRoom key={groupId} groupId={groupId} seed={seed} />
     </div>

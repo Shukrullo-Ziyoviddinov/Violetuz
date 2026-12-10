@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import GroupChatRoom from '../components/Message/GroupChat/GroupChatRoom';
 import { lookupGroupInvite } from '../api/groupsApi';
-import { readWallpaper, wallpaperVars } from '../components/Message/Chat/chatWallpaper';
+import { readWallpaper, wallpaperPageStyle } from '../components/Message/Chat/chatWallpaper';
 import useChatPageShell from './useChatPageShell';
 import './ChatsPage.css';
 
@@ -42,12 +42,7 @@ const GroupInvitePage = () => {
   return (
     <div
       className="chats-page"
-      style={{
-        ...wallpaperVars(wallpaper.color),
-        backgroundColor: wallpaper.color
-          ? `rgb(${wallpaper.color.r}, ${wallpaper.color.g}, ${wallpaper.color.b})`
-          : undefined,
-      }}
+      style={wallpaperPageStyle(wallpaper)}
     >
       {group?.id ? (
         <GroupChatRoom key={group.id} groupId={group.id} seed={group} inviteSlug={key} />

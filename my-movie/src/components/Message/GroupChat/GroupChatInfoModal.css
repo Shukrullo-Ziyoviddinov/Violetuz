@@ -132,8 +132,11 @@
 }
 
 .group-chat-info-top .group-chat-info-share-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linejoin: round;
 }
 
 .group-chat-info-back {
