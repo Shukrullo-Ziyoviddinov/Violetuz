@@ -172,6 +172,8 @@ const Movies = ({
   itemRef = null,
   tailCount = 0,
   endRef = null,
+  onNearEnd,
+  moreState,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -316,14 +318,15 @@ const Movies = ({
               <h2 className="movies-title">{headerTitle || t(`movies.${sectionType}`)}</h2>
             )}
             {headerCount === null && hasMoreMovies && !isLoading && (
-              <ShowMoreButton to={moreTo || '/recommended'} />
+              <ShowMoreButton to={moreTo || '/recommended'} state={moreState} />
             )}
           </div>
         )}
-        <div className="movies-content-wrapper">
+        <div className="movies-content-wrapper" ref={useHorizontalScrollLayout ? gridRef : undefined}>
           {useHorizontalScrollLayout ? (
-            <HorizontalScroll>
-              {itemsToRender.map((movie) => renderMovieItem(movie))}
+            <HorizontalScroll onNearEnd={onNearEnd} requireNearEndInteraction={Boolean(onNearEnd)}>
+              {itemsToRender.map((movie, index) => renderMovieItem(movie, index))}
+              {tailCount > 0 && renderSkeleton('movie-horizontal-tail')}
             </HorizontalScroll>
           ) : (
             <div className="movies-grid" ref={gridRef}>

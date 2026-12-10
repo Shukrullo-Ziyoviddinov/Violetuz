@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import { forgetMyGroupsCache } from '../../api/groupsApi';
 import { fetchMessageSelf, fetchMyChatBackground } from '../../api/messagesApi';
 import { warmWallpaper } from './Chat/chatWallpaper';
 import { setChatGifCdn } from './Chat/chatGifs';
@@ -47,6 +48,16 @@ const Message = () => {
     const onUnread = (event) => setUnread(Number(event.detail) || 0);
     window.addEventListener(NOTIFICATIONS_UNREAD_EVENT, onUnread);
     return () => window.removeEventListener(NOTIFICATIONS_UNREAD_EVENT, onUnread);
+  }, []);
+
+  useEffect(() => {
+    const onLive = (event) => {
+      if (event.detail?.type !== 'members') return;
+      forgetMyGroupsCache();
+      setGroupsTick((n) => n + 1);
+    };
+    window.addEventListener('violet-group-live', onLive);
+    return () => window.removeEventListener('violet-group-live', onLive);
   }, []);
 
   useEffect(() => {

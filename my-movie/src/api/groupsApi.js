@@ -52,8 +52,8 @@ export const createGroupRequest = async (payload) => {
 
 let myGroupsCache = { at: 0, items: null };
 
-export const fetchMyGroups = async () => {
-  if (myGroupsCache.items && Date.now() - myGroupsCache.at < 30_000) {
+export const fetchMyGroups = async (force = false) => {
+  if (!force && myGroupsCache.items && Date.now() - myGroupsCache.at < 30_000) {
     return myGroupsCache.items;
   }
   const res = await groupsFetch('/groups');
@@ -237,76 +237,90 @@ export const groupVoiceFetchUrl = (groupId, messageId) => {
   return `${API_BASE_URL}/groups/${gid}/messages/${mid}/voice`;
 };
 
-export const openGroupStream = ({ onItem, onRead, onReact, onGone, onPin, onWrite, onAdmins, onMembers, onReconnect }) => {
-  const source = new EventSource(`${API_BASE_URL}/groups/stream`, { withCredentials: true });
-  let opened = false;
+const groupLiveHandlers = new Set();
+let groupLiveSource = null;
+let groupLiveOpened = false;
+
+const parseLive = (event) => {
+  try {
+    return JSON.parse(event.data);
+  } catch {
+    return null;
+  }
+};
+
+const fanGroupLive = (type, item) => {
+  groupLiveHandlers.forEach((handlers) => {
+    try {
+      if (type === 'item') handlers.onItem?.(item);
+      else if (type === 'read') handlers.onRead?.(item);
+      else if (type === 'react') handlers.onReact?.(item);
+      else if (type === 'gone') handlers.onGone?.(item);
+      else if (type === 'pin') handlers.onPin?.(item);
+      else if (type === 'write') handlers.onWrite?.(item);
+      else if (type === 'admins') handlers.onAdmins?.(item);
+      else if (type === 'members') handlers.onMembers?.(item);
+      else if (type === 'reconnect') handlers.onReconnect?.();
+    } catch {
+      /* Bitta listener xatosi qolganlarni to‘xtatmasin. */
+    }
+  });
+  if (typeof window !== 'undefined' && type !== 'reconnect') {
+    window.dispatchEvent(new CustomEvent('violet-group-live', { detail: { type, item } }));
+  }
+};
+
+const bindGroupLiveSource = (source) => {
   source.onopen = () => {
-    if (opened) onReconnect?.();
-    opened = true;
+    if (groupLiveOpened) fanGroupLive('reconnect');
+    groupLiveOpened = true;
   };
   source.addEventListener('group', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.id && item?.groupId) onItem?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.id && item?.groupId) fanGroupLive('item', item);
   });
   source.addEventListener('group-read', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.groupId && item?.userId) onRead?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.groupId && item?.userId) fanGroupLive('read', item);
   });
   source.addEventListener('group-react', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.id && item?.groupId && item?.userId) onReact?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.id && item?.groupId && item?.userId) fanGroupLive('react', item);
   });
   source.addEventListener('group-gone', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.id && item?.groupId) onGone?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.id && item?.groupId) fanGroupLive('gone', item);
   });
   source.addEventListener('group-pin', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.id && item?.groupId) onPin?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.id && item?.groupId) fanGroupLive('pin', item);
   });
   source.addEventListener('group-write', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.groupId && item?.userId) onWrite?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.groupId && item?.userId) fanGroupLive('write', item);
   });
   source.addEventListener('group-admins', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.groupId) onAdmins?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.groupId) fanGroupLive('admins', item);
   });
   source.addEventListener('group-members', (event) => {
-    try {
-      const item = JSON.parse(event.data);
-      if (item?.groupId) onMembers?.(item);
-    } catch {
-      /* Buzilgan qator tushib qoladi. */
-    }
+    const item = parseLive(event);
+    if (item?.groupId) fanGroupLive('members', item);
   });
-  return () => source.close();
+};
+
+export const openGroupStream = (handlers = {}) => {
+  groupLiveHandlers.add(handlers);
+  if (!groupLiveSource) {
+    groupLiveOpened = false;
+    groupLiveSource = new EventSource(`${API_BASE_URL}/groups/stream`, { withCredentials: true });
+    bindGroupLiveSource(groupLiveSource);
+  }
+  return () => {
+    groupLiveHandlers.delete(handlers);
+    if (groupLiveHandlers.size || !groupLiveSource) return;
+    groupLiveSource.close();
+    groupLiveSource = null;
+    groupLiveOpened = false;
+  };
 };

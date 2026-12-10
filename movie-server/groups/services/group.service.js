@@ -401,6 +401,18 @@ const getGroupForMember = async (userId, groupId) => {
   };
 };
 
+const notifyUserIds = (rows) => {
+  const ids = [];
+  const seen = new Set();
+  (Array.isArray(rows) ? rows : []).forEach((row) => {
+    const id = memberKey(row?._id || row?.userId || row);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  });
+  return ids;
+};
+
 const lastAdminRights = (group, userId) => {
   const id = memberKey(userId);
   const rows = Array.isArray(group?.admins) ? group.admins : [];
@@ -538,8 +550,8 @@ const kickMember = async (actorId, groupId, { userId } = {}) => {
     }
   );
 
-  const notify = (group.members || []).map((row) => String(row));
-  if (!notify.some((id) => memberKey(id) === target)) notify.push(target);
+  const notify = notifyUserIds(group.members);
+  if (!notify.includes(target)) notify.push(target);
   try {
     publishGroupMembers(notify, { groupId: gid, removedUserId: target });
   } catch (_err) {
@@ -656,9 +668,9 @@ const addMembersToGroup = async (actorId, groupId, memberIds) => {
     }
   );
   const row = await getGroupForMember(me, gid);
-  const notify = [...current, ...want];
+  const notify = notifyUserIds([...current, ...want]);
   try {
-    publishGroupMembers(notify, { groupId: gid });
+    publishGroupMembers(notify, { groupId: gid, addedUserIds: want });
   } catch (_err) {
     /* A’zolar saqlangan. */
   }

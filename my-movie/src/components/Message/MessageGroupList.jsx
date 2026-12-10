@@ -66,7 +66,7 @@ const MessageGroupList = ({ refresh = 0 }) => {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    fetchMyGroups()
+    fetchMyGroups(true)
       .then((rows) => {
         if (!alive) return;
         setItems(rows);
@@ -108,23 +108,29 @@ const MessageGroupList = ({ refresh = 0 }) => {
         const groupId = String(item?.groupId || '');
         if (!groupId) return;
         const removed = String(item.removedUserId || '').trim().toLowerCase();
+        const added = Array.isArray(item.addedUserIds)
+          ? item.addedUserIds.map((id) => String(id || '').trim().toLowerCase())
+          : [];
         if (removed && meId && removed === meId) {
           forgetMyGroupsCache();
           setItems((current) => current.filter((row) => String(row.id) !== groupId));
           return;
         }
+        if (added.length && meId && !added.includes(meId) && !removed) {
+          return;
+        }
         forgetMyGroupsCache();
-        fetchMyGroups()
+        fetchMyGroups(true)
           .then((rows) => setItems(rows))
           .catch(() => {});
       },
       onGone: () => {
-        fetchMyGroups()
+        fetchMyGroups(true)
           .then((rows) => setItems(rows))
           .catch(() => {});
       },
       onReconnect: () => {
-        fetchMyGroups()
+        fetchMyGroups(true)
           .then((rows) => setItems(rows))
           .catch(() => {});
       },

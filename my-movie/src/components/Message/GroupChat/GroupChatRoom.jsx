@@ -364,28 +364,34 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const leaveHiddenGroup = useCallback(() => {
     forgetMyGroupsCache();
     abandonGroupHide();
+    abandonProfile();
     setGroupHideOpen(false);
     setGroupHideBusy(false);
-    const goInbox = () => navigate('/messages', { replace: true });
-    if (window.history.state?.violetGroupChatHide) {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        window.removeEventListener('popstate', finish);
-        goInbox();
-      };
-      window.addEventListener('popstate', finish);
-      window.history.back();
-      window.setTimeout(finish, 120);
-      return;
-    }
-    goInbox();
-  }, [abandonGroupHide, navigate]);
+    setShowProfile(false);
+    setGroup(null);
+    setFailed(true);
+    drainModalHistory([
+      'violetGroupChatHold',
+      'violetGroupChatSettings',
+      'violetGroupChatMute',
+      'violetGroupChatMedia',
+      'violetGroupChatAppointAdmin',
+      'violetGroupChatAddMembers',
+      'violetGroupChatRestrictWrite',
+      'violetGroupChatMemberActions',
+      'violetGroupChatMembers',
+      'violetGroupChatInfo',
+      'violetGroupChatHide',
+    ], () => {
+      navigate('/messages', { replace: true });
+    });
+  }, [abandonGroupHide, abandonProfile, navigate]);
   const leaveHiddenGroupRef = useRef(leaveHiddenGroup);
   leaveHiddenGroupRef.current = leaveHiddenGroup;
   const selfIdRef = useRef(selfId);
   selfIdRef.current = selfId;
+  const groupIdRef = useRef(groupId);
+  groupIdRef.current = groupId;
 
   const withGroupReply = (payload) => {
     const reply = replyTargetRef.current;
@@ -595,11 +601,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   }, [authReady, isLoggedIn, group?.id, failed]);
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !group?.id || failed) return undefined;
+    if (!authReady || !isLoggedIn || !groupId || failed) return undefined;
     let closed = false;
+    const sameGroup = (id) => (
+      String(id || '').trim().toLowerCase() === String(groupIdRef.current || '').trim().toLowerCase()
+    );
     const close = openGroupStream({
       onItem: (item) => {
-        if (closed || !item?.id || String(item.groupId || '') !== String(group.id)) return;
+        if (closed || !item?.id || !sameGroup(item.groupId)) return;
         setMessages((current) => {
           if (current.some((row) => row.id === item.id)) return upsertGroupMessage(current, item);
           const dropId = current.find((row) => liveMatchesLocal(row, item))?.id;
@@ -608,7 +617,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         });
       },
       onReact: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id) || !item.id || !item.userId) return;
+        if (closed || !sameGroup(item.groupId) || !item.id || !item.userId) return;
         setMessages((current) => current.map((row) => {
           if (!sameId(row.id, item.id)) return row;
           if (Array.isArray(item.reactions)) return { ...row, reactions: item.reactions };
@@ -626,7 +635,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         }));
       },
       onPin: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id) || !item.id) return;
+        if (closed || !sameGroup(item.groupId) || !item.id) return;
         setMessages((current) => current.map((row) => (
           sameId(row.id, item.id)
             ? { ...row, pinned: item.pinned === true, pinnedAt: item.pinnedAt || row.pinnedAt }
@@ -634,7 +643,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         )));
       },
       onGone: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id) || !item.id) return;
+        if (closed || !sameGroup(item.groupId) || !item.id) return;
         const gone = String(item.id);
         if (!messagesRef.current.some((row) => sameId(row.id, gone))) {
           if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
@@ -646,22 +655,22 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         });
       },
       onWrite: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
-        setGroup((current) => applyGroupWriteBan(current, item, selfId));
+        if (closed || !sameGroup(item.groupId) || !item.userId) return;
+        setGroup((current) => applyGroupWriteBan(current, item, selfIdRef.current));
       },
       onAdmins: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id)) return;
+        if (closed || !sameGroup(item.groupId)) return;
         setGroup((current) => applyGroupAdmins(current, item));
       },
       onMembers: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id)) return;
+        if (closed || !sameGroup(item.groupId)) return;
         const removed = String(item.removedUserId || '').trim().toLowerCase();
         const me = String(selfIdRef.current || '').trim().toLowerCase();
         if (removed && me && removed === me) {
           leaveHiddenGroupRef.current?.();
           return;
         }
-        fetchGroup(group.id).then((row) => {
+        fetchGroup(groupIdRef.current).then((row) => {
           if (closed || !row?.id) return;
           setGroup(row);
         }).catch((err) => {
@@ -670,7 +679,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         });
       },
       onRead: (item) => {
-        if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
+        if (closed || !sameGroup(item.groupId) || !item.userId) return;
         const readerId = String(item.userId);
         const at = item.at || new Date().toISOString();
         setMessages((current) => current.map((row) => {
@@ -683,14 +692,15 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       },
       onReconnect: () => {
         if (closed) return;
-        fetchGroup(group.id).then((row) => {
+        const gid = groupIdRef.current;
+        fetchGroup(gid).then((row) => {
           if (closed || !row?.id) return;
           setGroup(row);
         }).catch((err) => {
           if (closed) return;
           if (err?.status === 404) leaveHiddenGroupRef.current?.();
         });
-        fetchGroupMessages(group.id).then((rows) => {
+        fetchGroupMessages(gid).then((rows) => {
           if (closed) return;
           setMessages((current) => {
             const prevById = new Map(current.map((row) => [row.id, row]));
@@ -722,7 +732,17 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       closed = true;
       close();
     };
-  }, [authReady, isLoggedIn, group?.id, failed]);
+  }, [authReady, isLoggedIn, groupId, failed]);
+
+  useEffect(() => {
+    if (!authReady || !isLoggedIn || !groupId || failed) return undefined;
+    const timer = window.setInterval(() => {
+      fetchGroup(groupId).catch((err) => {
+        if (err?.status === 404) leaveHiddenGroupRef.current?.();
+      });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [authReady, isLoggedIn, groupId, failed]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;

@@ -7,8 +7,10 @@
 
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
+const { badRequest } = require('../../utils/errors');
 const { scoringWeights } = require('../config/scoringWeights');
 const { getRecommendationsByCategory } = require('../services/serve.service');
+const { readCategoryWindow } = require('../services/categoryWindow.service');
 const { reportMovieProgress } = require('../services/progress.service');
 const {
   getGuestRecommendationsByCategory,
@@ -96,15 +98,24 @@ const getMostWatchedMovies = asyncHandler(async (req, res) => {
  * userId faqat auth session dan — query orqali boshqa user o‘qib bo‘lmaydi.
  */
 const getByCategory = asyncHandler(async (req, res) => {
+  const paged = req.query?.offset != null;
+  let filters;
+  if (paged && req.query.filters != null) {
+    try {
+      filters = JSON.parse(req.query.filters);
+    } catch {
+      throw badRequest('Invalid recommendation filters');
+    }
+  }
   const result = await getRecommendationsByCategory({
     userId: req.authUser._id,
     category: req.params.category,
-    limit: req.query?.limit,
-    hydrate: req.query?.hydrate !== 'false',
-    lazy: req.query?.lazy,
+    limit: paged ? undefined : req.query?.limit,
+    hydrate: !paged && req.query?.hydrate !== 'false',
+    lazy: paged ? false : req.query?.lazy,
   });
 
-  return sendSuccess(res, { data: result });
+  return sendSuccess(res, { data: paged ? await readCategoryWindow(result, { ...req.query, filters }) : result });
 });
 
 /**
@@ -113,14 +124,15 @@ const getByCategory = asyncHandler(async (req, res) => {
  * Auth YO‘Q. DB’ga yozilmaydi — faqat kelgan tarix + trending blend.
  */
 const postGuestByCategory = asyncHandler(async (req, res) => {
+  const paged = req.body?.offset != null;
   const result = await getGuestRecommendationsByCategory({
     category: req.params.category,
     localHistory: req.body?.localHistory,
-    limit: req.body?.limit ?? req.query?.limit,
-    hydrate: req.body?.hydrate !== false && req.query?.hydrate !== 'false',
+    limit: paged ? undefined : req.body?.limit ?? req.query?.limit,
+    hydrate: !paged && req.body?.hydrate !== false && req.query?.hydrate !== 'false',
   });
 
-  return sendSuccess(res, { data: result });
+  return sendSuccess(res, { data: paged ? await readCategoryWindow(result, req.body) : result });
 });
 
 /**

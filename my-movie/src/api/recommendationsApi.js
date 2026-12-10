@@ -162,10 +162,26 @@ export const fetchGuestCategoryRecommendations = async ({
   };
 };
 
-/**
- * Login → GET (mavjud). Guest → POST /guest + localStorage tarix.
- * Login path o‘zgarmaydi.
- */
+/** Fetch a versioned window from the category ranking. */
+export const fetchCategoryRecommendationWindow = async ({
+  category, isLoggedIn, localHistory, offset, limit, version, signal, filters,
+}) => {
+  const path = `/recommendations/${encodeURIComponent(category)}`;
+  const paging = { offset, limit, version, filters };
+  if (!isLoggedIn) {
+    return parseJson(await recommendationsFetch(`${path}/guest`, {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ ...paging, localHistory }),
+    }));
+  }
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (version) query.set('version', version);
+  if (filters) query.set('filters', JSON.stringify(filters));
+  return parseJson(await recommendationsFetch(`${path}?${query}`, { signal }));
+};
+
+/** Fetch the category recommendations for the current viewer. */
 export const fetchViewerCategoryRecommendations = async ({
   isLoggedIn,
   category,

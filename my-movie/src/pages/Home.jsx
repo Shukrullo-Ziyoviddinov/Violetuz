@@ -6,6 +6,7 @@ import VideoBanner from '../components/VideoBanner';
 import HomeShorts from '../components/HomeShorts/HomeShorts';
 import Categories from '../components/Categories';
 import Movies from '../components/Movies/Movies';
+import PagedCategoryRow from '../components/Movies/PagedCategoryRow';
 import TopRatedContent from '../components/TopRatedContent/TopRatedContent';
 import RecommendedActors from '../components/RecommendedActors/RecommendedActors';
 import TopActors from '../components/TopActors/TopActors';
@@ -17,6 +18,7 @@ import ForYouMovies from '../components/ForYouMovies/ForYouMovies';
 import HomeTrailerRows from '../trailer-home-feed/HomeTrailerRows';
 import { useMoviesApi } from '../context/MoviesApiContext';
 import { useHomeCategoryRecommendations } from '../hooks/useHomeCategoryRecommendations';
+import { isPagedMovieCategory } from '../paged-list/movieCategories';
 import './Home.css';
 
 const HOME_MOVIE_SKELETON_COUNT = 3;
@@ -41,7 +43,7 @@ const Home = () => {
     for (const block of blocks) {
       if (!block?.sectionId) continue;
       const section = byId.get(block.sectionId);
-      if (section?.categoryName) names.push(section.categoryName);
+      if (section?.categoryName && !isPagedMovieCategory(section.categoryName)) names.push(section.categoryName);
     }
     return names;
   }, [blocks, sections]);
@@ -116,6 +118,7 @@ const Home = () => {
             } = section;
             // Guest/login API birinchi; katalog faqat fetch tugagach / bo‘sh / xatoda
             // authReady oldin ham recsLoading=true → skeleton, katalog flash yo‘q
+            const isPaged = isPagedMovieCategory(categoryName);
             const personalized = personalizedByCategory[categoryName];
             const hasPersonalized = personalized?.length > 0;
             const waitingRecs = recsLoading && !hasPersonalized;
@@ -123,10 +126,17 @@ const Home = () => {
               ? personalized
               : waitingRecs
                 ? []
-                : getMoviesByCategory(categoryName);
+                : isPaged ? [] : getMoviesByCategory(categoryName);
             return (
               <React.Fragment key={sectionType}>
-                <Movies
+                {isPaged ? (
+                  <PagedCategoryRow
+                    category={categoryName}
+                    sectionType={sectionType}
+                    headerTitle={t(titleKey)}
+                    moreTo={moreTo || `/category/${encodeURIComponent(categoryName)}`}
+                  />
+                ) : <Movies
                   sectionType={sectionType}
                   filteredMovies={filteredMovies}
                   limit={DEFAULT_LIMIT}
@@ -134,7 +144,7 @@ const Home = () => {
                   headerTitle={t(titleKey)}
                   moreTo={moreTo}
                   isLoading={waitingRecs}
-                />
+                />}
                 {sectionType === 'koreaDrama' ? <WeeklyTopMovies /> : null}
                 {sectionType === 'animations' ? <MonthlyTopMovies /> : null}
                 {sectionType === 'koreaDrama' ? <TrillerSection /> : null}

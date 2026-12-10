@@ -37,6 +37,7 @@ import PullToRefresh from './components/PullToRefresh/PullToRefresh';
 import AuthModalHost from './components/AuthModal/AuthModalHost';
 import AuthSessionBootstrap from './components/AuthSessionBootstrap';
 import PresenceBootstrap from './components/PresenceBootstrap';
+import GroupLiveBootstrap from './components/GroupLiveBootstrap';
 import WishlistBootstrap from './components/WishlistBootstrap';
 import FollowingBootstrap from './components/FollowingBootstrap';
 import RepostsBootstrap from './components/RepostsBootstrap';
@@ -137,6 +138,7 @@ function App() {
         <PersistGate loading={null} persistor={persistor}>
           <AuthSessionBootstrap />
           <PresenceBootstrap />
+          <GroupLiveBootstrap />
           <WishlistBootstrap />
           <FollowingBootstrap />
           <RepostsBootstrap />

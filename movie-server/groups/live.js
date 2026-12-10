@@ -31,6 +31,7 @@ const writeToMembers = (memberIds, payload) => {
     for (const res of [...bucket]) {
       try {
         res.write(payload);
+        if (typeof res.flush === 'function') res.flush();
         sent += 1;
       } catch (_err) {
         bucket.delete(res);
@@ -83,6 +84,7 @@ const publishGroupMembers = (memberIds, payload) => {
   return writeToMembers(memberIds, `event: group-members\ndata: ${JSON.stringify({
     groupId,
     removedUserId: payload.removedUserId || '',
+    addedUserIds: Array.isArray(payload.addedUserIds) ? payload.addedUserIds : [],
   })}\n\n`);
 };
 

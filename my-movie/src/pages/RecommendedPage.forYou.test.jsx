@@ -4,11 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecommendedPage from './RecommendedPage';
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
+import { fetchCategoryRecommendationWindow, fetchViewerCategoryRecommendations } from '../api/recommendationsApi';
 
 let mockAuth;
 let mockScreen = 8;
 let mockVisibleMissing;
 const mockRoute = { pathname: '/recommended', search: '' };
+let mockCategoryId;
 const mockCatalog = {
   allMovies: [],
   allGenres: [],
@@ -22,7 +24,7 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, fallback) => fallback || key }),
 }));
 jest.mock('react-router-dom', () => ({
-  useParams: () => ({}),
+  useParams: () => ({ categoryId: mockCategoryId }),
   useLocation: () => mockRoute,
   useSearchParams: () => [new URLSearchParams(mockRoute.search)],
 }), { virtual: true });
@@ -54,6 +56,11 @@ jest.mock('../hooks/useMostWatchedMovies', () => ({
 }));
 jest.mock('../paged-list/useVisibleCount', () => ({
   useVisibleScreen: () => mockScreen,
+}));
+jest.mock('../api/recommendationsApi', () => ({
+  ...jest.requireActual('../api/recommendationsApi'),
+  fetchCategoryRecommendationWindow: jest.fn(),
+  fetchViewerCategoryRecommendations: jest.fn(),
 }));
 jest.mock('../paged-list/visibleCount', () => ({
   measureVisibleGridEnd: (_, __, loaded) => loaded + mockVisibleMissing,
@@ -110,9 +117,11 @@ beforeEach(() => {
   mockScreen = 8;
   mockVisibleMissing = 8;
   mockRoute.pathname = '/recommended';
+  mockCategoryId = undefined;
   mockRoute.search = '';
   mockCatalog.allMovies = [];
   mockCatalog.allGenres = [];
+  mockCatalog.sections = [];
   mockCatalog.moviesLoading = false;
   mockTrigger.enabled = false;
   mockTrigger.onLoadMore = () => {};
@@ -175,6 +184,33 @@ test('a rating choice does not change this feed', async () => {
   expect(fetchViewerHomeFeedPage.mock.calls[0][0]).toMatchObject({ offset: 0, limit: 8 });
 });
 
+test('Korea dramas shares its Home prefix and continues with the category ranking version', async () => {
+  mockCategoryId = 'koreaDrama';
+  mockRoute.pathname = '/category/koreaDrama';
+  mockVisibleMissing = 1;
+  fetchCategoryRecommendationWindow.mockResolvedValueOnce({
+    ...page([7, 3], { offset: 0, hasMore: true }),
+    version: 'korea-v1',
+  }).mockResolvedValueOnce({
+    ...page([11], { offset: 2, hasMore: false }),
+    version: 'korea-v1',
+  });
+  const { wrapper } = wrapperFor();
+  const home = renderHook(() => useForYouFeed({ category: 'koreaDrama', getLimit: () => 2 }), { wrapper });
+  await waitFor(() => expect(home.result.current.items).toHaveLength(2));
+  home.unmount();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['7', '3']));
+  expect(fetchCategoryRecommendationWindow).toHaveBeenCalledTimes(1);
+
+  act(() => mockTrigger.onLoadMore());
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['7', '3', '11']));
+  expect(fetchCategoryRecommendationWindow.mock.calls[1][0]).toMatchObject({
+    category: 'koreaDrama', offset: 2, limit: 1, version: 'korea-v1',
+  });
+  expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+});
+
 test('a genre address keeps the catalog list', async () => {
   mockRoute.search = '?genre=action';
   mockCatalog.allGenres = [{ filterGenre: 'action' }];
@@ -186,4 +222,18 @@ test('a genre address keeps the catalog list', async () => {
   render(<RecommendedPage />, { wrapper });
   await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['9']));
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+});
+
+test('other movie categories keep the legacy recommendation loader', async () => {
+  mockCategoryId = 'actionMovies';
+  mockRoute.pathname = '/category/actionMovies';
+  mockCatalog.sections = [{ categoryName: 'actionMovies' }];
+  fetchViewerCategoryRecommendations.mockResolvedValueOnce(page([5, 4], { offset: 0 }));
+  const { wrapper } = wrapperFor();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['5', '4']));
+  expect(fetchViewerCategoryRecommendations).toHaveBeenCalledWith(
+    expect.objectContaining({ category: 'actionMovies', limit: 120 })
+  );
+  expect(fetchCategoryRecommendationWindow).not.toHaveBeenCalled();
 });

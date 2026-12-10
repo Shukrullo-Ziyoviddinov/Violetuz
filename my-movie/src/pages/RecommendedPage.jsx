@@ -19,6 +19,7 @@ import { useSimilarMovies } from '../hooks/useSimilarMovies';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { measureVisibleGridEnd } from '../paged-list/visibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
+import { isPagedMovieCategory } from '../paged-list/movieCategories';
 import './RecommendedPage.css';
 
 const getRatingFilter = (movie, selectedRatingType, selectedRating) => {
@@ -93,14 +94,19 @@ const RecommendedPage = () => {
 
   const isForYouPage = location.pathname === '/recommended';
   const isPlainForYou = isForYouPage && !genreFromUrl;
+  const pagedCategory = isPagedMovieCategory(categoryId) ? categoryId : undefined;
+  const isPaged = isPlainForYou || Boolean(pagedCategory);
+  const categoryFilters = pagedCategory && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
+    ? { ratingType: selectedRatingType, rating: selectedRating, country: selectedCountry, genres: selectedGenres, age: selectedAge }
+    : undefined;
   const isTrendingPage = location.pathname === '/recommended/hozir-trendda';
   const gridRef = useRef(null);
   const itemRef = useRef(null);
-  const screenCount = useVisibleScreen(gridRef, itemRef, isPlainForYou);
+  const screenCount = useVisibleScreen(gridRef, itemRef, isPaged);
   const screenRef = useRef(0);
   const requestedSlots = useRef(0);
   screenRef.current = screenCount;
-  const getLimit = useCallback(() => (isPlainForYou ? screenRef.current : 0), [isPlainForYou]);
+  const getLimit = useCallback(() => (isPaged ? screenRef.current : 0), [isPaged]);
   const {
     items: forYouItems,
     hasMore: forYouHasMore,
@@ -110,9 +116,13 @@ const RecommendedPage = () => {
     error: forYouError,
     refresh: refreshForYou,
   } = useForYouFeed({
-    enabled: isPlainForYou,
+    enabled: isPaged,
     getLimit,
-    preserveOrder: location.state?.continueForYou === true,
+    category: pagedCategory,
+    filters: categoryFilters,
+    preserveOrder: pagedCategory
+      ? !categoryFilters && location.state?.continueCategory === pagedCategory
+      : location.state?.continueForYou === true,
   });
   const { movies: trendingRows, loading: trendingLoading } = useMostWatchedMovies({
     enabled: isTrendingPage,
@@ -172,12 +182,12 @@ const RecommendedPage = () => {
 
   const recommendationCategoryKey = useMemo(
     () =>
-      resolveRecommendationCategoryKey({
+      pagedCategory ? null : resolveRecommendationCategoryKey({
         pathname: location.pathname,
         categoryId,
         sectionCategoryNames,
       }),
-    [categoryId, location.pathname, sectionCategoryNames]
+    [categoryId, location.pathname, sectionCategoryNames, pagedCategory]
   );
 
   useEffect(() => {
@@ -270,7 +280,7 @@ const RecommendedPage = () => {
   }
 
   const measuring = screenCount === 0;
-  const forYouWaiting = forYouItems.length === 0 && (measuring || forYouLoading);
+  const forYouWaiting = !forYouError && forYouItems.length === 0 && (measuring || forYouLoading);
   const forYouSkeletonCount = measuring ? 1 : screenCount;
   const loadForYouMore = useCallback(() => {
     const end = measureVisibleGridEnd(gridRef.current, itemRef.current, forYouItems.length, window.innerHeight);
@@ -282,7 +292,7 @@ const RecommendedPage = () => {
   }, [fetchForYouNext, forYouItems.length]);
   const { sentinelRef } = useLoadMoreTrigger({
     rootMargin: '0px',
-    enabled: isPlainForYou && forYouHasMore && !forYouError && !forYouFetching && !forYouWaiting && screenCount > 0,
+    enabled: isPaged && forYouHasMore && !forYouError && !forYouFetching && !forYouWaiting && screenCount > 0,
     onLoadMore: loadForYouMore,
   });
 
@@ -296,7 +306,7 @@ const RecommendedPage = () => {
 
   return (
     <div className="recommended-page">
-      {isPlainForYou && forYouError && (
+      {isPaged && forYouError && (
         <div role="alert">
           {forYouError.status === 409 ? t('movies.recommendationsChanged', 'Tavsiyalar yangilandi.') : t('trailerFeed.error', 'Tavsiyalarni yuklab bo‘lmadi.')}
           {' '}<button type="button" onClick={refreshForYou}>{t('trailerFeed.refresh', 'Yangilash')}</button>
@@ -315,9 +325,9 @@ const RecommendedPage = () => {
         onGenreSelect={setSelectedGenres}
         selectedAge={selectedAge}
         onAgeSelect={setSelectedAge}
-        isLoading={isPlainForYou ? moviesLoading : listLoading}
+        isLoading={isPaged ? moviesLoading : listLoading}
       />
-      {isPlainForYou ? (
+      {isPaged ? (
         <Movies
           sectionType="all"
           limit={forYouWaiting ? forYouSkeletonCount : null}

@@ -266,7 +266,7 @@ const buildCategoryCandidatePool = async (categoryName, opts = {}) => {
  * @param {Array<string|number>} movieIds
  * @returns {Promise<Object[]>}
  */
-const findMoviesByIdsPreserveOrder = async (movieIds) => {
+const findMoviesByIdsPreserveOrder = async (movieIds, projection) => {
   const ids = [...new Set(
     (movieIds || [])
       .map((id) => Number(id))
@@ -275,7 +275,7 @@ const findMoviesByIdsPreserveOrder = async (movieIds) => {
 
   if (!ids.length) return [];
 
-  const docs = await Movie.find({ id: { $in: ids } }).lean();
+  const docs = await Movie.find({ id: { $in: ids } }, projection).lean();
   const byId = new Map(docs.map((doc) => [doc.id, stripMongoId(doc)]));
 
   return movieIds

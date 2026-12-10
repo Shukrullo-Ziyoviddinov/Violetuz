@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
+import { fetchCategoryRecommendationWindow } from '../api/recommendationsApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import { usePagedList } from '../paged-list/usePagedList';
@@ -17,13 +18,13 @@ const historyKeyOf = (history) =>
  * Home va tavsiya sahifasi bitta keshni o‘qiydi.
  * maxItems berilsa shu ekran o‘sha songacha so‘raydi.
  */
-export function useForYouFeed({ enabled = true, maxItems = null, getLimit, preserveOrder = false } = {}) {
+export function useForYouFeed({ enabled = true, maxItems = null, getLimit, preserveOrder = false, category, filters } = {}) {
   const queryClient = useQueryClient();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profileId = useAppSelector(selectProfile)?.id;
   const [historyEpoch, setHistoryEpoch] = useState(0);
-  const checkedViewer = useRef(null);
+  const checkedQuery = useRef(null);
 
   useEffect(() => {
     if (isLoggedIn) return undefined;
@@ -46,7 +47,11 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
   }, [getLimit]);
 
   const canFetch = Boolean(enabled && ready && readLimit() > 0);
-  const queryKey = useMemo(() => ['for-you-feed', viewerKey], [viewerKey]);
+  const filterKey = filters ? JSON.stringify(filters) : '';
+  const queryKey = useMemo(
+    () => category ? ['category-feed', category, viewerKey, filterKey] : ['for-you-feed', viewerKey],
+    [category, viewerKey, filterKey]
+  );
 
   const paged = usePagedList({
     queryKey,
@@ -54,13 +59,15 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
     staleTime: Infinity,
     getLimit: readLimit,
     fetchPage: async ({ offset, limit, signal, version }) => {
-      const page = await fetchViewerHomeFeedPage({
+      const fetchPage = category ? fetchCategoryRecommendationWindow : fetchViewerHomeFeedPage;
+      const page = await fetchPage({
         isLoggedIn,
         localHistory,
         offset,
         limit,
         signal,
         version,
+        ...(category ? { category, filters } : {}),
       });
       return {
         items: page.movies,
@@ -73,13 +80,13 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
   });
 
   useEffect(() => {
-    if (!canFetch || preserveOrder || checkedViewer.current === viewerKey) return;
-    checkedViewer.current = viewerKey;
+    if (!canFetch || preserveOrder || checkedQuery.current === queryKey) return;
+    checkedQuery.current = queryKey;
     const updatedAt = queryClient.getQueryState(queryKey)?.data?.pages?.[0]?.loadedAt;
     if (updatedAt && Date.now() - updatedAt >= 60_000) {
       queryClient.resetQueries({ queryKey, exact: true });
     }
-  }, [canFetch, preserveOrder, queryClient, queryKey, viewerKey]);
+  }, [canFetch, preserveOrder, queryClient, queryKey]);
 
   const capped = maxItems != null && paged.items.length >= maxItems;
   const items = maxItems != null ? paged.items.slice(0, maxItems) : paged.items;
