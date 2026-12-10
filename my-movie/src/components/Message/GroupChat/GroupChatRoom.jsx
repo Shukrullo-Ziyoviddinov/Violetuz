@@ -269,7 +269,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const localSeq = useRef(0);
 
   const selfId = profile?.id || '';
-  const joined = group?.joined !== false;
+  const joined = Boolean(group) && group.joined !== false;
   const groupAvatarColor = useDominantColor(String(group?.avatar || '').trim() || null);
   const [senderFaces, setSenderFaces] = useState({});
   useEffect(() => {
@@ -607,7 +607,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     return () => {
       alive = false;
     };
-  }, [authReady, groupId, inviteSlug, seed?.id, seed?.joined]);
+  }, [authReady, isLoggedIn, groupId, inviteSlug, seed?.id, seed?.joined]);
 
   useEffect(() => {
     if (!authReady || !isLoggedIn || !group?.id || failed || group.joined === false) return undefined;
@@ -659,7 +659,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     return () => {
       alive = false;
     };
-  }, [authReady, isLoggedIn, group?.id, failed]);
+  }, [authReady, isLoggedIn, group?.id, group?.joined, failed]);
 
   useEffect(() => {
     if (!authReady || !isLoggedIn || !groupId || failed) return undefined;
