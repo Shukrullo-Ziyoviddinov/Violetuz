@@ -415,17 +415,20 @@ const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) =>
     throw badRequest('Bu odam guruhda yo‘q');
   }
 
-  const already = (group.admins || []).some((row) => memberKey(row?.userId) === target);
-  if (already) {
-    throw badRequest('Bu a’zo allaqachon admin');
-  }
-
   if (!Array.isArray(group.admins)) group.admins = [];
-  group.admins.push({
-    userId: new mongoose.Types.ObjectId(target),
-    title: normalizeAdminTitle(title),
-    rights: normalizeAdminRights(rights),
-  });
+  const titleNext = normalizeAdminTitle(title);
+  const rightsNext = normalizeAdminRights(rights);
+  const hit = group.admins.find((row) => memberKey(row?.userId) === target);
+  if (hit) {
+    hit.title = titleNext;
+    hit.rights = rightsNext;
+  } else {
+    group.admins.push({
+      userId: new mongoose.Types.ObjectId(target),
+      title: titleNext,
+      rights: rightsNext,
+    });
+  }
   group.markModified('admins');
   await group.save();
   return getGroupForMember(me, gid);

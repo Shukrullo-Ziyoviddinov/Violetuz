@@ -521,6 +521,7 @@ const GroupChatInfoModal = ({
         <GroupChatAppointAdminModal
           lang={lang}
           groupId={group?.id}
+          group={group}
           person={appointPerson}
           closing={appointClosing || closing}
           onClose={() => setAppointClosing(true)}

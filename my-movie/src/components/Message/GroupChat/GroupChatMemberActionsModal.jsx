@@ -25,9 +25,12 @@ const ACTION_ROWS = [
   {
     id: 'admin',
     power: 'promoteAdmin',
+    managePower: 'manageAdmin',
     icon: 'fa-solid fa-crown',
     uz: 'Admin qilish',
     ru: 'Сделать админом',
+    manageUz: 'Adminni boshqarish',
+    manageRu: 'Управлять админом',
     subUz: 'Huquqlarni o‘zingiz tanlaysiz',
     subRu: 'Права выбираете сами',
   },
@@ -63,7 +66,9 @@ const GroupChatMemberActionsModal = ({
     ownerId,
     adminIds,
   });
-  const rows = ACTION_ROWS.filter((row) => powers[row.power] === true);
+  const rows = ACTION_ROWS.filter((row) => (
+    powers[row.power] === true || (row.managePower && powers[row.managePower] === true)
+  ));
   const name = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
   const username = normalizeUsername(person?.username);
   const blocked = person?.blockedMe === true;
@@ -222,7 +227,12 @@ const GroupChatMemberActionsModal = ({
           </div>
         </div>
         <div className="group-chat-member-actions-list">
-          {rows.map((row) => (
+          {rows.map((row) => {
+            const managing = row.managePower && powers[row.managePower] === true;
+            const label = managing
+              ? (ru ? row.manageRu : row.manageUz)
+              : (ru ? row.ru : row.uz);
+            return (
             <button
               key={row.id}
               type="button"
@@ -235,13 +245,14 @@ const GroupChatMemberActionsModal = ({
             >
               <i className={row.icon} aria-hidden="true" />
               <span className="group-chat-member-actions-row-text">
-                <span>{ru ? row.ru : row.uz}</span>
+                <span>{label}</span>
                 {row.subUz ? (
                   <span className="group-chat-member-actions-sub">{ru ? row.subRu : row.subUz}</span>
                 ) : null}
               </span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </section>
     </>,

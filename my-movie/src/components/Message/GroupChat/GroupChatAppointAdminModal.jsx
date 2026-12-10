@@ -7,6 +7,9 @@ import {
   ADMIN_TITLE_MAX,
   DEFAULT_ADMIN_TITLE,
   GROUP_ADMIN_RIGHTS,
+  adminIdsOf,
+  adminRightsOf,
+  adminTitleOf,
 } from './groupChatPowers';
 import './GroupChatAppointAdminModal.css';
 
@@ -23,6 +26,7 @@ const initialsOf = (name) => {
 const GroupChatAppointAdminModal = ({
   lang,
   groupId = '',
+  group,
   person,
   closing = false,
   onClose,
@@ -31,15 +35,22 @@ const GroupChatAppointAdminModal = ({
 }) => {
   const ru = lang === 'ru';
   const name = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
+  const personId = String(person?.id || '').trim().toLowerCase();
+  const managing = adminIdsOf(group).some((id) => String(id || '').trim().toLowerCase() === personId);
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [title, setTitle] = useState(DEFAULT_ADMIN_TITLE);
+  const [title, setTitle] = useState(() => (
+    managing
+      ? (adminTitleOf(person, group) || DEFAULT_ADMIN_TITLE)
+      : DEFAULT_ADMIN_TITLE
+  ));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [rights, setRights] = useState(() => {
+    const saved = managing ? adminRightsOf(group, personId) : {};
     const next = {};
     GROUP_ADMIN_RIGHTS.forEach((row) => {
-      next[row.id] = row.defaultOn === true;
+      next[row.id] = managing ? saved[row.id] === true : row.defaultOn === true;
     });
     return next;
   });
@@ -178,7 +189,9 @@ const GroupChatAppointAdminModal = ({
             </span>
             <span className="group-chat-appoint-copy">
               <span className="group-chat-appoint-name">{name}</span>
-              <span className="group-chat-appoint-sub">{ru ? 'Новый админ' : 'Yangi admin'}</span>
+              <span className="group-chat-appoint-sub">
+                {managing ? (ru ? 'Админ' : 'Admin') : (ru ? 'Новый админ' : 'Yangi admin')}
+              </span>
             </span>
             <span className="group-chat-appoint-chip">ADMIN</span>
           </div>
@@ -236,7 +249,11 @@ const GroupChatAppointAdminModal = ({
             onClick={save}
             disabled={busy}
           >
-            {busy ? (ru ? 'Сохранение…' : 'Saqlanmoqda…') : (ru ? 'Сделать админом' : 'Admin qilish')}
+            {busy
+              ? (ru ? 'Сохранение…' : 'Saqlanmoqda…')
+              : managing
+                ? (ru ? 'Сохранить' : 'Saqlash')
+                : (ru ? 'Сделать админом' : 'Admin qilish')}
           </button>
         </div>
       </section>

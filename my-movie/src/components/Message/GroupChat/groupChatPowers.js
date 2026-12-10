@@ -169,6 +169,7 @@ export const groupMemberPowers = ({
     viewProfile: !self,
     message: !self,
     promoteAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.member,
+    manageAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.admin,
     restrict: !self && staff && below,
     kick: !self && staff && below,
     block: !self && staff,
