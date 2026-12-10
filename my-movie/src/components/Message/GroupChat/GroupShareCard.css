@@ -1,0 +1,86 @@
+.group-share-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.group-share-card-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-share-card-avatar {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.group-share-card-avatar-img,
+.group-share-card-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.group-share-card-text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.group-share-card-name {
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 750;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-share-card-members {
+  overflow: hidden;
+  opacity: 0.78;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-block.is-group-share {
+  width: min(16.5rem, 82%);
+  max-width: 100%;
+  padding: 10px 12px 12px;
+}
+
+.chat-block.is-group-share .chat-block-main {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.chat-block.is-group-share .group-chat-join-btn {
+  min-height: 38px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+}

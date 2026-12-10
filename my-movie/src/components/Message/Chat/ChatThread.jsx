@@ -289,6 +289,7 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
                 onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
                 link={item.link}
+                groupShare={item.groupShare}
                 onOpenLinkImage={(url, origin) => onOpenLinkImage?.(url, origin)}
                 photoCaching={item.photoCaching === true}
                 video={item.video?.url ? item.video : null}

@@ -3,6 +3,11 @@
   box-sizing: border-box;
 }
 
+.group-chat-join-wrap.is-embedded {
+  padding: 0;
+  width: 100%;
+}
+
 .group-chat-join-btn {
   display: flex;
   align-items: center;
@@ -22,8 +27,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.group-chat-join-btn.is-white {
+  background: #fff;
+  color: #7F00FF;
+}
+
 .group-chat-join-btn:hover {
   background: #6800D6;
+}
+
+.group-chat-join-btn.is-white:hover {
+  background: #fff;
+  color: #6800D6;
 }
 
 .group-chat-join-btn:disabled {

@@ -1492,6 +1492,8 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       sticker: item.sticker || '',
       photos: item.photoLocal?.length ? item.photoLocal : (Array.isArray(item.photos) ? item.photos : []),
       clips: Array.isArray(item.clips) ? item.clips : [],
+      link: item.link || null,
+      groupShare: item.groupShare || null,
       video: item.video?.url ? item.video : null,
       voice: item.voice,
       voiceId: item.voiceMessageId || item.id,

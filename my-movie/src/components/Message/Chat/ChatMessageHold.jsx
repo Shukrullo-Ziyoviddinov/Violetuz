@@ -6,7 +6,7 @@ import GroupChatHoldReads from '../GroupChat/GroupChatHoldReads';
 import ShareButton from '../../ShareButton/ShareButton';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { fetchMyGroups } from '../../../api/groupsApi';
-import { groupSharePickId } from './chatHoldShare';
+import { sharePeopleList } from './chatHoldShare';
 import { warmAvatars } from '../../UserAvatar/UserAvatar';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 
@@ -28,6 +28,7 @@ const mediaMessage = (message) => Boolean(
   || message?.video?.url
   || message?.animationId
   || message?.animated
+  || message?.groupShare?.slug
   || emojiOnlyCount(message?.text)
 );
 
@@ -44,7 +45,8 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
     && !message.video?.url
     && !message.voice
     && !message.animationId
-    && message.animated !== true;
+    && message.animated !== true
+    && !message.groupShare?.slug;
   const canEdit = mine && textOnly;
   const canCopy = textOnly;
   const shareSocial = Boolean(
@@ -67,31 +69,10 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
       alive = false;
     };
   }, []);
-  const sharePeople = useMemo(() => {
-    const groupRows = (Array.isArray(groups) ? groups : [])
-      .filter((row) => row?.id)
-      .map((row) => {
-        const name = String(row.name || '').trim();
-        if (!name) return null;
-        return {
-          id: groupSharePickId(row.id),
-          name,
-          avatar: String(row.avatar || '').trim(),
-          kind: 'group',
-        };
-      })
-      .filter(Boolean);
-    const userRows = (Array.isArray(following) ? following : [])
-      .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== String(selfId || ''))
-      .map((row) => {
-        const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
-        const name = String(snap.name || '').trim();
-        if (!name) return null;
-        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim(), kind: 'user' };
-      })
-      .filter(Boolean);
-    return [...groupRows, ...userRows];
-  }, [following, groups, selfId]);
+  const sharePeople = useMemo(
+    () => sharePeopleList({ groups, following, selfId }),
+    [following, groups, selfId]
+  );
   useEffect(() => {
     warmAvatars(sharePeople.map((row) => row.avatar));
   }, [sharePeople]);
@@ -313,6 +294,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
             photos={message.photos}
             clips={message.clips}
             link={message.link}
+            groupShare={message.groupShare}
             video={message.video?.url ? message.video : null}
             voice={message.voice}
             voiceId={message.voiceId || message.id}

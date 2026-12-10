@@ -57,5 +57,6 @@ test('inbox preview matni oxirgi xabar turiga qarab', () => {
   assert.equal(inboxPreviewText({ photos: ['a.jpg'] }), 'Rasm');
   assert.equal(inboxPreviewText({ clips: [{ url: 'a.mp4' }] }), 'Video');
   assert.equal(inboxPreviewText({ video: { url: 'note.mp4' } }), 'Video xabar');
+  assert.equal(inboxPreviewText({ groupShare: { name: 'Kino' } }), 'Kino');
   assert.equal(inboxPreviewText({}), '');
 });

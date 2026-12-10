@@ -6,6 +6,7 @@
  */
 
 const { toClientLink } = require('./link/parse');
+const { toClientGroupShare } = require('../groups/services/group.shareCard');
 
 const clients = new Map();
 
@@ -72,6 +73,7 @@ const toLiveMessage = (row) => ({
   createdAt: row.createdAt || null,
   readAt: row.readAt || null,
   ...(toClientLink(row.link) ? { link: toClientLink(row.link) } : {}),
+  ...(toClientGroupShare(row) ? { groupShare: toClientGroupShare(row) } : {}),
   replyTo: toLiveReply(row.replyTo),
 });
 

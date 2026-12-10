@@ -8,6 +8,7 @@ const { badRequest } = require('../utils/errors');
 const { clipsOf, clipList } = require('./clips');
 const { queueLinkPreview } = require('./link');
 const { R2_PUBLIC_URL } = require('../config/env');
+const { resolveGroupShare } = require('../groups/services/group.shareCard');
 
 /**
  * Xabarni saqlaydi, keyin ikkala ochiq sahifaga yuboradi.
@@ -182,7 +183,7 @@ const videoOf = (raw) => {
   };
 };
 
-const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null, rawSticker = '') => {
+const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null, rawSticker = '', rawGroupShare = null) => {
   const me = String(meId || '').trim().toLowerCase();
   const peer = String(peerId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
@@ -196,7 +197,10 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   const animationId = clips || photos || video || voice ? '' : animationIdOf(rawAnimationId);
   const gif = animationId || clips || photos || video || voice ? '' : gifOf(rawGif);
   const sticker = animationId || gif || clips || photos || video || voice ? '' : stickerOf(rawSticker);
-  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId || sticker);
+  const groupShare = clips || photos || video || voice || gif || animationId || sticker
+    ? null
+    : await resolveGroupShare(rawGroupShare);
+  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId || sticker || groupShare);
   const rawBody = String(rawText || '').trim();
   const text = hasMedia ? (rawBody ? cleanText(rawText) : '') : cleanText(rawText);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
@@ -215,6 +219,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
     ...(voice ? { voice } : {}),
+    ...(groupShare ? { groupShare } : {}),
     ...(replyTo ? { replyTo } : {}),
   });
   if (replyTo && !clip(row.replyTo?.text, 2000)) {
@@ -231,7 +236,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   } catch (_err) {
     // Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi.
   }
-  queueLinkPreview(row);
+  if (!groupShare) queueLinkPreview(row);
   return toLiveMessage(item);
 };
 

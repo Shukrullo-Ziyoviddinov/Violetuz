@@ -24,6 +24,16 @@ test('ochiq chatga xabar boradi va sirlar chiqmaydi', () => {
   assert.match(packed, /Salom/);
   assert.equal(packed.includes('secret'), false);
   assert.equal(packed.includes('email'), false);
+  const shared = toLiveMessage({
+    id: 'msg-share',
+    conversationId: 'conv1',
+    senderId: '6a80677eaa8558e009607e22',
+    recipientId: OWNER,
+    text: '',
+    groupShare: { id: '6a6826b38e66e2b6f64b25ac', slug: 'kino', name: 'Kino', avatar: '', memberCount: 4 },
+  });
+  assert.equal(shared.groupShare.slug, 'kino');
+  assert.equal(shared.groupShare.name, 'Kino');
 
   remove();
   assert.equal(publishChatMessage(OWNER, item), 0);

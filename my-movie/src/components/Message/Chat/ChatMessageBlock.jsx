@@ -8,6 +8,7 @@ import VoiceMessageCard from './Microphone/VoiceMessageCard';
 import ChatPhotoFan from './ChatPhotoFan';
 import ChatClipFan from './ChatClipFan';
 import ChatLinkText from './Link/ChatLinkText';
+import GroupShareCard from '../GroupChat/GroupShareCard';
 
 const PLAY_MS = 1800;
 
@@ -145,6 +146,7 @@ const ChatMessageBlock = ({
   quotePhotos = null,
   quoteClips = null,
   link = null,
+  groupShare = null,
   onOpenLinkImage,
   fetchUrl = '',
 }) => {
@@ -157,6 +159,8 @@ const ChatMessageBlock = ({
   const mineVideo = Boolean(video?.url) && !minePhotos && !mineClips;
   const mineGif = Boolean(gif) && !mineVideo && !minePhotos && !mineClips;
   const mineSticker = Boolean(sticker) && !mineGif && !mineVideo && !minePhotos && !mineClips;
+  const mineGroupShare = Boolean(groupShare?.slug && groupShare?.name)
+    && !voice?.duration && !mineSticker && !mineGif && !mineVideo && !minePhotos && !mineClips;
   const quoteClipList = (Array.isArray(quoteClips) ? quoteClips : []).filter((item) => item?.poster || item?.url);
   const quoteVideoOn = !quoteClipList.length && Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
   const quotePhotoList = quoteClipList.length ? [] : (Array.isArray(quotePhotos) ? quotePhotos : []).map((item) => String(item || '').trim()).filter(Boolean);
@@ -166,7 +170,7 @@ const ChatMessageBlock = ({
   const quoteAnim = Boolean(quoteAnimationId) && !quoteStickerOn;
   const emojiCount = mineGif || mineSticker ? 0 : (mineAnim || animated ? 1 : emojiOnlyCount(text));
   const quoteEmoji = quoteGifOn || quoteStickerOn || quoteVideoOn || quotePhotoList.length || quoteClipList.length ? 0 : (quoteAnim || quoteAnimated ? 1 : emojiOnlyCount(quote));
-  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${mineClips ? ' is-clips' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${mineSticker ? ' is-sticker is-emoji is-anim' : ''}${link?.url ? ' is-link' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineSticker && !mineVideo && !minePhotos && !mineClips && (mineAnim || animated) ? ' is-anim' : ''}`;
+  const emojiClass = `${voice?.duration ? ' is-voice' : ''}${mineClips ? ' is-clips' : ''}${minePhotos ? ' is-photos' : ''}${mineVideo ? ' is-video' : ''}${mineGif ? ' is-gif' : ''}${mineSticker ? ' is-sticker is-emoji is-anim' : ''}${mineGroupShare ? ' is-group-share' : ''}${link?.url ? ' is-link' : ''}${emojiCount > 1 ? ' is-emoji is-emoji-row' : emojiCount === 1 ? ' is-emoji' : ''}${!mineGif && !mineSticker && !mineVideo && !minePhotos && !mineClips && (mineAnim || animated) ? ' is-anim' : ''}`;
   const quoteClass = `${quoteClipList.length ? ' is-clips' : ''}${quoteVideoOn ? ' is-video' : ''}${quotePhotoList.length ? ' is-photos' : ''}${quoteGifOn ? ' is-gif' : ''}${quoteStickerOn ? ' is-anim' : ''}${quoteEmoji > 1 ? ' is-emoji-quote is-emoji-row' : quoteEmoji === 1 ? ' is-emoji-quote' : ''}${!quoteGifOn && !quoteStickerOn && !quoteVideoOn && !quotePhotoList.length && !quoteClipList.length && (quoteAnim || quoteAnimated) ? ' is-anim' : ''}`;
   return (
     <div className={`chat-block${mine ? ' is-mine' : ''}${status ? ' has-status' : ''}${quote ? ' has-quote' : ''}${emojiClass}`}>
@@ -199,7 +203,7 @@ const ChatMessageBlock = ({
             onDownload={held ? undefined : onDownload}
             onOpen={onOpen}
           />
-        ) : mineGif ? <ChatGif file={gif} fit label={text} /> : mineSticker ? <ChatTgs file={sticker} className="chat-anim" label={text} /> : mineAnim ? <ChatLottie id={animationId} className="chat-anim" label={text} /> : animated ? <LoopEmoji text={text} /> : emojiCount === 1 ? <SoloEmoji text={text} held={held} /> : <ChatLinkText text={text} link={link} onOpenImage={onOpenLinkImage} />}
+        ) : mineGif ? <ChatGif file={gif} fit label={text} /> : mineSticker ? <ChatTgs file={sticker} className="chat-anim" label={text} /> : mineGroupShare ? <GroupShareCard card={groupShare} lang={lang} /> : mineAnim ? <ChatLottie id={animationId} className="chat-anim" label={text} /> : animated ? <LoopEmoji text={text} /> : emojiCount === 1 ? <SoloEmoji text={text} held={held} /> : <ChatLinkText text={text} link={link} onOpenImage={onOpenLinkImage} />}
         {voice?.duration ? null : status}
       </div>
     </div>

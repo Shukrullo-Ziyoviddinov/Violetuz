@@ -254,8 +254,10 @@ const inboxPreviewText = (last) => String(
       ? 'GIF'
       : last?.animationId
         ? 'Emoji'
-        : last?.text
-          || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
+        : last?.groupShare?.name
+          ? last.groupShare.name
+          : last?.text
+            || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
 );
 
 const listMyGroups = async (ownerId) => {
@@ -286,6 +288,7 @@ const listMyGroups = async (ownerId) => {
           clips: { $first: '$clips' },
           voice: { $first: '$voice' },
           video: { $first: '$video' },
+          groupShare: { $first: '$groupShare' },
           createdAt: { $first: '$createdAt' },
         },
       },

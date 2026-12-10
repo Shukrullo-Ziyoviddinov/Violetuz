@@ -4,7 +4,9 @@ import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
 import ShareButton from '../../ShareButton/ShareButton';
-import { fetchGroup, kickGroupMember } from '../../../api/groupsApi';
+import { fetchGroup, fetchMyGroups, kickGroupMember } from '../../../api/groupsApi';
+import { useFollowingItems } from '../../../context/FollowingContext';
+import { sharePeopleList, shareGroupInviteToPeople } from '../Chat/chatHoldShare';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
@@ -71,6 +73,9 @@ const GroupChatInfoModal = ({
   const inviteUrl = isPublic && username
     ? getShareUrl(`/${username}`)
     : shareUrl;
+  const shareSlug = isPublic ? username : secretToken;
+  const following = useFollowingItems();
+  const [sharePeople, setSharePeople] = useState([]);
   const description = String(group?.description || '').trim();
   const members = Array.isArray(group?.members) ? group.members : [];
   const memberCount = members.length || Number(group?.memberCount) || 0;
@@ -111,6 +116,28 @@ const GroupChatInfoModal = ({
       .map(memberIdOf)
       .join(',');
   }, [members, selfId]);
+  useEffect(() => {
+    let alive = true;
+    setSharePeople(sharePeopleList({ following, selfId, skipGroupId: group?.id }));
+    fetchMyGroups()
+      .then((rows) => {
+        if (!alive) return;
+        setSharePeople(sharePeopleList({
+          groups: rows,
+          following,
+          selfId,
+          skipGroupId: group?.id,
+        }));
+      })
+      .catch(() => {
+        if (alive) {
+          setSharePeople(sharePeopleList({ following, selfId, skipGroupId: group?.id }));
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [following, group?.id, selfId]);
   const copiedTimerRef = useRef(0);
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
@@ -348,6 +375,12 @@ const GroupChatInfoModal = ({
               buttonClassName="group-chat-info-share-btn"
               movie={{ title: name }}
               absoluteUrl={inviteUrl}
+              people={sharePeople}
+              onSendPeople={(ids) => shareGroupInviteToPeople(
+                { id: group?.id, slug: shareSlug, name, avatar: avatarSrc, memberCount },
+                ids,
+                group?.id
+              )}
             />
           ) : null}
           <button

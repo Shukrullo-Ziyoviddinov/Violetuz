@@ -11,6 +11,7 @@ const { assertCanWrite } = require('./group.writeBan');
 const { ALLOWED_ORIGINS, R2_PUBLIC_URL } = require('../../config/env');
 const { inspectLink, toClientLink } = require('../../message/link/parse');
 const { fetchPreview } = require('../../message/link/fetchPreview');
+const { resolveGroupShare, toClientGroupShare } = require('./group.shareCard');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 const TEXT_MAX = 2000;
@@ -203,8 +204,9 @@ const loadReply = async (groupId, rawReply) => {
   const source = await GroupMessage.findOne({
     _id: replyId,
     groupId,
-  }).select('senderId text animated animationId gif sticker voice photos clips video').lean();
+  }).select('senderId text animated animationId gif sticker voice photos clips video groupShare').lean();
   const sourceText = String(source?.text || '').trim()
+    || String(source?.groupShare?.name || '').trim()
     || (source?.sticker ? 'Stiker' : '')
     || (source?.gif ? 'GIF' : '')
     || (source?.voice?.duration ? 'Ovozli xabar' : '')
@@ -264,6 +266,7 @@ const skipLinkMedia = (row) => Boolean(
   || (Array.isArray(row?.photos) && row.photos.length)
   || (Array.isArray(row?.clips) && row.clips.length)
   || row?.video?.url
+  || row?.groupShare?.slug
 );
 
 const linkOf = (row) => {
@@ -318,6 +321,7 @@ const toClientMessage = (row, viewerId = '') => {
     senderId: String(row.senderId || ''),
     text: String(row.text || ''),
     ...(link ? { link } : {}),
+    ...(toClientGroupShare(row) ? { groupShare: toClientGroupShare(row) } : {}),
     animated: row.animated === true || Boolean(row.animationId),
     ...(row.animationId ? { animationId: String(row.animationId) } : {}),
     ...(row.gif ? { gif: String(row.gif) } : {}),
@@ -467,7 +471,10 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   if (wantSticker && !clips && !photos && !video && !animationId && !gif && !sticker) {
     throw badRequest('Stiker noto‘g‘ri');
   }
-  const hasMedia = Boolean(clips || photos || video || animationId || gif || sticker);
+  const groupShare = clips || photos || video || animationId || gif || sticker
+    ? null
+    : await resolveGroupShare(payload.groupShare);
+  const hasMedia = Boolean(clips || photos || video || animationId || gif || sticker || groupShare);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
     : cleanText(payload.text);
@@ -486,6 +493,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     ...(photos ? { photos } : {}),
     ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
+    ...(groupShare ? { groupShare } : {}),
     ...(replyTo ? { replyTo } : {}),
   });
 
@@ -498,7 +506,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
       /* Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi. */
     }
   }
-  queueGroupLinkPreview(row, members);
+  if (!groupShare) queueGroupLinkPreview(row, members);
   return item;
 };
 
@@ -585,7 +593,7 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
   const { me, groupId: gid, members, row, group } = await loadGroupMessage(userId, groupId, messageId);
   assertCanWrite(group, me);
   if (String(row.senderId || '').trim().toLowerCase() !== me) throw notFound('Xabar topilmadi');
-  if (row.gif || row.sticker || row.animationId || row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration) {
+  if (row.gif || row.sticker || row.animationId || row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration || row.groupShare?.slug) {
     throw badRequest('Bu xabarni tahrirlab bo‘lmaydi');
   }
   const text = cleanText(rawText);

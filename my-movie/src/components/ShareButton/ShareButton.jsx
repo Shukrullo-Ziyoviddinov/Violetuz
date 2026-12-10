@@ -148,6 +148,25 @@ const ShareButton = forwardRef(({
   ];
 
   const sharePeople = (Array.isArray(people) ? people : []).filter((person) => person?.id && person?.name);
+  const queryNeedle = userQuery.trim().toLowerCase();
+  const matchesShareQuery = (row) => {
+    if (!queryNeedle) return false;
+    const name = String(row?.name || '').toLowerCase();
+    const username = String(row?.username || '').replace(/^@+/, '').toLowerCase();
+    return name.includes(queryNeedle) || Boolean(username && username.includes(queryNeedle));
+  };
+  const searchHits = (() => {
+    if (!queryNeedle) return [];
+    const local = sharePeople.filter(matchesShareQuery);
+    const seen = new Set(local.map((row) => String(row.id)));
+    const extra = (Array.isArray(userHits) ? userHits : []).filter((row) => {
+      const id = String(row?.id || '').trim();
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    return [...local, ...extra];
+  })();
 
   useEffect(() => {
     if (!isOpen) {
@@ -591,19 +610,10 @@ const ShareButton = forwardRef(({
         <div className="share-modal-body">
           {userQuery.trim() ? (
             <UserSearchResults
-              users={[
-                ...sharePeople.filter((row) => (
-                  row.kind === 'group'
-                  && String(row.name || '').toLowerCase().includes(userQuery.trim().toLowerCase())
-                )),
-                ...userHits,
-              ]}
+              users={searchHits}
               selectedIds={picked}
               onToggle={togglePerson}
-              loading={!userLookupDone && !sharePeople.some((row) => (
-                row.kind === 'group'
-                && String(row.name || '').toLowerCase().includes(userQuery.trim().toLowerCase())
-              ))}
+              loading={!userLookupDone && !searchHits.length}
               loadingLabel={String(i18n.language || '').startsWith('ru') ? 'Идёт поиск' : 'Qidirilmoqda'}
               emptyLabel={userLookupDone ? (String(i18n.language || '').startsWith('ru') ? 'Ничего не найдено' : 'Topilmadi') : ''}
             />

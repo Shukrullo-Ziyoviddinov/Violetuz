@@ -8,6 +8,7 @@ const { R2_PUBLIC_URL } = require('../config/env');
 const { badRequest, notFound } = require('../utils/errors');
 const { clipList } = require('./clips');
 const { toClientLink } = require('./link/parse');
+const { toClientGroupShare } = require('../groups/services/group.shareCard');
 const { publishRead } = require('./live');
 const { blockRelation, blockMapFor } = require('./block');
 
@@ -103,6 +104,7 @@ const toClientMessage = (row) => ({
   createdAt: row.createdAt || null,
   readAt: row.readAt || null,
   ...(toClientLink(row.link) ? { link: toClientLink(row.link) } : {}),
+  ...(toClientGroupShare(row) ? { groupShare: toClientGroupShare(row) } : {}),
   replyTo: toReply(row.replyTo),
   reactions: (row.reactions || []).map((item) => ({
     userId: String(item.userId || ''),
@@ -335,8 +337,10 @@ const inboxPreviewText = (last) => String(
     ? 'Stiker'
     : last?.gif
       ? 'GIF'
-      : last?.text
-        || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
+      : last?.groupShare?.name
+        ? last.groupShare.name
+        : last?.text
+          || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
 );
 
 const toInboxCard = (conversation, peer, last, unread, meId, flags = {}) => ({

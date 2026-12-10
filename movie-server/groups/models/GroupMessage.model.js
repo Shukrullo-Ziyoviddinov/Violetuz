@@ -104,6 +104,13 @@ const groupMessageSchema = new mongoose.Schema(
       image: { type: String, trim: true, maxlength: 500, default: '' },
       path: { type: String, trim: true, maxlength: 300, default: '' },
     },
+    groupShare: {
+      id: { type: String, trim: true, maxlength: 24, default: '' },
+      slug: { type: String, trim: true, maxlength: 30, default: '' },
+      name: { type: String, trim: true, maxlength: 80, default: '' },
+      avatar: { type: String, trim: true, maxlength: 500, default: '' },
+      memberCount: { type: Number, min: 0, max: 100000, default: 0 },
+    },
     reads: {
       type: [
         {

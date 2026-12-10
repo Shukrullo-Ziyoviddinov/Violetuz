@@ -1,4 +1,4 @@
-import { sendChatMessage, sendChatClips } from '../../../api/messagesApi';
+import { sendChatMessage, sendChatClips, sendChatGroupShare } from '../../../api/messagesApi';
 import { sendGroupMessageRequest, sendGroupVoiceRequest } from '../../../api/groupsApi';
 import { sendVoiceMessage } from './Microphone/voiceApi';
 import { clipCards } from './ChatClipFan';
@@ -9,6 +9,47 @@ import { readChatVoiceFile } from './chatVideoFile';
 export const GROUP_SHARE_PREFIX = 'g:';
 
 export const groupSharePickId = (id) => `${GROUP_SHARE_PREFIX}${String(id || '').trim()}`;
+
+/** SMS yuborishdagi kabi: avval guruhlar, keyin userlar. */
+export const sharePeopleList = ({
+  groups = [],
+  following = [],
+  selfId = '',
+  skipGroupId = '',
+} = {}) => {
+  const me = String(selfId || '').trim();
+  const skip = String(skipGroupId || '').trim().toLowerCase();
+  const groupRows = (Array.isArray(groups) ? groups : [])
+    .filter((row) => row?.id && String(row.id).toLowerCase() !== skip)
+    .map((row) => {
+      const name = String(row.name || '').trim();
+      if (!name) return null;
+      return {
+        id: groupSharePickId(row.id),
+        name,
+        avatar: String(row.avatar || '').trim(),
+        username: String(row.username || '').trim(),
+        kind: 'group',
+      };
+    })
+    .filter(Boolean);
+  const userRows = (Array.isArray(following) ? following : [])
+    .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== me)
+    .map((row) => {
+      const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
+      const name = String(snap.name || '').trim();
+      if (!name) return null;
+      return {
+        id: String(row.id),
+        name,
+        avatar: String(snap.avatar || '').trim(),
+        username: String(snap.username || '').trim(),
+        kind: 'user',
+      };
+    })
+    .filter(Boolean);
+  return [...groupRows, ...userRows];
+};
 
 const remoteHttp = (value) => {
   const url = String(value || '').trim();
@@ -45,6 +86,7 @@ const sendToUser = (id, item, media) => {
     });
   }
   if (media.voiceBlob) return sendVoiceMessage(id, media.voiceBlob, `fwd-${Date.now()}-${id}`);
+  if (media.groupShare) return sendChatGroupShare(id, media.groupShare);
   return sendChatMessage(id, media.text);
 };
 
@@ -66,6 +108,7 @@ const sendToGroup = (id, item, media) => {
   if (media.sticker) return sendGroupMessageRequest(id, { sticker: media.sticker });
   if (media.animationId) return sendGroupMessageRequest(id, { animationId: media.animationId, animated: true });
   if (media.voiceBlob) return sendGroupVoiceRequest(id, media.voiceBlob, `fwd-${Date.now()}-${id}`);
+  if (media.groupShare) return sendGroupMessageRequest(id, { groupShare: media.groupShare });
   return sendGroupMessageRequest(id, { text: media.text });
 };
 
@@ -81,6 +124,15 @@ export const forwardHoldItem = async (item, keys) => {
   const sticker = stickerId(item.sticker);
   const animationId = String(item.animationId || '').trim();
   const text = String(item.text || '').trim();
+  const groupShare = item.groupShare?.slug || item.groupShare?.id
+    ? {
+      id: String(item.groupShare.id || '').trim(),
+      slug: String(item.groupShare.slug || '').trim(),
+      name: String(item.groupShare.name || '').trim(),
+      avatar: String(item.groupShare.avatar || '').trim(),
+      memberCount: Number(item.groupShare.memberCount) || 0,
+    }
+    : null;
   const voiceUrl = remoteHttp(item.voice?.url);
   let voiceBlob = item.voice?.blob || null;
   if (!voiceBlob && item.voice?.duration) {
@@ -97,6 +149,7 @@ export const forwardHoldItem = async (item, keys) => {
     text,
     voiceUrl,
     voiceBlob,
+    groupShare,
   };
   await Promise.all(list.map((key) => {
     const target = shareTargetOf(key);
@@ -104,5 +157,26 @@ export const forwardHoldItem = async (item, keys) => {
     return target.kind === 'group'
       ? sendToGroup(target.id, item, media)
       : sendToUser(target.id, item, media);
+  }));
+};
+
+export const shareGroupInviteToPeople = async (card, keys, skipGroupId = '') => {
+  const slug = String(card?.slug || '').trim().replace(/^@+/, '');
+  const id = String(card?.id || '').trim();
+  if (!slug && !id) return;
+  const skip = String(skipGroupId || '').trim().toLowerCase();
+  await forwardHoldItem({
+    groupShare: {
+      id,
+      slug,
+      name: String(card?.name || '').trim(),
+      avatar: String(card?.avatar || '').trim(),
+      memberCount: Number(card?.memberCount) || 0,
+    },
+  }, keys.filter((key) => {
+    const target = shareTargetOf(key);
+    if (!target.id) return false;
+    if (target.kind === 'group' && skip && target.id.toLowerCase() === skip) return false;
+    return true;
   }));
 };
