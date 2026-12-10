@@ -425,10 +425,10 @@ const GroupChatInfoModal = ({
             active={infoFilter}
             onChange={setInfoFilter}
           />
-          {infoFilter === 'photos' || infoFilter === 'videos' ? (
+          {infoFilter === 'photos' || infoFilter === 'videos' || infoFilter === 'links' ? (
             <GroupChatInfoMedia
               lang={lang}
-              kind={infoFilter === 'photos' ? 'image' : 'video'}
+              kind={infoFilter === 'photos' ? 'image' : infoFilter === 'videos' ? 'video' : 'link'}
               messages={messages}
               selfId={selfId}
               onOpenPhoto={onOpenPhoto}

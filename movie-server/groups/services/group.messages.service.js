@@ -8,7 +8,9 @@ const { dropStoredVideo, dropStoredPhotos } = require('../../message/view');
 const { dropStoredVoice } = require('../../message/microphone/voiceStorage');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { assertCanWrite } = require('./group.writeBan');
-const { R2_PUBLIC_URL } = require('../../config/env');
+const { ALLOWED_ORIGINS, R2_PUBLIC_URL } = require('../../config/env');
+const { inspectLink, toClientLink } = require('../../message/link/parse');
+const { fetchPreview } = require('../../message/link/fetchPreview');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 const TEXT_MAX = 2000;
@@ -253,6 +255,52 @@ const reactionsOf = (row) => (Array.isArray(row?.reactions) ? row.reactions : []
   }))
   .filter((item) => item.userId && item.emoji);
 
+const skipLinkMedia = (row) => Boolean(
+  row?.voice?.duration
+  || row?.gif
+  || row?.sticker
+  || row?.animationId
+  || row?.animated === true
+  || (Array.isArray(row?.photos) && row.photos.length)
+  || (Array.isArray(row?.clips) && row.clips.length)
+  || row?.video?.url
+);
+
+const linkOf = (row) => {
+  if (skipLinkMedia(row)) return null;
+  return toClientLink(row.link) || toClientLink(inspectLink(row.text, { origins: ALLOWED_ORIGINS }));
+};
+
+const fillGroupLinkPreview = async (row, members) => {
+  if (!row?._id || skipLinkMedia(row)) return;
+  const found = inspectLink(row.text, { origins: ALLOWED_ORIGINS });
+  if (!found) return;
+  let preview = found;
+  if (found.kind === 'link') {
+    const fetched = await fetchPreview(found.url);
+    if (fetched) preview = { ...found, ...fetched, url: fetched.url || found.url };
+  }
+  const link = toClientLink(preview);
+  if (!link) return;
+  await GroupMessage.updateOne({ _id: row._id }, { $set: { link } });
+  const saved = await GroupMessage.findById(row._id).lean();
+  if (!saved) return;
+  const item = await attachSenders(toClientMessage(saved, ''));
+  if (!item) return;
+  try {
+    publishGroupMessage(members, item);
+  } catch (_err) {
+    /* Preview saqlanadi. */
+  }
+};
+
+const queueGroupLinkPreview = (row, members) => {
+  if (!row?._id) return;
+  setImmediate(() => {
+    fillGroupLinkPreview(row, members).catch(() => {});
+  });
+};
+
 const toClientMessage = (row, viewerId = '') => {
   if (viewerSawOnce(row, viewerId)) return null;
   if (viewerId && hiddenFrom(row, viewerId)) return null;
@@ -263,11 +311,13 @@ const toClientMessage = (row, viewerId = '') => {
     )
     : null;
   const quoted = toReply(row.replyTo);
+  const link = linkOf(row);
   return {
     id: String(row._id || row.id || ''),
     groupId: String(row.groupId || ''),
     senderId: String(row.senderId || ''),
     text: String(row.text || ''),
+    ...(link ? { link } : {}),
     animated: row.animated === true || Boolean(row.animationId),
     ...(row.animationId ? { animationId: String(row.animationId) } : {}),
     ...(row.gif ? { gif: String(row.gif) } : {}),
@@ -448,6 +498,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
       /* Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi. */
     }
   }
+  queueGroupLinkPreview(row, members);
   return item;
 };
 
@@ -540,7 +591,7 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
   const text = cleanText(rawText);
   const saved = await GroupMessage.findOneAndUpdate(
     { _id: row._id, groupId: gid, senderId: new mongoose.Types.ObjectId(me) },
-    { $set: { text } },
+    { $set: { text }, $unset: { link: 1 } },
     { returnDocument: 'after' }
   ).lean();
   if (!saved) throw notFound('Xabar topilmadi');
@@ -552,6 +603,7 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
       /* Tahrir saqlangan. */
     }
   }
+  queueGroupLinkPreview(saved, members);
   return item;
 };
 

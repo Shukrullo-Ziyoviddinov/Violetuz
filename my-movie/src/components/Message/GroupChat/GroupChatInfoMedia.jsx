@@ -55,8 +55,8 @@ const GroupChatInfoMedia = ({ lang, kind, messages, selfId, onOpenPhoto, onOpenV
   };
 
   const empty = ru
-    ? (kind === 'image' ? 'Фото пока нет' : 'Видео пока нет')
-    : (kind === 'image' ? 'Hali rasm mavjud emas' : 'Hali video mavjud emas');
+    ? (kind === 'image' ? 'Фото пока нет' : kind === 'link' ? 'Ссылок пока нет' : 'Видео пока нет')
+    : (kind === 'image' ? 'Hali rasm mavjud emas' : kind === 'link' ? 'Hali havola mavjud emas' : 'Hali video mavjud emas');
 
   if (!groups.length) {
     return (
@@ -73,6 +73,16 @@ const GroupChatInfoMedia = ({ lang, kind, messages, selfId, onOpenPhoto, onOpenV
       {groups.map((group) => (
         <section key={group.key} className="chat-media-group">
           <h3>{group.label}</h3>
+          {kind === 'link' ? (
+            <div className="chat-media-links">
+              {group.items.map((item) => (
+                <a key={item.id} className="chat-media-link" href={item.url} target="_blank" rel="noreferrer">
+                  <span className="chat-media-link-icon" aria-hidden="true">↗</span>
+                  <span>{item.url}</span>
+                </a>
+              ))}
+            </div>
+          ) : (
           <div className="chat-media-grid">
             {group.items.map((item) => {
               const face = (
@@ -147,6 +157,7 @@ const GroupChatInfoMedia = ({ lang, kind, messages, selfId, onOpenPhoto, onOpenV
               );
             })}
           </div>
+          )}
         </section>
       ))}
     </div>

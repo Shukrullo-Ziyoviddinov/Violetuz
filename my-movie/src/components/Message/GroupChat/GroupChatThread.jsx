@@ -173,6 +173,7 @@ const GroupChatThread = ({
   onOpenVideo,
   onDownloadVideo,
   onOpenPhoto,
+  onOpenLinkImage,
   onOpenClip,
   onCancelUpload,
   onRetry,
@@ -276,6 +277,8 @@ const GroupChatThread = ({
                   localPhotos={item.photoLocal}
                   onOpenPhoto={(index, origin) => onOpenPhoto?.(item, index, origin)}
                   onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
+                  link={item.link}
+                  onOpenLinkImage={(url, origin) => onOpenLinkImage?.(url, origin)}
                   photoCaching={item.photoCaching === true}
                   video={video?.url ? {
                     ...video,

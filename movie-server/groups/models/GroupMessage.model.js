@@ -96,6 +96,14 @@ const groupMessageSchema = new mongoose.Schema(
         ref: 'User',
       }],
     },
+    link: {
+      url: { type: String, trim: true, maxlength: 500, default: '' },
+      kind: { type: String, trim: true, maxlength: 12, default: '' },
+      title: { type: String, trim: true, maxlength: 180, default: '' },
+      site: { type: String, trim: true, maxlength: 80, default: '' },
+      image: { type: String, trim: true, maxlength: 500, default: '' },
+      path: { type: String, trim: true, maxlength: 300, default: '' },
+    },
     reads: {
       type: [
         {

@@ -47,8 +47,10 @@ const kindOf = (item) => {
   if (Array.isArray(item?.photos) && item.photos.some(Boolean)) return 'image';
   const text = String(item?.text || '');
   const urls = text.match(LINK_RE);
-  if (!urls?.length) return '';
-  return urls.some((url) => isPicture(cleanUrl(url))) ? 'image' : 'link';
+  if (urls?.length) return urls.some((url) => isPicture(cleanUrl(url))) ? 'image' : 'link';
+  const href = String(item?.link?.url || '').trim();
+  if (!href) return '';
+  return isPicture(cleanUrl(href)) || item.link?.kind === 'image' ? 'image' : 'link';
 };
 
 const sentByMe = (item, selfId) => {
@@ -150,6 +152,7 @@ const collectMedia = (messages, selfId) => {
       return;
     }
     const urls = String(item.text || '').match(LINK_RE) || [];
+    if (!urls.length && item.link?.url) urls.push(item.link.url);
     urls.forEach((raw, index) => {
       const url = cleanUrl(raw);
       if (!url) return;

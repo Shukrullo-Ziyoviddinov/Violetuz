@@ -2231,6 +2231,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             }}
             onDownloadVideo={downloadVideo}
             onOpenPhoto={openPhotoView}
+            onOpenLinkImage={(url, origin) => openPhotoView(null, 0, origin, url)}
             onOpenClip={openClipView}
             onCancelUpload={cancelVideoUpload}
           />
