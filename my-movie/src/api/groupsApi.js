@@ -125,6 +125,31 @@ export const fetchGroup = async (groupId) => {
   return data;
 };
 
+export const lookupGroupInvite = async (slug) => {
+  const key = encodeURIComponent(String(slug || '').trim().replace(/^@+/, ''));
+  const res = await groupsFetch(`/groups/invite/${key}`);
+  const data = await parseJson(res);
+  if (!data?.id) {
+    const err = new Error('Guruh topilmadi');
+    err.status = 404;
+    throw err;
+  }
+  return data;
+};
+
+export const joinGroupInvite = async (slug) => {
+  const key = encodeURIComponent(String(slug || '').trim().replace(/^@+/, ''));
+  const res = await groupsFetch(`/groups/invite/${key}/join`, { method: 'POST' });
+  forgetMyGroupsCache();
+  const data = await parseJson(res);
+  if (!data?.id) {
+    const err = new Error('Guruh topilmadi');
+    err.status = 404;
+    throw err;
+  }
+  return data;
+};
+
 export const fetchGroupMessages = async (groupId) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/messages`);

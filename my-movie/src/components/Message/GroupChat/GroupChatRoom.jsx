@@ -5,6 +5,8 @@ import { useAuth } from '../../../context/AuthContext';
 import {
   fetchGroup,
   fetchGroupMessages,
+  lookupGroupInvite,
+  joinGroupInvite,
   sendGroupMessageRequest,
   sendGroupVoiceRequest,
   viewGroupVideoRequest,
@@ -52,6 +54,7 @@ import { stickerByFile, stickerId } from '../Chat/chatStickers';
 import { rememberEmoji } from '../Chat/chatEmojis';
 import useChatHoldSession from '../Chat/useChatHoldSession';
 import ChatComposer from '../Chat/ChatComposer';
+import GroupChatJoinBar from './GroupChatJoinBar';
 import ChatVideoRecorder from '../Chat/ChatVideoRecorder';
 import ChatVideoPlayer from '../Chat/ChatVideoPlayer';
 import ChatPhotoViewer from '../Chat/ChatPhotoViewer';
@@ -186,7 +189,7 @@ const liveMatchesLocal = (row, item) => {
   return String(row.text || '') === String(item.text || '');
 };
 
-const GroupChatRoom = ({ groupId, seed = null }) => {
+const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const { isLoggedIn, authReady, profile } = useAuth();
@@ -266,6 +269,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const localSeq = useRef(0);
 
   const selfId = profile?.id || '';
+  const joined = group?.joined !== false;
   const groupAvatarColor = useDominantColor(String(group?.avatar || '').trim() || null);
   const [senderFaces, setSenderFaces] = useState({});
   useEffect(() => {
@@ -439,6 +443,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   selfIdRef.current = selfId;
   const groupIdRef = useRef(groupId);
   groupIdRef.current = groupId;
+  const joinedRef = useRef(joined);
+  joinedRef.current = joined;
+  const inviteSlugRef = useRef(inviteSlug);
+  inviteSlugRef.current = inviteSlug;
 
   const withGroupReply = (payload) => {
     const reply = replyTargetRef.current;
@@ -571,12 +579,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   };
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !groupId) {
+    if (!authReady || !groupId) {
       setReady(true);
       return undefined;
     }
     let alive = true;
-    fetchGroup(groupId)
+    const load = inviteSlug ? lookupGroupInvite(inviteSlug) : fetchGroup(groupId);
+    load
       .then((row) => {
         if (!alive) return;
         setGroup(row);
@@ -584,6 +593,11 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       })
       .catch(() => {
         if (!alive) return;
+        if (seed?.id && seed.joined === false) {
+          setGroup(seed);
+          setFailed(false);
+          return;
+        }
         setGroup(null);
         setFailed(true);
       })
@@ -593,10 +607,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     return () => {
       alive = false;
     };
-  }, [authReady, isLoggedIn, groupId, seed?.id]);
+  }, [authReady, groupId, inviteSlug, seed?.id, seed?.joined]);
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !group?.id || failed) return undefined;
+    if (!authReady || !isLoggedIn || !group?.id || failed || group.joined === false) return undefined;
     let alive = true;
     fetchGroupMessages(group.id)
       .then((rows) => {
@@ -722,7 +736,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           setGroup(row);
         }).catch((err) => {
           if (closed) return;
-          if (err?.status === 404) leaveHiddenGroupRef.current?.();
+          if (err?.status === 404 && joinedRef.current) leaveHiddenGroupRef.current?.();
         });
       },
       onRead: (item) => {
@@ -745,8 +759,9 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           setGroup(row);
         }).catch((err) => {
           if (closed) return;
-          if (err?.status === 404) leaveHiddenGroupRef.current?.();
+          if (err?.status === 404 && joinedRef.current) leaveHiddenGroupRef.current?.();
         });
+        if (!joinedRef.current) return;
         fetchGroupMessages(gid).then((rows) => {
           if (closed) return;
           setMessages((current) => {
@@ -782,14 +797,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   }, [authReady, isLoggedIn, groupId, failed]);
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !groupId || failed) return undefined;
+    if (!authReady || !isLoggedIn || !groupId || failed || !joined) return undefined;
     const timer = window.setInterval(() => {
       fetchGroup(groupId).catch((err) => {
-        if (err?.status === 404) leaveHiddenGroupRef.current?.();
+        if (err?.status === 404 && joinedRef.current) leaveHiddenGroupRef.current?.();
       });
     }, 2000);
     return () => window.clearInterval(timer);
-  }, [authReady, isLoggedIn, groupId, failed]);
+  }, [authReady, isLoggedIn, groupId, failed, joined]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -819,7 +834,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     if (header) observer.observe(header);
     if (composer) observer.observe(composer);
     return () => observer.disconnect();
-  }, [group?.id, ready, failed, isLoggedIn]);
+  }, [group?.id, ready, failed, isLoggedIn, joined]);
 
   useLayoutEffect(() => {
     const node = threadRef.current;
@@ -1765,13 +1780,23 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
 
   const notice = !authReady || !ready
     ? ''
-    : !isLoggedIn
+    : !isLoggedIn && joined
       ? (lang === 'ru' ? 'Войдите, чтобы открыть группу' : 'Guruhni ochish uchun hisobingizga kiring')
       : failed || !group
         ? (lang === 'ru' ? 'Группа не открылась' : 'Guruh ochilmadi')
         : '';
 
-  const canCompose = Boolean(ready && isLoggedIn && group && !failed);
+  const canCompose = Boolean(ready && isLoggedIn && group && !failed && joined);
+
+  const joinThisGroup = async () => {
+    const slug = String(inviteSlug || group?.username || '').trim().replace(/^@+/, '');
+    if (!slug) return;
+    const row = await joinGroupInvite(slug);
+    if (!row?.id) return;
+    setGroup(row);
+    setFailed(false);
+    navigate(`/groups/${encodeURIComponent(row.id)}`, { replace: true, state: { group: row } });
+  };
   const gallery = Array.isArray(photoView?.gallery) && photoView.gallery.length ? photoView.gallery : null;
   const galleryAt = gallery
     ? Math.min(Math.max(0, Number(photoView.index) || 0), gallery.length - 1)
@@ -2237,7 +2262,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           />
         )}
       </div>
-      {isLoggedIn && !failed ? (
+      {isLoggedIn && !failed && joined ? (
         <ChatComposer
           key={groupId}
           lang={lang}
@@ -2271,6 +2296,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           onPickPhotos={sendPhotos}
           onPickClips={sendClips}
           onOpenVideo={() => setVideoOpen(true)}
+        />
+      ) : group && !failed && !joined ? (
+        <GroupChatJoinBar
+          lang={lang}
+          loggedIn={isLoggedIn}
+          onJoin={joinThisGroup}
         />
       ) : null}
       {videoOpen ? (

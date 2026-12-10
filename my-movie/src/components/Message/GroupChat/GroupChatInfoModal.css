@@ -107,6 +107,35 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.group-chat-info-top .group-chat-info-share.share-button-wrapper {
+  position: static;
+  top: auto;
+  right: auto;
+  z-index: 2;
+}
+
+.group-chat-info-top .group-chat-info-share-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: #fff;
+  backdrop-filter: none;
+}
+
+.group-chat-info-top .group-chat-info-share-btn:hover,
+.group-chat-info-top .group-chat-info-share-btn:active {
+  background: none;
+  border: 0;
+  transform: none;
+  color: #fff;
+}
+
+.group-chat-info-top .group-chat-info-share-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
 .group-chat-info-back {
   font-size: 1.35rem;
 }

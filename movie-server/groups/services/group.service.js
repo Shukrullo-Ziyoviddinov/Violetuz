@@ -398,7 +398,86 @@ const getGroupForMember = async (userId, groupId) => {
       return Object.keys(extra).length ? { ...person, ...extra } : person;
     }),
     writeRestrictedUntil: activeUntilOf(group, me),
+    joined: true,
   };
+};
+
+const toGuestGroup = (group) => ({
+  id: String(group._id),
+  ownerId: String(group.ownerId || ''),
+  name: group.name,
+  description: group.description || '',
+  avatar: group.avatar || '',
+  visibility: group.visibility,
+  username: group.visibility === 'public' ? (group.username || '') : '',
+  memberCount: Array.isArray(group.members) ? group.members.length : 0,
+  members: [],
+  joined: false,
+});
+
+const findGroupBySlug = async (raw) => {
+  const slug = String(raw || '').trim().replace(/^@+/, '').toLowerCase();
+  if (!slug || slug.length < 3 || slug.length > 30) return null;
+  return Group.findOne({
+    $or: [
+      { visibility: 'public', usernameNormalized: slug },
+      { visibility: 'secret', secretToken: slug },
+    ],
+  });
+};
+
+const lookupGroupBySlug = async (userId, raw) => {
+  const group = await findGroupBySlug(raw);
+  if (!group) throw notFound('Guruh topilmadi');
+  const me = memberKey(userId);
+  const isMember = Boolean(me) && (group.members || []).some((row) => memberKey(row) === me);
+  if (isMember) return getGroupForMember(me, String(group._id));
+  return toGuestGroup(group);
+};
+
+const getGroupForViewer = async (userId, groupId) => {
+  const me = String(userId || '').trim();
+  if (me && USER_ID_RE.test(me) && mongoose.Types.ObjectId.isValid(me)) {
+    try {
+      return await getGroupForMember(me, groupId);
+    } catch (err) {
+      if (err?.status !== 404) throw err;
+    }
+  }
+  const id = String(groupId || '').trim();
+  if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findById(id).select('ownerId name description avatar visibility username members').lean();
+  if (!group) throw notFound('Guruh topilmadi');
+  if (group.visibility !== 'public') throw notFound('Guruh topilmadi');
+  return toGuestGroup(group);
+};
+
+const joinGroupBySlug = async (userId, raw) => {
+  const me = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  const group = await findGroupBySlug(raw);
+  if (!group) throw notFound('Guruh topilmadi');
+  const current = (group.members || []).map((row) => memberKey(row));
+  const was = current.includes(me);
+  if (!was && current.length >= MEMBERS_MAX) {
+    throw badRequest('Guruh to‘la');
+  }
+  const meOid = new mongoose.Types.ObjectId(me);
+  await Group.updateOne({ _id: group._id }, joinMemberUpdate(meOid));
+  const row = await getGroupForMember(me, String(group._id));
+  if (!was) {
+    const notify = notifyUserIds([...current, me]);
+    try {
+      publishGroupMembers(notify, { groupId: String(group._id), addedUserIds: [me] });
+    } catch (_err) {
+      /* A’zo saqlangan. */
+    }
+  }
+  return row;
 };
 
 const notifyUserIds = (rows) => {
@@ -716,6 +795,9 @@ module.exports = {
   listMemberCandidates,
   listMyGroups,
   getGroupForMember,
+  getGroupForViewer,
+  lookupGroupBySlug,
+  joinGroupBySlug,
   appointAdmin,
   restrictWrite,
   kickMember,

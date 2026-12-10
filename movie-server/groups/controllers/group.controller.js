@@ -35,7 +35,17 @@ const listMemberCandidates = asyncHandler(async (req, res) => {
 });
 
 const getGroup = asyncHandler(async (req, res) => {
-  const data = await groupService.getGroupForMember(req.authUser?._id, req.params.id);
+  const data = await groupService.getGroupForViewer(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data });
+});
+
+const lookupGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.lookupGroupBySlug(req.authUser?._id, req.params.slug);
+  return sendSuccess(res, { data });
+});
+
+const joinGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.joinGroupBySlug(req.authUser?._id, req.params.slug);
   return sendSuccess(res, { data });
 });
 
@@ -176,6 +186,8 @@ module.exports = {
   listMyGroups,
   streamMessages,
   getGroup,
+  lookupGroup,
+  joinGroup,
   hideGroup,
   appointAdmin,
   restrictWrite,

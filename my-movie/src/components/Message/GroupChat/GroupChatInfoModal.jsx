@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
+import ShareButton from '../../ShareButton/ShareButton';
 import { fetchGroup, kickGroupMember } from '../../../api/groupsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { useDominantColor } from '../../../hooks/useDominantColor';
@@ -67,6 +68,9 @@ const GroupChatInfoModal = ({
   const secretToken = String(group?.secretToken || '').trim();
   const shareUrl = !isPublic && secretToken ? getShareUrl(`/${secretToken}`) : '';
   const shareHost = shareUrl.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+  const inviteUrl = isPublic && username
+    ? getShareUrl(`/${username}`)
+    : shareUrl;
   const description = String(group?.description || '').trim();
   const members = Array.isArray(group?.members) ? group.members : [];
   const memberCount = members.length || Number(group?.memberCount) || 0;
@@ -336,6 +340,16 @@ const GroupChatInfoModal = ({
             <i className="fa-solid fa-angle-left" aria-hidden="true" />
           </button>
           <span className="group-chat-info-top-space" />
+          {inviteUrl ? (
+            <ShareButton
+              icon="send"
+              dropdownInPortal
+              className="group-chat-info-share"
+              buttonClassName="group-chat-info-share-btn"
+              movie={{ title: name }}
+              absoluteUrl={inviteUrl}
+            />
+          ) : null}
           <button
             type="button"
             className={`group-chat-info-more${menuOpen ? ' is-open' : ''}`}

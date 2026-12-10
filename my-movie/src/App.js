@@ -28,6 +28,7 @@ import LikeHistoryPage from './pages/LikeHistoryPage';
 import MessagePage from './pages/MessagePage';
 import ChatsPage from './pages/ChatsPage';
 import GroupChatsPage from './pages/GroupChatsPage';
+import GroupInvitePage from './pages/GroupInvitePage';
 import RatingPage from './pages/RatingPage';
 import TrailerPage from './pages/TrailerPage';
 import TrillerPage from './pages/TrillerPage';
@@ -122,6 +123,7 @@ function AppShell() {
             <Route path="/chats/:userId" element={<ChatsPage />} />
             <Route path="/groups/:groupId" element={<GroupChatsPage />} />
             <Route path="/rating-page" element={<RatingPage />} />
+            <Route path="/:slug" element={<GroupInvitePage />} />
           </Routes>
         </main>
         <NavbarMobile />

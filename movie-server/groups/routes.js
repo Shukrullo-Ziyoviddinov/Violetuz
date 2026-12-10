@@ -1,6 +1,6 @@
 const { Router, raw } = require('express');
 const { rateLimit } = require('express-rate-limit');
-const { requireAuth } = require('../middleware/auth.middleware');
+const { optionalAuth, requireAuth } = require('../middleware/auth.middleware');
 const groupController = require('./controllers/group.controller');
 const { MAX_BYTES } = require('../message/microphone/voiceAudio');
 
@@ -16,6 +16,8 @@ const limitVoiceUploads = rateLimit({
 router.get('/username-available', requireAuth, groupController.checkUsername);
 router.get('/member-candidates', requireAuth, groupController.listMemberCandidates);
 router.get('/stream', requireAuth, groupController.streamMessages);
+router.get('/invite/:slug', optionalAuth, groupController.lookupGroup);
+router.post('/invite/:slug/join', requireAuth, groupController.joinGroup);
 router.get('/', requireAuth, groupController.listMyGroups);
 router.post('/', requireAuth, groupController.createGroup);
 router.post(
