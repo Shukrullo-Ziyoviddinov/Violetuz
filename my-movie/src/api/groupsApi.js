@@ -75,6 +75,16 @@ export const hideGroupRequest = async (groupId) => {
   return parseJson(res);
 };
 
+export const addGroupMembers = async (groupId, memberIds = []) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/members`, {
+    method: 'POST',
+    body: JSON.stringify({ memberIds }),
+  });
+  forgetMyGroupsCache();
+  return parseJson(res);
+};
+
 export const restrictGroupWrite = async (groupId, { userId, duration } = {}) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/restrict-write`, {
@@ -217,7 +227,7 @@ export const groupVoiceFetchUrl = (groupId, messageId) => {
   return `${API_BASE_URL}/groups/${gid}/messages/${mid}/voice`;
 };
 
-export const openGroupStream = ({ onItem, onRead, onReact, onGone, onPin, onWrite, onAdmins, onReconnect }) => {
+export const openGroupStream = ({ onItem, onRead, onReact, onGone, onPin, onWrite, onAdmins, onMembers, onReconnect }) => {
   const source = new EventSource(`${API_BASE_URL}/groups/stream`, { withCredentials: true });
   let opened = false;
   source.onopen = () => {
@@ -276,6 +286,14 @@ export const openGroupStream = ({ onItem, onRead, onReact, onGone, onPin, onWrit
     try {
       const item = JSON.parse(event.data);
       if (item?.groupId) onAdmins?.(item);
+    } catch {
+      /* Buzilgan qator tushib qoladi. */
+    }
+  });
+  source.addEventListener('group-members', (event) => {
+    try {
+      const item = JSON.parse(event.data);
+      if (item?.groupId) onMembers?.(item);
     } catch {
       /* Buzilgan qator tushib qoladi. */
     }

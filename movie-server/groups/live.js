@@ -77,6 +77,14 @@ const publishGroupPin = (memberIds, payload) => {
   })}\n\n`);
 };
 
+const publishGroupMembers = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  if (!groupId) return 0;
+  return writeToMembers(memberIds, `event: group-members\ndata: ${JSON.stringify({
+    groupId,
+  })}\n\n`);
+};
+
 const publishGroupAdmins = (memberIds, payload) => {
   const groupId = String(payload?.groupId || '');
   if (!groupId) return 0;
@@ -149,4 +157,5 @@ module.exports = {
   publishGroupPin,
   publishGroupWrite,
   publishGroupAdmins,
+  publishGroupMembers,
 };

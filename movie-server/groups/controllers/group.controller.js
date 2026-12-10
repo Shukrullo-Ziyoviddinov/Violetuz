@@ -61,6 +61,11 @@ const restrictWrite = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const addMembers = asyncHandler(async (req, res) => {
+  const data = await groupService.addMembersToGroup(req.authUser?._id, req.params.id, req.body?.memberIds);
+  return sendSuccess(res, { data });
+});
+
 const streamMessages = (req, res) => {
   attachGroupStream(req.authUser?._id, req, res);
 };
@@ -167,6 +172,7 @@ module.exports = {
   hideGroup,
   appointAdmin,
   restrictWrite,
+  addMembers,
   listMessages,
   sendMessage,
   sendVoice,

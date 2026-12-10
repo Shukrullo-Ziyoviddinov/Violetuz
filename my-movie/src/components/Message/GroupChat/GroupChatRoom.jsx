@@ -343,6 +343,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     abandonProfile();
     drainModalHistory([
       'violetGroupChatAppointAdmin',
+      'violetGroupChatAddMembers',
       'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
       'violetGroupChatMembers',
@@ -645,6 +646,13 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       onAdmins: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id)) return;
         setGroup((current) => applyGroupAdmins(current, item));
+      },
+      onMembers: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id)) return;
+        fetchGroup(group.id).then((row) => {
+          if (closed || !row?.id) return;
+          setGroup(row);
+        }).catch(() => {});
       },
       onRead: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
@@ -1322,6 +1330,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       'violetChatMedia',
       'violetGroupChatMedia',
       'violetGroupChatAppointAdmin',
+      'violetGroupChatAddMembers',
       'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
       'violetGroupChatMembers',

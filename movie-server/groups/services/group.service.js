@@ -22,7 +22,7 @@ const {
   idsOf,
   requireUserOid,
 } = require('./group.writeBan');
-const { publishGroupWrite, publishGroupAdmins } = require('../live');
+const { publishGroupWrite, publishGroupAdmins, publishGroupMembers } = require('../live');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 const { blockMapFor } = require('../../message/block');
 const { isOnline } = require('../../presence/live');
@@ -217,7 +217,7 @@ const listMemberCandidates = async (ownerId) => {
       .lean(),
     Following.find({
       type: 'user',
-      targetId: { $in: [...new Set([String(ownerId), me])] },
+      targetId: { $in: idsOf(me) },
     })
       .select('userId')
       .lean(),
@@ -262,7 +262,8 @@ const listMyGroups = async (ownerId) => {
   if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
     throw badRequest('Hisob topilmadi');
   }
-  const meIds = idsOf(me);
+  const meOid = new mongoose.Types.ObjectId(me);
+  const meIds = idsOf(meOid);
   const rows = await Group.find({
     members: { $in: meIds },
     hiddenFor: { $nin: meIds },
@@ -540,6 +541,59 @@ const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) =>
   return row;
 };
 
+const addMembersToGroup = async (actorId, groupId, memberIds) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+
+  const current = new Set((group.members || []).map((row) => memberKey(row)));
+  const want = [];
+  const seen = new Set();
+  const list = Array.isArray(memberIds) ? memberIds : [];
+  for (const raw of list) {
+    const id = memberKey(raw);
+    if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id) || id === me) continue;
+    if (seen.has(id) || current.has(id)) continue;
+    if (current.size + want.length >= MEMBERS_MAX) break;
+    seen.add(id);
+    want.push(id);
+  }
+  if (!want.length) {
+    throw badRequest('Yangi a’zo tanlanmadi');
+  }
+  const found = await User.find({ _id: { $in: want } }).select('_id').lean();
+  if (found.length !== want.length) {
+    throw badRequest('A’zo topilmadi');
+  }
+  const oids = want.map((id) => new mongoose.Types.ObjectId(id));
+  const hiddenPull = oids.flatMap((oid) => idsOf(oid));
+  await Group.updateOne(
+    { _id: group._id },
+    {
+      $addToSet: { members: { $each: oids } },
+      $pull: { hiddenFor: { $in: hiddenPull } },
+    }
+  );
+  const row = await getGroupForMember(me, gid);
+  const notify = [...current, ...want];
+  try {
+    publishGroupMembers(notify, { groupId: gid });
+  } catch (_err) {
+    /* A’zolar saqlangan. */
+  }
+  return row;
+};
+
 const hideGroupForMe = async (userId, groupId) => {
   const me = String(userId || '').trim();
   const id = String(groupId || '').trim();
@@ -575,6 +629,7 @@ module.exports = {
   getGroupForMember,
   appointAdmin,
   restrictWrite,
+  addMembersToGroup,
   hideGroupForMe,
   joinMemberUpdate,
 };

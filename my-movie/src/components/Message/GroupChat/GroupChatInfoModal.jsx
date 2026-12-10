@@ -13,6 +13,7 @@ import GroupChatMembersModal from './GroupChatMembersModal';
 import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
 import GroupChatAppointAdminModal from './GroupChatAppointAdminModal';
 import GroupChatRestrictWriteModal from './GroupChatRestrictWriteModal';
+import GroupChatAddMembersModal from './GroupChatAddMembersModal';
 import { adminIdsOf, adminTitleOf, groupMemberPowers } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
@@ -89,6 +90,8 @@ const GroupChatInfoModal = ({
   const [appointClosing, setAppointClosing] = useState(false);
   const [restrictPerson, setRestrictPerson] = useState(null);
   const [restrictClosing, setRestrictClosing] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addClosing, setAddClosing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
@@ -242,6 +245,7 @@ const GroupChatInfoModal = ({
     setMembersClosing(true);
     if (appointPerson) setAppointClosing(true);
     if (restrictPerson) setRestrictClosing(true);
+    if (addOpen) setAddClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -265,6 +269,7 @@ const GroupChatInfoModal = ({
       if (actionPerson) return;
       if (appointPerson && !appointClosing) return;
       if (restrictPerson && !restrictClosing) return;
+      if (addOpen && !addClosing) return;
       if (membersOpen && !membersClosing) return;
       if (menuOpen) {
         setMenuOpen(false);
@@ -274,7 +279,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [actionPerson, appointClosing, appointPerson, closing, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
+  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, closing, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -298,7 +303,7 @@ const GroupChatInfoModal = ({
       className={overlayClass}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (closing || actionPerson || appointPerson || restrictPerson) return;
+        if (closing || actionPerson || appointPerson || restrictPerson || addOpen) return;
         onCloseRef.current?.();
       }}
     >
@@ -315,7 +320,7 @@ const GroupChatInfoModal = ({
             type="button"
             className="group-chat-info-back"
             onClick={() => {
-              if (closing || actionPerson || appointPerson || restrictPerson) return;
+              if (closing || actionPerson || appointPerson || restrictPerson || addOpen) return;
               onCloseRef.current?.();
             }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
@@ -382,7 +387,14 @@ const GroupChatInfoModal = ({
             {description ? <p className="group-chat-info-bio">{description}</p> : null}
           </div>
           <div className="group-chat-info-tools">
-            <button type="button" className="group-chat-info-tool">
+            <button
+              type="button"
+              className="group-chat-info-tool"
+              onClick={() => {
+                setAddClosing(false);
+                setAddOpen(true);
+              }}
+            >
               <i className="fa-solid fa-user-plus" aria-hidden="true" />
               <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
             </button>
@@ -507,7 +519,7 @@ const GroupChatInfoModal = ({
               if (row?.id) onGroupChange?.(row);
             }).catch(() => {});
           }}
-          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson) || Boolean(restrictPerson)}
+          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson) || Boolean(restrictPerson) || addOpen}
         />
       ) : null}
       {actionPerson ? (
@@ -582,6 +594,22 @@ const GroupChatInfoModal = ({
             setRestrictClosing(false);
           }}
           onSaved={(row) => {
+            if (row?.id) onGroupChange?.(row);
+          }}
+        />
+      ) : null}
+      {addOpen ? (
+        <GroupChatAddMembersModal
+          lang={lang}
+          groupId={group?.id}
+          group={group}
+          closing={addClosing || closing}
+          onClose={() => setAddClosing(true)}
+          onExited={() => {
+            setAddOpen(false);
+            setAddClosing(false);
+          }}
+          onAdded={(row) => {
             if (row?.id) onGroupChange?.(row);
           }}
         />
