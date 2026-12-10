@@ -5,10 +5,17 @@ import { readWallpaper } from '../components/Message/Chat/chatWallpaper';
 const useChatPageShell = (threadSelector = '.chat-thread') => {
   useLayoutEffect(() => {
     const { color } = readWallpaper();
-    if (!color) return undefined;
     const root = document.documentElement;
-    root.style.setProperty('--chat-header-rgb', `${color.r}, ${color.g}, ${color.b}`);
-    return undefined;
+    if (color) {
+      root.style.setProperty('--chat-header-rgb', `${color.r}, ${color.g}, ${color.b}`);
+    }
+    root.classList.add('chat-page-lock');
+    document.body.classList.add('chat-page-active');
+    return () => {
+      root.classList.remove('chat-page-lock');
+      document.body.classList.remove('chat-page-active');
+      root.style.removeProperty('--chat-header-rgb');
+    };
   }, []);
 
   useEffect(() => {
@@ -94,8 +101,6 @@ const useChatPageShell = (threadSelector = '.chat-thread') => {
       lastLift = keyboardLift;
     };
 
-    root.classList.add('chat-page-lock');
-    document.body.classList.add('chat-page-active');
     syncVisibleHeight();
     window.visualViewport?.addEventListener('resize', syncVisibleHeight);
     window.visualViewport?.addEventListener('scroll', syncVisibleHeight);
@@ -116,13 +121,10 @@ const useChatPageShell = (threadSelector = '.chat-thread') => {
       window.clearTimeout(settleTimer);
       stopPin();
       if (keyboard) keyboard.overlaysContent = previousOverlay;
-      root.classList.remove('chat-page-lock');
-      document.body.classList.remove('chat-page-active');
       root.style.removeProperty('--chat-visible-top');
       root.style.removeProperty('--chat-visible-bottom');
       root.style.removeProperty('--chat-keyboard-lift');
       root.style.removeProperty('--chat-input-lift');
-      root.style.removeProperty('--chat-header-rgb');
     };
   }, [threadSelector]);
 };

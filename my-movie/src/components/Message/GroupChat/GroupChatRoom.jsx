@@ -579,7 +579,8 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   };
 
   useEffect(() => {
-    if (!authReady || !groupId) {
+    if (!authReady) return undefined;
+    if (!groupId && !inviteSlug) {
       setReady(true);
       return undefined;
     }
@@ -2297,7 +2298,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           onPickClips={sendClips}
           onOpenVideo={() => setVideoOpen(true)}
         />
-      ) : group && !failed && !joined ? (
+      ) : !failed && !joined && (group || inviteSlug) ? (
         <GroupChatJoinBar
           lang={lang}
           loggedIn={isLoggedIn}

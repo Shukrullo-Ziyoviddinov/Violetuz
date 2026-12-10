@@ -14,6 +14,7 @@ import {
 } from '../../searchModalModes';
 import { useSearchHardwareBack } from '../../useSearchHardwareBack';
 import { useAuth } from '../../context/AuthContext';
+import { isOpenChatPath } from '../../pages/chatPath';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import NotificationsBell from '../Notifications/Notifications';
 import './Navbar.css';
@@ -29,8 +30,7 @@ const Navbar = () => {
   const isMusicPage = location.pathname === '/music';
   const isFeedPage = location.pathname === '/feed';
   const isMessagesPage = location.pathname === '/messages';
-  const isChatPage =
-    location.pathname.startsWith('/chats/') || /^\/groups\/[^/]+$/.test(location.pathname);
+  const isChatPage = isOpenChatPath(location.pathname);
   const isMoviesPage = location.pathname === '/' || location.pathname.startsWith('/movie/');
   const isShortsPage =
     location.pathname === '/shorts' || location.pathname === '/music/shorts';

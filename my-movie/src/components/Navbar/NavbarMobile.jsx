@@ -12,6 +12,7 @@ import {
 } from '../../searchModalModes';
 import { useSearchHardwareBack } from '../../useSearchHardwareBack';
 import { useAuth } from '../../context/AuthContext';
+import { isOpenChatPath } from '../../pages/chatPath';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import './NavbarMobile.css';
 
@@ -36,7 +37,7 @@ const NavbarMobile = () => {
 
   const isHomeActive = pathname === '/feed';
   const isChatsActive = pathname === '/messages';
-  const isOpenChat = pathname.startsWith('/chats/') || /^\/groups\/[^/]+$/.test(pathname);
+  const isOpenChat = isOpenChatPath(pathname);
   const isMusicActive = pathname === '/music';
   const isMoviesActive = pathname === '/' || pathname.startsWith('/movie/');
   const isShortsActive = pathname === '/shorts' || pathname === '/music/shorts';

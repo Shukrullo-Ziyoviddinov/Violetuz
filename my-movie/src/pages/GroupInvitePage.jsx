@@ -44,9 +44,7 @@ const GroupInvitePage = () => {
       className="chats-page"
       style={wallpaperPageStyle(wallpaper)}
     >
-      {group?.id ? (
-        <GroupChatRoom key={group.id} groupId={group.id} seed={group} inviteSlug={key} />
-      ) : null}
+      <GroupChatRoom groupId={group?.id || ''} seed={group} inviteSlug={key} />
     </div>
   );
 };
