@@ -1194,17 +1194,27 @@ input.chat-reply-draft-text {
 }
 
 .chat-composer-ban-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
   flex-shrink: 0;
-  min-width: 2.4rem;
-  color: #7A39EA;
+  color: #fff;
   font-size: 0.84rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 
+.chat-composer-ban-clock i {
+  font-size: 0.82rem;
+}
+
+.chat-composer-field.is-banned .chat-composer-input {
+  color: #fff;
+}
+
 .chat-composer-field.is-banned .chat-composer-input::placeholder {
-  color: #7A39EA;
+  color: #fff;
   font-weight: 650;
 }
 

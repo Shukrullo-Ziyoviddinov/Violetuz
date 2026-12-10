@@ -65,25 +65,39 @@ const nextWriteBans = (rows, targetOid, next) => {
     .map((row) => ({
       userId: row.userId,
       until: row.until ?? null,
+      duration: String(row.duration || '').trim(),
     }));
   if (next?.clear) return rest;
-  return [...rest, { userId: targetOid, until: next.until ?? null }];
+  return [...rest, {
+    userId: targetOid,
+    until: next.until ?? null,
+    duration: String(next.duration || '').trim(),
+  }];
 };
 
 const durationUntil = (duration) => {
   const id = String(duration || '').trim();
   if (id === 'clear') return { clear: true };
-  if (id === 'forever') return { until: null };
+  if (id === 'forever') return { until: null, duration: 'forever' };
   const ms = WRITE_DURATION_MS[id];
   if (!ms) throw badRequest('Muddat noto‘g‘ri');
-  return { until: new Date(Date.now() + ms) };
+  return { until: new Date(Date.now() + ms), duration: id };
+};
+
+const durationIdOf = (row) => {
+  if (!serializeUntil(row)) return '';
+  const raw = String(row?.duration || '').trim();
+  if (raw === 'forever' || WRITE_DURATION_MS[raw]) return raw;
+  if (row?.until == null) return 'forever';
+  return '';
 };
 
 const toClientBan = (row) => {
   const userId = memberKey(row?.userId);
   const until = serializeUntil(row);
   if (!userId || !until) return null;
-  return { userId, until };
+  const duration = durationIdOf(row);
+  return { userId, until, ...(duration ? { duration } : {}) };
 };
 
 const requireUserOid = (value, missing) => {
@@ -105,6 +119,7 @@ module.exports = {
   idsOf,
   nextWriteBans,
   durationUntil,
+  durationIdOf,
   toClientBan,
   requireUserOid,
 };

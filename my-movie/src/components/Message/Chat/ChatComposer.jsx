@@ -245,8 +245,11 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
       <VoiceRecorderPanel recorder={recorder} />
       <form aria-hidden={recording || undefined} className={`chat-composer${open ? ' is-open' : ''}${writeBanned ? ' is-write-ban' : ''}`} onSubmit={submit}>
         <div className={`chat-composer-field${canSend ? ' has-text' : ''}${writeBanned ? ' is-banned' : ''}`} onPointerDown={openComposer}>
-          {writeBanned && banClock ? (
-            <span className="chat-composer-ban-clock" aria-hidden="true">{banClock}</span>
+          {writeBanned ? (
+            <span className="chat-composer-ban-clock" aria-hidden="true">
+              <i className="fa-regular fa-clock" />
+              {banClock ? <span>{banClock}</span> : null}
+            </span>
           ) : null}
           <input
             ref={inputRef}

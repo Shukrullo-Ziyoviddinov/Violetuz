@@ -103,6 +103,7 @@ const publishGroupWrite = (memberIds, payload) => {
     groupId,
     userId,
     until: payload.until || '',
+    duration: payload.duration || '',
     off: payload.off === true,
   })}\n\n`);
 };

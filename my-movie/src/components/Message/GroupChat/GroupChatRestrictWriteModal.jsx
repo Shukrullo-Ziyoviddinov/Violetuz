@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { restrictGroupWrite } from '../../../api/groupsApi';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import GroupChatRadio from './GroupChatRadio';
-import { writeUntilOf } from './groupChatPowers';
+import { writeDurationOf, writeUntilOf } from './groupChatPowers';
 import './GroupChatRestrictWriteModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -37,7 +37,7 @@ const GroupChatRestrictWriteModal = ({
   const name = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
   const banned = Boolean(writeUntilOf(person, group));
   const options = banned ? [...RESTRICT_WRITE_OPTIONS, CLEAR_OPTION] : RESTRICT_WRITE_OPTIONS;
-  const [duration, setDuration] = useState(() => (banned ? 'clear' : '1h'));
+  const [duration, setDuration] = useState(() => writeDurationOf(person, group) || '1h');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mobile, setMobile] = useState(

@@ -102,6 +102,12 @@ const groupSchema = new mongoose.Schema(
             type: Date,
             default: null,
           },
+          duration: {
+            type: String,
+            trim: true,
+            maxlength: 12,
+            default: '',
+          },
         },
       ],
       default: () => [],
@@ -195,10 +201,17 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
       .map((row) => {
         const userId = String(row?.userId || '').trim();
         if (!userId) return null;
-        if (row?.until == null) return { userId, until: 'forever' };
+        const duration = String(row?.duration || '').trim();
+        if (row?.until == null) {
+          return { userId, until: 'forever', ...(duration ? { duration } : { duration: 'forever' }) };
+        }
         const at = new Date(row.until).getTime();
         if (!Number.isFinite(at) || at <= Date.now()) return null;
-        return { userId, until: new Date(at).toISOString() };
+        return {
+          userId,
+          until: new Date(at).toISOString(),
+          ...(duration ? { duration } : {}),
+        };
       })
       .filter(Boolean),
     createdAt: this.createdAt,

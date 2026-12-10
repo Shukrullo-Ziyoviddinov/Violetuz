@@ -16,6 +16,7 @@ const {
   memberKey: banMemberKey,
   activeUntilOf,
   durationUntil,
+  durationIdOf,
   joinMemberUpdate,
   nextWriteBans,
   banOf,
@@ -384,9 +385,11 @@ const getGroupForMember = async (userId, groupId) => {
       const online = isOnline(key);
       const adminTitle = titles.get(key) || '';
       const writeUntil = activeUntilOf(group, key);
+      const writeDuration = durationIdOf(banOf(group, key));
       const extra = {
         ...(adminTitle ? { adminTitle } : {}),
         ...(writeUntil ? { writeUntil } : {}),
+        ...(writeDuration ? { writeDuration } : {}),
       };
       if (blockedMe.has(key)) {
         return { ...person, ...extra, blockedMe: true, online };
@@ -469,6 +472,7 @@ const restrictWrite = async (actorId, groupId, { userId, duration } = {}) => {
       groupId: gid,
       userId: target,
       until,
+      duration: next.clear ? '' : (next.duration || ''),
       off: next.clear === true,
     });
   } catch (_err) {

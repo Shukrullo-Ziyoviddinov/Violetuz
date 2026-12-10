@@ -189,24 +189,48 @@ export const writeUntilOf = (person, group, selfId = '') => {
   return '';
 };
 
+const WRITE_DURATION_IDS = new Set(['30m', '1h', '4h', '8h', '1d', '1w', '1mo', 'forever']);
+
+const durationIdOk = (raw) => {
+  const id = String(raw || '').trim();
+  return WRITE_DURATION_IDS.has(id) ? id : '';
+};
+
+export const writeDurationOf = (person, group, selfId = '') => {
+  if (!writeUntilOf(person, group, selfId)) return '';
+  const fromPerson = durationIdOk(person?.writeDuration);
+  if (fromPerson) return fromPerson;
+  const id = idOf(person?.id || person);
+  const rows = Array.isArray(group?.writeBans) ? group.writeBans : [];
+  if (id) {
+    const hit = [...rows].reverse().find((row) => idOf(row?.userId || row?.id) === id);
+    const fromRow = durationIdOk(hit?.duration);
+    if (fromRow) return fromRow;
+    if (writeUntilActive(hit?.until) === 'forever') return 'forever';
+  }
+  return '';
+};
+
 export const applyGroupWriteBan = (group, payload, selfId = '') => {
   if (!group?.id || String(group.id) !== String(payload?.groupId || '')) return group;
   const uid = idOf(payload?.userId);
   if (!uid) return group;
   const until = payload?.off === true ? '' : writeUntilActive(payload?.until);
+  const duration = until ? (durationIdOk(payload?.duration) || (until === 'forever' ? 'forever' : '')) : '';
   const members = (Array.isArray(group.members) ? group.members : []).map((person) => {
     if (idOf(person?.id) !== uid) return person;
     if (!until) {
       const next = { ...person };
       delete next.writeUntil;
+      delete next.writeDuration;
       return next;
     }
-    return { ...person, writeUntil: until };
+    return { ...person, writeUntil: until, ...(duration ? { writeDuration: duration } : {}) };
   });
   const bans = (Array.isArray(group.writeBans) ? group.writeBans : []).filter(
     (row) => idOf(row?.userId || row?.id) !== uid
   );
-  if (until) bans.push({ userId: uid, until });
+  if (until) bans.push({ userId: uid, until, ...(duration ? { duration } : {}) });
   const mine = idOf(selfId) === uid;
   return {
     ...group,
