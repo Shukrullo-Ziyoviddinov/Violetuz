@@ -1,0 +1,176 @@
+.group-chat-restrict-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1650;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.group-chat-restrict-overlay.is-open {
+  opacity: 1;
+}
+
+.group-chat-restrict-overlay.is-closing {
+  opacity: 0;
+}
+
+.group-chat-restrict-overlay.is-desktop {
+  align-items: center;
+  padding: 1.5rem;
+}
+
+.group-chat-restrict-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 92dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  background: #161616;
+  color: #fff;
+}
+
+.group-chat-restrict-sheet.is-mobile {
+  align-self: flex-end;
+  border-radius: 22px 22px 0 0;
+  padding: 0.2rem 1.05rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  touch-action: none;
+  transform: translateY(110%);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.group-chat-restrict-sheet.is-mobile.is-open {
+  transform: translateY(0);
+}
+
+.group-chat-restrict-sheet.is-mobile.is-dragging {
+  transition: none;
+}
+
+.group-chat-restrict-sheet.is-mobile.is-closing {
+  transform: translateY(110%);
+  pointer-events: none;
+}
+
+.group-chat-restrict-sheet.is-desktop {
+  width: min(420px, calc(100% - 2rem));
+  border-radius: 20px;
+  padding: 1.15rem 1.15rem 1rem;
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group-chat-restrict-sheet.is-desktop.is-open {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.group-chat-restrict-sheet.is-desktop.is-closing {
+  opacity: 0;
+  transform: scale(0.94);
+  pointer-events: none;
+}
+
+.group-chat-restrict-handle {
+  width: 42px;
+  height: 4px;
+  margin: 0.55rem auto 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.group-chat-restrict-close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.group-chat-restrict-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.group-chat-restrict-title {
+  margin: 0 0 0.15rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.group-chat-restrict-sheet.is-desktop .group-chat-restrict-title {
+  padding-right: 2rem;
+}
+
+.group-chat-restrict-lead {
+  margin: 0 0 0.55rem;
+  color: #7A39EA;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.group-chat-restrict-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.group-chat-restrict-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.28rem 0;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-chat-restrict-save {
+  width: 100%;
+  height: 46px;
+  flex: 0 0 auto;
+  margin-top: clamp(0.55rem, 1.8dvh, 1rem);
+  border: none;
+  border-radius: 999px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-chat-restrict-save:hover {
+  background: #6800D6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-chat-restrict-overlay,
+  .group-chat-restrict-sheet.is-mobile,
+  .group-chat-restrict-sheet.is-desktop {
+    transition: none;
+  }
+}

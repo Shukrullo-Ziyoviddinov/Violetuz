@@ -236,9 +236,9 @@ const GroupChatMemberActionsModal = ({
             <button
               key={row.id}
               type="button"
-              className={`group-chat-member-actions-row${row.danger ? ' is-danger' : ''}${row.id === 'profile' || row.id === 'message' || row.id === 'admin' ? ' is-live' : ''}`}
+              className={`group-chat-member-actions-row${row.danger ? ' is-danger' : ''}${row.id === 'profile' || row.id === 'message' || row.id === 'admin' || row.id === 'restrict' ? ' is-live' : ''}`}
               onClick={() => {
-                if (row.id !== 'profile' && row.id !== 'message' && row.id !== 'admin') return;
+                if (row.id !== 'profile' && row.id !== 'message' && row.id !== 'admin' && row.id !== 'restrict') return;
                 onSelect?.(row.id);
                 requestClose();
               }}

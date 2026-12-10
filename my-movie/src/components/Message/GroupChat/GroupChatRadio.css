@@ -1,0 +1,22 @@
+.group-chat-radio {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  border-radius: 50%;
+}
+
+.group-chat-radio.is-on {
+  border-color: #0312ea6f;
+}
+
+.group-chat-radio.is-on::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #0312ea6f;
+}

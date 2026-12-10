@@ -106,6 +106,7 @@ const GroupChatMembersModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatMembers',
     isOpen: true,
+    hasNested: actionsOpen,
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
 
@@ -179,7 +180,7 @@ const GroupChatMembersModal = ({
     <div
       className={overlayClass}
       onClick={(event) => {
-        if (event.target !== event.currentTarget || closing) return;
+        if (event.target !== event.currentTarget || closing || actionsOpen) return;
         close();
       }}
     >

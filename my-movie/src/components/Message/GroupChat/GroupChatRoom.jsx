@@ -343,6 +343,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     abandonProfile();
     drainModalHistory([
       'violetGroupChatAppointAdmin',
+      'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
       'violetGroupChatMembers',
       'violetGroupChatInfo',
@@ -1302,6 +1303,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       'violetChatMedia',
       'violetGroupChatMedia',
       'violetGroupChatAppointAdmin',
+      'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
       'violetGroupChatMembers',
       'violetGroupChatInfo',

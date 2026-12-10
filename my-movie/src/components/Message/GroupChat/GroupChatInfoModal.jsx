@@ -11,6 +11,7 @@ import GroupChatInfoMedia from './GroupChatInfoMedia';
 import GroupChatMembersModal from './GroupChatMembersModal';
 import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
 import GroupChatAppointAdminModal from './GroupChatAppointAdminModal';
+import GroupChatRestrictWriteModal from './GroupChatRestrictWriteModal';
 import { adminIdsOf, adminTitleOf } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
@@ -85,6 +86,8 @@ const GroupChatInfoModal = ({
   const [actionPerson, setActionPerson] = useState(null);
   const [appointPerson, setAppointPerson] = useState(null);
   const [appointClosing, setAppointClosing] = useState(false);
+  const [restrictPerson, setRestrictPerson] = useState(null);
+  const [restrictClosing, setRestrictClosing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
@@ -237,6 +240,7 @@ const GroupChatInfoModal = ({
     setMenuOpen(false);
     setMembersClosing(true);
     if (appointPerson) setAppointClosing(true);
+    if (restrictPerson) setRestrictClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -247,6 +251,7 @@ const GroupChatInfoModal = ({
       if (closing) return;
       if (actionPerson) return;
       if (appointPerson && !appointClosing) return;
+      if (restrictPerson && !restrictClosing) return;
       if (membersOpen && !membersClosing) return;
       if (menuOpen) {
         setMenuOpen(false);
@@ -256,7 +261,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [actionPerson, appointClosing, appointPerson, closing, membersClosing, membersOpen, menuOpen]);
+  }, [actionPerson, appointClosing, appointPerson, closing, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -280,7 +285,7 @@ const GroupChatInfoModal = ({
       className={overlayClass}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (closing || actionPerson || appointPerson) return;
+        if (closing || actionPerson || appointPerson || restrictPerson) return;
         onCloseRef.current?.();
       }}
     >
@@ -297,7 +302,7 @@ const GroupChatInfoModal = ({
             type="button"
             className="group-chat-info-back"
             onClick={() => {
-              if (closing || actionPerson || appointPerson) return;
+              if (closing || actionPerson || appointPerson || restrictPerson) return;
               onCloseRef.current?.();
             }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
@@ -482,7 +487,7 @@ const GroupChatInfoModal = ({
           }}
           onOpenMember={onOpenMember}
           onOpenActions={setActionPerson}
-          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson)}
+          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson) || Boolean(restrictPerson)}
         />
       ) : null}
       {actionPerson ? (
@@ -506,6 +511,11 @@ const GroupChatInfoModal = ({
             if (pending.action === 'admin') {
               setAppointClosing(false);
               setAppointPerson(pending.person);
+              return;
+            }
+            if (pending.action === 'restrict') {
+              setRestrictClosing(false);
+              setRestrictPerson(pending.person);
               return;
             }
             rememberGroupInfoKeep(group?.id, {
@@ -532,6 +542,18 @@ const GroupChatInfoModal = ({
           }}
           onAppointed={(row) => {
             if (row?.id) onGroupChange?.(row);
+          }}
+        />
+      ) : null}
+      {restrictPerson ? (
+        <GroupChatRestrictWriteModal
+          lang={lang}
+          person={restrictPerson}
+          closing={restrictClosing || closing}
+          onClose={() => setRestrictClosing(true)}
+          onExited={() => {
+            setRestrictPerson(null);
+            setRestrictClosing(false);
           }}
         />
       ) : null}
