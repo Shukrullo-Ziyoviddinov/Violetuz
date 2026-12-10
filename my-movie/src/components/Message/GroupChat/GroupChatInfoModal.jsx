@@ -38,6 +38,7 @@ const MemberPresenceDot = ({ blocked = false, online = false }) => {
 
 const GroupChatInfoModal = ({
   group,
+  avatarColor: avatarColorProp,
   lang,
   filmCount = 0,
   closing = false,
@@ -73,7 +74,8 @@ const GroupChatInfoModal = ({
   const adminIds = adminIdsOf(group);
   const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
   const avatarSrc = String(group?.avatar || '').trim();
-  const avatarColor = useDominantColor(avatarSrc || null);
+  const avatarColorFromSrc = useDominantColor(avatarSrc || null);
+  const avatarColor = avatarColorProp || avatarColorFromSrc;
   const colorStyle = avatarColor
     ? { '--group-color': `${avatarColor.r}, ${avatarColor.g}, ${avatarColor.b}` }
     : undefined;

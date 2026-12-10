@@ -266,7 +266,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const localSeq = useRef(0);
 
   const selfId = profile?.id || '';
-  useDominantColor(String(group?.avatar || '').trim() || null);
+  const groupAvatarColor = useDominantColor(String(group?.avatar || '').trim() || null);
   const [senderFaces, setSenderFaces] = useState({});
   useEffect(() => {
     setSenderFaces((current) => {
@@ -2397,6 +2397,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       {showProfile ? (
         <GroupChatInfoModal
           group={group}
+          avatarColor={groupAvatarColor}
           lang={lang}
           messages={messages}
           selfId={selfId}

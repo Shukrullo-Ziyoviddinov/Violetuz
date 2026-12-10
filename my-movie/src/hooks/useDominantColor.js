@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { colorImageKey, getDominantColor, peekDominantColor } from '../utils/dominantColor';
+import { useEffect, useState } from 'react';
+import { colorImageKey, getDominantColor, peekDominantColor, watchDominantColor } from '../utils/dominantColor';
 
 /**
  * Rasm manbasidan dominant rangni aniqlash hook
@@ -8,26 +8,30 @@ import { colorImageKey, getDominantColor, peekDominantColor } from '../utils/dom
  */
 export const useDominantColor = (imageSrc) => {
   const key = colorImageKey(imageSrc);
-  const [dominantColor, setDominantColor] = useState(() => (key ? peekDominantColor(key) : null));
+  const [color, setColor] = useState(() => (key ? peekDominantColor(key) : null));
 
   useEffect(() => {
     if (!key) {
-      setDominantColor(null);
+      setColor(null);
       return undefined;
     }
     const cached = peekDominantColor(key);
     if (cached) {
-      setDominantColor(cached);
+      setColor(cached);
       return undefined;
     }
-    let cancelled = false;
-    getDominantColor(key).then((color) => {
-      if (!cancelled && color) setDominantColor(color);
+    let live = true;
+    const unsub = watchDominantColor(key, (next) => {
+      if (live && next) setColor(next);
+    });
+    getDominantColor(key).then((next) => {
+      if (live && next) setColor(next);
     });
     return () => {
-      cancelled = true;
+      live = false;
+      unsub();
     };
   }, [key]);
 
-  return dominantColor;
+  return (key && peekDominantColor(key)) || color;
 };
