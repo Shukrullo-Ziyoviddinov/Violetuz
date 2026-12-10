@@ -6,6 +6,7 @@ import { fetchViewerHomeFeedPage } from '../../api/homeFeedApi';
 
 let mockAuth;
 let mockVisibleSlots = 4;
+let mockRealCarousel = false;
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, fallback) => fallback || key }),
@@ -27,12 +28,16 @@ jest.mock('../../utils/localStorage/guestHistory/movieGuestHistory', () => ({
 jest.mock('../../paged-list/useVisibleCount', () => ({
   useVisibleCount: () => mockVisibleSlots,
 }));
-jest.mock('../HorizontalScroll/HorizontalScroll', () => ({ children, onNearEnd }) => (
-  <div>
-    <button type="button" onClick={onNearEnd}>near</button>
-    {children}
-  </div>
-));
+jest.mock('../HorizontalScroll/HorizontalScroll', () => (props) => {
+  if (mockRealCarousel) {
+    const Carousel = jest.requireActual('../HorizontalScroll/HorizontalScroll').default;
+    return <Carousel {...props} />;
+  }
+  return <div>
+    <button type="button" onClick={() => props.onVisibleSlots(6)}>near</button>
+    {props.children}
+  </div>;
+});
 jest.mock('../ShowMoreButton/ShowMoreButton', () => ({
   __esModule: true,
   default: ({ to }) => <a href={to}>Ko‘proq</a>,
@@ -63,6 +68,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAuth = { ready: true, logged: true, id: 'u1' };
   mockVisibleSlots = 4;
+  mockRealCarousel = false;
 });
 
 test('first paint requests only the visible cards, then the next chunk on scroll, and stops at 10', async () => {
@@ -90,8 +96,8 @@ test('first paint requests only the visible cards, then the next chunk on scroll
   });
 
   renderRow();
-  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(4);
   await waitFor(() => expect(calls).toEqual([{ offset: 0, limit: 4, genre: undefined }]));
+  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(10);
 
   await act(async () => {
     resolveFirst();
@@ -99,11 +105,11 @@ test('first paint requests only the visible cards, then the next chunk on scroll
   await waitFor(() => {
     expect(screen.getAllByTestId('for-you-card').map((node) => node.textContent)).toEqual(['1', '2', '3', '4']);
   });
-  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(1);
+  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(6);
 
   fireEvent.click(screen.getByRole('button', { name: 'near' }));
-  await waitFor(() => expect(calls[1]).toEqual({ offset: 4, limit: 4, genre: undefined }));
-  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(1);
+  await waitFor(() => expect(calls[1]).toEqual({ offset: 4, limit: 6, genre: undefined }));
+  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(6);
 
   await act(async () => {
     resolveNext();
@@ -120,4 +126,54 @@ test('before the width is measured only a measuring skeleton is shown', () => {
   renderRow();
   expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(1);
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+});
+
+test('moving to the end during a pending page automatically requests the rest with the same ranking', async () => {
+  mockRealCarousel = true;
+  const previousObserver = global.ResizeObserver;
+  let onResize;
+  global.ResizeObserver = class {
+    constructor(callback) { onResize = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  const cardWidth = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+  let releaseFirstContinuation;
+  const response = (ids, nextOffset) => ({
+    movies: ids.map(card), hasMore: nextOffset < 10, nextOffset, version: 'account-ranking',
+  });
+  fetchViewerHomeFeedPage
+    .mockResolvedValueOnce(response([72, 15, 90, 23], 4))
+    .mockImplementationOnce(() => new Promise((resolve) => {
+      releaseFirstContinuation = () => resolve(response([44], 5));
+    }))
+    .mockResolvedValueOnce(response([82, 31, 67, 52, 11], 10));
+  try {
+    const view = renderRow();
+    await screen.findByText('72');
+    const viewport = view.container.querySelector('.horizontal-scroll-viewport');
+    const track = view.container.querySelector('.horizontal-scroll-track');
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 400 });
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 1108 });
+    act(() => onResize());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scroll right' }));
+    await waitFor(() => expect(fetchViewerHomeFeedPage).toHaveBeenCalledTimes(2));
+    expect(fetchViewerHomeFeedPage.mock.calls[1][0]).toMatchObject({ offset: 4, limit: 1, version: 'account-ranking' });
+    for (let i = 0; i < 6; i += 1) {
+      const right = screen.queryByRole('button', { name: 'Scroll right' });
+      if (right) fireEvent.click(right);
+    }
+    expect(track.style.transform).toContain('-708px');
+    expect(fetchViewerHomeFeedPage).toHaveBeenCalledTimes(2);
+
+    await act(async () => { releaseFirstContinuation(); });
+    await waitFor(() => expect(screen.getAllByTestId('for-you-card').map((node) => node.textContent)).toEqual(
+      ['72', '15', '90', '23', '44', '82', '31', '67', '52', '11']
+    ));
+    expect(fetchViewerHomeFeedPage.mock.calls[2][0]).toMatchObject({ offset: 5, limit: 5, version: 'account-ranking' });
+  } finally {
+    cardWidth.mockRestore();
+    global.ResizeObserver = previousObserver;
+  }
 });

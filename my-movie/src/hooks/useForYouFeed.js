@@ -103,6 +103,7 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
   }, [maxItems, paged, readLimit]);
 
   return {
+    scrollKey: JSON.stringify(queryKey),
     items,
     hasMore: capped ? false : paged.hasMore,
     isLoading: Boolean(enabled && (!ready || paged.isLoading)),

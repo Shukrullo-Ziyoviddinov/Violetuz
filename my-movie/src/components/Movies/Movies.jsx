@@ -172,7 +172,8 @@ const Movies = ({
   itemRef = null,
   tailCount = 0,
   endRef = null,
-  onNearEnd,
+  onVisibleSlots,
+  scrollKey,
   moreState,
 }) => {
   const { t } = useTranslation();
@@ -324,9 +325,9 @@ const Movies = ({
         )}
         <div className="movies-content-wrapper" ref={useHorizontalScrollLayout ? gridRef : undefined}>
           {useHorizontalScrollLayout ? (
-            <HorizontalScroll onNearEnd={onNearEnd} requireNearEndInteraction={Boolean(onNearEnd)}>
+            <HorizontalScroll key={scrollKey} pendingSlots={tailCount} onVisibleSlots={onVisibleSlots}>
               {itemsToRender.map((movie, index) => renderMovieItem(movie, index))}
-              {tailCount > 0 && renderSkeleton('movie-horizontal-tail')}
+              {Array.from({ length: tailCount }, (_, index) => renderSkeleton(`movie-horizontal-tail-${index}`))}
             </HorizontalScroll>
           ) : (
             <div className="movies-grid" ref={gridRef}>

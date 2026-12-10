@@ -13,7 +13,7 @@ export const isCarouselNearEnd = (remaining, stride) => {
 /**
  * Bitta yuklash chaqiruvi. Vertikal — kesishma. Gorizontal — karusel signali.
  */
-export function useLoadMoreTrigger({ enabled = true, onLoadMore, rootMargin = '160px' } = {}) {
+export function useLoadMoreTrigger({ enabled = true, onLoadMore, rootMargin = '160px', watch } = {}) {
   const onLoadMoreRef = useRef(onLoadMore);
   onLoadMoreRef.current = onLoadMore;
   const [node, setNode] = useState(null);
@@ -29,12 +29,16 @@ export function useLoadMoreTrigger({ enabled = true, onLoadMore, rootMargin = '1
 
   useEffect(() => {
     if (!node || !enabled || typeof IntersectionObserver === 'undefined') return undefined;
+    let active = true;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) request();
+      if (active && entries.some((entry) => entry.isIntersecting)) request();
     }, { rootMargin });
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [node, enabled, request, rootMargin]);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [node, enabled, request, rootMargin, watch]);
 
   const notifyNearEnd = useCallback((limit) => {
     request(limit);

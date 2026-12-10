@@ -70,9 +70,9 @@ function WindowTrailerBlock({ title, blockIndex }) {
   const measuring = visibleCount === 0;
   const waiting = !hasLoaded && !error && items.length === 0 && (!inView || !viewer || measuring || isLoading);
   if (!waiting && !error && items.length === 0) return null;
-  const skeletonCount = measuring ? 1 : visibleCount;
-  const peek = !waiting && !error && !isFetchingNextPage && hasMore && room > 0 ? 1 : 0;
-  const tailCount = isFetchingNextPage ? 1 : peek;
+  const skeletonCount = measuring ? 1 : Math.min(visibleCount, BLOCK_MAX);
+  const initialTail = waiting && inView && !measuring ? Math.max(0, BLOCK_MAX - skeletonCount) : 0;
+  const tailCount = waiting ? initialTail : hasMore ? room : 0;
   return <section className="home-trailer-section" aria-label={title} data-trailer-block={blockIndex + 1} aria-busy={waiting || isFetchingNextPage || undefined}>
     <div className="home-trailer-section-container" ref={containerRef}>
       <div className="home-trailer-section-header">
@@ -80,7 +80,7 @@ function WindowTrailerBlock({ title, blockIndex }) {
         {items.length > 0 && <ShowMoreButton to="/recommended/trailers" />}
       </div>
       <div className="home-trailer-section-row">
-        <HorizontalScroll onNearEnd={notifyNearEnd} requireNearEndInteraction>
+        <HorizontalScroll key={viewer} pendingSlots={tailCount} onVisibleSlots={notifyNearEnd}>
           {waiting
             ? Array.from({ length: skeletonCount }, (_, index) => (
               <div key={`lead-skeleton-${index}`} ref={index === 0 ? itemRef : undefined}>

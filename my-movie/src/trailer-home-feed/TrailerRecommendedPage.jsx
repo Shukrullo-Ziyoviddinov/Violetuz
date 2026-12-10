@@ -22,6 +22,7 @@ export default function TrailerRecommendedPage() {
   const { sentinelRef } = useLoadMoreTrigger({
     enabled: canLoadMore,
     rootMargin: '0px',
+    watch: items.length,
     onLoadMore: () => {
       const end = measureVisibleGridEnd(gridRef.current, itemRef.current, items.length, window.innerHeight);
       const limit = Math.min(count, Math.max(1, end - items.length));

@@ -292,6 +292,7 @@ const RecommendedPage = () => {
   }, [fetchForYouNext, forYouItems.length]);
   const { sentinelRef } = useLoadMoreTrigger({
     rootMargin: '0px',
+    watch: forYouItems.length,
     enabled: isPaged && forYouHasMore && !forYouError && !forYouFetching && !forYouWaiting && screenCount > 0,
     onLoadMore: loadForYouMore,
   });

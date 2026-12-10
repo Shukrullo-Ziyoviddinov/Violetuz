@@ -15,12 +15,14 @@ export default function PagedCategoryRow({ category, sectionType, headerTitle, m
   const visible = useSectionInView(sectionRef);
   const count = useVisibleCount(gridRef, itemRef);
   const getLimit = useCallback(() => Math.min(count, DEFAULT_LIMIT), [count]);
-  const { items, hasMore, hasLoaded, isLoading, isFetchingNextPage, fetchNextPage, error, refresh } =
+  const { scrollKey, items, hasMore, hasLoaded, isLoading, isFetchingNextPage, fetchNextPage, error, refresh } =
     useForYouFeed({ category, enabled: visible, maxItems: DEFAULT_LIMIT, getLimit });
   const waiting = !hasLoaded && !error && (!visible || !count || isLoading);
+  const skeletonCount = count ? Math.min(count, DEFAULT_LIMIT) : 1;
+  const initialTail = visible && count ? DEFAULT_LIMIT - skeletonCount : 0;
   const { notifyNearEnd } = useLoadMoreTrigger({
     enabled: visible && hasMore && !error && !isFetchingNextPage && !waiting,
-    onLoadMore: () => fetchNextPage(1),
+    onLoadMore: (slots) => fetchNextPage(slots),
   });
 
   return (
@@ -28,7 +30,7 @@ export default function PagedCategoryRow({ category, sectionType, headerTitle, m
       <Movies
         sectionType={sectionType}
         filteredMovies={items}
-        limit={waiting ? count || 1 : DEFAULT_LIMIT}
+        limit={waiting ? skeletonCount : DEFAULT_LIMIT}
         headerTitle={headerTitle}
         moreTo={moreTo}
         moreState={{ continueCategory: category }}
@@ -36,8 +38,9 @@ export default function PagedCategoryRow({ category, sectionType, headerTitle, m
         showHorizontalScroll
         gridRef={gridRef}
         itemRef={itemRef}
-        tailCount={isFetchingNextPage || (hasMore && !error) ? 1 : 0}
-        onNearEnd={notifyNearEnd}
+        tailCount={waiting ? initialTail : hasMore ? DEFAULT_LIMIT - items.length : 0}
+        onVisibleSlots={notifyNearEnd}
+        scrollKey={scrollKey}
       />
       {error && <button type="button" onClick={refresh}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
     </div>

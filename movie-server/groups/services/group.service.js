@@ -678,8 +678,8 @@ const addMembersToGroup = async (actorId, groupId, memberIds) => {
 };
 
 const hideGroupForMe = async (userId, groupId) => {
-  const me = String(userId || '').trim();
-  const id = String(groupId || '').trim();
+  const me = memberKey(userId);
+  const id = memberKey(groupId);
   if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
     throw badRequest('Hisob topilmadi');
   }
@@ -688,8 +688,9 @@ const hideGroupForMe = async (userId, groupId) => {
   }
   const meOid = new mongoose.Types.ObjectId(me);
   const meIds = idsOf(meOid);
-  const group = await Group.findOne({ _id: id, members: { $in: meIds } }).select('_id').lean();
+  const group = await Group.findOne({ _id: id, members: { $in: meIds } }).select('_id members').lean();
   if (!group) throw notFound('Guruh topilmadi');
+  const notify = notifyUserIds(group.members);
   await Group.updateOne(
     { _id: group._id },
     {
@@ -701,6 +702,11 @@ const hideGroupForMe = async (userId, groupId) => {
       $addToSet: { hiddenFor: meOid },
     }
   );
+  try {
+    publishGroupMembers(notify, { groupId: id, removedUserId: me });
+  } catch (_err) {
+    /* Chiqilgan. */
+  }
   return { id: String(group._id), hidden: true };
 };
 

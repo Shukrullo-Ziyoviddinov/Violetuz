@@ -177,3 +177,32 @@ test('load more uses one call for the vertical sentinel and the carousel signal'
   expect(isCarouselNearEnd(9, 100)).toBe(true);
   expect(isCarouselNearEnd(100, 100)).toBe(false);
 });
+
+test('rechecks a visible grid sentinel after a page is appended without another scroll', () => {
+  const original = global.IntersectionObserver;
+  const observers = [];
+  global.IntersectionObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      observers.push(this);
+    }
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    const onLoadMore = jest.fn();
+    const { result, rerender } = renderHook(
+      ({ loaded }) => useLoadMoreTrigger({ enabled: true, onLoadMore, watch: loaded }),
+      { initialProps: { loaded: 4 } }
+    );
+    act(() => result.current.sentinelRef(document.createElement('div')));
+    act(() => observers[0].callback([{ isIntersecting: true }]));
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    rerender({ loaded: 8 });
+    expect(observers).toHaveLength(2);
+    act(() => observers[1].callback([{ isIntersecting: true }]));
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+  } finally {
+    global.IntersectionObserver = original;
+  }
+});

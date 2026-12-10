@@ -20,8 +20,8 @@ jest.mock('./feedApi', () => ({ fetchTrailerFeedPage: jest.fn() }));
 jest.mock('./TrailerHomeCard', () => ({ __esModule: true,
   default: ({ item }) => <a href={`/movie/${item.movieId}/trailer?trailerId=${item.id}`}>{item.title}</a>,
   TrailerHomeCardSkeleton: () => <div aria-hidden="true" /> }));
-jest.mock('../components/HorizontalScroll/HorizontalScroll', () => ({ children, onNearEnd }) => (
-  <div>{onNearEnd ? <button type="button" onClick={onNearEnd}>near</button> : null}{children}</div>
+jest.mock('../components/HorizontalScroll/HorizontalScroll', () => ({ children, onVisibleSlots }) => (
+  <div>{onVisibleSlots ? <button type="button" onClick={onVisibleSlots}>near</button> : null}{children}</div>
 ));
 jest.mock('../paged-list/visibleCount', () => ({ measureVisibleCount: () => mockVisible }));
 

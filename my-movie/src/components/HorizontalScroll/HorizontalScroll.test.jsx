@@ -97,6 +97,35 @@ test('a visible-only carousel waits for movement before requesting the next slot
   jest.useRealTimers();
 });
 
+test('reserved slots allow a jump to the end and drain the demand without another gesture', () => {
+  jest.useFakeTimers();
+  const notify = jest.fn();
+  const scrollToIndexRef = React.createRef();
+  const row = (loaded, report = notify) => (
+    <HorizontalScroll pendingSlots={10 - loaded} onVisibleSlots={report} scrollToIndexRef={scrollToIndexRef}>
+      {Array.from({ length: 10 }, (_, index) => (
+        <div key={index}>{index < loaded ? 'Card' : 'Pending'}</div>
+      ))}
+    </HorizontalScroll>
+  );
+  const view = render(row(3));
+  const { track } = layout(view);
+  Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 1108 });
+  expect(notify).not.toHaveBeenCalled();
+
+  act(() => scrollToIndexRef.current(2));
+  expect(notify).toHaveBeenLastCalledWith(1);
+
+  view.rerender(row(3, () => {}));
+  act(() => scrollToIndexRef.current(9));
+  expect(track.style.transform).toContain('-908px');
+
+  view.rerender(row(6));
+  expect(track.style.transform).toContain('-908px');
+  expect(notify).toHaveBeenLastCalledWith(4);
+  jest.useRealTimers();
+});
+
 test('a fling aimed past the old end continues when the next cards arrive', () => {
   const view = render(
     <HorizontalScroll>

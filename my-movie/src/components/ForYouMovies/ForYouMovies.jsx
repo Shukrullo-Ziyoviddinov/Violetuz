@@ -22,6 +22,7 @@ const ForYouMovies = () => {
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => Math.min(visibleRef.current, HOME_MAX), []);
   const {
+    scrollKey,
     items,
     hasMore,
     isLoading,
@@ -47,9 +48,9 @@ const ForYouMovies = () => {
   const waiting = !hasLoaded && !error && items.length === 0 && (!inView || measuring || isLoading);
   if (!waiting && !error && items.length === 0) return null;
 
-  const skeletonCount = measuring ? 1 : visibleCount;
-  const peek = !waiting && !error && !isFetchingNextPage && hasMore && room > 0 ? 1 : 0;
-  const tailCount = isFetchingNextPage ? 1 : peek;
+  const skeletonCount = measuring ? 1 : Math.min(visibleCount, HOME_MAX);
+  const initialTail = waiting && inView && !measuring ? Math.max(0, HOME_MAX - skeletonCount) : 0;
+  const tailCount = waiting ? initialTail : hasMore ? room : 0;
   const showMore = items.length >= HOME_MAX || hasMore;
 
   return (
@@ -65,7 +66,7 @@ const ForYouMovies = () => {
           )}
           {showMore && !waiting && <ShowMoreButton to="/recommended" state={{ continueForYou: true }} />}
         </div>
-        <HorizontalScroll onNearEnd={notifyNearEnd} requireNearEndInteraction>
+        <HorizontalScroll key={scrollKey} pendingSlots={tailCount} onVisibleSlots={notifyNearEnd}>
           {waiting
             ? Array.from({ length: skeletonCount }, (_, index) => (
                 <div key={`for-you-skeleton-${index}`} ref={index === 0 ? itemRef : undefined}>

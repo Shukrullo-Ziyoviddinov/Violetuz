@@ -12,9 +12,9 @@ jest.mock('../../store/slices/userSlice', () => ({
 }));
 jest.mock('../../api/recommendationsApi', () => ({ fetchCategoryRecommendationWindow: jest.fn() }));
 jest.mock('../../paged-list/useVisibleCount', () => ({ useVisibleCount: () => 2 }));
-jest.mock('./Movies', () => ({ filteredMovies, onNearEnd }) => (
+jest.mock('./Movies', () => ({ filteredMovies, onVisibleSlots }) => (
   <div>
-    <button type="button" onClick={() => onNearEnd(1)}>Scroll right</button>
+    <button type="button" onClick={() => onVisibleSlots(1)}>Scroll right</button>
     {filteredMovies.map((movie) => <span key={movie.id}>{movie.id}</span>)}
   </div>
 ));

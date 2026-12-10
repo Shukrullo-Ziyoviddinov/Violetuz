@@ -20,6 +20,8 @@ const HorizontalScroll = ({
   onScrollIndexChange,
   onNearEnd,
   requireNearEndInteraction = false,
+  pendingSlots = 0,
+  onVisibleSlots,
 }) => {
   const wrapperRef = useRef(null);
   const trackRef = useRef(null);
@@ -36,6 +38,11 @@ const HorizontalScroll = ({
   const onNearEndRef = useRef(onNearEnd);
   const wasNearEndRef = useRef(false);
   const nearEndInteractionRef = useRef(false);
+  const requestedEndRef = useRef(0);
+  const visibleSlotsRef = useRef(onVisibleSlots);
+  const pendingSlotsRef = useRef(pendingSlots);
+  visibleSlotsRef.current = onVisibleSlots;
+  pendingSlotsRef.current = pendingSlots;
   const flightRef = useRef(null);
   const glidingRef = useRef(false);
   const extendFlightRef = useRef(() => false);
@@ -106,6 +113,21 @@ const HorizontalScroll = ({
   const publishNearEnd = () => {
     const maxScroll = getMaxScroll();
     const stride = getItemWidth();
+    if (visibleSlotsRef.current) {
+      const pending = pendingSlotsRef.current;
+      const width = wrapperRef.current?.clientWidth;
+      const total = trackRef.current?.children.length ?? 0;
+      if (!pending || !width || !stride) {
+        if (!pending) requestedEndRef.current = 0;
+        return;
+      }
+      const position = Math.min(maxScroll, Math.max(0, -translateX.current));
+      const visibleEnd = Math.min(total, Math.ceil((position + width) / stride));
+      requestedEndRef.current = Math.max(requestedEndRef.current, visibleEnd);
+      const missing = requestedEndRef.current - (total - pending);
+      if (missing > 0) visibleSlotsRef.current(Math.min(pending, missing));
+      return;
+    }
     const remaining = maxScroll + translateX.current;
     const last = trackRef.current?.lastElementChild;
     const near = requireNearEndInteraction
@@ -237,7 +259,7 @@ const HorizontalScroll = ({
         return;
       }
       if (extendFlightRef.current()) return;
-      if (requireNearEndInteraction && !isDraggingRef.current && translateX.current < -getMaxScroll()) {
+      if ((requireNearEndInteraction || visibleSlotsRef.current) && !isDraggingRef.current && translateX.current < -getMaxScroll()) {
         updateTranslate(translateX.current);
       }
       checkScrollability();
@@ -256,7 +278,7 @@ const HorizontalScroll = ({
       };
     }
     return () => clearTimeout(t);
-  }, [children]);
+  }, [children, pendingSlots, onVisibleSlots]);
 
   const animateTo = useCallback((target, preferredDuration) => {
     if (!wrapperRef.current || !trackRef.current) return;
