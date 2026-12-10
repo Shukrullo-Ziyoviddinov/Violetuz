@@ -5,6 +5,7 @@ const GroupMessage = require('../models/GroupMessage.model');
 const { assertMember, toClientMessage, loadReply } = require('./group.messages.service');
 const { publishGroupMessage } = require('../live');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
+const { assertCanWrite } = require('./group.writeBan');
 const { inspectVoice, encodeVoice } = require('../../message/microphone/voiceAudio');
 const {
   saveVoice,
@@ -20,7 +21,8 @@ const DRAFT_RE = /^[a-f0-9-]{36}$/i;
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 
 const sendGroupVoice = async (userId, groupId, draftId, body, replyRaw) => {
-  const { me, groupId: id, members } = await assertMember(userId, groupId);
+  const { me, groupId: id, members, group } = await assertMember(userId, groupId);
+  assertCanWrite(group, me);
   const draft = String(draftId || '').trim();
   if (!DRAFT_RE.test(draft)) throw badRequest('Xabar manzili xato');
   if (!Buffer.isBuffer(body)) throw badRequest('Ovoz formati xato');

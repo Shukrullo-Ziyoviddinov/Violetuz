@@ -22,7 +22,7 @@ export const GROUP_ROLE = {
 export const DEFAULT_ADMIN_TITLE = 'Admin lavozimi';
 export const ADMIN_TITLE_MAX = 40;
 
-/** Huquq tugmalari — saqlash keyingi qadam. */
+/** Egasi adminni tayinlaganda yoqiladigan huquqlar. */
 export const GROUP_ADMIN_RIGHTS = [
   {
     id: 'deleteMessages',
@@ -133,16 +133,21 @@ export const adminRightsOf = (group, userId) => {
   const id = idOf(userId);
   if (!id) return {};
   const rows = Array.isArray(group?.admins) ? group.admins : [];
-  const merged = {};
-  rows.forEach((row) => {
-    if (idOf(row?.userId || row?.id) !== id) return;
-    const rights = row?.rights;
-    if (!rights || typeof rights !== 'object' || Array.isArray(rights)) return;
-    Object.keys(rights).forEach((key) => {
-      if (rights[key] === true) merged[key] = true;
-    });
+  const hit = [...rows].reverse().find((row) => idOf(row?.userId || row?.id) === id);
+  const rights = hit?.rights;
+  if (!rights || typeof rights !== 'object' || Array.isArray(rights)) return {};
+  const next = {};
+  GROUP_ADMIN_RIGHTS.forEach((row) => {
+    if (rights[row.id] === true) next[row.id] = true;
   });
-  return merged;
+  return next;
+};
+
+export const applyGroupAdmins = (group, payload) => {
+  if (!group?.id || String(group.id) !== String(payload?.groupId || '')) return group;
+  const adminIds = Array.isArray(payload?.adminIds) ? payload.adminIds : group.adminIds;
+  const admins = Array.isArray(payload?.admins) ? payload.admins : group.admins;
+  return { ...group, adminIds, admins };
 };
 
 export const groupCanWipeMessage = ({
@@ -159,11 +164,64 @@ export const groupCanWipeMessage = ({
   return adminRightsOf(group, me).deleteMessages === true;
 };
 
+export const writeUntilActive = (raw) => {
+  const until = String(raw || '').trim();
+  if (!until) return '';
+  if (until === 'forever') return 'forever';
+  const at = Date.parse(until);
+  if (!Number.isFinite(at) || at <= Date.now()) return '';
+  return until;
+};
+
+export const writeUntilOf = (person, group, selfId = '') => {
+  const id = idOf(person?.id || person);
+  const fromPerson = writeUntilActive(person?.writeUntil);
+  if (fromPerson) return fromPerson;
+  const rows = Array.isArray(group?.writeBans) ? group.writeBans : [];
+  if (id) {
+    const hit = [...rows].reverse().find((row) => idOf(row?.userId || row?.id) === id);
+    const fromRow = writeUntilActive(hit?.until);
+    if (fromRow) return fromRow;
+  }
+  if (id && id === idOf(selfId || '')) {
+    return writeUntilActive(group?.writeRestrictedUntil);
+  }
+  return '';
+};
+
+export const applyGroupWriteBan = (group, payload, selfId = '') => {
+  if (!group?.id || String(group.id) !== String(payload?.groupId || '')) return group;
+  const uid = idOf(payload?.userId);
+  if (!uid) return group;
+  const until = payload?.off === true ? '' : writeUntilActive(payload?.until);
+  const members = (Array.isArray(group.members) ? group.members : []).map((person) => {
+    if (idOf(person?.id) !== uid) return person;
+    if (!until) {
+      const next = { ...person };
+      delete next.writeUntil;
+      return next;
+    }
+    return { ...person, writeUntil: until };
+  });
+  const bans = (Array.isArray(group.writeBans) ? group.writeBans : []).filter(
+    (row) => idOf(row?.userId || row?.id) !== uid
+  );
+  if (until) bans.push({ userId: uid, until });
+  const mine = idOf(selfId) === uid;
+  return {
+    ...group,
+    members,
+    writeBans: bans,
+    writeRestrictedUntil: mine ? until : writeUntilActive(group.writeRestrictedUntil),
+  };
+};
+
 export const groupMemberPowers = ({
   meId,
   targetId,
   ownerId,
   adminIds = [],
+  group,
 }) => {
   const me = idOf(meId);
   const target = idOf(targetId);
@@ -172,13 +230,15 @@ export const groupMemberPowers = ({
   const targetRole = groupRoleOf({ userId: target, ownerId, adminIds });
   const staff = isGroupStaff(meRole);
   const below = RANK[meRole] > RANK[targetRole];
+  const canRestrict = meRole === GROUP_ROLE.owner
+    || (meRole === GROUP_ROLE.admin && adminRightsOf(group, me).restrictMembers === true);
 
   return {
     viewProfile: !self,
     message: !self,
     promoteAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.member,
     manageAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.admin,
-    restrict: !self && staff && below,
+    restrict: !self && canRestrict && below,
     kick: !self && staff && below,
     block: !self && staff,
   };

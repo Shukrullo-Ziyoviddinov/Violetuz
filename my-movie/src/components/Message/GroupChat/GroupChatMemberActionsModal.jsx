@@ -50,6 +50,7 @@ const ACTION_ROWS = [
 const GroupChatMemberActionsModal = ({
   lang,
   person,
+  group,
   meId = '',
   ownerId = '',
   adminIds = [],
@@ -65,6 +66,7 @@ const GroupChatMemberActionsModal = ({
     targetId: person?.id,
     ownerId,
     adminIds,
+    group,
   });
   const rows = ACTION_ROWS.filter((row) => (
     powers[row.power] === true || (row.managePower && powers[row.managePower] === true)

@@ -6,6 +6,7 @@ const { clipsOf, clipList, dropStoredClips } = require('../../message/clips');
 const { dropStoredVideo, dropStoredPhotos } = require('../../message/view');
 const { dropStoredVoice } = require('../../message/microphone/voiceStorage');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
+const { assertCanWrite } = require('./group.writeBan');
 const { R2_PUBLIC_URL } = require('../../config/env');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
@@ -26,13 +27,14 @@ const requireObjectId = (value, missing) => {
 const assertMember = async (userId, groupId) => {
   const me = requireObjectId(userId);
   const id = requireObjectId(groupId, 'Guruh topilmadi');
+  const meOid = new mongoose.Types.ObjectId(me);
   const group = await Group.findOne({
     _id: id,
-    members: new mongoose.Types.ObjectId(me),
-  }).select('_id members').lean();
+    members: { $in: [meOid, me] },
+  }).select('_id members writeBans').lean();
   if (!group) throw notFound('Guruh topilmadi');
   const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
-  return { me, groupId: id, members };
+  return { me, groupId: id, members, group };
 };
 
 const cleanText = (value, { allowEmpty = false } = {}) => {
@@ -344,7 +346,8 @@ const listGroupMessages = async (userId, groupId) => {
 };
 
 const sendGroupMessage = async (userId, groupId, payload = {}) => {
-  const { me, groupId: id, members } = await assertMember(userId, groupId);
+  const { me, groupId: id, members, group } = await assertMember(userId, groupId);
+  assertCanWrite(group, me);
   const clips = clipsOf(payload.clips);
   const photos = clips ? null : photosOf(payload.photos);
   const video = clips || photos ? null : videoOf(payload.video);
@@ -415,11 +418,11 @@ const viewGroupVideo = async (userId, groupId, messageId) => {
 };
 
 const loadGroupMessage = async (userId, groupId, messageId) => {
-  const { me, groupId: gid, members } = await assertMember(userId, groupId);
+  const { me, groupId: gid, members, group } = await assertMember(userId, groupId);
   const id = requireObjectId(messageId, 'Xabar topilmadi');
   const row = await GroupMessage.findOne({ _id: id, groupId: gid }).lean();
   if (!row || hiddenFrom(row, me)) throw notFound('Xabar topilmadi');
-  return { me, groupId: gid, members, row };
+  return { me, groupId: gid, members, row, group };
 };
 
 const reactGroupMessage = async (userId, groupId, messageId, rawEmoji, rawEmojiId) => {
@@ -477,7 +480,8 @@ const reactGroupMessage = async (userId, groupId, messageId, rawEmoji, rawEmojiI
 };
 
 const editGroupMessage = async (userId, groupId, messageId, rawText) => {
-  const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
+  const { me, groupId: gid, members, row, group } = await loadGroupMessage(userId, groupId, messageId);
+  assertCanWrite(group, me);
   if (String(row.senderId || '').trim().toLowerCase() !== me) throw notFound('Xabar topilmadi');
   if (row.gif || row.sticker || row.animationId || row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration) {
     throw badRequest('Bu xabarni tahrirlab bo‘lmaydi');

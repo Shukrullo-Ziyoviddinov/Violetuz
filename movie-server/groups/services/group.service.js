@@ -11,7 +11,18 @@ const {
   checkVioletUsernameAvailability,
   isVioletUsernameTaken,
 } = require('../../services/channelUsername');
-const { badRequest, notFound } = require('../../utils/errors');
+const { badRequest, notFound, createHttpError } = require('../../utils/errors');
+const {
+  memberKey: banMemberKey,
+  activeUntilOf,
+  durationUntil,
+  joinMemberUpdate,
+  nextWriteBans,
+  banOf,
+  idsOf,
+  requireUserOid,
+} = require('./group.writeBan');
+const { publishGroupWrite, publishGroupAdmins } = require('../live');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 const { blockMapFor } = require('../../message/block');
 const { isOnline } = require('../../presence/live');
@@ -67,7 +78,7 @@ const normalizeAdminTitle = (raw) => {
   return title || DEFAULT_ADMIN_TITLE;
 };
 
-const memberKey = (value) => String(value || '').trim().toLowerCase();
+const memberKey = banMemberKey;
 
 const adminTitleMap = (group) => {
   const map = new Map();
@@ -251,10 +262,10 @@ const listMyGroups = async (ownerId) => {
   if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
     throw badRequest('Hisob topilmadi');
   }
-  const meOid = new mongoose.Types.ObjectId(me);
+  const meIds = idsOf(me);
   const rows = await Group.find({
-    members: meOid,
-    hiddenFor: { $nin: [meOid] },
+    members: { $in: meIds },
+    hiddenFor: { $nin: meIds },
   }).sort({ updatedAt: -1, createdAt: -1 });
   if (!rows.length) return [];
   const ids = rows.map((row) => row._id);
@@ -347,7 +358,7 @@ const getGroupForMember = async (userId, groupId) => {
   }
   const group = await Group.findOne({
     _id: id,
-    members: new mongoose.Types.ObjectId(me),
+    members: { $in: idsOf(me) },
   });
   if (!group) throw notFound('Guruh topilmadi');
 
@@ -371,14 +382,98 @@ const getGroupForMember = async (userId, groupId) => {
       const key = String(memberId).trim().toLowerCase();
       const online = isOnline(key);
       const adminTitle = titles.get(key) || '';
-      const extra = adminTitle ? { adminTitle } : {};
+      const writeUntil = activeUntilOf(group, key);
+      const extra = {
+        ...(adminTitle ? { adminTitle } : {}),
+        ...(writeUntil ? { writeUntil } : {}),
+      };
       if (blockedMe.has(key)) {
         return { ...person, ...extra, blockedMe: true, online };
       }
-      if (online) return { ...person, ...extra, online };
-      return extra.adminTitle ? { ...person, ...extra } : person;
+      if (online) return { ...person, ...extra, online: true };
+      return Object.keys(extra).length ? { ...person, ...extra } : person;
     }),
+    writeRestrictedUntil: activeUntilOf(group, me),
   };
+};
+
+const lastAdminRights = (group, userId) => {
+  const id = memberKey(userId);
+  const rows = Array.isArray(group?.admins) ? group.admins : [];
+  const hit = [...rows].reverse().find((row) => memberKey(row?.userId) === id);
+  return normalizeAdminRights(hit?.rights);
+};
+
+const canRestrictMember = (group, me) => {
+  if (memberKey(group?.ownerId) === me) return true;
+  return lastAdminRights(group, me).restrictMembers === true;
+};
+
+const restrictWrite = async (actorId, groupId, { userId, duration } = {}) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  const target = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const targetOid = requireUserOid(target, 'A’zo topilmadi');
+  if (me === target) {
+    throw badRequest('O‘zingizga taqiq qo‘ya olmaysiz');
+  }
+
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  if (!canRestrictMember(group, me)) {
+    throw createHttpError(403, 'Yozishni cheklash huquqi yo‘q');
+  }
+  if (memberKey(group.ownerId) === target) {
+    throw badRequest('Guruh egasiga taqiq qo‘yib bo‘lmaydi');
+  }
+
+  const owner = memberKey(group.ownerId);
+  const adminSet = new Set(
+    (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
+  );
+  const meStaff = me === owner || adminSet.has(me);
+  const targetAdmin = adminSet.has(target);
+  if (me !== owner && (!meStaff || targetAdmin)) {
+    throw createHttpError(403, 'Bu a’zoga taqiq qo‘yib bo‘lmaydi');
+  }
+
+  const next = durationUntil(duration);
+  const isMember = (group.members || []).some((row) => memberKey(row) === target);
+  if (!next.clear && !isMember) {
+    throw badRequest('Bu odam guruhda yo‘q');
+  }
+  if (next.clear && !banOf(group, target)) {
+    throw badRequest('Taqiq yo‘q');
+  }
+
+  await Group.updateOne(
+    { _id: group._id },
+    { $set: { writeBans: nextWriteBans(group.writeBans, targetOid, next) } }
+  );
+
+  const until = next.clear ? '' : (next.until ? next.until.toISOString() : 'forever');
+  const notify = (group.members || []).map((row) => String(row));
+  if (!notify.some((id) => memberKey(id) === target)) notify.push(target);
+  try {
+    publishGroupWrite(notify, {
+      groupId: gid,
+      userId: target,
+      until,
+      off: next.clear === true,
+    });
+  } catch (_err) {
+    /* Taqiq saqlangan. */
+  }
+  return getGroupForMember(me, gid);
 };
 
 const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) => {
@@ -400,7 +495,7 @@ const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) =>
 
   const group = await Group.findOne({
     _id: gid,
-    members: new mongoose.Types.ObjectId(me),
+    members: { $in: idsOf(me) },
   });
   if (!group) throw notFound('Guruh topilmadi');
   if (memberKey(group.ownerId) !== me) {
@@ -418,30 +513,31 @@ const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) =>
   const titleNext = normalizeAdminTitle(title);
   const rightsNext = normalizeAdminRights(rights);
   const targetOid = new mongoose.Types.ObjectId(target);
-  const updated = await Group.updateOne(
-    { _id: group._id, 'admins.userId': targetOid },
-    {
-      $set: {
-        'admins.$.title': titleNext,
-        'admins.$.rights': rightsNext,
-      },
-    }
-  );
-  if (!updated.matchedCount) {
-    await Group.updateOne(
-      { _id: group._id },
-      {
-        $push: {
-          admins: {
-            userId: targetOid,
-            title: titleNext,
-            rights: rightsNext,
-          },
-        },
-      }
-    );
+  const adminsNext = (Array.isArray(group.admins) ? group.admins : [])
+    .filter((row) => memberKey(row?.userId) !== target)
+    .map((row) => ({
+      userId: row.userId,
+      title: row.title,
+      rights: row.rights,
+    }));
+  adminsNext.push({
+    userId: targetOid,
+    title: titleNext,
+    rights: rightsNext,
+  });
+  await Group.updateOne({ _id: group._id }, { $set: { admins: adminsNext } });
+  const row = await getGroupForMember(me, gid);
+  const notify = (group.members || []).map((member) => String(member));
+  try {
+    publishGroupAdmins(notify, {
+      groupId: gid,
+      adminIds: row.adminIds,
+      admins: row.admins,
+    });
+  } catch (_err) {
+    /* Huquq saqlangan. */
   }
-  return getGroupForMember(me, gid);
+  return row;
 };
 
 const hideGroupForMe = async (userId, groupId) => {
@@ -454,12 +550,17 @@ const hideGroupForMe = async (userId, groupId) => {
     throw notFound('Guruh topilmadi');
   }
   const meOid = new mongoose.Types.ObjectId(me);
-  const group = await Group.findOne({ _id: id, members: meOid }).select('_id').lean();
+  const meIds = idsOf(meOid);
+  const group = await Group.findOne({ _id: id, members: { $in: meIds } }).select('_id').lean();
   if (!group) throw notFound('Guruh topilmadi');
   await Group.updateOne(
     { _id: group._id },
     {
-      $pull: { members: meOid, reads: { userId: meOid }, admins: { userId: meOid } },
+      $pull: {
+        members: { $in: meIds },
+        reads: { userId: { $in: meIds } },
+        admins: { userId: { $in: meIds } },
+      },
       $addToSet: { hiddenFor: meOid },
     }
   );
@@ -473,5 +574,7 @@ module.exports = {
   listMyGroups,
   getGroupForMember,
   appointAdmin,
+  restrictWrite,
   hideGroupForMe,
+  joinMemberUpdate,
 };

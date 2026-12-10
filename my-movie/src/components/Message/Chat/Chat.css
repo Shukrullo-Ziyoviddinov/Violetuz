@@ -1193,6 +1193,30 @@ input.chat-reply-draft-text {
   box-sizing: border-box;
 }
 
+.chat-composer-ban-clock {
+  flex-shrink: 0;
+  min-width: 2.4rem;
+  color: #7A39EA;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.chat-composer-field.is-banned .chat-composer-input::placeholder {
+  color: #7A39EA;
+  font-weight: 650;
+}
+
+.chat-composer-field.is-banned .chat-composer-field-end {
+  display: none;
+}
+
+.chat-composer.is-write-ban .chat-composer-tools {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
 .chat-composer-input {
   flex: 1;
   min-width: 0;

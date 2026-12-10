@@ -89,6 +89,23 @@ const groupSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     }],
+    /** A’zo chiqsa ham qoladi: until yo‘q = hardoim. */
+    writeBans: {
+      type: [
+        {
+          userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: true,
+          },
+          until: {
+            type: Date,
+            default: null,
+          },
+        },
+      ],
+      default: () => [],
+    },
     reads: {
       type: [
         {
@@ -174,6 +191,16 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
           : {},
       }))
       .filter((row) => row.userId),
+    writeBans: (Array.isArray(this.writeBans) ? this.writeBans : [])
+      .map((row) => {
+        const userId = String(row?.userId || '').trim();
+        if (!userId) return null;
+        if (row?.until == null) return { userId, until: 'forever' };
+        const at = new Date(row.until).getTime();
+        if (!Number.isFinite(at) || at <= Date.now()) return null;
+        return { userId, until: new Date(at).toISOString() };
+      })
+      .filter(Boolean),
     createdAt: this.createdAt,
   };
   if (includeSecret && this.visibility === 'secret' && this.secretToken) {

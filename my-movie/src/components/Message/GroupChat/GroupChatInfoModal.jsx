@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
+import { fetchGroup } from '../../../api/groupsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
@@ -12,7 +13,7 @@ import GroupChatMembersModal from './GroupChatMembersModal';
 import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
 import GroupChatAppointAdminModal from './GroupChatAppointAdminModal';
 import GroupChatRestrictWriteModal from './GroupChatRestrictWriteModal';
-import { adminIdsOf, adminTitleOf } from './groupChatPowers';
+import { adminIdsOf, adminTitleOf, groupMemberPowers } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
 
@@ -244,6 +245,18 @@ const GroupChatInfoModal = ({
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
+
+  useEffect(() => {
+    if (!restrictPerson || restrictClosing) return;
+    const powers = groupMemberPowers({
+      meId: selfId,
+      targetId: restrictPerson.id,
+      ownerId,
+      adminIds,
+      group,
+    });
+    if (!powers.restrict) setRestrictClosing(true);
+  }, [adminIds, group, ownerId, restrictClosing, restrictPerson, selfId]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -486,7 +499,14 @@ const GroupChatInfoModal = ({
             setMembersClosing(false);
           }}
           onOpenMember={onOpenMember}
-          onOpenActions={setActionPerson}
+          onOpenActions={(person) => {
+            setActionPerson(person);
+            const id = String(group?.id || '').trim();
+            if (!id) return;
+            fetchGroup(id).then((row) => {
+              if (row?.id) onGroupChange?.(row);
+            }).catch(() => {});
+          }}
           actionsOpen={Boolean(actionPerson) || Boolean(appointPerson) || Boolean(restrictPerson)}
         />
       ) : null}
@@ -494,6 +514,7 @@ const GroupChatInfoModal = ({
         <GroupChatMemberActionsModal
           lang={lang}
           person={actionPerson}
+          group={group}
           meId={selfId}
           ownerId={ownerId}
           adminIds={adminIds}
@@ -548,12 +569,20 @@ const GroupChatInfoModal = ({
       {restrictPerson ? (
         <GroupChatRestrictWriteModal
           lang={lang}
-          person={restrictPerson}
+          groupId={group?.id}
+          group={group}
+          person={
+            (members || []).find((row) => memberIdOf(row) === memberIdOf(restrictPerson))
+            || restrictPerson
+          }
           closing={restrictClosing || closing}
           onClose={() => setRestrictClosing(true)}
           onExited={() => {
             setRestrictPerson(null);
             setRestrictClosing(false);
+          }}
+          onSaved={(row) => {
+            if (row?.id) onGroupChange?.(row);
           }}
         />
       ) : null}

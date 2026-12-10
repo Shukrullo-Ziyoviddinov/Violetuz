@@ -66,7 +66,7 @@ import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
-import { groupCanWipeMessage } from './groupChatPowers';
+import { applyGroupAdmins, applyGroupWriteBan, groupCanWipeMessage, writeUntilOf } from './groupChatPowers';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
@@ -638,6 +638,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
         });
       },
+      onWrite: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
+        setGroup((current) => applyGroupWriteBan(current, item, selfId));
+      },
+      onAdmins: (item) => {
+        if (closed || String(item.groupId || '') !== String(group.id)) return;
+        setGroup((current) => applyGroupAdmins(current, item));
+      },
       onRead: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
         const readerId = String(item.userId);
@@ -652,6 +660,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       },
       onReconnect: () => {
         if (closed) return;
+        fetchGroup(group.id).then((row) => {
+          if (closed || !row?.id) return;
+          setGroup(row);
+        }).catch(() => {});
         fetchGroupMessages(group.id).then((rows) => {
           if (closed) return;
           setMessages((current) => {
@@ -807,7 +819,14 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       setMessages((current) => current
         .filter((item) => item.id !== localId && item.id !== row.id)
         .concat([{ ...row, ...(replyTo && !row.replyTo ? { replyTo } : {}) }]));
-    } catch {
+    } catch (error) {
+      if (error?.details?.code === 'WRITE_RESTRICTED') {
+        setGroup((current) => applyGroupWriteBan(current, {
+          groupId,
+          userId: selfId,
+          until: error.details.until,
+        }, selfId));
+      }
       setMessages((current) => current.map((item) => (
         item.id === localId ? { ...item, status: 'failed' } : item
       )));
@@ -2125,6 +2144,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           key={groupId}
           lang={lang}
           disabled={!canCompose}
+          writeBanUntil={writeUntilOf({ id: selfId }, group, selfId)}
           selfId={selfId}
           peerName={group?.name || ''}
           reply={editTarget ? null : replyTarget}

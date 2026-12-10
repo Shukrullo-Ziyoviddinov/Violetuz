@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { restrictGroupWrite } from '../../../api/groupsApi';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import GroupChatRadio from './GroupChatRadio';
+import { writeUntilOf } from './groupChatPowers';
 import './GroupChatRestrictWriteModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -19,16 +21,25 @@ export const RESTRICT_WRITE_OPTIONS = [
   { id: 'forever', uz: 'Hardoim', ru: 'Всегда' },
 ];
 
+const CLEAR_OPTION = { id: 'clear', uz: 'Bekor qilish', ru: 'Отменить' };
+
 const GroupChatRestrictWriteModal = ({
   lang,
+  groupId = '',
+  group,
   person,
   closing = false,
   onClose,
   onExited,
+  onSaved,
 }) => {
   const ru = lang === 'ru';
   const name = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
-  const [duration, setDuration] = useState('1h');
+  const banned = Boolean(writeUntilOf(person, group));
+  const options = banned ? [...RESTRICT_WRITE_OPTIONS, CLEAR_OPTION] : RESTRICT_WRITE_OPTIONS;
+  const [duration, setDuration] = useState(() => (banned ? 'clear' : '1h'));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [mobile, setMobile] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
   );
@@ -40,19 +51,25 @@ const GroupChatRestrictWriteModal = ({
   const skipClickRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
+  const busyRef = useRef(false);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
+  busyRef.current = busy;
 
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetGroupChatRestrictWrite',
     isOpen: true,
-    onCloseFromHardware: () => onCloseRef.current?.(),
+    onCloseFromHardware: () => {
+      if (busyRef.current) return;
+      onCloseRef.current?.();
+    },
   });
 
   const requestClose = useCallback(() => {
+    if (busy) return;
     releaseHistory();
     onCloseRef.current?.();
-  }, [releaseHistory]);
+  }, [busy, releaseHistory]);
 
   useEffect(() => {
     const media = window.matchMedia(MOBILE_QUERY);
@@ -192,7 +209,7 @@ const GroupChatRestrictWriteModal = ({
             : `${name} guruhga yozolmaydi`}
         </p>
         <div className="group-chat-restrict-options" role="radiogroup" aria-label={ru ? 'Срок' : 'Muddat'}>
-          {RESTRICT_WRITE_OPTIONS.map((item) => {
+          {options.map((item) => {
             const on = duration === item.id;
             return (
               <button
@@ -200,7 +217,8 @@ const GroupChatRestrictWriteModal = ({
                 type="button"
                 role="radio"
                 aria-checked={on}
-                className="group-chat-restrict-option"
+                className={`group-chat-restrict-option${item.id === 'clear' ? ' is-clear' : ''}`}
+                disabled={busy}
                 onClick={() => pick(item.id)}
               >
                 <span>{ru ? item.ru : item.uz}</span>
@@ -209,7 +227,28 @@ const GroupChatRestrictWriteModal = ({
             );
           })}
         </div>
-        <button type="button" className="group-chat-restrict-save" onClick={requestClose}>
+        {error ? <p className="group-chat-restrict-error">{error}</p> : null}
+        <button
+          type="button"
+          className="group-chat-restrict-save"
+          disabled={busy}
+          onClick={async () => {
+            if (busy || closing) return;
+            const id = String(person?.id || '').trim();
+            if (!id || !groupId) return;
+            setBusy(true);
+            setError('');
+            try {
+              const row = await restrictGroupWrite(groupId, { userId: id, duration });
+              onSaved?.(row);
+              releaseHistory();
+              onCloseRef.current?.();
+            } catch (err) {
+              setError(String(err?.message || (ru ? 'Не удалось сохранить' : 'Saqlab bo‘lmadi')));
+              setBusy(false);
+            }
+          }}
+        >
           {ru ? 'Сохранить' : 'Saqlash'}
         </button>
       </section>

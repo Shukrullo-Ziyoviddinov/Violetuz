@@ -77,6 +77,28 @@ const publishGroupPin = (memberIds, payload) => {
   })}\n\n`);
 };
 
+const publishGroupAdmins = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  if (!groupId) return 0;
+  return writeToMembers(memberIds, `event: group-admins\ndata: ${JSON.stringify({
+    groupId,
+    adminIds: Array.isArray(payload.adminIds) ? payload.adminIds : [],
+    admins: Array.isArray(payload.admins) ? payload.admins : [],
+  })}\n\n`);
+};
+
+const publishGroupWrite = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  const userId = String(payload?.userId || '');
+  if (!groupId || !userId) return 0;
+  return writeToMembers(memberIds, `event: group-write\ndata: ${JSON.stringify({
+    groupId,
+    userId,
+    until: payload.until || '',
+    off: payload.off === true,
+  })}\n\n`);
+};
+
 const publishGroupGone = (memberIds, payload) => {
   const groupId = String(payload?.groupId || '');
   const id = String(payload?.id || '');
@@ -125,4 +147,6 @@ module.exports = {
   publishGroupReact,
   publishGroupGone,
   publishGroupPin,
+  publishGroupWrite,
+  publishGroupAdmins,
 };

@@ -148,6 +148,17 @@
   cursor: pointer;
 }
 
+.group-chat-restrict-option.is-clear span {
+  color: #7A39EA;
+}
+
+.group-chat-restrict-error {
+  margin: 0.35rem 0 0;
+  color: #ef4444;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .group-chat-restrict-save {
   width: 100%;
   height: 46px;

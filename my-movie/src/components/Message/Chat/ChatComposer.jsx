@@ -17,7 +17,20 @@ const videoFile = (file) => {
   return /\.(mp4|mov|webm|m4v)$/i.test(String(file?.name || ''));
 };
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker, onTyping, disabled = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
+const formatBanClock = (until) => {
+  if (!until || until === 'forever') return '';
+  const left = Date.parse(until) - Date.now();
+  if (!Number.isFinite(left) || left <= 0) return '';
+  const total = Math.ceil(left / 1000);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (value) => String(value).padStart(2, '0');
+  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`;
+  return `${minutes}:${pad(seconds)}`;
+};
+
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker, onTyping, disabled = false, writeBanUntil = '', reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
   const recorder = useVoiceRecorder(onSendVoice);
   const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
@@ -26,7 +39,17 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   const [quoteDraft, setQuoteDraft] = useState('');
   const [open, setOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const placeholder = lang === 'ru' ? 'Сообщение' : 'Xabar';
+  const [banNow, setBanNow] = useState(() => Date.now());
+  const banUntil = String(writeBanUntil || '').trim();
+  const banLeft = banUntil === 'forever'
+    ? Infinity
+    : (Date.parse(banUntil) - banNow);
+  const writeBanned = Boolean(banUntil) && (banUntil === 'forever' || (Number.isFinite(banLeft) && banLeft > 0));
+  const locked = disabled || writeBanned;
+  const banClock = writeBanned ? formatBanClock(banUntil) : '';
+  const placeholder = writeBanned
+    ? (lang === 'ru' ? 'Запрет' : 'Taqiq')
+    : (lang === 'ru' ? 'Сообщение' : 'Xabar');
   const backLabel = lang === 'ru' ? 'Назад' : 'Orqaga';
   const closeLabel = lang === 'ru' ? 'Закрыть' : 'Yopish';
   const replyMine = String(reply?.senderId || '').trim().toLowerCase() === String(selfId || '').trim().toLowerCase();
@@ -40,8 +63,14 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   const canSend = text.trim().length > 0;
 
   useEffect(() => {
-    if ((reply?.id || edit?.id) && !disabled && !document.querySelector('.chat-video-player')) inputRef.current?.focus();
-  }, [reply?.id, edit?.id, disabled]);
+    if (!writeBanned || banUntil === 'forever') return undefined;
+    const tick = window.setInterval(() => setBanNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [banUntil, writeBanned]);
+
+  useEffect(() => {
+    if ((reply?.id || edit?.id) && !locked && !document.querySelector('.chat-video-player')) inputRef.current?.focus();
+  }, [reply?.id, edit?.id, locked]);
 
   const editWas = useRef(false);
 
@@ -86,7 +115,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
       return;
     }
     const value = text.trim();
-    if (!value || disabled) return;
+    if (!value || locked) return;
     if (edit?.id) {
       if (!onCommitEdit) return;
       sentGuard.current = now;
@@ -122,7 +151,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   };
 
   const openComposer = () => {
-    if (!disabled) setOpen(true);
+    if (!locked) setOpen(true);
   };
 
   const guardBackPress = (event) => {
@@ -214,16 +243,20 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
       {recorder.error ? <p role="status" className="chat-composer-error">{recorder.error}</p> : null}
       <div className="chat-composer-lane">
       <VoiceRecorderPanel recorder={recorder} />
-      <form aria-hidden={recording || undefined} className={`chat-composer${open ? ' is-open' : ''}`} onSubmit={submit}>
-        <div className={`chat-composer-field${canSend ? ' has-text' : ''}`} onPointerDown={openComposer}>
+      <form aria-hidden={recording || undefined} className={`chat-composer${open ? ' is-open' : ''}${writeBanned ? ' is-write-ban' : ''}`} onSubmit={submit}>
+        <div className={`chat-composer-field${canSend ? ' has-text' : ''}${writeBanned ? ' is-banned' : ''}`} onPointerDown={openComposer}>
+          {writeBanned && banClock ? (
+            <span className="chat-composer-ban-clock" aria-hidden="true">{banClock}</span>
+          ) : null}
           <input
             ref={inputRef}
             className="chat-composer-input"
-            value={text}
+            value={writeBanned ? '' : text}
             maxLength={2000}
             placeholder={placeholder}
             aria-label={placeholder}
-            disabled={disabled}
+            disabled={locked}
+            readOnly={writeBanned}
             onFocus={() => {
               openComposer();
               emojiRef.current?.close();
@@ -241,13 +274,13 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
                 className="chat-composer-emoji"
                 aria-label={lang === 'ru' ? 'Эмодзи' : 'Emoji'}
                 aria-expanded={emojiOpen}
-                disabled={disabled}
+                disabled={locked}
                 tabIndex={canSend ? -1 : 0}
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
-                  if (disabled || canSend) return;
+                  if (locked || canSend) return;
                   if (emojiOpen) {
                     emojiRef.current?.close();
                     return;
@@ -279,7 +312,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
                   type="file"
                   accept="image/*,video/*"
                   multiple
-                  disabled={disabled || canSend}
+                  disabled={locked || canSend}
                   tabIndex={canSend ? -1 : 0}
                   onChange={(event) => {
                     const files = Array.from(event.target.files || []);
@@ -297,7 +330,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
               className="chat-composer-send"
               aria-label={sendLabel}
               aria-hidden={!canSend}
-              disabled={disabled || !canSend}
+              disabled={locked || !canSend}
               tabIndex={canSend ? 0 : -1}
               onPointerDown={holdKeyboard}
               onMouseDown={holdKeyboard}
@@ -332,7 +365,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
               type="button"
               className="chat-composer-cam"
               aria-label={lang === 'ru' ? 'Видео' : 'Video'}
-              disabled={disabled}
+              disabled={locked}
               onClick={() => onOpenVideo?.()}
             >
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -342,7 +375,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
             </button>
             <button type="button" className="chat-composer-mic"
               aria-label="Ovozli xabar yozish" title="Ovoz yozish uchun bosib turing"
-              disabled={disabled || Boolean(edit?.id)} tabIndex={open || recording ? -1 : 0}
+              disabled={locked || Boolean(edit?.id)} tabIndex={open || recording ? -1 : 0}
               {...recorder.micProps}>
               <VoiceIcon name="mic" />
             </button>
