@@ -468,6 +468,7 @@ const GroupChatInfoModal = ({
           lang={lang}
           members={members}
           memberCount={memberCount}
+          group={group}
           ownerId={ownerId}
           adminIds={adminIds}
           selfId={selfId}

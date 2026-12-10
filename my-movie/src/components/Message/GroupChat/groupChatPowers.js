@@ -91,13 +91,14 @@ export const adminIdsOf = (group) => {
 };
 
 export const adminTitleOf = (person, group) => {
-  const typed = String(person?.adminTitle || '').trim();
-  if (typed) return typed;
   const id = idOf(person?.id);
-  if (!id) return '';
-  const rows = Array.isArray(group?.admins) ? group.admins : [];
-  const hit = rows.find((row) => idOf(row?.userId || row?.id) === id);
-  return String(hit?.title || '').trim();
+  if (id) {
+    const rows = Array.isArray(group?.admins) ? group.admins : [];
+    const hit = [...rows].reverse().find((row) => idOf(row?.userId || row?.id) === id);
+    const fromGroup = String(hit?.title || '').trim();
+    if (fromGroup) return fromGroup;
+  }
+  return String(person?.adminTitle || '').trim();
 };
 
 const RANK = {
@@ -132,9 +133,16 @@ export const adminRightsOf = (group, userId) => {
   const id = idOf(userId);
   if (!id) return {};
   const rows = Array.isArray(group?.admins) ? group.admins : [];
-  const hit = rows.find((row) => idOf(row?.userId || row?.id) === id);
-  const rights = hit?.rights;
-  return rights && typeof rights === 'object' && !Array.isArray(rights) ? rights : {};
+  const merged = {};
+  rows.forEach((row) => {
+    if (idOf(row?.userId || row?.id) !== id) return;
+    const rights = row?.rights;
+    if (!rights || typeof rights !== 'object' || Array.isArray(rights)) return;
+    Object.keys(rights).forEach((key) => {
+      if (rights[key] === true) merged[key] = true;
+    });
+  });
+  return merged;
 };
 
 export const groupCanWipeMessage = ({

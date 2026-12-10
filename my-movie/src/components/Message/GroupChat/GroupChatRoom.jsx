@@ -1338,6 +1338,11 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   };
 
   const openHold = ({ item, mine, quote, anchor }) => {
+    if (groupId) {
+      fetchGroup(groupId).then((row) => {
+        if (row?.id) setGroup(row);
+      }).catch(() => {});
+    }
     const quoted = messages.find((row) => sameId(row.id, item.replyTo?.id));
     openHoldSheet({
       id: item.id,

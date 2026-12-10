@@ -533,15 +533,16 @@ const unpinGroupMessage = async (userId, groupId, messageId) => {
   return { id: String(row._id), groupId: gid, pinned: false };
 };
 
+const adminUserIdOf = (row) => String(row?.userId?._id || row?.userId || '').trim().toLowerCase();
+
 const canWipeGroupMessage = (me, row, group) => {
   const sender = String(row?.senderId || '').trim().toLowerCase();
   if (me && sender && me === sender) return true;
   const owner = String(group?.ownerId || '').trim().toLowerCase();
   if (me && owner && me === owner) return true;
-  const admin = (Array.isArray(group?.admins) ? group.admins : []).find(
-    (rowAdmin) => String(rowAdmin?.userId || '').trim().toLowerCase() === me
+  return (Array.isArray(group?.admins) ? group.admins : []).some(
+    (rowAdmin) => adminUserIdOf(rowAdmin) === me && rowAdmin?.rights?.deleteMessages === true
   );
-  return admin?.rights?.deleteMessages === true;
 };
 
 const removeGroupMessage = async (userId, groupId, messageId, forAll) => {

@@ -4,6 +4,7 @@ import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import GroupChatMembersFilter from './GroupChatMembersFilter';
+import { adminTitleOf } from './groupChatPowers';
 import './GroupChatMembersModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -34,6 +35,7 @@ const GroupChatMembersModal = ({
   lang,
   members = [],
   memberCount = 0,
+  group,
   ownerId = '',
   adminIds = [],
   selfId = '',
@@ -229,7 +231,7 @@ const GroupChatMembersModal = ({
             const blocked = person?.blockedMe === true;
             const mine = Boolean(me) && key === me;
             const isOwner = Boolean(owner) && key === owner;
-            const title = String(person?.adminTitle || '').trim();
+            const title = adminTitleOf(person, group);
             const label = String(person?.name || '').trim() || (ru ? 'Участник' : 'A’zo');
             return (
               <div key={id || `member-${index}`} className="group-chat-members-row">
