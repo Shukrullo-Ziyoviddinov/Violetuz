@@ -3,16 +3,32 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import TrillerSection from './TrillerSection';
 import TrillerRecommendedPage from './TrillerRecommendedPage';
 let mockList;
-jest.mock('../../hooks/useTrillerList', () => ({ useTrillerList: () => mockList }));
+let mockGridLoad;
+jest.mock('../../hooks/usePagedTrillers', () => ({ usePagedTrillers: () => mockList }));
+jest.mock('react-router-dom', () => ({ useLocation: () => ({ state: null }) }), { virtual: true });
+jest.mock('../../paged-list/useVisibleCount', () => ({ useVisibleCount: () => 4, useVisibleScreen: () => 4 }));
+jest.mock('../../paged-list/visibleCount', () => ({
+  measureVisibleGridEnd: (_, __, loaded) => loaded + 2,
+}));
+jest.mock('../../paged-list/useLoadMoreTrigger', () => ({
+  useLoadMoreTrigger: ({ enabled, onLoadMore }) => {
+    mockGridLoad = () => { if (enabled) onLoadMore(6); };
+    return { notifyNearEnd: mockGridLoad, sentinelRef: () => {} };
+  },
+}));
 jest.mock('./TrillerCard', () => ({ __esModule: true,
   default: ({ triller }) => <article data-id={triller.id}>{triller.title}</article>,
   TrillerCardSkeleton: () => <div data-testid="triller-skeleton" /> }));
-jest.mock('../HorizontalScroll/HorizontalScroll', () => ({ children }) => <div>{children}</div>);
+jest.mock('../HorizontalScroll/HorizontalScroll', () => ({ children, onVisibleSlots }) => (
+  <div><button type="button" onClick={onVisibleSlots}>Scroll right</button>{children}</div>
+));
 jest.mock('../ShowMoreButton/ShowMoreButton', () => ({ __esModule: true, DEFAULT_LIMIT: 10,
   default: ({ to }) => <a href={to}>Ko‘proq</a> }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key, options) => options.defaultValue }) }));
 const list = [42, 3, 18, 9, 6, 17, 8, 2, 90, 5, 1, 12].map((id) => ({ id, title: `Video ${id}` }));
-beforeEach(() => { mockList = { data: list, isPending: false, isError: false, refetch: jest.fn() }; });
+beforeEach(() => {
+  mockList = { items: list, hasLoaded: true, hasMore: false, refresh: jest.fn(), fetchNextPage: jest.fn() };
+});
 
 test('Home shows only the first ten in server rank order and links to the dedicated page', () => {
   render(<TrillerSection />);
@@ -21,26 +37,38 @@ test('Home shows only the first ten in server rank order and links to the dedica
 });
 
 test.each([0, 5, 10])('Home does not show More for %s entries', (count) => {
-  mockList.data = list.slice(0, count);
+  mockList.items = list.slice(0, count);
   render(<TrillerSection />);
   expect(screen.queryByRole('link')).toBeNull();
   expect(document.querySelectorAll('article')).toHaveLength(count);
 });
 
-test('recommendations render the full unchanged server ordering, including videos beyond the Home ten', () => {
+test('recommendations continue from the loaded prefix in server order', () => {
+  mockList.items = list.slice(0, 3);
+  mockList.hasMore = true;
   render(<TrillerRecommendedPage />);
-  expect([...document.querySelectorAll('article')].map((node) => Number(node.dataset.id))).toEqual(list.map((item) => item.id));
-  expect(screen.getByText('Video 12')).toBeTruthy();
+  expect([...document.querySelectorAll('article')].map((node) => Number(node.dataset.id))).toEqual([42, 3, 18]);
+  mockGridLoad();
+  expect(mockList.fetchNextPage).toHaveBeenCalledWith(2);
+});
+
+test('Home reserves the rest of its ten slots and requests the revealed suffix', () => {
+  mockList.items = list.slice(0, 4);
+  mockList.hasMore = true;
+  render(<TrillerSection />);
+  expect(screen.getAllByTestId('triller-skeleton')).toHaveLength(6);
+  fireEvent.click(screen.getByRole('button', { name: 'Scroll right' }));
+  expect(mockList.fetchNextPage).toHaveBeenCalledWith(6);
 });
 
 test('the recommendations page shows skeletons while pending and retry on error', () => {
-  mockList = { ...mockList, data: undefined, isPending: true };
+  mockList = { ...mockList, items: [], hasLoaded: false, isLoading: true };
   const { rerender } = render(<TrillerRecommendedPage />);
-  expect(screen.getAllByTestId('triller-skeleton')).toHaveLength(10);
-  mockList = { ...mockList, isPending: false, isError: true };
+  expect(screen.getAllByTestId('triller-skeleton')).toHaveLength(4);
+  mockList = { ...mockList, isLoading: false, error: new Error('offline') };
   rerender(<TrillerRecommendedPage />);
   expect(screen.queryByTestId('triller-skeleton')).toBeNull();
   expect(screen.getByRole('alert')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
-  expect(mockList.refetch).toHaveBeenCalledTimes(1);
+  expect(mockList.refresh).toHaveBeenCalledTimes(1);
 });

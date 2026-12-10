@@ -118,7 +118,14 @@ const GroupSendStatus = ({ item, lang, membersById, onRetry, pinned = false }) =
     .filter((entry) => entry?.userId)
     .sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0))
     .slice(0, 2)
-    .map((entry) => membersById.get(String(entry.userId || '').toLowerCase()) || { id: entry.userId, name: '', avatar: '' });
+    .map((entry) => {
+      const person = membersById.get(String(entry.userId || '').toLowerCase()) || {};
+      return {
+        id: entry.userId,
+        name: person.name || entry.name || '',
+        avatar: person.avatar || entry.avatar || '',
+      };
+    });
   if (readers.length) {
     return (
       <p className="chat-send-status is-read">

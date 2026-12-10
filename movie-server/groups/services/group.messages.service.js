@@ -306,27 +306,51 @@ const toClientMessage = (row, viewerId = '') => {
   };
 };
 
+const addUserId = (ids, seen, raw) => {
+  const id = String(raw || '').trim().toLowerCase();
+  if (!USER_ID_RE.test(id) || seen.has(id)) return;
+  seen.add(id);
+  ids.push(id);
+};
+
+const faceOf = (byId, raw) => {
+  const user = byId.get(String(raw || '').trim().toLowerCase());
+  if (!user) return null;
+  return {
+    ...(user.name ? { name: String(user.name) } : {}),
+    ...(user.avatar ? { avatar: String(user.avatar) } : {}),
+  };
+};
+
 const attachSenders = async (value) => {
   const many = Array.isArray(value);
   const list = (many ? value : [value]).filter(Boolean);
   const ids = [];
   const seen = new Set();
   list.forEach((item) => {
-    const id = String(item?.senderId || '').trim().toLowerCase();
-    if (!USER_ID_RE.test(id) || seen.has(id)) return;
-    seen.add(id);
-    ids.push(id);
+    addUserId(ids, seen, item?.senderId);
+    (Array.isArray(item?.reads) ? item.reads : []).forEach((row) => addUserId(ids, seen, row?.userId));
+    (Array.isArray(item?.reactions) ? item.reactions : []).forEach((row) => addUserId(ids, seen, row?.userId));
   });
   if (!ids.length) return many ? list : list[0] || value;
   const users = await User.find({ _id: { $in: ids } }).select('name avatar').lean();
   const byId = new Map(users.map((user) => [String(user._id).toLowerCase(), user]));
   const painted = list.map((item) => {
-    const user = byId.get(String(item.senderId || '').trim().toLowerCase());
-    if (!user) return item;
+    const sender = faceOf(byId, item.senderId);
+    const reads = (Array.isArray(item.reads) ? item.reads : []).map((row) => {
+      const face = faceOf(byId, row?.userId);
+      return face ? { ...row, ...face } : row;
+    });
+    const reactions = (Array.isArray(item.reactions) ? item.reactions : []).map((row) => {
+      const face = faceOf(byId, row?.userId);
+      return face ? { ...row, ...face } : row;
+    });
     return {
       ...item,
-      ...(user.name ? { senderName: String(user.name) } : {}),
-      ...(user.avatar ? { senderAvatar: String(user.avatar) } : {}),
+      ...(sender?.name ? { senderName: sender.name } : {}),
+      ...(sender?.avatar ? { senderAvatar: sender.avatar } : {}),
+      reads,
+      reactions,
     };
   });
   return many ? painted : painted[0];

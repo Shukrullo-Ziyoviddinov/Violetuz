@@ -40,9 +40,13 @@ const GroupChatReactionsModal = ({
     (Array.isArray(members) ? members : []).map((person) => [String(person.id || '').toLowerCase(), person])
   ), [members]);
 
-  const personOf = useCallback((userId) => {
+  const personOf = useCallback((userId, row = {}) => {
     if (sameId(userId, selfId)) return { name: selfName, avatar: selfAvatar };
-    return byId.get(String(userId || '').toLowerCase()) || { name: '', avatar: '' };
+    const known = byId.get(String(userId || '').toLowerCase()) || {};
+    return {
+      name: known.name || row.name || '',
+      avatar: known.avatar || row.avatar || '',
+    };
   }, [byId, selfAvatar, selfId, selfName]);
 
   const rows = useMemo(() => {
@@ -52,7 +56,7 @@ const GroupChatReactionsModal = ({
       .sort((left, right) => new Date(right.at || 0) - new Date(left.at || 0));
     return list.map((row) => ({
       ...row,
-      person: personOf(row.userId),
+      person: personOf(row.userId, row),
     }));
   }, [filter, personOf, reactions]);
 

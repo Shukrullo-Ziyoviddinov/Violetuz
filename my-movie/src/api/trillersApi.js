@@ -31,7 +31,9 @@ const fetchJson = async (url, options = {}) => {
     },
   });
   if (!res.ok) {
-    throw new Error(`Trillers API error: ${res.status}`);
+    const error = new Error(`Trillers API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 };
@@ -70,4 +72,19 @@ export const fetchAllTrillers = async ({ isLoggedIn = false, localHistory, video
 export const fetchTrillerById = async (id) => {
   const data = await fetchJson(`${API_BASE_URL}/trillers/${encodeURIComponent(id)}`);
   return isTrillerLike(data?.data) ? data.data : null;
+};
+
+export const fetchTrillerWindow = async ({
+  isLoggedIn, offset, limit, version, signal, localHistory, videoProgress,
+}) => {
+  const window = { offset, limit, ...(version ? { version } : {}) };
+  const result = isLoggedIn
+    ? await fetchJson(`${API_BASE_URL}/trillers?${new URLSearchParams(window)}`, { signal })
+    : await fetchJson(`${API_BASE_URL}/trillers/guest`, {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ ...window, localHistory, videoProgress }),
+    });
+  const page = result?.data;
+  return { ...page, items: normalizeTrillersPayload(page?.items) };
 };

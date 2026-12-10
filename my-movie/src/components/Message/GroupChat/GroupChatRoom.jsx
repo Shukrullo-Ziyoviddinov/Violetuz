@@ -281,12 +281,21 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
           changed = true;
         }
       });
-      messages.forEach((item) => {
-        const id = String(item?.senderId || '').trim().toLowerCase();
-        if (!id || next[id]) return;
-        if (!item.senderName && !item.senderAvatar) return;
-        next[id] = { id, name: item.senderName || '', avatar: item.senderAvatar || '' };
+      const remember = (id, name, avatar) => {
+        const key = String(id || '').trim().toLowerCase();
+        if (!key || next[key]) return;
+        if (!name && !avatar) return;
+        next[key] = { id: key, name: name || '', avatar: avatar || '' };
         changed = true;
+      };
+      messages.forEach((item) => {
+        remember(item?.senderId, item?.senderName, item?.senderAvatar);
+        (Array.isArray(item?.reads) ? item.reads : []).forEach((row) => {
+          remember(row?.userId, row?.name, row?.avatar);
+        });
+        (Array.isArray(item?.reactions) ? item.reactions : []).forEach((row) => {
+          remember(row?.userId, row?.name, row?.avatar);
+        });
       });
       return changed ? next : current;
     });
@@ -2287,7 +2296,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
             if (!hold.mine) return [];
             const live = messages.find((row) => sameId(row.id, hold.id)) || hold;
             const byId = new Map(
-              (group?.members || []).map((person) => [String(person.id || '').toLowerCase(), person])
+              threadMembers.map((person) => [String(person.id || '').toLowerCase(), person])
             );
             return (Array.isArray(live.reads) ? live.reads : [])
               .filter((entry) => entry?.userId && !sameId(entry.userId, selfId))
@@ -2296,8 +2305,8 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
                 const person = byId.get(String(entry.userId || '').toLowerCase()) || {};
                 return {
                   id: String(entry.userId),
-                  name: person.name || '',
-                  avatar: person.avatar || '',
+                  name: person.name || entry.name || '',
+                  avatar: person.avatar || entry.avatar || '',
                 };
               });
           })()}
@@ -2588,7 +2597,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       {reactsId ? (
         <GroupChatReactionsModal
           reactions={(messages.find((row) => sameId(row.id, reactsId)) || {}).reactions || []}
-          members={group?.members}
+          members={threadMembers}
           selfId={selfId}
           selfName={profile?.name || ''}
           selfAvatar={profile?.avatar || ''}
