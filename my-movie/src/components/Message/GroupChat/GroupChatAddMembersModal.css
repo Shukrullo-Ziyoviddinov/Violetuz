@@ -135,7 +135,28 @@
   padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
 }
 
-.group-chat-add-loading,
+.group-chat-add-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 1rem 12px;
+}
+
+.group-chat-add-loading .semicircle-loader {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+.group-chat-add-loading-text {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
 .group-chat-add-empty {
   margin: 1.5rem 1rem;
   color: rgba(255, 255, 255, 0.5);

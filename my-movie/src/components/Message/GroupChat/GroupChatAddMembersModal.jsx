@@ -4,6 +4,7 @@ import UserAvatar from '../../UserAvatar/UserAvatar';
 import ScrollTouch from '../../ScrollTouch/ScrollTouch';
 import SemicircleLoader from '../../SemicircleLoader/SemicircleLoader';
 import { addGroupMembers, fetchGroupMemberCandidates } from '../../../api/groupsApi';
+import { fetchUserLookup } from '../../../api/userLookupApi';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import './GroupAddMembers.css';
@@ -11,8 +12,27 @@ import './GroupChatAddMembersModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
 const CLOSE_MS = 380;
+const SEARCH_WAIT_MS = 350;
 
 const idOf = (value) => String(value || '').trim().toLowerCase();
+
+const normalizeQuery = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/\s/g, '');
+
+const peopleOf = (rows) => {
+  const list = [];
+  const seen = new Set();
+  (Array.isArray(rows) ? rows : []).forEach((row) => {
+    const id = idOf(row?.id);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    list.push(row);
+  });
+  return list;
+};
 
 const initialsOf = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -44,8 +64,10 @@ const GroupChatAddMembersModal = ({
   );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [people, setPeople] = useState([]);
+  const [suggested, setSuggested] = useState([]);
+  const [hits, setHits] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -111,11 +133,11 @@ const GroupChatAddMembersModal = ({
     fetchGroupMemberCandidates()
       .then((rows) => {
         if (!alive) return;
-        setPeople(Array.isArray(rows) ? rows.filter((row) => row?.id) : []);
+        setSuggested(peopleOf(rows));
       })
       .catch(() => {
         if (!alive) return;
-        setPeople([]);
+        setSuggested([]);
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -124,6 +146,35 @@ const GroupChatAddMembersModal = ({
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    const clean = normalizeQuery(query);
+    if (!clean) {
+      setSearching(false);
+      setHits([]);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const rows = await fetchUserLookup(clean, controller.signal);
+        if (controller.signal.aborted) return;
+        setHits(peopleOf(rows));
+      } catch (err) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
+        setHits([]);
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, SEARCH_WAIT_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
 
   const selectedIds = useMemo(() => new Set(selected.map((row) => idOf(row.id))), [selected]);
 
@@ -171,6 +222,11 @@ const GroupChatAddMembersModal = ({
     closing ? 'is-closing' : '',
   ].filter(Boolean).join(' ');
   const hasPicks = selected.length > 0;
+  const searchQ = normalizeQuery(query);
+  const people = searchQ ? hits : suggested;
+  const emptyText = searchQ
+    ? (ru ? 'Никого не найдено' : 'Hech kim topilmadi')
+    : (ru ? 'Пока некого добавить' : 'Hozircha qo‘shiladigan odam yo‘q');
 
   return createPortal(
     <div
@@ -202,7 +258,9 @@ const GroupChatAddMembersModal = ({
               id="group-chat-add-title"
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) =>
+                setQuery(event.target.value.replace(/^@+/, '').replace(/\s/g, ''))
+              }
               placeholder={ru ? 'Поиск' : 'Qidirish'}
               autoComplete="off"
               enterKeyHint="search"
@@ -242,14 +300,22 @@ const GroupChatAddMembersModal = ({
         ) : null}
 
         <div className={`group-chat-add-body${hasPicks ? ' has-foot' : ''}`}>
-          {loading ? (
+          {searching ? (
+            <div className="group-chat-add-loading">
+              <SemicircleLoader label={ru ? 'Идёт поиск' : 'Qidirilmoqda'} />
+              <p className="group-chat-add-loading-text">
+                {ru ? 'Идёт поиск' : 'Qidirilmoqda'}
+              </p>
+            </div>
+          ) : loading ? (
             <div className="group-chat-add-loading">
               <SemicircleLoader label={ru ? 'Загрузка' : 'Yuklanmoqda'} />
+              <p className="group-chat-add-loading-text">
+                {ru ? 'Загрузка' : 'Yuklanmoqda'}
+              </p>
             </div>
           ) : people.length === 0 ? (
-            <p className="group-chat-add-empty">
-              {ru ? 'Пока некого добавить' : 'Hozircha qo‘shiladigan odam yo‘q'}
-            </p>
+            <p className="group-chat-add-empty">{emptyText}</p>
           ) : (
             people.map((person) => {
               const id = idOf(person.id);
