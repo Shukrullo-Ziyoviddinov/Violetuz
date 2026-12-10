@@ -149,6 +149,7 @@
 .group-chat-info-hero {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   column-gap: 0.5rem;
@@ -178,16 +179,16 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -5.5rem;
-  height: 8.5rem;
+  bottom: 0;
+  height: 4.5rem;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(var(--group-color), 0.38) 0%,
+    rgba(var(--group-color), 0.32) 0%,
     rgba(var(--group-color), 0) 100%
   );
-  filter: blur(22px);
+  filter: blur(18px);
 }
 
 .group-chat-info-face {

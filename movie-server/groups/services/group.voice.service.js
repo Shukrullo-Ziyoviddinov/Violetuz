@@ -2,7 +2,7 @@ const { createHash } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
-const { assertMember, toClientMessage, loadReply } = require('./group.messages.service');
+const { assertMember, toClientMessage, attachSenders, loadReply } = require('./group.messages.service');
 const { publishGroupMessage } = require('../live');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { assertCanWrite } = require('./group.writeBan');
@@ -35,7 +35,7 @@ const sendGroupVoice = async (userId, groupId, draftId, body, replyRaw) => {
     .slice(0, 24);
 
   const existing = await GroupMessage.findById(hashId).lean();
-  if (existing) return toClientMessage(existing, me);
+  if (existing) return attachSenders(toClientMessage(existing, me));
   const replyTo = await loadReply(id, { id: replyRaw });
 
   const audio = await encodeVoice(body).catch((cause) => {
@@ -64,11 +64,11 @@ const sendGroupVoice = async (userId, groupId, draftId, body, replyRaw) => {
     if (error.code !== 11000) throw error;
     row = await GroupMessage.findById(hashId).lean();
     if (!row) throw error;
-    return toClientMessage(row);
+    return attachSenders(toClientMessage(row));
   }
 
   await Group.updateOne({ _id: id }, { $set: { updatedAt: new Date() } });
-  const item = toClientMessage(row, '');
+  const item = await attachSenders(toClientMessage(row, ''));
   if (item) {
     try {
       publishGroupMessage(members, item);

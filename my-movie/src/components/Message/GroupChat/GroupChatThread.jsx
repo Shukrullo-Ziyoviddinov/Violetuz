@@ -174,13 +174,23 @@ const GroupChatThread = ({
   const byId = new Map(
     (Array.isArray(members) ? members : []).map((person) => [String(person.id || '').toLowerCase(), person])
   );
+  (Array.isArray(messages) ? messages : []).forEach((row) => {
+    const id = String(row?.senderId || '').trim().toLowerCase();
+    if (!id || byId.has(id)) return;
+    if (!row.senderName && !row.senderAvatar) return;
+    byId.set(id, { id, name: row.senderName || '', avatar: row.senderAvatar || '' });
+  });
   const pop = useChatReactionPop(messages);
 
   return (
     <div className="group-chat-list">
       {messages.map((item) => {
         const mine = sameId(item.senderId, selfId);
-        const sender = byId.get(String(item.senderId || '').toLowerCase()) || {};
+        const sender = byId.get(String(item.senderId || '').toLowerCase()) || {
+          id: item.senderId,
+          name: item.senderName || '',
+          avatar: item.senderAvatar || '',
+        };
         const video = item.video;
         const text = String(item?.text || '').trim();
         const quote = String(item.replyTo?.text || '').trim();

@@ -1,3 +1,19 @@
+const colorMemory = new Map();
+
+export const colorImageKey = (imageSrc) => {
+  const raw = String(imageSrc || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('data:') || raw.startsWith('blob:')) return raw;
+  if (typeof window === 'undefined') return raw;
+  return `${window.location.origin}${raw.startsWith('/') ? raw : `/${raw}`}`;
+};
+
+export const peekDominantColor = (imageSrc) => {
+  const key = colorImageKey(imageSrc);
+  if (!key) return null;
+  return colorMemory.get(key) || null;
+};
+
 /**
  * Extract dominant color from image using Canvas API
  * Samples center region, excludes very dark/light pixels for accuracy
@@ -5,11 +21,14 @@
  * @returns {Promise<{ r: number, g: number, b: number }>}
  */
 export const getDominantColor = (imageUrl) => {
+  const key = colorImageKey(imageUrl);
+  if (!key) return Promise.resolve(null);
+  if (colorMemory.has(key)) return Promise.resolve(colorMemory.get(key));
   return new Promise((resolve) => {
     const img = new Image();
     // crossOrigin faqat cross-origin URL lar uchun - same-origin da canvas "taint" bo'ladi
     try {
-      const url = new URL(imageUrl, window.location.origin);
+      const url = new URL(key, window.location.origin);
       if (url.origin !== window.location.origin) {
         img.crossOrigin = 'anonymous';
       }
@@ -49,17 +68,17 @@ export const getDominantColor = (imageUrl) => {
             const qr = quantize(r);
             const qg = quantize(g);
             const qb = quantize(b);
-            const key = `${qr},${qg},${qb}`;
-            colorCount[key] = (colorCount[key] || 0) + 1;
+            const swatch = `${qr},${qg},${qb}`;
+            colorCount[swatch] = (colorCount[swatch] || 0) + 1;
           }
         }
 
         let maxCount = 0;
         let dominantKey = '';
-        for (const [key, count] of Object.entries(colorCount)) {
+        for (const [swatch, count] of Object.entries(colorCount)) {
           if (count > maxCount) {
             maxCount = count;
-            dominantKey = key;
+            dominantKey = swatch;
           }
         }
 
@@ -71,7 +90,9 @@ export const getDominantColor = (imageUrl) => {
           r = Math.round(Math.min(255, Math.max(0, r * scale * 0.85)));
           g = Math.round(Math.min(255, Math.max(0, g * scale * 0.85)));
           b = Math.round(Math.min(255, Math.max(0, b * scale * 0.85)));
-          resolve({ r, g, b });
+          const color = { r, g, b };
+          colorMemory.set(key, color);
+          resolve(color);
         } else {
           resolve(null);
         }
@@ -81,6 +102,6 @@ export const getDominantColor = (imageUrl) => {
     };
 
     img.onerror = () => resolve(null);
-    img.src = imageUrl;
+    img.src = key;
   });
 };

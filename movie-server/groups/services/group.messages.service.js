@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
+const User = require('../../models/User.model');
 const { publishGroupMessage, publishGroupRead, publishGroupReact, publishGroupGone, publishGroupPin } = require('../live');
 const { clipsOf, clipList, dropStoredClips } = require('../../message/clips');
 const { dropStoredVideo, dropStoredPhotos } = require('../../message/view');
@@ -305,6 +306,32 @@ const toClientMessage = (row, viewerId = '') => {
   };
 };
 
+const attachSenders = async (value) => {
+  const many = Array.isArray(value);
+  const list = (many ? value : [value]).filter(Boolean);
+  const ids = [];
+  const seen = new Set();
+  list.forEach((item) => {
+    const id = String(item?.senderId || '').trim().toLowerCase();
+    if (!USER_ID_RE.test(id) || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  });
+  if (!ids.length) return many ? list : list[0] || value;
+  const users = await User.find({ _id: { $in: ids } }).select('name avatar').lean();
+  const byId = new Map(users.map((user) => [String(user._id).toLowerCase(), user]));
+  const painted = list.map((item) => {
+    const user = byId.get(String(item.senderId || '').trim().toLowerCase());
+    if (!user) return item;
+    return {
+      ...item,
+      ...(user.name ? { senderName: String(user.name) } : {}),
+      ...(user.avatar ? { senderAvatar: String(user.avatar) } : {}),
+    };
+  });
+  return many ? painted : painted[0];
+};
+
 const markGroupRead = async (me, groupId) => {
   const meOid = new mongoose.Types.ObjectId(me);
   const now = new Date();
@@ -342,7 +369,7 @@ const listGroupMessages = async (userId, groupId) => {
       /* O‘qilgan holat keyin yangilanadi. */
     }
   }
-  return rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean);
+  return attachSenders(rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean));
 };
 
 const sendGroupMessage = async (userId, groupId, payload = {}) => {
@@ -389,7 +416,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   });
 
   await Group.updateOne({ _id: id }, { $set: { updatedAt: new Date() } });
-  const item = toClientMessage(row, '');
+  const item = await attachSenders(toClientMessage(row, ''));
   if (item) {
     try {
       publishGroupMessage(members, item);
@@ -493,7 +520,7 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
     { returnDocument: 'after' }
   ).lean();
   if (!saved) throw notFound('Xabar topilmadi');
-  const item = toClientMessage(saved, me);
+  const item = await attachSenders(toClientMessage(saved, me));
   if (item) {
     try {
       publishGroupMessage(members, item);
@@ -583,6 +610,7 @@ const removeGroupMessage = async (userId, groupId, messageId, forAll) => {
 module.exports = {
   assertMember,
   toClientMessage,
+  attachSenders,
   loadReply,
   listGroupMessages,
   sendGroupMessage,

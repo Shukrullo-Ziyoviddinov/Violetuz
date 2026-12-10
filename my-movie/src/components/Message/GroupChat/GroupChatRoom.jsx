@@ -68,6 +68,7 @@ import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwa
 import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupWriteBan, groupCanWipeMessage, writeUntilOf } from './groupChatPowers';
+import { useDominantColor } from '../../../hooks/useDominantColor';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
@@ -265,6 +266,43 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   const localSeq = useRef(0);
 
   const selfId = profile?.id || '';
+  useDominantColor(String(group?.avatar || '').trim() || null);
+  const [senderFaces, setSenderFaces] = useState({});
+  useEffect(() => {
+    setSenderFaces((current) => {
+      let changed = false;
+      const next = { ...current };
+      (Array.isArray(group?.members) ? group.members : []).forEach((person) => {
+        const id = String(person?.id || '').trim().toLowerCase();
+        if (!id) return;
+        const prev = next[id];
+        if (!prev || prev.avatar !== person.avatar || prev.name !== person.name) {
+          next[id] = person;
+          changed = true;
+        }
+      });
+      messages.forEach((item) => {
+        const id = String(item?.senderId || '').trim().toLowerCase();
+        if (!id || next[id]) return;
+        if (!item.senderName && !item.senderAvatar) return;
+        next[id] = { id, name: item.senderName || '', avatar: item.senderAvatar || '' };
+        changed = true;
+      });
+      return changed ? next : current;
+    });
+  }, [group?.members, messages]);
+  const threadMembers = useMemo(() => {
+    const map = new Map();
+    Object.values(senderFaces).forEach((person) => {
+      const id = String(person?.id || '').trim().toLowerCase();
+      if (id) map.set(id, person);
+    });
+    (Array.isArray(group?.members) ? group.members : []).forEach((person) => {
+      const id = String(person?.id || '').trim().toLowerCase();
+      if (id) map.set(id, person);
+    });
+    return [...map.values()];
+  }, [group?.members, senderFaces]);
   messagesRef.current = messages;
   replyTargetRef.current = replyTarget;
   const canWipeHold = groupCanWipeMessage({
@@ -1300,8 +1338,12 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     });
   }, [groupId, isLoggedIn, selfId]);
 
-  const memberOf = (id) =>
-    (group?.members || []).find((person) => sameId(person.id, id)) || {};
+  const memberOf = (id) => {
+    const key = String(id || '').trim().toLowerCase();
+    return (group?.members || []).find((person) => sameId(person.id, id))
+      || senderFaces[key]
+      || {};
+  };
 
   const replyFrom = (item) => {
     if (!item?.id || String(item.id).startsWith('local-')) return null;
@@ -2142,7 +2184,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         {notice ? <p className="group-chat-notice">{notice}</p> : (
           <GroupChatThread
             messages={messages}
-            members={group?.members}
+            members={threadMembers}
             selfId={selfId}
             groupId={group?.id}
             lang={lang}
@@ -2162,8 +2204,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
                 source = await downloadVideo(item);
               }
               if (!source) return;
-              const sender = (group?.members || []).find((person) =>
-                String(person.id) === String(item.senderId)) || {};
+              const sender = memberOf(item.senderId);
               setVideoBurst(null);
               setVideoEmojiOpen(false);
               setPlaying({

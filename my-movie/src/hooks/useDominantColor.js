@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getDominantColor } from '../utils/dominantColor';
+import { colorImageKey, getDominantColor, peekDominantColor } from '../utils/dominantColor';
 
 /**
  * Rasm manbasidan dominant rangni aniqlash hook
@@ -7,30 +7,27 @@ import { getDominantColor } from '../utils/dominantColor';
  * @returns {{ r: number, g: number, b: number }|null} dominantColor
  */
 export const useDominantColor = (imageSrc) => {
-  const [dominantColor, setDominantColor] = useState(null);
+  const key = colorImageKey(imageSrc);
+  const [dominantColor, setDominantColor] = useState(() => (key ? peekDominantColor(key) : null));
 
   useEffect(() => {
-    if (!imageSrc) {
+    if (!key) {
       setDominantColor(null);
-      return;
+      return undefined;
     }
-
-    setDominantColor(null);
-    const imgSrc = imageSrc.startsWith('http')
-      ? imageSrc
-      : window.location.origin + (imageSrc.startsWith('/') ? imageSrc : '/' + imageSrc);
-
+    const cached = peekDominantColor(key);
+    if (cached) {
+      setDominantColor(cached);
+      return undefined;
+    }
     let cancelled = false;
-    getDominantColor(imgSrc).then((color) => {
-      if (!cancelled && color) {
-        setDominantColor(color);
-      }
+    getDominantColor(key).then((color) => {
+      if (!cancelled && color) setDominantColor(color);
     });
-
     return () => {
       cancelled = true;
     };
-  }, [imageSrc]);
+  }, [key]);
 
   return dominantColor;
 };
