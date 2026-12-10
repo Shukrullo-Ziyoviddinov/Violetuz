@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import HomeTrailerSection from './HomeTrailerSection';
 import { fetchTrailerFeedPage } from './feedApi';
@@ -46,7 +46,7 @@ test('waits for auth, then loads guest trailers and opens existing trailer route
   expect(fetchTrailerFeedPage.mock.calls[0][0].isLoggedIn).toBe(false);
 });
 
-test('auth switch aborts old request and removes guest cards; failed feed hides section', async () => {
+test('auth switch removes guest cards and a failed feed offers retry', async () => {
   fetchTrailerFeedPage.mockResolvedValue({ items: [{ key: '1-1', movieId: 1, id: 1, title: 'Guest trailer' }], pageCursor: PAGE, hasMore: false });
   mockAuth = { ready: true, logged: false };
   const { rerender } = renderFeed(<TrailerFeedProvider><HomeTrailerSection /></TrailerFeedProvider>);
@@ -55,8 +55,33 @@ test('auth switch aborts old request and removes guest cards; failed feed hides 
   mockAuth = { ready: true, logged: true };
   rerender(<QueryClientProvider client={queryClient}><TrailerFeedProvider><HomeTrailerSection /></TrailerFeedProvider></QueryClientProvider>);
   expect(screen.queryByText('Guest trailer')).toBeNull();
-  await waitFor(() => expect(screen.queryByRole('region')).toBeNull(), { timeout: 4000 });
+  expect(await screen.findByRole('button', { name: 'Yangilash' }, { timeout: 4000 })).toBeTruthy();
   expect(fetchTrailerFeedPage.mock.calls.some((call) => call[0].isLoggedIn === true)).toBe(true);
+});
+
+test('a measured trailer row waits for vertical intersection before requesting cards', async () => {
+  const original = global.IntersectionObserver;
+  let notify;
+  global.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    mockAuth = { ready: true, logged: false };
+    fetchTrailerFeedPage.mockResolvedValue({ items: [], hasMore: false });
+    const { container } = renderFeed(<HomeTrailerSection blockIndex={2} />);
+    act(() => notify([{ isIntersecting: false }]));
+    expect(fetchTrailerFeedPage).not.toHaveBeenCalled();
+    act(() => notify([{ isIntersecting: true }]));
+    await waitFor(() => expect(fetchTrailerFeedPage).toHaveBeenCalledTimes(1));
+    expect(fetchTrailerFeedPage.mock.calls[0][0]).toMatchObject({ offset: 20, limit: 10 });
+    await waitFor(() => expect(container.querySelector('[data-trailer-block]')).toBeNull());
+    act(() => notify([{ isIntersecting: false }]));
+    expect(container.querySelector('[data-trailer-block]')).toBeNull();
+  } finally {
+    global.IntersectionObserver = original;
+  }
 });
 
 const sliceMock = (items) => async ({ offset = 0, limit }) => {

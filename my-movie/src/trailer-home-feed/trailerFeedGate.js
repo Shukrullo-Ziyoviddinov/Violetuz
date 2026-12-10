@@ -1,6 +1,18 @@
 import { fetchTrailerFeedPage } from './feedApi';
 
 const gates = new Map();
+const SESSION_TTL_MS = 30 * 60_000;
+
+export function getTrailerFeedCursor(viewer) {
+  return gates.get(viewer)?.cursor;
+}
+
+export function expireTrailerFeedGate(viewer) {
+  const gate = gates.get(viewer);
+  if (!gate?.cursor || Date.now() < gate.expiresAt) return false;
+  gates.delete(viewer);
+  return true;
+}
 
 export function resetTrailerFeedGate(viewer) {
   if (viewer == null) gates.clear();
@@ -18,14 +30,14 @@ export async function fetchTrailerSlice({ isLoggedIn, signal, offset = 0, limit,
   if (!gate) {
     let resolveCursor;
     const ready = new Promise((resolve) => { resolveCursor = resolve; });
-    gate = { cursor: null, ready, resolveCursor, opening: null };
+    gate = { cursor: null, ready, resolveCursor, opening: null, expiresAt: Date.now() + SESSION_TTL_MS };
     gates.set(key, gate);
   }
   if (gate.cursor) return fetchTrailerFeedPage({ isLoggedIn, signal, cursor: gate.cursor, offset, limit });
   if (gate.opening) {
     const shared = await gate.ready;
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    if (!shared) return fetchTrailerFeedPage({ isLoggedIn, signal, offset, limit });
+    if (!shared) return fetchTrailerSlice({ isLoggedIn, signal, offset, limit, viewer });
     return fetchTrailerFeedPage({ isLoggedIn, signal, cursor: shared, offset, limit });
   }
   const opening = gate;

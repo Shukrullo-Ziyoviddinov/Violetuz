@@ -61,6 +61,19 @@ const readersFor = (calls) => ({
   },
 });
 
+test('page continuation rejects a changed ranking before loading any cards', async () => {
+  const calls = { genres: [], cards: [] };
+  const readers = readersFor(calls);
+  const first = await sliceFeedPage(feed, { limit: 2 }, readers);
+  const next = await sliceFeedPage(feed, { offset: first.nextOffset, limit: 2, version: first.version }, readers);
+  assert.equal(next.version, first.version);
+  await assert.rejects(
+    sliceFeedPage([...feed].reverse(), { offset: first.nextOffset, limit: 2, version: first.version }, readers),
+    { status: 409 }
+  );
+  assert.deepEqual(calls.cards, [['1', '2'], ['3', '4']]);
+});
+
 test('offset 0 limit 2 returns two cards and the next call continues', async () => {
   const calls = { genres: [], cards: [] };
   const readers = readersFor(calls);

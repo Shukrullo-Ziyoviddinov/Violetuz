@@ -19,6 +19,7 @@ const HorizontalScroll = ({
   scrollToIndexRef,
   onScrollIndexChange,
   onNearEnd,
+  requireNearEndInteraction = false,
 }) => {
   const wrapperRef = useRef(null);
   const trackRef = useRef(null);
@@ -34,6 +35,7 @@ const HorizontalScroll = ({
   const translateX = useRef(0);
   const onNearEndRef = useRef(onNearEnd);
   const wasNearEndRef = useRef(false);
+  const nearEndInteractionRef = useRef(false);
   const flightRef = useRef(null);
   const glidingRef = useRef(false);
   const extendFlightRef = useRef(() => false);
@@ -105,10 +107,16 @@ const HorizontalScroll = ({
     const maxScroll = getMaxScroll();
     const stride = getItemWidth();
     const remaining = maxScroll + translateX.current;
-    const near = maxScroll > 0 && isCarouselNearEnd(remaining, stride);
-    if (near && !wasNearEndRef.current) {
+    const last = trackRef.current?.lastElementChild;
+    const near = requireNearEndInteraction
+      ? Boolean(last?.offsetWidth && (maxScroll === 0 || remaining < last.offsetWidth))
+      : maxScroll > 0 && isCarouselNearEnd(remaining, stride);
+    const mayLoad = !requireNearEndInteraction || maxScroll <= 1 || nearEndInteractionRef.current;
+    if (near && !wasNearEndRef.current && mayLoad) {
       wasNearEndRef.current = true;
-      onNearEndRef.current?.();
+      nearEndInteractionRef.current = false;
+      if (requireNearEndInteraction) onNearEndRef.current?.(1);
+      else onNearEndRef.current?.();
     } else if (!near) {
       wasNearEndRef.current = false;
     }
@@ -229,6 +237,9 @@ const HorizontalScroll = ({
         return;
       }
       if (extendFlightRef.current()) return;
+      if (requireNearEndInteraction && !isDraggingRef.current && translateX.current < -getMaxScroll()) {
+        updateTranslate(translateX.current);
+      }
       checkScrollability();
       notifyIndexChange();
     };
@@ -353,6 +364,7 @@ const HorizontalScroll = ({
     e.preventDefault();
     e.stopPropagation();
     flightRef.current = null;
+    nearEndInteractionRef.current = direction === 'right';
     const currentIndex = getCurrentIndex();
     const nextIndex = direction === 'left' ? currentIndex - 1 : currentIndex + 1;
     animateTo(translateFromIndex(nextIndex));
@@ -414,6 +426,7 @@ const HorizontalScroll = ({
   const beginDrag = (clientX, clientY) => {
     cancelMotion();
     flightRef.current = null;
+    nearEndInteractionRef.current = false;
     syncTranslateFromDOM();
     setMotionClass(true);
     isDraggingRef.current = true;
@@ -430,6 +443,7 @@ const HorizontalScroll = ({
     if (!isDraggingRef.current) return;
     recordMoveVelocity(clientX);
     const delta = dragStartX.current - clientX;
+    nearEndInteractionRef.current = delta > CLICK_THRESHOLD;
     applyDragTranslate(dragStartTranslate.current - delta);
   };
 

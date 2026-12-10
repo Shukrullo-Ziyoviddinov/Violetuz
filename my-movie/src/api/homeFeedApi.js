@@ -142,6 +142,7 @@ const normalizePage = (data, offset = 0) => {
     movies,
     hasMore: Boolean(data?.hasMore),
     nextOffset,
+    version: data?.version,
     genres: Array.isArray(data?.genres)
       ? data.genres.map((item) => String(item).trim()).filter(Boolean)
       : [],
@@ -165,6 +166,8 @@ export const fetchViewerHomeFeedPage = async ({
   limit = 10,
   excludeIds = [],
   genre = '',
+  signal,
+  version,
 } = {}) => {
   const exclude = excludeParam(excludeIds);
   const selectedGenre = String(genre || '').trim();
@@ -175,18 +178,21 @@ export const fetchViewerHomeFeedPage = async ({
     params.set('limit', String(Math.max(1, Number(limit) || 10)));
     if (exclude.length) params.set('exclude', exclude.join(','));
     if (genreValue) params.set('genre', genreValue);
-    const res = await homeFeedFetch(`/home-feed?${params.toString()}`);
+    if (version) params.set('version', version);
+    const res = await homeFeedFetch(`/home-feed?${params.toString()}`, { signal });
     return normalizePage(await parseJson(res), offset);
   }
 
   const history = localHistory != null ? localHistory : getMovieGuestWatchHistory();
   const res = await homeFeedFetch('/home-feed/guest', {
     method: 'POST',
+    signal,
     body: JSON.stringify({
       localHistory: Array.isArray(history) ? history : [],
       offset: Math.max(0, Number(offset) || 0),
       limit: Math.max(1, Number(limit) || 10),
       exclude,
+      ...(version ? { version } : {}),
       ...(genreValue ? { genre: genreValue } : {}),
     }),
   });

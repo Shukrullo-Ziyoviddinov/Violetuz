@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
-import { fetchGroup } from '../../../api/groupsApi';
+import { fetchGroup, kickGroupMember } from '../../../api/groupsApi';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import GroupChatHeaderMenu from './GroupChatHeaderMenu';
@@ -261,6 +261,12 @@ const GroupChatInfoModal = ({
     });
     if (!powers.restrict) setRestrictClosing(true);
   }, [adminIds, group, ownerId, restrictClosing, restrictPerson, selfId]);
+
+  useEffect(() => {
+    if (!actionPerson) return;
+    const id = memberIdOf(actionPerson);
+    if (!members.some((row) => memberIdOf(row) === id)) setActionPerson(null);
+  }, [actionPerson, members]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -557,6 +563,18 @@ const GroupChatInfoModal = ({
             onVisitMember?.(pending.action === 'message' ? 'message' : 'profile', pending.person);
           }}
           onSelect={(action) => {
+            if (action === 'kick') {
+              const person = actionPerson;
+              const gid = String(group?.id || '').trim();
+              const uid = String(person?.id || '').trim();
+              if (!gid || !uid) return;
+              kickGroupMember(gid, uid)
+                .then((row) => {
+                  if (row?.id) onGroupChange?.(row);
+                })
+                .catch(() => {});
+              return;
+            }
             leaveAfterActionRef.current = { action, person: actionPerson };
           }}
         />

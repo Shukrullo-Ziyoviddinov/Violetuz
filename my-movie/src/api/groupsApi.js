@@ -85,6 +85,16 @@ export const addGroupMembers = async (groupId, memberIds = []) => {
   return parseJson(res);
 };
 
+export const kickGroupMember = async (groupId, userId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/kick-member`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+  forgetMyGroupsCache();
+  return parseJson(res);
+};
+
 export const restrictGroupWrite = async (groupId, { userId, duration } = {}) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/restrict-write`, {

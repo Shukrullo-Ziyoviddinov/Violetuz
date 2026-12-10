@@ -82,6 +82,7 @@ const publishGroupMembers = (memberIds, payload) => {
   if (!groupId) return 0;
   return writeToMembers(memberIds, `event: group-members\ndata: ${JSON.stringify({
     groupId,
+    removedUserId: payload.removedUserId || '',
   })}\n\n`);
 };
 

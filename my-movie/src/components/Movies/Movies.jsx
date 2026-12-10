@@ -331,9 +331,9 @@ const Movies = ({
               {Array.from({ length: tailCount > 0 ? tailCount : 0 }, (_, index) => (
                 renderSkeleton(`movie-tail-${index}`)
               ))}
+              {endRef && <div className="movies-grid-end" ref={endRef} aria-hidden="true" />}
             </div>
           )}
-          {endRef ? <div ref={endRef} /> : null}
         </div>
       </div>
     </div>

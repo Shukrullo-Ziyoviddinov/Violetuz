@@ -77,7 +77,7 @@ test('home and the recommendations page share one unfiltered feed', async () => 
     await home.result.current.fetchNextPage(8);
   });
   expect(fetchViewerHomeFeedPage.mock.calls[1][0]).toMatchObject({ offset: 4, limit: 6 });
-  expect(home.result.current.items).toHaveLength(10);
+  await waitFor(() => expect(home.result.current.items).toHaveLength(10));
   expect(home.result.current.hasMore).toBe(false);
   await act(async () => {
     await home.result.current.fetchNextPage(4);
@@ -94,10 +94,50 @@ test('home and the recommendations page share one unfiltered feed', async () => 
     await recommended.result.current.fetchNextPage(4);
   });
   expect(fetchViewerHomeFeedPage.mock.calls[2][0]).toMatchObject({ offset: 10, limit: 4 });
-  expect(recommended.result.current.items.map((item) => item.id)).toEqual([
+  await waitFor(() => expect(recommended.result.current.items.map((item) => item.id)).toEqual([
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-  ]);
+  ]));
   expect(home.result.current.items).toHaveLength(10);
+});
+
+test('a changed server ranking keeps old cards until refresh, then starts at the new first card', async () => {
+  const { wrapper } = wrapperFor();
+  fetchViewerHomeFeedPage
+    .mockResolvedValueOnce({ ...page([1, 2], { offset: 0 }), version: 'old' })
+    .mockRejectedValueOnce(Object.assign(new Error('Ranking changed'), { status: 409 }))
+    .mockResolvedValueOnce({ ...page([8, 9], { offset: 0 }), version: 'new' });
+
+  const { result } = renderHook(() => useForYouFeed({ getLimit: () => 2 }), { wrapper });
+  await waitFor(() => expect(result.current.items.map((item) => item.id)).toEqual([1, 2]));
+  await act(async () => { await result.current.fetchNextPage(1); });
+  await waitFor(() => expect(result.current.error?.status).toBe(409));
+  expect(result.current.items.map((item) => item.id)).toEqual([1, 2]);
+  expect(fetchViewerHomeFeedPage.mock.calls[1][0]).toMatchObject({ offset: 2, limit: 1, version: 'old' });
+
+  await act(async () => { await result.current.refresh(); });
+  await waitFor(() => expect(result.current.items.map((item) => item.id)).toEqual([8, 9]));
+  expect(fetchViewerHomeFeedPage.mock.calls[2][0]).toMatchObject({ offset: 0, limit: 2 });
+  expect(fetchViewerHomeFeedPage.mock.calls[2][0].version).toBeUndefined();
+});
+
+test('reopening Home replaces an old cached ranking with a fresh first window', async () => {
+  const time = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+  try {
+    const { wrapper } = wrapperFor();
+    fetchViewerHomeFeedPage
+      .mockResolvedValueOnce({ ...page([1, 2], { offset: 0 }), version: 'old' })
+      .mockResolvedValueOnce({ ...page([8, 9], { offset: 0 }), version: 'new' });
+    const home = renderHook(() => useForYouFeed({ getLimit: () => 2 }), { wrapper });
+    await waitFor(() => expect(home.result.current.items.map((item) => item.id)).toEqual([1, 2]));
+    home.unmount();
+
+    time.mockReturnValue(3_601_000);
+    const returned = renderHook(() => useForYouFeed({ getLimit: () => 2 }), { wrapper });
+    await waitFor(() => expect(returned.result.current.items.map((item) => item.id)).toEqual([8, 9]));
+    expect(fetchViewerHomeFeedPage.mock.calls[1][0]).toMatchObject({ offset: 0, limit: 2 });
+  } finally {
+    time.mockRestore();
+  }
 });
 
 test('a guest feed stays on its own key and follows local history', async () => {

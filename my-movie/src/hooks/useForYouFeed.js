@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
@@ -16,11 +17,13 @@ const historyKeyOf = (history) =>
  * Home va tavsiya sahifasi bitta keshni o‘qiydi.
  * maxItems berilsa shu ekran o‘sha songacha so‘raydi.
  */
-export function useForYouFeed({ enabled = true, maxItems = null, getLimit } = {}) {
+export function useForYouFeed({ enabled = true, maxItems = null, getLimit, preserveOrder = false } = {}) {
+  const queryClient = useQueryClient();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profileId = useAppSelector(selectProfile)?.id;
   const [historyEpoch, setHistoryEpoch] = useState(0);
+  const checkedViewer = useRef(null);
 
   useEffect(() => {
     if (isLoggedIn) return undefined;
@@ -29,12 +32,12 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit } = {}
     return () => window.removeEventListener(GUEST_MOVIE_HISTORY_CHANGED, onHistory);
   }, [isLoggedIn]);
 
-  const historyKey = useMemo(
-    () => (isLoggedIn ? '' : historyKeyOf(getWatchHistory())),
+  const localHistory = useMemo(
+    () => (isLoggedIn ? undefined : getWatchHistory()),
     [historyEpoch, isLoggedIn]
   );
 
-  const viewerKey = isLoggedIn ? `user:${profileId || ''}` : `guest:${historyKey}`;
+  const viewerKey = isLoggedIn ? `user:${profileId || ''}` : `guest:${historyKeyOf(localHistory)}`;
   const ready = authReady && (!isLoggedIn || Boolean(profileId));
 
   const readLimit = useCallback(() => {
@@ -43,25 +46,40 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit } = {}
   }, [getLimit]);
 
   const canFetch = Boolean(enabled && ready && readLimit() > 0);
+  const queryKey = useMemo(() => ['for-you-feed', viewerKey], [viewerKey]);
 
   const paged = usePagedList({
-    queryKey: ['for-you-feed', viewerKey],
+    queryKey,
     enabled: canFetch,
+    staleTime: Infinity,
     getLimit: readLimit,
-    fetchPage: async ({ offset, limit }) => {
+    fetchPage: async ({ offset, limit, signal, version }) => {
       const page = await fetchViewerHomeFeedPage({
         isLoggedIn,
-        localHistory: isLoggedIn ? undefined : getWatchHistory(),
+        localHistory,
         offset,
         limit,
+        signal,
+        version,
       });
       return {
         items: page.movies,
         hasMore: page.hasMore,
         nextOffset: page.nextOffset,
+        version: page.version,
+        loadedAt: Date.now(),
       };
     },
   });
+
+  useEffect(() => {
+    if (!canFetch || preserveOrder || checkedViewer.current === viewerKey) return;
+    checkedViewer.current = viewerKey;
+    const updatedAt = queryClient.getQueryState(queryKey)?.data?.pages?.[0]?.loadedAt;
+    if (updatedAt && Date.now() - updatedAt >= 60_000) {
+      queryClient.resetQueries({ queryKey, exact: true });
+    }
+  }, [canFetch, preserveOrder, queryClient, queryKey, viewerKey]);
 
   const capped = maxItems != null && paged.items.length >= maxItems;
   const items = maxItems != null ? paged.items.slice(0, maxItems) : paged.items;
@@ -81,8 +99,10 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit } = {}
     items,
     hasMore: capped ? false : paged.hasMore,
     isLoading: Boolean(enabled && (!ready || paged.isLoading)),
+    hasLoaded: paged.hasLoaded && ready,
     isFetchingNextPage: paged.isFetchingNextPage,
     fetchNextPage,
     error: paged.error,
+    refresh: paged.refresh,
   };
 }

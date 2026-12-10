@@ -77,6 +77,26 @@ test('signals once when less than one card remains, without changing the drag ma
   jest.useRealTimers();
 });
 
+test('a visible-only carousel waits for movement before requesting the next slot', () => {
+  jest.useFakeTimers();
+  const onNearEnd = jest.fn();
+  const view = render(
+    <HorizontalScroll onNearEnd={onNearEnd} requireNearEndInteraction>
+      <div>Card</div><div>Pending</div>
+    </HorizontalScroll>
+  );
+  const { track } = layout(view);
+  Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 230 });
+  Object.defineProperty(track.lastElementChild, 'offsetWidth', { configurable: true, value: 100 });
+  act(() => resizeCallback());
+  expect(onNearEnd).not.toHaveBeenCalled();
+  fireEvent.click(view.getByRole('button', { name: 'Scroll right' }));
+  act(() => jest.runOnlyPendingTimers());
+  expect(onNearEnd).toHaveBeenCalledTimes(1);
+  expect(onNearEnd).toHaveBeenCalledWith(1);
+  jest.useRealTimers();
+});
+
 test('a fling aimed past the old end continues when the next cards arrive', () => {
   const view = render(
     <HorizontalScroll>

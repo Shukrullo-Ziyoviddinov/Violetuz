@@ -28,7 +28,12 @@ export async function fetchTrailerFeedPage({ isLoggedIn, signal, cursor, offset,
     method: isLoggedIn ? 'GET' : 'POST', credentials: 'include', signal,
     ...(history ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(history) } : {}),
   });
-  const body = await response.json();
+  let body;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (response.ok || signal?.aborted) throw error;
+  }
   if (!response.ok || body?.success === false) {
     const error = new Error(body?.message || 'Trailer feed request failed');
     error.status = response.status;

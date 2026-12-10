@@ -31,7 +31,7 @@ export const shouldShowMore = (items, limit, moreTo = null) => {
   return hasLimitAndMore || hasMoreToAndItems;
 };
 
-const ShowMoreButton = ({ onClick, to = '/recommended', className = '' }) => {
+const ShowMoreButton = ({ onClick, to = '/recommended', state, className = '' }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -39,7 +39,7 @@ const ShowMoreButton = ({ onClick, to = '/recommended', className = '' }) => {
     if (onClick) {
       onClick();
     } else {
-      navigate(to);
+      navigate(to, { state });
     }
   };
 

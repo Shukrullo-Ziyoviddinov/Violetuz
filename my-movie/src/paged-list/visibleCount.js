@@ -31,7 +31,16 @@ export const measureVisibleScreen = (container, item, viewportHeight) => {
   if (!container || !item) return 0;
   const rect = item.getBoundingClientRect?.() ?? {};
   const columns = visibleSlotCount(container.clientWidth, rect.width, readGap(item, 'column'));
-  const rows = visibleSlotCount(viewportHeight, rect.height, readGap(item, 'row'));
+  const height = viewportHeight - Math.max(0, rect.top || 0);
+  const rows = visibleSlotCount(height, rect.height, readGap(item, 'row'));
   if (!(columns > 0) || !(rows > 0)) return 0;
   return columns * rows;
+};
+
+export const measureVisibleGridEnd = (container, item, loaded, viewportHeight) => {
+  if (!container || !item) return loaded;
+  const rect = item.getBoundingClientRect();
+  const columns = visibleSlotCount(container.clientWidth, rect.width, readGap(item, 'column'));
+  const rows = visibleSlotCount(viewportHeight + 1 - rect.top, rect.height, readGap(item, 'row'));
+  return Math.max(loaded, columns * rows);
 };

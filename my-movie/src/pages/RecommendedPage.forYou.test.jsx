@@ -7,6 +7,7 @@ import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
 
 let mockAuth;
 let mockScreen = 8;
+let mockVisibleMissing;
 const mockRoute = { pathname: '/recommended', search: '' };
 const mockCatalog = {
   allMovies: [],
@@ -53,6 +54,9 @@ jest.mock('../hooks/useMostWatchedMovies', () => ({
 }));
 jest.mock('../paged-list/useVisibleCount', () => ({
   useVisibleScreen: () => mockScreen,
+}));
+jest.mock('../paged-list/visibleCount', () => ({
+  measureVisibleGridEnd: (_, __, loaded) => loaded + mockVisibleMissing,
 }));
 jest.mock('../paged-list/useLoadMoreTrigger', () => ({
   useLoadMoreTrigger: ({ enabled, onLoadMore }) => {
@@ -104,6 +108,7 @@ beforeEach(() => {
   clients.splice(0).forEach((client) => client.clear());
   mockAuth = { ready: true, logged: true, id: 'u1' };
   mockScreen = 8;
+  mockVisibleMissing = 8;
   mockRoute.pathname = '/recommended';
   mockRoute.search = '';
   mockCatalog.allMovies = [];
@@ -113,7 +118,8 @@ beforeEach(() => {
   mockTrigger.onLoadMore = () => {};
 });
 
-test('a home page of five stays on screen and the next request continues', async () => {
+test.each([[2, 2], [0, 1]])('a visible grid end with %i measured missing slots requests %i cards', async (missing, expected) => {
+  mockVisibleMissing = missing;
   let releaseNext;
   fetchViewerHomeFeedPage.mockImplementation(({ offset, limit }) => {
     if (offset === 0) {
@@ -143,15 +149,15 @@ test('a home page of five stays on screen and the next request continues', async
   await act(async () => {
     mockTrigger.onLoadMore();
   });
-  await waitFor(() => expect(screen.getByTestId('tail').textContent).toBe('8'));
+  await waitFor(() => expect(screen.getByTestId('tail').textContent).toBe(String(expected)));
   expect(fetchViewerHomeFeedPage).toHaveBeenCalledTimes(2);
-  expect(fetchViewerHomeFeedPage.mock.calls[1][0]).toMatchObject({ offset: 5, limit: 8 });
+  expect(fetchViewerHomeFeedPage.mock.calls[1][0]).toMatchObject({ offset: 5, limit: expected });
   expect(fetchViewerHomeFeedPage.mock.calls[1][0].genre).toBeUndefined();
 
   await act(async () => {
     releaseNext();
   });
-  await waitFor(() => expect(screen.getAllByTestId('card')).toHaveLength(13));
+  await waitFor(() => expect(screen.getAllByTestId('card')).toHaveLength(5 + expected));
   expect(screen.getByTestId('tail').textContent).toBe('0');
 });
 

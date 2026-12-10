@@ -5,6 +5,7 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import ShowMoreButton from '../ShowMoreButton/ShowMoreButton';
 import { useForYouFeed } from '../../hooks/useForYouFeed';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import ForYouMovieCard, { ForYouMovieCardSkeleton } from './ForYouMovieCard';
 import './ForYouMovies.css';
@@ -15,36 +16,40 @@ const ForYouMovies = () => {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   const itemRef = useRef(null);
+  const inView = useSectionInView(containerRef);
   const visibleCount = useVisibleCount(containerRef, itemRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
-  const getLimit = useCallback(() => visibleRef.current, []);
+  const getLimit = useCallback(() => Math.min(visibleRef.current, HOME_MAX), []);
   const {
     items,
     hasMore,
     isLoading,
+    hasLoaded,
     isFetchingNextPage,
     fetchNextPage,
-  } = useForYouFeed({ maxItems: HOME_MAX, getLimit });
+    error,
+    refresh,
+  } = useForYouFeed({ enabled: inView, maxItems: HOME_MAX, getLimit });
 
   const room = Math.max(0, HOME_MAX - items.length);
   const nextChunk = Math.min(visibleCount, room);
-  const loadMore = useCallback(() => {
-    const limit = Math.min(visibleRef.current, HOME_MAX - items.length);
+  const loadMore = useCallback((visibleSlots) => {
+    const limit = Math.min(Number.isFinite(visibleSlots) ? visibleSlots : visibleRef.current, HOME_MAX - items.length);
     if (limit > 0) fetchNextPage(limit);
   }, [fetchNextPage, items.length]);
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: hasMore && !isFetchingNextPage && !isLoading && nextChunk > 0,
+    enabled: inView && hasMore && !error && !isFetchingNextPage && !isLoading && nextChunk > 0,
     onLoadMore: loadMore,
   });
 
   const measuring = visibleCount === 0;
-  const waiting = items.length === 0 && (measuring || isLoading);
-  if (!waiting && items.length === 0) return null;
+  const waiting = !hasLoaded && !error && items.length === 0 && (!inView || measuring || isLoading);
+  if (!waiting && !error && items.length === 0) return null;
 
   const skeletonCount = measuring ? 1 : visibleCount;
-  const peek = !waiting && !isFetchingNextPage && hasMore && room > 0 ? 1 : 0;
-  const tailCount = isFetchingNextPage ? nextChunk : peek;
+  const peek = !waiting && !error && !isFetchingNextPage && hasMore && room > 0 ? 1 : 0;
+  const tailCount = isFetchingNextPage ? 1 : peek;
   const showMore = items.length >= HOME_MAX || hasMore;
 
   return (
@@ -58,9 +63,9 @@ const ForYouMovies = () => {
               {t('movies.forYou', 'Siz uchun tavsiyalar')}
             </h2>
           )}
-          {showMore && !waiting && <ShowMoreButton to="/recommended" />}
+          {showMore && !waiting && <ShowMoreButton to="/recommended" state={{ continueForYou: true }} />}
         </div>
-        <HorizontalScroll onNearEnd={notifyNearEnd}>
+        <HorizontalScroll onNearEnd={notifyNearEnd} requireNearEndInteraction>
           {waiting
             ? Array.from({ length: skeletonCount }, (_, index) => (
                 <div key={`for-you-skeleton-${index}`} ref={index === 0 ? itemRef : undefined}>
@@ -76,6 +81,12 @@ const ForYouMovies = () => {
             <ForYouMovieCardSkeleton key={`for-you-tail-${index}`} />
           ))}
         </HorizontalScroll>
+        {error && (
+          <div role="alert">
+            {error.status === 409 ? t('movies.recommendationsChanged', 'Tavsiyalar yangilandi.') : t('trailerFeed.error', 'Tavsiyalarni yuklab bo‘lmadi.')}
+            {' '}<button type="button" onClick={refresh}>{t('trailerFeed.refresh', 'Yangilash')}</button>
+          </div>
+        )}
       </div>
     </section>
   );

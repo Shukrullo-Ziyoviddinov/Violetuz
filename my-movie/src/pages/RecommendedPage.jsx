@@ -17,6 +17,7 @@ import { useForYouFeed } from '../hooks/useForYouFeed';
 import { useMostWatchedMovies } from '../hooks/useMostWatchedMovies';
 import { useSimilarMovies } from '../hooks/useSimilarMovies';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
+import { measureVisibleGridEnd } from '../paged-list/visibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import './RecommendedPage.css';
 
@@ -97,6 +98,7 @@ const RecommendedPage = () => {
   const itemRef = useRef(null);
   const screenCount = useVisibleScreen(gridRef, itemRef, isPlainForYou);
   const screenRef = useRef(0);
+  const requestedSlots = useRef(0);
   screenRef.current = screenCount;
   const getLimit = useCallback(() => (isPlainForYou ? screenRef.current : 0), [isPlainForYou]);
   const {
@@ -105,7 +107,13 @@ const RecommendedPage = () => {
     isLoading: forYouLoading,
     isFetchingNextPage: forYouFetching,
     fetchNextPage: fetchForYouNext,
-  } = useForYouFeed({ enabled: isPlainForYou, getLimit });
+    error: forYouError,
+    refresh: refreshForYou,
+  } = useForYouFeed({
+    enabled: isPlainForYou,
+    getLimit,
+    preserveOrder: location.state?.continueForYou === true,
+  });
   const { movies: trendingRows, loading: trendingLoading } = useMostWatchedMovies({
     enabled: isTrendingPage,
   });
@@ -265,11 +273,16 @@ const RecommendedPage = () => {
   const forYouWaiting = forYouItems.length === 0 && (measuring || forYouLoading);
   const forYouSkeletonCount = measuring ? 1 : screenCount;
   const loadForYouMore = useCallback(() => {
-    const limit = screenRef.current;
-    if (limit > 0) fetchForYouNext(limit);
-  }, [fetchForYouNext]);
+    const end = measureVisibleGridEnd(gridRef.current, itemRef.current, forYouItems.length, window.innerHeight);
+    const limit = Math.min(screenRef.current, Math.max(1, end - forYouItems.length));
+    if (limit > 0) {
+      requestedSlots.current = limit;
+      fetchForYouNext(limit);
+    }
+  }, [fetchForYouNext, forYouItems.length]);
   const { sentinelRef } = useLoadMoreTrigger({
-    enabled: isPlainForYou && forYouHasMore && !forYouFetching && !forYouWaiting && screenCount > 0,
+    rootMargin: '0px',
+    enabled: isPlainForYou && forYouHasMore && !forYouError && !forYouFetching && !forYouWaiting && screenCount > 0,
     onLoadMore: loadForYouMore,
   });
 
@@ -283,6 +296,12 @@ const RecommendedPage = () => {
 
   return (
     <div className="recommended-page">
+      {isPlainForYou && forYouError && (
+        <div role="alert">
+          {forYouError.status === 409 ? t('movies.recommendationsChanged', 'Tavsiyalar yangilandi.') : t('trailerFeed.error', 'Tavsiyalarni yuklab bo‘lmadi.')}
+          {' '}<button type="button" onClick={refreshForYou}>{t('trailerFeed.refresh', 'Yangilash')}</button>
+        </div>
+      )}
       <Filters
         movies={categoryFiltered}
         hideVlFilter={hideVlFilter}
@@ -307,7 +326,7 @@ const RecommendedPage = () => {
           isLoading={forYouWaiting}
           gridRef={gridRef}
           itemRef={itemRef}
-          tailCount={forYouFetching ? screenCount : 0}
+          tailCount={forYouFetching ? requestedSlots.current : 0}
           endRef={sentinelRef}
         />
       ) : (

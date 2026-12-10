@@ -44,3 +44,11 @@ test('window query asks for a slice and keeps the session cursor', async () => {
     items: [{ key: '2-1' }], nextCursor: 'session:2', pageCursor: 'session:0', hasMore: true, nextOffset: 4 });
   expect(fetch.mock.calls[0][0]).toBe('/api/trailer-home-feed?cursor=session%3A0&offset=2&limit=2');
 });
+test('preserves the status of a plain-text rate-limit response', async () => {
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: false,
+    status: 429,
+    json: async () => { throw new SyntaxError('Response is plain text'); },
+  });
+  await expect(fetchTrailerFeedPage({ isLoggedIn: true, offset: 4, limit: 1 })).rejects.toMatchObject({ status: 429 });
+});

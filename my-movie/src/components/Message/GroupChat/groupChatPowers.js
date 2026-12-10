@@ -254,8 +254,11 @@ export const groupMemberPowers = ({
   const targetRole = groupRoleOf({ userId: target, ownerId, adminIds });
   const staff = isGroupStaff(meRole);
   const below = RANK[meRole] > RANK[targetRole];
+  const rights = adminRightsOf(group, me);
   const canRestrict = meRole === GROUP_ROLE.owner
-    || (meRole === GROUP_ROLE.admin && adminRightsOf(group, me).restrictMembers === true);
+    || (meRole === GROUP_ROLE.admin && rights.restrictMembers === true);
+  const canKick = meRole === GROUP_ROLE.owner
+    || (meRole === GROUP_ROLE.admin && rights.kickMembers === true);
 
   return {
     viewProfile: !self,
@@ -263,7 +266,7 @@ export const groupMemberPowers = ({
     promoteAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.member,
     manageAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.admin,
     restrict: !self && canRestrict && below,
-    kick: !self && staff && below,
+    kick: !self && canKick && below,
     block: !self && staff,
   };
 };

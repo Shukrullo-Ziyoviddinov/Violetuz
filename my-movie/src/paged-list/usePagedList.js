@@ -1,11 +1,10 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
 const pageLength = (page) => (Array.isArray(page?.items) ? page.items.length : 0);
 
 /**
- * Sahifalangan kesh. Keyingi offset — qaytgan elementlar yig‘indisi.
- * fetchNextPage chaqirilishidan oldin limit shu paytdagi ko‘rinishga qo‘yiladi.
+ * Uses the server's next offset and keeps the requested limit through retries.
  */
 export function usePagedList({
   queryKey,
@@ -16,6 +15,7 @@ export function usePagedList({
   staleTime = 60_000,
 } = {}) {
   const getLimitRef = useRef(getLimit);
+  const queryClient = useQueryClient();
   const fetchPageRef = useRef(fetchPage);
   const pendingLimitRef = useRef(null);
   getLimitRef.current = getLimit;
@@ -26,23 +26,25 @@ export function usePagedList({
     enabled: Boolean(enabled),
     initialPageParam: 0,
     staleTime,
-    retry: 1,
+    retry: (count, error) => count < 1 && ![409, 410, 429].includes(error?.status),
     queryFn: ({ pageParam, signal }) => {
-      const offset = Math.max(0, Number(pageParam) || 0);
-      const pending = pendingLimitRef.current;
-      pendingLimitRef.current = null;
-      const requested = Number(pending ?? getLimitRef.current?.() ?? 0);
+      const offset = Math.max(0, Number(pageParam?.offset ?? pageParam) || 0);
+      const pending = offset > 0 ? pendingLimitRef.current : null;
+      const requested = Number(pending?.limit ?? getLimitRef.current?.() ?? 0);
       const limit = requested > 0 ? Math.floor(requested) : 0;
       if (!(limit > 0)) {
         return Promise.resolve({ items: [], hasMore: false, nextOffset: offset });
       }
-      return fetchPageRef.current({ offset, limit, signal });
+      return fetchPageRef.current({ offset, limit, signal, version: pageParam?.version });
     },
-    getNextPageParam: (lastPage, allPages) => {
+    getNextPageParam: (lastPage, allPages, lastPageParam) => {
       const loaded = allPages.reduce((sum, page) => sum + pageLength(page), 0);
       if (maxItems != null && loaded >= maxItems) return undefined;
-      if (!lastPage?.hasMore || pageLength(lastPage) === 0) return undefined;
-      return loaded;
+      if (!lastPage?.hasMore) return undefined;
+      const previous = lastPageParam?.offset ?? lastPageParam;
+      const offset = lastPage.nextOffset ?? loaded;
+      if (!(offset > previous)) return undefined;
+      return lastPage.version ? { offset, version: lastPage.version } : offset;
     },
   });
 
@@ -55,19 +57,24 @@ export function usePagedList({
 
   const fetchNextPage = useCallback((limit) => {
     const next = Number(limit ?? getLimitRef.current?.() ?? 0);
-    if (!(next > 0) || !query.hasNextPage || query.isFetchingNextPage) {
+    if (!(next >= 1) || !query.hasNextPage || query.isFetching || pendingLimitRef.current) {
       return Promise.resolve(undefined);
     }
-    pendingLimitRef.current = Math.floor(next);
-    return query.fetchNextPage();
+    const pending = { limit: Math.floor(next) };
+    pendingLimitRef.current = pending;
+    return query.fetchNextPage({ cancelRefetch: false }).finally(() => {
+      if (pendingLimitRef.current === pending) pendingLimitRef.current = null;
+    });
   }, [query]);
 
   return {
     items,
     hasMore: Boolean(query.hasNextPage),
     isLoading: query.isLoading,
+    hasLoaded: Boolean(query.data),
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage,
     error: query.error,
+    refresh: () => queryClient.resetQueries({ queryKey, exact: true }),
   };
 }

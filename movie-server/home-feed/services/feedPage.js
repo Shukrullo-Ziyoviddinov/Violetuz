@@ -7,6 +7,8 @@
  */
 
 'use strict';
+const { createHash } = require('node:crypto');
+const { createHttpError } = require('../../utils/errors');
 
 const {
   findFeedPageGenresByIds,
@@ -67,7 +69,7 @@ const toFeedPageCard = (row) => {
  * @param {{ findFeedPageGenresByIds?: Function, findFeedPageCardsByIds?: Function }} [readers]
  * @returns {Promise<{ movies: Object[], hasMore: boolean, nextOffset: number, genres: string[] }>}
  */
-const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], genre = '' } = {}, readers = {}) => {
+const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], genre = '', version } = {}, readers = {}) => {
   const loadGenres = readers.findFeedPageGenresByIds || findFeedPageGenresByIds;
   const loadCards = readers.findFeedPageCardsByIds || findFeedPageCardsByIds;
   const exclude = new Set(
@@ -99,6 +101,12 @@ const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], 
   const matched = !selected || selected === 'all'
     ? ordered
     : ordered.filter((row) => (genreById.get(String(row.movieId)) || []).includes(selected));
+  const currentVersion = createHash('sha256')
+    .update(JSON.stringify(matched.map((row) => String(row.movieId))))
+    .digest('hex');
+  if (version && version !== currentVersion) {
+    throw createHttpError(409, 'Recommendations changed; refresh recommendations');
+  }
 
   const skip = Math.max(0, Number(offset) || 0);
   const take = Math.min(MAX_PAGE, Math.max(1, Number(limit) || 10));
@@ -122,6 +130,7 @@ const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], 
     hasMore: nextOffset < matched.length,
     nextOffset,
     genres,
+    version: currentVersion,
   };
 };
 

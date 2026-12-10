@@ -1,13 +1,15 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
-import { fetchTrailerSlice } from './trailerFeedGate';
+import { fetchTrailerSlice, resetTrailerFeedGate } from './trailerFeedGate';
 import ShowMoreButton from '../components/ShowMoreButton/ShowMoreButton';
 import TrailerHomeCard, { TrailerHomeCardSkeleton } from './TrailerHomeCard';
 import HorizontalScroll from '../components/HorizontalScroll/HorizontalScroll';
 import { usePagedList } from '../paged-list/usePagedList';
-import { measureVisibleCount } from '../paged-list/visibleCount';
+import { useVisibleCount } from '../paged-list/useVisibleCount';
+import { useSectionInView } from '../paged-list/useSectionInView';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import './HomeTrailerSection.css';
 
@@ -23,53 +25,22 @@ function WindowTrailerBlock({ title, blockIndex }) {
   const windowStart = blockIndex * BLOCK_MAX;
   const containerRef = useRef(null);
   const itemRef = useRef(null);
-  const [visibleCount, setVisibleCount] = useState(0);
-  const visibleRef = useRef(0);
+  const visibleCount = useVisibleCount(containerRef, itemRef);
+  const visibleRef = useRef(visibleCount);
   visibleRef.current = visibleCount;
-  useLayoutEffect(() => {
-    let alive = true;
-    let frame = 0;
-    let tries = 0;
-    let observer;
-    const publish = (next) => {
-      if (!alive || !(next > 0)) return false;
-      visibleRef.current = next;
-      setVisibleCount((prev) => (prev === next ? prev : next));
-      return true;
-    };
-    const read = () => measureVisibleCount(containerRef.current, itemRef.current);
-    const tick = () => {
-      if (!alive) return;
-      if (publish(read())) return;
-      if (tries >= 180) return;
-      tries += 1;
-      frame = requestAnimationFrame(tick);
-    };
-    tick();
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => {
-        if (visibleRef.current > 0) return;
-        publish(read());
-      });
-      if (containerRef.current) observer.observe(containerRef.current);
-      if (itemRef.current) observer.observe(itemRef.current);
-    }
-    return () => {
-      alive = false;
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-    };
-  }, []);
+  const inView = useSectionInView(containerRef);
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const accountId = useAppSelector(selectProfile)?.id;
-  const viewer = authReady ? (isLoggedIn ? `account:${accountId}` : 'guest') : null;
+  const viewer = authReady && (!isLoggedIn || accountId) ? (isLoggedIn ? `account:${accountId}` : 'guest') : null;
+  const queryClient = useQueryClient();
   const getLimit = useCallback(() => visibleRef.current, []);
   const {
-    items, hasMore, isLoading, isFetchingNextPage, fetchNextPage,
+    items, hasMore, isLoading, hasLoaded, isFetchingNextPage, fetchNextPage, error, refresh,
   } = usePagedList({
     queryKey: ['trailer-home-block', blockIndex, viewer],
-    enabled: Boolean(viewer) && visibleCount > 0,
+    enabled: inView && Boolean(viewer) && visibleCount > 0,
+    staleTime: Infinity,
     maxItems: BLOCK_MAX,
     getLimit,
     fetchPage: async ({ offset, limit, signal }) => {
@@ -79,26 +50,29 @@ function WindowTrailerBlock({ title, blockIndex }) {
       const cards = Array.isArray(page?.items) ? page.items.slice(0, room) : [];
       return {
         items: cards,
+        cursor: page.pageCursor,
+        feedHasMore: page.hasMore,
+        nextCursor: page.nextCursor,
         hasMore: cards.length === room && offset + cards.length < BLOCK_MAX && page?.hasMore !== false,
       };
     },
   });
   const room = Math.max(0, BLOCK_MAX - items.length);
   const nextChunk = Math.min(visibleCount, room);
-  const loadMore = useCallback(() => {
-    const limit = Math.min(visibleRef.current, BLOCK_MAX - items.length);
+  const loadMore = useCallback((visibleSlots) => {
+    const limit = Math.min(Number.isFinite(visibleSlots) ? visibleSlots : visibleRef.current, BLOCK_MAX - items.length);
     if (limit > 0) fetchNextPage(limit);
   }, [fetchNextPage, items.length]);
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: hasMore && !isFetchingNextPage && !isLoading && nextChunk > 0,
+    enabled: inView && hasMore && !error && !isFetchingNextPage && !isLoading && nextChunk > 0,
     onLoadMore: loadMore,
   });
   const measuring = visibleCount === 0;
-  const waiting = items.length === 0 && (measuring || isLoading);
-  if (!waiting && items.length === 0) return null;
+  const waiting = !hasLoaded && !error && items.length === 0 && (!inView || !viewer || measuring || isLoading);
+  if (!waiting && !error && items.length === 0) return null;
   const skeletonCount = measuring ? 1 : visibleCount;
-  const peek = !waiting && !isFetchingNextPage && hasMore && room > 0 ? 1 : 0;
-  const tailCount = isFetchingNextPage ? nextChunk : peek;
+  const peek = !waiting && !error && !isFetchingNextPage && hasMore && room > 0 ? 1 : 0;
+  const tailCount = isFetchingNextPage ? 1 : peek;
   return <section className="home-trailer-section" aria-label={title} data-trailer-block={blockIndex + 1} aria-busy={waiting || isFetchingNextPage || undefined}>
     <div className="home-trailer-section-container" ref={containerRef}>
       <div className="home-trailer-section-header">
@@ -106,7 +80,7 @@ function WindowTrailerBlock({ title, blockIndex }) {
         {items.length > 0 && <ShowMoreButton to="/recommended/trailers" />}
       </div>
       <div className="home-trailer-section-row">
-        <HorizontalScroll onNearEnd={notifyNearEnd}>
+        <HorizontalScroll onNearEnd={notifyNearEnd} requireNearEndInteraction>
           {waiting
             ? Array.from({ length: skeletonCount }, (_, index) => (
               <div key={`lead-skeleton-${index}`} ref={index === 0 ? itemRef : undefined}>
@@ -121,6 +95,13 @@ function WindowTrailerBlock({ title, blockIndex }) {
           {Array.from({ length: tailCount }, (_, index) => <TrailerHomeCardSkeleton key={`lead-tail-${index}`} />)}
         </HorizontalScroll>
       </div>
+      {error && <button type="button" onClick={() => {
+        if (error.status !== 410) return refresh();
+        resetTrailerFeedGate(viewer);
+        return Promise.all([0, 1, 2, 3].map((block) =>
+          queryClient.resetQueries({ queryKey: ['trailer-home-block', block, viewer], exact: true })
+        ));
+      }}>Yangilash</button>}
     </div>
   </section>;
 }

@@ -37,6 +37,7 @@ router.post('/:id/messages', requireAuth, groupController.sendMessage);
 router.post('/:id/hide', requireAuth, groupController.hideGroup);
 router.post('/:id/admins', requireAuth, groupController.appointAdmin);
 router.post('/:id/restrict-write', requireAuth, groupController.restrictWrite);
+router.post('/:id/kick-member', requireAuth, groupController.kickMember);
 router.post('/:id/members', requireAuth, groupController.addMembers);
 router.get('/:id', requireAuth, groupController.getGroup);
 

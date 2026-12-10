@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { fetchMyGroups, openGroupStream } from '../../api/groupsApi';
+import { fetchMyGroups, forgetMyGroupsCache, openGroupStream } from '../../api/groupsApi';
 import UserAvatar from '../UserAvatar/UserAvatar';
 import MessageInboxSkeleton from './MessageInboxSkeleton';
 import './MessageInbox.css';
@@ -103,6 +103,20 @@ const MessageGroupList = ({ refresh = 0 }) => {
           };
           return [next, ...current.filter((_, i) => i !== index)];
         });
+      },
+      onMembers: (item) => {
+        const groupId = String(item?.groupId || '');
+        if (!groupId) return;
+        const removed = String(item.removedUserId || '').trim().toLowerCase();
+        if (removed && meId && removed === meId) {
+          forgetMyGroupsCache();
+          setItems((current) => current.filter((row) => String(row.id) !== groupId));
+          return;
+        }
+        forgetMyGroupsCache();
+        fetchMyGroups()
+          .then((rows) => setItems(rows))
+          .catch(() => {});
       },
       onGone: () => {
         fetchMyGroups()

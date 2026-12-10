@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { measureVisibleCount, measureVisibleScreen, visibleSlotCount } from './visibleCount';
+import { measureVisibleCount, measureVisibleGridEnd, measureVisibleScreen, visibleSlotCount } from './visibleCount';
 import { useVisibleCount } from './useVisibleCount';
 import { usePagedList } from './usePagedList';
 import { isCarouselNearEnd, useLoadMoreTrigger } from './useLoadMoreTrigger';
@@ -44,6 +44,17 @@ test('visible count comes from container, card and gap', () => {
   global.getComputedStyle = () => ({ columnGap: '20px', rowGap: '10px', gap: '20px' });
   expect(measureVisibleScreen({ clientWidth: 240 }, screenItem, 400)).toBe(6);
   global.getComputedStyle = original;
+});
+
+test('a partially filled visible grid row only requests its missing slots', () => {
+  const parentElement = document.createElement('div');
+  parentElement.style.gap = '10px';
+  const item = {
+    parentElement,
+    getBoundingClientRect: () => ({ width: 100, height: 150, top: 680 }),
+  };
+  const end = measureVisibleGridEnd({ clientWidth: 430 }, item, 3, 700);
+  expect(end - 3).toBe(1);
 });
 
 test('visible count hook follows the measured nodes', () => {
@@ -119,7 +130,7 @@ test('paged cache asks for the limit set before the next page and shares the key
     { offset: 0, limit: 2 },
     { offset: 2, limit: 3 },
   ]);
-  expect(first.result.current.hasMore).toBe(false);
+  await waitFor(() => expect(first.result.current.hasMore).toBe(false));
 
   first.unmount();
   const second = renderHook(

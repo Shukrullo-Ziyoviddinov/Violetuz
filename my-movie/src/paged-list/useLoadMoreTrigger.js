@@ -13,14 +13,14 @@ export const isCarouselNearEnd = (remaining, stride) => {
 /**
  * Bitta yuklash chaqiruvi. Vertikal — kesishma. Gorizontal — karusel signali.
  */
-export function useLoadMoreTrigger({ enabled = true, onLoadMore } = {}) {
+export function useLoadMoreTrigger({ enabled = true, onLoadMore, rootMargin = '160px' } = {}) {
   const onLoadMoreRef = useRef(onLoadMore);
   onLoadMoreRef.current = onLoadMore;
   const [node, setNode] = useState(null);
 
-  const request = useCallback(() => {
+  const request = useCallback((limit) => {
     if (!enabled) return;
-    onLoadMoreRef.current?.();
+    onLoadMoreRef.current?.(limit);
   }, [enabled]);
 
   const sentinelRef = useCallback((element) => {
@@ -31,13 +31,13 @@ export function useLoadMoreTrigger({ enabled = true, onLoadMore } = {}) {
     if (!node || !enabled || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) request();
-    }, { rootMargin: '160px' });
+    }, { rootMargin });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node, enabled, request]);
+  }, [node, enabled, request, rootMargin]);
 
-  const notifyNearEnd = useCallback(() => {
-    request();
+  const notifyNearEnd = useCallback((limit) => {
+    request(limit);
   }, [request]);
 
   return { sentinelRef, notifyNearEnd };

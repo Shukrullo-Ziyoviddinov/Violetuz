@@ -81,6 +81,10 @@
   gap: 1rem;
 }
 
+.movies-grid-end {
+  height: 1px;
+}
+
 .movies-item {
   cursor: pointer;
   transition: transform 0.3s;

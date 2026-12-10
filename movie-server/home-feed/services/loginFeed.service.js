@@ -73,7 +73,7 @@ const getLoginHomeFeed = async (userId, nowMs = Date.now()) => {
  */
 const getLoginHomeFeedPage = async (
   userId,
-  { offset = 0, limit = 10, excludeIds = [], genre = '', nowMs = Date.now() } = {}
+  { offset = 0, limit = 10, excludeIds = [], genre = '', version, nowMs = Date.now() } = {}
 ) => {
   const uid = parseUserId(userId);
   if (!uid) {
@@ -97,11 +97,12 @@ const getLoginHomeFeedPage = async (
     source = 'computed';
   }
 
-  const page = await sliceFeedPage(movies, { offset, limit, excludeIds, genre });
+  const page = await sliceFeedPage(movies, { offset, limit, excludeIds, genre, version });
   return {
     movies: page.movies,
     hasMore: page.hasMore,
     nextOffset: page.nextOffset,
+    version: page.version,
     genres: page.genres,
     source,
   };

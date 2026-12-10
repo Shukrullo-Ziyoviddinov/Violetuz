@@ -413,6 +413,26 @@ const canRestrictMember = (group, me) => {
   return lastAdminRights(group, me).restrictMembers === true;
 };
 
+const canKickMember = (group, me) => {
+  if (memberKey(group?.ownerId) === me) return true;
+  return lastAdminRights(group, me).kickMembers === true;
+};
+
+const assertActBelow = (group, me, target, messages = {}) => {
+  if (memberKey(group.ownerId) === target) {
+    throw badRequest(messages.owner || 'Guruh egasiga amal qilib bo‘lmaydi');
+  }
+  const owner = memberKey(group.ownerId);
+  const adminSet = new Set(
+    (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
+  );
+  const meStaff = me === owner || adminSet.has(me);
+  const targetAdmin = adminSet.has(target);
+  if (me !== owner && (!meStaff || targetAdmin)) {
+    throw createHttpError(403, messages.forbidden || 'Bu a’zoga amal qilib bo‘lmaydi');
+  }
+};
+
 const restrictWrite = async (actorId, groupId, { userId, duration } = {}) => {
   const me = memberKey(actorId);
   const gid = memberKey(groupId);
@@ -436,19 +456,10 @@ const restrictWrite = async (actorId, groupId, { userId, duration } = {}) => {
   if (!canRestrictMember(group, me)) {
     throw createHttpError(403, 'Yozishni cheklash huquqi yo‘q');
   }
-  if (memberKey(group.ownerId) === target) {
-    throw badRequest('Guruh egasiga taqiq qo‘yib bo‘lmaydi');
-  }
-
-  const owner = memberKey(group.ownerId);
-  const adminSet = new Set(
-    (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
-  );
-  const meStaff = me === owner || adminSet.has(me);
-  const targetAdmin = adminSet.has(target);
-  if (me !== owner && (!meStaff || targetAdmin)) {
-    throw createHttpError(403, 'Bu a’zoga taqiq qo‘yib bo‘lmaydi');
-  }
+  assertActBelow(group, me, target, {
+    owner: 'Guruh egasiga taqiq qo‘yib bo‘lmaydi',
+    forbidden: 'Bu a’zoga taqiq qo‘yib bo‘lmaydi',
+  });
 
   const next = durationUntil(duration);
   const isMember = (group.members || []).some((row) => memberKey(row) === target);
@@ -477,6 +488,62 @@ const restrictWrite = async (actorId, groupId, { userId, duration } = {}) => {
     });
   } catch (_err) {
     /* Taqiq saqlangan. */
+  }
+  return getGroupForMember(me, gid);
+};
+
+const kickMember = async (actorId, groupId, { userId } = {}) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  const target = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const targetOid = requireUserOid(target, 'A’zo topilmadi');
+  if (me === target) {
+    throw badRequest('O‘zingizni chiqara olmaysiz');
+  }
+
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  if (!canKickMember(group, me)) {
+    throw createHttpError(403, 'A’zolarni chiqarish huquqi yo‘q');
+  }
+  assertActBelow(group, me, target, {
+    owner: 'Guruh egasini chiqarib bo‘lmaydi',
+    forbidden: 'Bu a’zoni chiqarib bo‘lmaydi',
+  });
+
+  const isMember = (group.members || []).some((row) => memberKey(row) === target);
+  if (!isMember) {
+    throw badRequest('Bu odam guruhda yo‘q');
+  }
+
+  const targetIds = idsOf(targetOid);
+  await Group.updateOne(
+    { _id: group._id },
+    {
+      $pull: {
+        members: { $in: targetIds },
+        reads: { userId: { $in: targetIds } },
+        admins: { userId: { $in: targetIds } },
+      },
+      $addToSet: { hiddenFor: targetOid },
+    }
+  );
+
+  const notify = (group.members || []).map((row) => String(row));
+  if (!notify.some((id) => memberKey(id) === target)) notify.push(target);
+  try {
+    publishGroupMembers(notify, { groupId: gid, removedUserId: target });
+  } catch (_err) {
+    /* Chiqarilgan. */
   }
   return getGroupForMember(me, gid);
 };
@@ -633,6 +700,7 @@ module.exports = {
   getGroupForMember,
   appointAdmin,
   restrictWrite,
+  kickMember,
   addMembersToGroup,
   hideGroupForMe,
   joinMemberUpdate,

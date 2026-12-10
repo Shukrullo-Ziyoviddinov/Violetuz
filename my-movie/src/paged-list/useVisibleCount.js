@@ -56,21 +56,22 @@ export function useVisibleScreen(containerRef, itemRef, watch) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
+    let measured = 0;
     const measure = () => {
-      const height = typeof window !== 'undefined' ? window.innerHeight : 0;
-      setCount(measureVisibleScreen(containerRef?.current, itemRef?.current, height));
+      measured = measureVisibleScreen(containerRef?.current, itemRef?.current, window.innerHeight);
+      setCount(measured);
     };
+    const measureUntilVisible = () => { if (!measured) measure(); };
     measure();
     window.addEventListener('resize', measure);
-    if (typeof ResizeObserver === 'undefined') {
-      return () => window.removeEventListener('resize', measure);
-    }
-    const observer = new ResizeObserver(measure);
-    if (containerRef?.current) observer.observe(containerRef.current);
-    if (itemRef?.current) observer.observe(itemRef.current);
+    window.addEventListener('scroll', measureUntilVisible, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (containerRef?.current) observer?.observe(containerRef.current);
+    if (itemRef?.current) observer?.observe(itemRef.current);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measureUntilVisible);
     };
   }, [containerRef, itemRef, watch]);
 

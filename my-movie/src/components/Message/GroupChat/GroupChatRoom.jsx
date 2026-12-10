@@ -14,6 +14,7 @@ import {
   unpinGroupMessageRequest,
   deleteGroupMessageRequest,
   hideGroupRequest,
+  forgetMyGroupsCache,
   openGroupStream,
   groupVoiceFetchUrl,
 } from '../../../api/groupsApi';
@@ -361,6 +362,7 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
   });
 
   const leaveHiddenGroup = useCallback(() => {
+    forgetMyGroupsCache();
     abandonGroupHide();
     setGroupHideOpen(false);
     setGroupHideBusy(false);
@@ -380,6 +382,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
     }
     goInbox();
   }, [abandonGroupHide, navigate]);
+  const leaveHiddenGroupRef = useRef(leaveHiddenGroup);
+  leaveHiddenGroupRef.current = leaveHiddenGroup;
+  const selfIdRef = useRef(selfId);
+  selfIdRef.current = selfId;
 
   const withGroupReply = (payload) => {
     const reply = replyTargetRef.current;
@@ -649,10 +655,19 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
       },
       onMembers: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id)) return;
+        const removed = String(item.removedUserId || '').trim().toLowerCase();
+        const me = String(selfIdRef.current || '').trim().toLowerCase();
+        if (removed && me && removed === me) {
+          leaveHiddenGroupRef.current?.();
+          return;
+        }
         fetchGroup(group.id).then((row) => {
           if (closed || !row?.id) return;
           setGroup(row);
-        }).catch(() => {});
+        }).catch((err) => {
+          if (closed) return;
+          if (err?.status === 404) leaveHiddenGroupRef.current?.();
+        });
       },
       onRead: (item) => {
         if (closed || String(item.groupId || '') !== String(group.id) || !item.userId) return;
@@ -671,7 +686,10 @@ const GroupChatRoom = ({ groupId, seed = null }) => {
         fetchGroup(group.id).then((row) => {
           if (closed || !row?.id) return;
           setGroup(row);
-        }).catch(() => {});
+        }).catch((err) => {
+          if (closed) return;
+          if (err?.status === 404) leaveHiddenGroupRef.current?.();
+        });
         fetchGroupMessages(group.id).then((rows) => {
           if (closed) return;
           setMessages((current) => {

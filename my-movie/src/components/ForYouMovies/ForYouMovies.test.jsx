@@ -103,7 +103,7 @@ test('first paint requests only the visible cards, then the next chunk on scroll
 
   fireEvent.click(screen.getByRole('button', { name: 'near' }));
   await waitFor(() => expect(calls[1]).toEqual({ offset: 4, limit: 4, genre: undefined }));
-  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(4);
+  expect(screen.getAllByTestId('for-you-skeleton')).toHaveLength(1);
 
   await act(async () => {
     resolveNext();

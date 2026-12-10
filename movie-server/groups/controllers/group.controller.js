@@ -66,6 +66,13 @@ const addMembers = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const kickMember = asyncHandler(async (req, res) => {
+  const data = await groupService.kickMember(req.authUser?._id, req.params.id, {
+    userId: req.body?.userId,
+  });
+  return sendSuccess(res, { data });
+});
+
 const streamMessages = (req, res) => {
   attachGroupStream(req.authUser?._id, req, res);
 };
@@ -172,6 +179,7 @@ module.exports = {
   hideGroup,
   appointAdmin,
   restrictWrite,
+  kickMember,
   addMembers,
   listMessages,
   sendMessage,
