@@ -210,13 +210,14 @@
   font-size: 0.98rem;
   font-weight: 650;
   text-align: left;
-  cursor: default;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 .group-chat-manage-row.is-switch {
   align-items: center;
   border-bottom: 0;
+  cursor: default;
 }
 
 .group-chat-manage-row-value {

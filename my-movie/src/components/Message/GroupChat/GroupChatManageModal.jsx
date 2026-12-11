@@ -3,7 +3,15 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
+import GroupChatGlobalModal from './GroupChatGlobalModal';
+import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
+
+const WRITE_WHO = [
+  { id: 'all', uz: 'Hamma', ru: 'Все' },
+  { id: 'admins', uz: 'Adminlar', ru: 'Админы' },
+  { id: 'none', uz: 'Hech kim', ru: 'Никто' },
+];
 
 const MOBILE_QUERY = '(max-width: 768px)';
 const CLOSE_MS = 380;
@@ -32,6 +40,9 @@ const GroupChatManageModal = ({
   const avatarSrc = String(group?.avatar || '').trim();
   const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [writeOpen, setWriteOpen] = useState(false);
+  const [writeClosing, setWriteClosing] = useState(false);
+  const [writeWho, setWriteWho] = useState('all');
   const onCloseRef = useRef(onClose);
   const onExitedRef = useRef(onExited);
   onCloseRef.current = onClose;
@@ -40,6 +51,8 @@ const GroupChatManageModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatManage',
     isOpen: true,
+    hasNested: writeOpen && !writeClosing,
+    onNestedBack: () => setWriteClosing(true),
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
 
@@ -64,6 +77,7 @@ const GroupChatManageModal = ({
 
   useEffect(() => {
     if (!closing) return undefined;
+    if (writeOpen) setWriteClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -71,12 +85,13 @@ const GroupChatManageModal = ({
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || closing) return;
+      if (writeOpen && !writeClosing) return;
       event.stopImmediatePropagation();
       onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [closing]);
+  }, [closing, writeClosing, writeOpen]);
 
   const close = () => {
     if (closing) return;
@@ -150,7 +165,14 @@ const GroupChatManageModal = ({
           </p>
 
           <p className="group-chat-manage-label">{ru ? 'КТО ЧТО МОЖЕТ' : 'KIM NIMA QILA OLADI'}</p>
-          <button type="button" className="group-chat-manage-row">
+          <button
+            type="button"
+            className="group-chat-manage-row"
+            onClick={() => {
+              setWriteClosing(false);
+              setWriteOpen(true);
+            }}
+          >
             <span>{ru ? 'Писать сообщения' : 'Xabar yozish'}</span>
             <span className="group-chat-manage-row-value">
               {ru ? 'Все' : 'Hamma'}
@@ -177,6 +199,37 @@ const GroupChatManageModal = ({
           </div>
         </div>
       </section>
+      {writeOpen ? (
+        <GroupChatGlobalModal
+          title={ru ? 'Писать сообщения' : 'Xabar yozish'}
+          historyKey="violetGroupChatManageWrite"
+          closing={writeClosing || closing}
+          onClose={() => setWriteClosing(true)}
+          onExited={() => {
+            setWriteOpen(false);
+            setWriteClosing(false);
+          }}
+        >
+          <div className="group-chat-global-options" role="radiogroup" aria-label={ru ? 'Кто может писать' : 'Kim yozishi mumkin'}>
+            {WRITE_WHO.map((item) => {
+              const on = writeWho === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className="group-chat-global-option"
+                  onClick={() => setWriteWho(item.id)}
+                >
+                  <span>{ru ? item.ru : item.uz}</span>
+                  <GroupChatRadio on={on} />
+                </button>
+              );
+            })}
+          </div>
+        </GroupChatGlobalModal>
+      ) : null}
     </div>,
     document.body
   );

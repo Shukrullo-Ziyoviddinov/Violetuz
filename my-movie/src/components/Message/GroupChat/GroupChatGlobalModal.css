@@ -1,0 +1,198 @@
+.group-chat-global-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.34s ease;
+}
+
+.group-chat-global-overlay.is-open {
+  opacity: 1;
+}
+
+.group-chat-global-overlay.is-open.is-closing {
+  opacity: 0;
+}
+
+.group-chat-global-sheet {
+  position: fixed;
+  z-index: 1601;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #121212;
+  color: #fff;
+}
+
+.group-chat-global-sheet.is-mobile {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 85vh;
+  --drag-y: 0px;
+  padding: 0.35rem 0 calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  border: 1px solid rgba(70, 65, 80, 0.5);
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.group-chat-global-sheet.is-mobile.is-open {
+  transform: translate3d(0, var(--drag-y, 0px), 0);
+}
+
+.group-chat-global-sheet.is-mobile.is-closing {
+  transform: translate3d(0, 100%, 0);
+  pointer-events: none;
+}
+
+.group-chat-global-sheet.is-mobile.is-dragging {
+  transition: none !important;
+}
+
+.group-chat-global-sheet.is-desktop {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  width: min(400px, calc(100% - 2rem));
+  max-height: min(720px, calc(100dvh - 3rem));
+  padding: 0.35rem 0 0.85rem;
+  border: 1px solid rgba(70, 65, 80, 0.5);
+  border-radius: 20px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale(0.96);
+}
+
+.group-chat-global-sheet.is-desktop.is-open {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) scale(1);
+  animation: group-chat-global-in 0.25s ease-out;
+}
+
+.group-chat-global-sheet.is-desktop.is-closing {
+  animation: group-chat-global-out 0.22s ease-in forwards;
+  pointer-events: none;
+}
+
+.group-chat-global-top {
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.group-chat-global-top.is-desktop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem 0.15rem 1.05rem;
+  touch-action: auto;
+}
+
+.group-chat-global-handle {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0.75rem auto 0.35rem;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.group-chat-global-title {
+  margin: 0;
+  padding: 0.35rem 1.15rem 0.55rem;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.group-chat-global-top.is-desktop .group-chat-global-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.2rem 0;
+}
+
+.group-chat-global-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-global-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0.85rem 0.35rem;
+}
+
+.group-chat-global-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.group-chat-global-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0.45rem 0.2rem;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-global-option:last-child {
+  border-bottom: 0;
+}
+
+@keyframes group-chat-global-in {
+  from { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+}
+
+@keyframes group-chat-global-out {
+  from { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-chat-global-overlay,
+  .group-chat-global-sheet {
+    transition: none;
+    animation: none;
+  }
+}
