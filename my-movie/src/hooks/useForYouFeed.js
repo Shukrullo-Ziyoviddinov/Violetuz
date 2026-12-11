@@ -4,7 +4,7 @@ import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
 import { fetchCategoryRecommendationWindow } from '../api/recommendationsApi';
-import { fetchTopRatedMovieWindow } from '../api/moviesApi';
+import { fetchAllMovies, fetchTopRatedMovieWindow } from '../api/moviesApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import { usePagedList } from '../paged-list/usePagedList';
@@ -72,6 +72,10 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
         signal,
         version,
         ...(category ? { category, filters } : {}),
+        ...(isTopRated ? {
+          readCatalog: () => queryClient.getQueryData(['movies']) ??
+            queryClient.fetchQuery({ queryKey: ['movies'], queryFn: fetchAllMovies, staleTime: 60_000 }),
+        } : {}),
       });
       return {
         items: page.movies,

@@ -6,6 +6,8 @@ const pagedCategories = new Set([
   'turkishSeries',
   'russianMovies',
   'tvSeries',
+  'actionMovies',
+  'horrorMovies',
 ]);
 
 export const isPagedMovieCategory = (category) => pagedCategories.has(category);

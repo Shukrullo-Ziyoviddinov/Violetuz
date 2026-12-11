@@ -5,6 +5,7 @@ import {
   isMovieLike,
 } from './moviesValidation';
 import { resolveApiBaseUrl } from './apiBase';
+import { readTopRatedCatalogPage } from '../utils/topRatedMovies';
 
 const API_BASE_URL = resolveApiBaseUrl();
 
@@ -23,12 +24,26 @@ export const fetchAllMovies = async () => {
   return normalizeMoviesPayload(data);
 };
 
-export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters, signal }) => {
+export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters, signal, readCatalog }) => {
+  const readFallback = async () =>
+    readTopRatedCatalogPage(await readCatalog(), { offset, limit, version, filters });
+  if (version?.startsWith('catalog:')) return readFallback();
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (version) query.set('version', version);
   if (filters) query.set('filters', JSON.stringify(filters));
-  const result = await fetchJson(`${API_BASE_URL}/movies/top-rated?${query}`, signal);
-  return result.data;
+  try {
+    const result = await fetchJson(`${API_BASE_URL}/movies/top-rated?${query}`, signal);
+    const page = result?.data;
+    if (!Array.isArray(page?.movies) || !Number.isSafeInteger(page.nextOffset) ||
+        typeof page.hasMore !== 'boolean' || typeof page.version !== 'string') {
+      throw new Error('Invalid top-rated movies response');
+    }
+    if (page.movies.length || offset > 0 || version || !readCatalog) return page;
+  } catch (error) {
+    if (offset > 0 || version || !readCatalog || signal?.aborted || error.name === 'AbortError' ||
+        [409, 429].includes(error.status)) throw error;
+  }
+  return readFallback();
 };
 
 export const fetchMoviesByCategory = async (categoryName) => {
