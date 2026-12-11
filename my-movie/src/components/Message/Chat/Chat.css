@@ -1211,6 +1211,11 @@ input.chat-reply-draft-text {
 
 .chat-composer-field.is-banned .chat-composer-input {
   color: #fff;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.86rem;
 }
 
 .chat-composer-field.is-banned .chat-composer-input::placeholder {

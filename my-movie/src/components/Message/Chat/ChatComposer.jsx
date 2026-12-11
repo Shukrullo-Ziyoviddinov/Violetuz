@@ -49,7 +49,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   const locked = disabled || writeBanned;
   const banClock = writeBanned ? formatBanClock(banUntil) : '';
   const placeholder = writeBanned
-    ? (lang === 'ru' ? 'Запрет' : 'Taqiq')
+    ? (lang === 'ru' ? 'Отправка сообщений запрещена' : 'Xabar yuborish taqiqlanadi')
     : (lang === 'ru' ? 'Сообщение' : 'Xabar');
   const backLabel = lang === 'ru' ? 'Назад' : 'Orqaga';
   const closeLabel = lang === 'ru' ? 'Закрыть' : 'Yopish';

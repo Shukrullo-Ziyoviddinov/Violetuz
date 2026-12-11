@@ -25,6 +25,8 @@ test('legacy category requests keep their response and paged categories use thei
       tvSeries: [88, 24],
       actionMovies: [73, 16],
       horrorMovies: [62, 31],
+      anime: [95, 27],
+      adventureMovies: [81, 54],
     }[params.category] || [7, 3];
     return {
       category: params.category,
@@ -50,7 +52,7 @@ test('legacy category requests keep their response and paged categories use thei
   try {
     await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
     const base = `http://127.0.0.1:${server.address().port}`;
-    const legacy = (await (await fetch(`${base}/adventureMovies?limit=2&lazy=1`)).json()).data;
+    const legacy = (await (await fetch(`${base}/romanceMovies?limit=2&lazy=1`)).json()).data;
     assert.deepEqual(legacy.movies, [{ id: 7 }, { id: 3 }]);
     assert.equal(requests[0].lazy, '1');
     assert.equal(requests[0].limit, '2');
@@ -174,9 +176,29 @@ test('legacy category requests keep their response and paged categories use thei
     )).json()).data;
     assert.deepEqual([...horror.movies, ...horrorNext.movies].map(({ id }) => id), [62, 31]);
     assert.notEqual(horror.version, action.version);
-    assert.deepEqual(requests.slice(20).map(({ userId, category }) => ({ userId, category })), [
+    assert.deepEqual(requests.slice(20, 22).map(({ userId, category }) => ({ userId, category })), [
       { userId: 'fixture-account', category: 'horrorMovies' },
       { userId: 'fixture-account', category: 'horrorMovies' },
+    ]);
+    const anime = (await (await fetch(`${base}/anime?offset=0&limit=1`)).json()).data;
+    const animeNext = (await (await fetch(
+      `${base}/anime?offset=${anime.nextOffset}&limit=1&version=${anime.version}`
+    )).json()).data;
+    assert.deepEqual([...anime.movies, ...animeNext.movies].map(({ id }) => id), [95, 27]);
+    assert.notEqual(anime.version, cartoons.version);
+    assert.deepEqual(requests.slice(22, 24).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'anime' },
+      { userId: 'fixture-account', category: 'anime' },
+    ]);
+    const adventure = (await (await fetch(`${base}/adventureMovies?offset=0&limit=1`)).json()).data;
+    const adventureNext = (await (await fetch(
+      `${base}/adventureMovies?offset=${adventure.nextOffset}&limit=1&version=${adventure.version}`
+    )).json()).data;
+    assert.deepEqual([...adventure.movies, ...adventureNext.movies].map(({ id }) => id), [81, 54]);
+    assert.notEqual(adventure.version, anime.version);
+    assert.deepEqual(requests.slice(24).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'adventureMovies' },
+      { userId: 'fixture-account', category: 'adventureMovies' },
     ]);
   } finally {
     await new Promise((resolve) => {
