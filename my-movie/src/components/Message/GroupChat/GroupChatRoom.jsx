@@ -70,7 +70,7 @@ import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
-import { applyGroupAdmins, applyGroupWriteAccess, applyGroupWriteBan, groupCanPinMessage, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
+import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
@@ -480,6 +480,16 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     return { ...payload, replyTo: { id: reply.id } };
   };
 
+  const postGroupMedia = (payload) => sendGroupMessageRequest(groupId, withGroupReply(payload)).catch((error) => {
+    if (error?.details?.code === 'MEDIA_RESTRICTED') {
+      setGroup((current) => applyGroupSettings(current, {
+        groupId: current?.id || groupId,
+        allowMedia: false,
+      }));
+    }
+    throw error;
+  });
+
   const dropQuotedReply = (id) => {
     const strip = (row) => (sameId(row?.replyTo?.id, id) ? { ...row, replyTo: null } : row);
     setMessages((current) => current.map(strip));
@@ -552,7 +562,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     if (!groupId || !selfId) return;
     const key = groupOutboxKey(groupId);
     resumeVideoNotes(key, {
-      postVideo: (video) => sendGroupMessageRequest(groupId, withGroupReply({ video })),
+      postVideo: (video) => postGroupMedia({ video }),
       onSaved: ({ saved, preview, posterBlob, localId }) => {
         setMessages((current) => current
           .filter((row) => row.id !== localId && row.id !== saved.id)
@@ -575,7 +585,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       stashClipFiles: (clipKey, blobs) => {
         if (clipKey && blobs?.length) clipSendFilesRef.current.set(clipKey, blobs);
       },
-      postClips: (clips) => sendGroupMessageRequest(groupId, withGroupReply({ clips })),
+      postClips: (clips) => postGroupMedia({ clips }),
     });
     resumePhotoJobs(key, {
       userId: groupId,
@@ -586,7 +596,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       stashPhotoFiles: (photoKey, blobs) => {
         if (photoKey && blobs?.length) photoSendFilesRef.current.set(photoKey, blobs);
       },
-      postPhotos: (photos) => sendGroupMessageRequest(groupId, withGroupReply({ photos })),
+      postPhotos: (photos) => postGroupMedia({ photos }),
     });
   }, [groupId, selfId]);
 
@@ -747,7 +757,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       },
       onSettings: (item) => {
         if (closed || !sameGroup(item.groupId)) return;
-        setGroup((current) => applyGroupWriteAccess(current, item));
+        setGroup((current) => applyGroupSettings(current, item));
       },
       onAdmins: (item) => {
         if (closed || !sameGroup(item.groupId)) return;
@@ -907,13 +917,17 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   }, []);
 
   const applyWriteDenied = useCallback((error) => {
-    if (error?.details?.code !== 'WRITE_RESTRICTED') return;
+    const code = error?.details?.code;
+    if (code !== 'WRITE_RESTRICTED' && code !== 'MEDIA_RESTRICTED') return;
     const access = error.details.writeAccess;
     const until = error.details.until;
     setGroup((current) => {
       let next = current;
       if (access === 'all' || access === 'admins' || access === 'none') {
-        next = applyGroupWriteAccess(next, { groupId: next?.id || groupId, writeAccess: access });
+        next = applyGroupSettings(next, { groupId: next?.id || groupId, writeAccess: access });
+      }
+      if (error.details.allowMedia === false) {
+        next = applyGroupSettings(next, { groupId: next?.id || groupId, allowMedia: false });
       }
       if (until) {
         next = applyGroupWriteBan(next, {
@@ -1275,7 +1289,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       roomKey: groupOutboxKey(groupId),
       senderId: selfId,
       groupId,
-      postVideo: (video) => sendGroupMessageRequest(groupId, withGroupReply({ video })),
+      postVideo: (video) => postGroupMedia({ video }),
       onSaved: ({ saved, preview, posterBlob, localId }) => {
         setMessages((current) => current
           .filter((row) => row.id !== localId && row.id !== saved.id)
@@ -1314,7 +1328,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       stashPhotoFiles: (key, blobs) => {
         if (key && blobs?.length) photoSendFilesRef.current.set(key, blobs);
       },
-      postPhotos: (photos) => sendGroupMessageRequest(groupId, withGroupReply({ photos })),
+      postPhotos: (photos) => postGroupMedia({ photos }),
       nextId: () => {
         localSeq.current += 1;
         return `local-${Date.now()}-${localSeq.current}`;
@@ -1359,7 +1373,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       stashPhotoFiles: (key, blobs) => {
         if (key && blobs?.length) photoSendFilesRef.current.set(key, blobs);
       },
-      postPhotos: (photos) => sendGroupMessageRequest(groupId, withGroupReply({ photos })),
+      postPhotos: (photos) => postGroupMedia({ photos }),
       setPending: setMessages,
       fetchSaved: async (key) => {
         const local = messagesRef.current.find((item) => savedPhotoSendKey(item) === key);
@@ -1399,7 +1413,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       stashClipFiles: (key, blobs) => {
         if (key && blobs?.length) clipSendFilesRef.current.set(key, blobs);
       },
-      postClips: (clips) => sendGroupMessageRequest(groupId, withGroupReply({ clips })),
+      postClips: (clips) => postGroupMedia({ clips }),
       nextId: () => {
         localSeq.current += 1;
         return `local-${Date.now()}-${localSeq.current}`;
@@ -2329,6 +2343,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           disabled={!canCompose}
           writeBanUntil={writeUntilOf({ id: selfId }, group, selfId)}
           writeLocked={Boolean(selfId) && !groupCanWrite({ meId: selfId, group })}
+          mediaLocked={Boolean(selfId) && !groupCanSendMedia({ meId: selfId, group })}
           selfId={selfId}
           peerName={group?.name || ''}
           reply={editTarget ? null : replyTarget}

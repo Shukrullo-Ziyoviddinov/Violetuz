@@ -91,6 +91,11 @@ const groupSchema = new mongoose.Schema(
       enum: ['all', 'admins', 'none'],
       default: 'all',
     },
+    /** false = faqat ega rasm/video/ovoz/video-xabar yuboradi. Default: yoqilgan. */
+    allowMedia: {
+      type: Boolean,
+      default: true,
+    },
     hiddenFor: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -204,6 +209,7 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
       }))
       .filter((row) => row.userId),
     writeAccess: this.writeAccess === 'admins' || this.writeAccess === 'none' ? this.writeAccess : 'all',
+    allowMedia: this.allowMedia !== false,
     writeBans: (Array.isArray(this.writeBans) ? this.writeBans : [])
       .map((row) => {
         const userId = String(row?.userId || '').trim();

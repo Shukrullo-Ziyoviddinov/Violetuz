@@ -217,6 +217,10 @@
 .group-chat-manage-row.is-switch {
   align-items: center;
   border-bottom: 0;
+  cursor: pointer;
+}
+
+.group-chat-manage-row.is-switch:disabled {
   cursor: default;
 }
 
@@ -268,6 +272,7 @@
   border-radius: 50%;
   background: #fff;
   transform: translateX(0);
+  transition: transform 0.2s ease;
 }
 
 .group-chat-manage-switch.is-on .group-chat-manage-knob {

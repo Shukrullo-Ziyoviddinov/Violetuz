@@ -40,6 +40,7 @@ router.post('/:id/hide', requireAuth, groupController.hideGroup);
 router.post('/:id/admins', requireAuth, groupController.appointAdmin);
 router.post('/:id/restrict-write', requireAuth, groupController.restrictWrite);
 router.post('/:id/write-access', requireAuth, groupController.setWriteAccess);
+router.post('/:id/allow-media', requireAuth, groupController.setAllowMedia);
 router.post('/:id/kick-member', requireAuth, groupController.kickMember);
 router.post('/:id/members', requireAuth, groupController.addMembers);
 router.get('/:id', requireAuth, groupController.getGroup);

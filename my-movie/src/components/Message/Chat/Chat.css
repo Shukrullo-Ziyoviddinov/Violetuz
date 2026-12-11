@@ -1235,6 +1235,12 @@ input.chat-reply-draft-text {
   pointer-events: none;
 }
 
+.chat-composer.is-media-lock .chat-composer-photo,
+.chat-composer.is-media-lock .chat-composer-media {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
 .chat-composer-input {
   flex: 1;
   min-width: 0;

@@ -290,10 +290,27 @@ export const groupCanWrite = ({ meId, group } = {}) => {
   return role === GROUP_ROLE.admin;
 };
 
-export const applyGroupWriteAccess = (group, payload) => {
-  if (!group?.id || idOf(group.id) !== idOf(payload?.groupId)) return group;
-  return { ...group, writeAccess: writeAccessOf(payload) };
+export const allowMediaOf = (group) => group?.allowMedia !== false;
+
+export const groupCanSendMedia = ({ meId, group } = {}) => {
+  if (allowMediaOf(group)) return true;
+  const me = idOf(meId);
+  return Boolean(me && me === idOf(group?.ownerId));
 };
+
+export const applyGroupSettings = (group, payload) => {
+  if (!group?.id || idOf(group.id) !== idOf(payload?.groupId)) return group;
+  let next = group;
+  if (payload.writeAccess != null) {
+    next = { ...next, writeAccess: writeAccessOf(payload) };
+  }
+  if (payload.allowMedia !== undefined) {
+    next = { ...next, allowMedia: payload.allowMedia !== false };
+  }
+  return next;
+};
+
+export const applyGroupWriteAccess = (group, payload) => applyGroupSettings(group, payload);
 
 export const applyGroupWriteBan = (group, payload, selfId = '') => {
   if (!group?.id || String(group.id) !== String(payload?.groupId || '')) return group;

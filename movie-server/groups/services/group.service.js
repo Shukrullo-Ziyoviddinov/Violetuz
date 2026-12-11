@@ -152,6 +152,7 @@ const createGroup = async ({ ownerId, name, avatar, description, visibility, use
     visibility: vis,
     members,
     writeAccess: 'all',
+    allowMedia: true,
   };
 
   if (vis === 'public') {
@@ -840,7 +841,51 @@ const setGroupWriteAccess = async (actorId, groupId, rawAccess) => {
   const row = await getGroupForMember(me, gid);
   const notify = notifyUserIds(group.members);
   try {
-    publishGroupSettings(notify, { groupId: gid, writeAccess: access });
+    publishGroupSettings(notify, {
+      groupId: gid,
+      writeAccess: access,
+      allowMedia: row?.allowMedia !== false,
+    });
+  } catch (_err) {
+    /* Sozlama saqlangan. */
+  }
+  return row;
+};
+
+const setGroupAllowMedia = async (actorId, groupId, rawAllow) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  const owner = memberKey(group.ownerId) === me;
+  const admin = (Array.isArray(group.admins) ? group.admins : []).some(
+    (row) => memberKey(row?.userId) === me
+  );
+  if (!owner && !admin) {
+    throw createHttpError(403, 'Sozlama huquqi yo‘q');
+  }
+  if (rawAllow !== true && rawAllow !== false) {
+    throw badRequest('Sozlama noto‘g‘ri');
+  }
+  const allowMedia = rawAllow === true;
+  await Group.updateOne({ _id: group._id }, { $set: { allowMedia } });
+  const row = await getGroupForMember(me, gid);
+  const notify = notifyUserIds(group.members);
+  try {
+    publishGroupSettings(notify, {
+      groupId: gid,
+      writeAccess: row?.writeAccess,
+      allowMedia,
+    });
   } catch (_err) {
     /* Sozlama saqlangan. */
   }
@@ -894,6 +939,7 @@ module.exports = {
   kickMember,
   addMembersToGroup,
   setGroupWriteAccess,
+  setGroupAllowMedia,
   hideGroupForMe,
   joinMemberUpdate,
 };

@@ -101,13 +101,16 @@ const publishGroupAdmins = (memberIds, payload) => {
 const publishGroupSettings = (memberIds, payload) => {
   const groupId = String(payload?.groupId || '');
   if (!groupId) return 0;
-  const writeAccess = payload?.writeAccess === 'admins' || payload?.writeAccess === 'none'
-    ? payload.writeAccess
-    : 'all';
-  return writeToMembers(memberIds, `event: group-settings\ndata: ${JSON.stringify({
-    groupId,
-    writeAccess,
-  })}\n\n`);
+  const body = { groupId };
+  if (payload.writeAccess != null) {
+    body.writeAccess = payload.writeAccess === 'admins' || payload.writeAccess === 'none'
+      ? payload.writeAccess
+      : 'all';
+  }
+  if (payload.allowMedia !== undefined) {
+    body.allowMedia = payload.allowMedia !== false;
+  }
+  return writeToMembers(memberIds, `event: group-settings\ndata: ${JSON.stringify(body)}\n\n`);
 };
 
 const publishGroupWrite = (memberIds, payload) => {

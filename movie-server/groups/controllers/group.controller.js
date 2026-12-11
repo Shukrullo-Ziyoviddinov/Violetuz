@@ -72,6 +72,15 @@ const setWriteAccess = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const setAllowMedia = asyncHandler(async (req, res) => {
+  const data = await groupService.setGroupAllowMedia(
+    req.authUser?._id,
+    req.params.id,
+    req.body?.allowMedia
+  );
+  return sendSuccess(res, { data });
+});
+
 const restrictWrite = asyncHandler(async (req, res) => {
   const data = await groupService.restrictWrite(req.authUser?._id, req.params.id, {
     userId: req.body?.userId,
@@ -201,6 +210,7 @@ module.exports = {
   appointAdmin,
   restrictWrite,
   setWriteAccess,
+  setAllowMedia,
   kickMember,
   addMembers,
   listMessages,

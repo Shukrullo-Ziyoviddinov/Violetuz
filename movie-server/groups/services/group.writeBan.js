@@ -51,6 +51,23 @@ const canWriteByAccess = (group, userId) => {
   );
 };
 
+const allowMediaOf = (group) => group?.allowMedia !== false;
+
+const canSendMedia = (group, userId) => {
+  if (allowMediaOf(group)) return true;
+  const me = memberKey(userId);
+  const owner = memberKey(group?.ownerId);
+  return Boolean(me && owner && me === owner);
+};
+
+const assertCanSendMedia = (group, userId) => {
+  if (canSendMedia(group, userId)) return;
+  throw createHttpError(403, 'Media yuborish taqiqlangan', {
+    code: 'MEDIA_RESTRICTED',
+    allowMedia: false,
+  });
+};
+
 const assertCanWrite = (group, userId) => {
   if (!canWriteByAccess(group, userId)) {
     throw createHttpError(403, 'Yozish taqiqlangan', {
@@ -141,6 +158,9 @@ module.exports = {
   activeUntilOf,
   writeAccessOf,
   canWriteByAccess,
+  allowMediaOf,
+  canSendMedia,
+  assertCanSendMedia,
   assertCanWrite,
   joinMemberUpdate,
   idsOf,

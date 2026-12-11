@@ -104,6 +104,15 @@ export const setGroupWriteAccess = async (groupId, writeAccess) => {
   return parseJson(res);
 };
 
+export const setGroupAllowMedia = async (groupId, allowMedia) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/allow-media`, {
+    method: 'POST',
+    body: JSON.stringify({ allowMedia: allowMedia === true }),
+  });
+  return parseJson(res);
+};
+
 export const restrictGroupWrite = async (groupId, { userId, duration } = {}) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/restrict-write`, {

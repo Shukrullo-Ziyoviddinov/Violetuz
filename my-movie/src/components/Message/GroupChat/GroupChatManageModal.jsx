@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
-import { setGroupWriteAccess } from '../../../api/groupsApi';
-import { writeAccessOf } from './groupChatPowers';
+import { setGroupAllowMedia, setGroupWriteAccess } from '../../../api/groupsApi';
+import { allowMediaOf, writeAccessOf } from './groupChatPowers';
 import GroupChatGlobalModal from './GroupChatGlobalModal';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
@@ -109,6 +109,8 @@ const GroupChatManageModal = ({
   const [sessionClosing, setSessionClosing] = useState(false);
   const [sessionSaved, setSessionSaved] = useState('admins');
   const [sessionWho, setSessionWho] = useState('admins');
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaWait, setMediaWait] = useState(null);
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
   onGroupChangeRef.current = onGroupChange;
@@ -168,6 +170,7 @@ const GroupChatManageModal = ({
   const writeSaved = writeAccessOf(group);
   const writeLabel = whoLabelOf(writeSaved);
   const sessionLabel = whoLabelOf(sessionSaved);
+  const mediaOn = mediaWait == null ? allowMediaOf(group) : mediaWait;
 
   const openWrite = () => {
     setWriteWho(writeSaved);
@@ -208,6 +211,23 @@ const GroupChatManageModal = ({
     if (sessionClosing) return;
     setSessionSaved(sessionWho);
     setSessionClosing(true);
+  };
+
+  const toggleMedia = () => {
+    if (mediaBusy) return;
+    const gid = String(group?.id || '').trim();
+    if (!gid) return;
+    const next = !mediaOn;
+    setMediaBusy(true);
+    setMediaWait(next);
+    setGroupAllowMedia(gid, next)
+      .then((row) => {
+        if (row?.id) onGroupChangeRef.current?.(row);
+      })
+      .finally(() => {
+        setMediaBusy(false);
+        setMediaWait(null);
+      });
   };
 
   const close = () => {
@@ -300,17 +320,24 @@ const GroupChatManageModal = ({
               <i className="fa-solid fa-angle-right" aria-hidden="true" />
             </span>
           </button>
-          <div className="group-chat-manage-row is-switch">
+          <button
+            type="button"
+            className="group-chat-manage-row is-switch"
+            role="switch"
+            aria-checked={mediaOn}
+            disabled={mediaBusy}
+            onClick={toggleMedia}
+          >
             <span className="group-chat-manage-row-text">
               <span>{ru ? 'Отправлять медиа' : 'Media yuborish'}</span>
               <span className="group-chat-manage-row-sub">
                 {ru ? 'Фото, видео, голосовые' : 'Rasm, video, ovozli xabar'}
               </span>
             </span>
-            <span className="group-chat-manage-switch is-on" aria-hidden="true">
+            <span className={`group-chat-manage-switch${mediaOn ? ' is-on' : ''}`} aria-hidden="true">
               <span className="group-chat-manage-knob" />
             </span>
-          </div>
+          </button>
         </div>
       </section>
       {writeOpen ? (

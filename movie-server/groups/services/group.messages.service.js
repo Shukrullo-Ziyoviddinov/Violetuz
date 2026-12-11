@@ -7,7 +7,7 @@ const { clipsOf, clipList, dropStoredClips } = require('../../message/clips');
 const { dropStoredVideo, dropStoredPhotos } = require('../../message/view');
 const { dropStoredVoice } = require('../../message/microphone/voiceStorage');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
-const { assertCanWrite } = require('./group.writeBan');
+const { assertCanWrite, assertCanSendMedia } = require('./group.writeBan');
 const { ALLOWED_ORIGINS, R2_PUBLIC_URL } = require('../../config/env');
 const { inspectLink, toClientLink } = require('../../message/link/parse');
 const { fetchPreview } = require('../../message/link/fetchPreview');
@@ -35,7 +35,7 @@ const assertMember = async (userId, groupId) => {
   const group = await Group.findOne({
     _id: id,
     members: { $in: [meOid, me] },
-  }).select('_id members writeBans ownerId admins writeAccess').lean();
+  }).select('_id members writeBans ownerId admins writeAccess allowMedia').lean();
   if (!group) throw notFound('Guruh topilmadi');
   const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
   return { me, groupId: id, members, group };
@@ -500,6 +500,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   if (wantSticker && !clips && !photos && !video && !voice && !animationId && !gif && !sticker) {
     throw badRequest('Stiker noto‘g‘ri');
   }
+  if (clips || photos || video || voice) assertCanSendMedia(group, me);
   const groupShare = clips || photos || video || voice || animationId || gif || sticker
     ? null
     : await resolveGroupShare(payload.groupShare);
