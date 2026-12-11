@@ -184,19 +184,20 @@ test('a rating choice does not change this feed', async () => {
   expect(fetchViewerHomeFeedPage.mock.calls[0][0]).toMatchObject({ offset: 0, limit: 8 });
 });
 
-test('Korea dramas shares its Home prefix and continues with the category ranking version', async () => {
-  mockCategoryId = 'koreaDrama';
-  mockRoute.pathname = '/category/koreaDrama';
+test.each(['koreaDrama', 'kinolar'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
+  mockCategoryId = category;
+  mockRoute.pathname = `/category/${category}`;
   mockVisibleMissing = 1;
+  const version = `${category}-v1`;
   fetchCategoryRecommendationWindow.mockResolvedValueOnce({
     ...page([7, 3], { offset: 0, hasMore: true }),
-    version: 'korea-v1',
+    version,
   }).mockResolvedValueOnce({
     ...page([11], { offset: 2, hasMore: false }),
-    version: 'korea-v1',
+    version,
   });
   const { wrapper } = wrapperFor();
-  const home = renderHook(() => useForYouFeed({ category: 'koreaDrama', getLimit: () => 2 }), { wrapper });
+  const home = renderHook(() => useForYouFeed({ category, getLimit: () => 2 }), { wrapper });
   await waitFor(() => expect(home.result.current.items).toHaveLength(2));
   home.unmount();
   render(<RecommendedPage />, { wrapper });
@@ -206,7 +207,7 @@ test('Korea dramas shares its Home prefix and continues with the category rankin
   act(() => mockTrigger.onLoadMore());
   await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['7', '3', '11']));
   expect(fetchCategoryRecommendationWindow.mock.calls[1][0]).toMatchObject({
-    category: 'koreaDrama', offset: 2, limit: 1, version: 'korea-v1',
+    category, offset: 2, limit: 1, version,
   });
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
 });
@@ -222,6 +223,26 @@ test('a genre address keeps the catalog list', async () => {
   render(<RecommendedPage />, { wrapper });
   await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['9']));
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+});
+
+test('family recommendations do not reuse the Korean ranking for the same viewer', async () => {
+  fetchCategoryRecommendationWindow.mockImplementation(async ({ category, offset }) =>
+    category === 'koreaDrama'
+      ? { ...page([7], { offset, hasMore: false }), version: 'korea' }
+      : { ...page([23], { offset, hasMore: false }), version: 'family' }
+  );
+  const { wrapper } = wrapperFor();
+  const { result, rerender } = renderHook(
+    ({ category }) => useForYouFeed({ category, getLimit: () => 2 }),
+    { wrapper, initialProps: { category: 'koreaDrama' } }
+  );
+  await waitFor(() => expect(result.current.items.map(({ id }) => id)).toEqual([7]));
+  rerender({ category: 'kinolar' });
+  expect(result.current.items).toEqual([]);
+  await waitFor(() => expect(result.current.items.map(({ id }) => id)).toEqual([23]));
+  expect(fetchCategoryRecommendationWindow.mock.calls[1][0]).toMatchObject({
+    category: 'kinolar', offset: 0,
+  });
 });
 
 test('other movie categories keep the legacy recommendation loader', async () => {

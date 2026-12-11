@@ -8,6 +8,7 @@ import { useFollowingItems } from '../../../context/FollowingContext';
 import { fetchMyGroups } from '../../../api/groupsApi';
 import { fetchChatInbox } from '../../../api/messagesApi';
 import { sharePeopleList } from './chatHoldShare';
+import { bubbleVars, readBubbleChoice } from './chatBubbles';
 import { warmAvatars } from '../../UserAvatar/UserAvatar';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 
@@ -83,6 +84,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
     () => sharePeopleList({ groups, following, inbox, members, selfId, skipGroupId }),
     [following, groups, inbox, members, selfId, skipGroupId]
   );
+  const holdBubbleStyle = useMemo(() => bubbleVars(readBubbleChoice()), []);
   useEffect(() => {
     warmAvatars(sharePeople.map((row) => row.avatar));
   }, [sharePeople]);
@@ -263,7 +265,12 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
   }), []);
 
   return createPortal(
-    <div className={`chat-hold${bursting ? ' is-burst' : ''}${leaving ? ' is-leaving' : ''}`} role="presentation" onClick={() => { if (!bursting && !leaving) settle(onClose); }}>
+    <div
+      className={`chat-hold${bursting ? ' is-burst' : ''}${leaving ? ' is-leaving' : ''}`}
+      style={holdBubbleStyle}
+      role="presentation"
+      onClick={() => { if (!bursting && !leaving) settle(onClose); }}
+    >
       <div
         ref={stageRef}
         className={`chat-hold-stage${mine ? ' is-mine' : ''}${mediaMessage(message) ? ' is-compact' : ''}${!message.gif && (message.animationId || message.animated || emojiOnlyCount(message.text)) ? ' is-narrow' : ''}${ready ? ' is-set' : ''}${shown ? ' is-shown' : ''}`}

@@ -24,12 +24,15 @@
 }
 
 .group-share-card-avatar {
+  display: flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   width: 42px;
   height: 42px;
   overflow: hidden;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.22);
+  background: rgba(10, 8, 14, 0.72);
 }
 
 .group-share-card-avatar-img,
@@ -38,6 +41,18 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.group-share-card-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 0.82rem;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: 0.02em;
 }
 
 .group-share-card-text {
@@ -78,6 +93,12 @@
   width: 100%;
   flex-direction: column;
   align-items: stretch;
+}
+
+.chat-block.is-group-share .chat-send-status {
+  float: none;
+  align-self: flex-end;
+  margin: 0.12em 0 0 8px;
 }
 
 .chat-block.is-group-share .group-chat-join-btn {

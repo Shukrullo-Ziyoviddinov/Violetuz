@@ -19,7 +19,8 @@ jest.mock('./Movies', () => ({ filteredMovies, onVisibleSlots }) => (
   </div>
 ));
 
-test('opens the Korean Home row at intersection and requests the next visible card', async () => {
+test.each(['koreaDrama', 'kinolar'])('opens the %s Home row at intersection and requests the next visible card', async (category) => {
+  fetchCategoryRecommendationWindow.mockReset();
   const original = global.IntersectionObserver;
   let notify;
   global.IntersectionObserver = class {
@@ -35,13 +36,13 @@ test('opens the Korean Home row at intersection and requests the next visible ca
       movies: [{ id: 5 }], hasMore: false, nextOffset: 3, version: 'korea',
     });
     render(<QueryClientProvider client={client}>
-      <PagedCategoryRow category="koreaDrama" sectionType="koreaDrama" moreTo="/category/koreaDrama" />
+      <PagedCategoryRow category={category} sectionType={category} moreTo={`/category/${category}`} />
     </QueryClientProvider>);
     act(() => notify([{ isIntersecting: false }]));
     expect(fetchCategoryRecommendationWindow).not.toHaveBeenCalled();
     act(() => notify([{ isIntersecting: true }]));
     await screen.findByText('9');
-    expect(fetchCategoryRecommendationWindow.mock.calls[0][0]).toMatchObject({ category: 'koreaDrama', offset: 0, limit: 2 });
+    expect(fetchCategoryRecommendationWindow.mock.calls[0][0]).toMatchObject({ category, offset: 0, limit: 2 });
     fireEvent.click(screen.getByRole('button', { name: 'Scroll right' }));
     await screen.findByText('5');
     await waitFor(() => expect(fetchCategoryRecommendationWindow).toHaveBeenCalledTimes(2));

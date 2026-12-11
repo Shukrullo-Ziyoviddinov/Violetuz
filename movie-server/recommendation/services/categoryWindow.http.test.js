@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 
-test('legacy category requests keep their response and Korea paging serves login and guest windows', async () => {
+test('legacy category requests keep their response and paged categories use their own login and guest ranking', async () => {
   const accountService = require('./serve.service');
   const guestService = require('./guestRecommendations.service');
   const windowService = require('./categoryWindow.service');
@@ -16,10 +16,11 @@ test('legacy category requests keep their response and Korea paging serves login
   const requests = [];
   const rank = async (params) => {
     requests.push(params);
+    const ids = params.category === 'kinolar' ? [23, 19] : [7, 3];
     return {
       category: params.category,
-      items: [{ movieId: '7' }, { movieId: '3' }],
-      movies: params.hydrate ? [{ id: 7 }, { id: 3 }] : [],
+      items: ids.map((id) => ({ movieId: String(id) })),
+      movies: params.hydrate ? ids.map((id) => ({ id })) : [],
     };
   };
   accountService.getRecommendationsByCategory = rank;
@@ -56,6 +57,25 @@ test('legacy category requests keep their response and Korea paging serves login
     })).json()).data;
     assert.deepEqual(guest.movies.map((movie) => movie.id), [3]);
     assert.deepEqual(requests[2].localHistory, history);
+
+    const familyFirst = (await (await fetch(`${base}/kinolar?offset=0&limit=1`)).json()).data;
+    assert.deepEqual(familyFirst.movies.map((movie) => movie.id), [23]);
+    const familyNext = (await (await fetch(
+      `${base}/kinolar?offset=${familyFirst.nextOffset}&limit=1&version=${familyFirst.version}`
+    )).json()).data;
+    assert.deepEqual(familyNext.movies.map((movie) => movie.id), [19]);
+    assert.deepEqual(requests.slice(3, 5).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'kinolar' },
+      { userId: 'fixture-account', category: 'kinolar' },
+    ]);
+    const familyHistory = [{ m: 41, c: 'kinolar', r: 0.8, t: Date.now() }];
+    const familyGuest = (await (await fetch(`${base}/kinolar/guest`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localHistory: familyHistory, offset: 0, limit: 1 }),
+    })).json()).data;
+    assert.deepEqual(familyGuest.movies.map((movie) => movie.id), [23]);
+    assert.equal(requests[5].category, 'kinolar');
+    assert.deepEqual(requests[5].localHistory, familyHistory);
   } finally {
     await new Promise((resolve) => {
       server.close(resolve);

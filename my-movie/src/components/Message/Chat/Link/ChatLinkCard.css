@@ -85,3 +85,9 @@
   width: min(260px, 100%);
   max-width: 100%;
 }
+
+.chat-block.is-link .chat-send-status {
+  float: none;
+  align-self: flex-end;
+  margin: 0.12em 0 0 8px;
+}

@@ -29,7 +29,7 @@
 
 .group-chat-join-btn.is-white {
   background: #fff;
-  color: #7F00FF;
+  color: #141414;
 }
 
 .group-chat-join-btn:hover {
@@ -38,7 +38,7 @@
 
 .group-chat-join-btn.is-white:hover {
   background: #fff;
-  color: #6800D6;
+  color: #141414;
 }
 
 .group-chat-join-btn:disabled {

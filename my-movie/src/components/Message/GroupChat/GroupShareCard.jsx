@@ -52,7 +52,7 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
           <UserAvatar
             src={avatar}
             className="group-share-card-avatar-img"
-            fallback={<span>{initialsOf(name)}</span>}
+            fallback={<span className="group-share-card-initials">{initialsOf(name)}</span>}
           />
         </span>
         <span className="group-share-card-text">
