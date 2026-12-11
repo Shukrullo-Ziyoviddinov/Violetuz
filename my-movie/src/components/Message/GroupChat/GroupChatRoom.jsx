@@ -245,6 +245,8 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const [showProfile, setShowProfile] = useState(() => Boolean(infoKeepRef.current));
   const [membersSheetOpen, setMembersSheetOpen] = useState(() => infoKeepRef.current?.membersOpen === true);
   const closeMembersSheetRef = useRef(() => {});
+  const closeManageSheetRef = useRef(() => {});
+  const [manageSheetOpen, setManageSheetOpen] = useState(false);
   const [profileClosing, setProfileClosing] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMemberRef = useRef('');
@@ -377,10 +379,14 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const { releaseAll: releaseProfile, abandonHistory: abandonProfile } = useModalHardwareBack({
     historyKey: 'violetGroupChatInfo',
     isOpen: showProfile,
-    hasNested: profileMenuOpen || membersSheetOpen,
+    hasNested: profileMenuOpen || membersSheetOpen || manageSheetOpen,
     onNestedBack: () => {
       if (profileMenuOpen) {
         closeProfileMenuRef.current?.();
+        return;
+      }
+      if (manageSheetOpen) {
+        closeManageSheetRef.current?.();
         return;
       }
       closeMembersSheetRef.current?.();
@@ -411,6 +417,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatAddMembers',
       'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
+      'violetGroupChatManage',
       'violetGroupChatMembers',
       'violetGroupChatInfo',
     ]);
@@ -443,6 +450,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatAddMembers',
       'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
+      'violetGroupChatManage',
       'violetGroupChatMembers',
       'violetGroupChatInfo',
       'violetGroupChatHide',
@@ -1451,6 +1459,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatAddMembers',
       'violetGroupChatRestrictWrite',
       'violetGroupChatMemberActions',
+      'violetGroupChatManage',
       'violetGroupChatMembers',
       'violetGroupChatInfo',
     ]);
@@ -2470,8 +2479,10 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           closing={profileClosing}
           closeMenuRef={closeProfileMenuRef}
           closeMembersRef={closeMembersSheetRef}
+          closeManageRef={closeManageSheetRef}
           onMenuOpenChange={setProfileMenuOpen}
           onMembersOpenChange={setMembersSheetOpen}
+          onManageOpenChange={setManageSheetOpen}
           onGroupChange={(row) => {
             if (row?.id) setGroup(row);
           }}

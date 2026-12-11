@@ -18,7 +18,8 @@ import GroupChatMemberActionsModal from './GroupChatMemberActionsModal';
 import GroupChatAppointAdminModal from './GroupChatAppointAdminModal';
 import GroupChatRestrictWriteModal from './GroupChatRestrictWriteModal';
 import GroupChatAddMembersModal from './GroupChatAddMembersModal';
-import { adminIdsOf, adminTitleOf, groupMemberPowers } from './groupChatPowers';
+import GroupChatManageModal from './GroupChatManageModal';
+import { adminIdsOf, adminTitleOf, groupMemberPowers, groupRoleOf, isGroupStaff } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import './GroupChatInfoModal.css';
 
@@ -48,8 +49,10 @@ const GroupChatInfoModal = ({
   closing = false,
   closeMenuRef,
   closeMembersRef,
+  closeManageRef,
   onMenuOpenChange,
   onMembersOpenChange,
+  onManageOpenChange,
   onClose,
   onExited,
   onOpenMember,
@@ -82,6 +85,7 @@ const GroupChatInfoModal = ({
   const memberCount = members.length || Number(group?.memberCount) || 0;
   const ownerId = String(group?.ownerId || '').trim().toLowerCase();
   const adminIds = adminIdsOf(group);
+  const staff = isGroupStaff(groupRoleOf({ userId: selfId, ownerId, adminIds }));
   const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
   const avatarSrc = String(group?.avatar || '').trim();
   const avatarColorFromSrc = useDominantColor(avatarSrc || null);
@@ -104,6 +108,8 @@ const GroupChatInfoModal = ({
   const [restrictClosing, setRestrictClosing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addClosing, setAddClosing] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [manageClosing, setManageClosing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
@@ -151,6 +157,8 @@ const GroupChatInfoModal = ({
   onMenuOpenChangeRef.current = onMenuOpenChange;
   const onMembersOpenChangeRef = useRef(onMembersOpenChange);
   onMembersOpenChangeRef.current = onMembersOpenChange;
+  const onManageOpenChangeRef = useRef(onManageOpenChange);
+  onManageOpenChangeRef.current = onManageOpenChange;
 
   useEffect(() => {
     if (!closeMenuRef) return undefined;
@@ -179,6 +187,21 @@ const GroupChatInfoModal = ({
     onMembersOpenChangeRef.current?.(membersOpen && !membersClosing);
     return () => onMembersOpenChangeRef.current?.(false);
   }, [membersClosing, membersOpen]);
+
+  useEffect(() => {
+    if (!closeManageRef) return undefined;
+    closeManageRef.current = () => {
+      if (manageOpen && !manageClosing) setManageClosing(true);
+    };
+    return () => {
+      closeManageRef.current = () => {};
+    };
+  }, [closeManageRef, manageClosing, manageOpen]);
+
+  useEffect(() => {
+    onManageOpenChangeRef.current?.(manageOpen && !manageClosing);
+    return () => onManageOpenChangeRef.current?.(false);
+  }, [manageClosing, manageOpen]);
 
   const closeMenuThen = (after) => {
     setMenuOpen(false);
@@ -282,9 +305,15 @@ const GroupChatInfoModal = ({
     if (appointPerson) setAppointClosing(true);
     if (restrictPerson) setRestrictClosing(true);
     if (addOpen) setAddClosing(true);
+    if (manageOpen) setManageClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
+
+  useEffect(() => {
+    if (!manageOpen || manageClosing || staff) return;
+    setManageClosing(true);
+  }, [manageClosing, manageOpen, staff]);
 
   useEffect(() => {
     if (!restrictPerson || restrictClosing) return;
@@ -324,6 +353,7 @@ const GroupChatInfoModal = ({
       if (appointPerson && !appointClosing) return;
       if (restrictPerson && !restrictClosing) return;
       if (addOpen && !addClosing) return;
+      if (manageOpen && !manageClosing) return;
       if (membersOpen && !membersClosing) return;
       if (menuOpen) {
         setMenuOpen(false);
@@ -333,7 +363,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, closing, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
+  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, closing, manageClosing, manageOpen, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -481,6 +511,20 @@ const GroupChatInfoModal = ({
               <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
             </button>
           </div>
+          {staff ? (
+            <button
+              type="button"
+              className="group-chat-info-manage"
+              onClick={() => {
+                setManageClosing(false);
+                setManageOpen(true);
+              }}
+            >
+              <i className="fa-solid fa-shield-halved" aria-hidden="true" />
+              <span>{ru ? 'Управление и настройки' : 'Boshqaruv va sozlamalar'}</span>
+              <i className="fa-solid fa-angle-right" aria-hidden="true" />
+            </button>
+          ) : null}
           <GroupChatInfoFilter
             lang={lang}
             memberCount={memberCount}
@@ -561,6 +605,18 @@ const GroupChatInfoModal = ({
           )}
         </div>
       </section>
+      {manageOpen ? (
+        <GroupChatManageModal
+          lang={lang}
+          group={group}
+          closing={manageClosing || closing}
+          onClose={() => setManageClosing(true)}
+          onExited={() => {
+            setManageOpen(false);
+            setManageClosing(false);
+          }}
+        />
+      ) : null}
       {membersOpen ? (
         <GroupChatMembersModal
           key={membersMount}

@@ -374,6 +374,46 @@
   font-size: 0.85rem;
 }
 
+.group-chat-info-manage {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: auto;
+  margin: 0 0.7rem 0.55rem;
+  padding: 0.82rem 0.95rem;
+  border: 0;
+  border-radius: 16px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-info-manage:hover {
+  background: #6800D6;
+}
+
+.group-chat-info-manage > .fa-shield-halved {
+  flex: 0 0 auto;
+  font-size: 1.05rem;
+}
+
+.group-chat-info-manage span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.group-chat-info-manage > .fa-angle-right {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
 .group-chat-info-tool span {
   min-width: 0;
   color: #fff;
