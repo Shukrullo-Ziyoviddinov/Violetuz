@@ -85,6 +85,12 @@ const groupSchema = new mongoose.Schema(
       ],
       default: () => [],
     },
+    /** all | admins | none — kim guruhga yoza oladi. Default: hamma. */
+    writeAccess: {
+      type: String,
+      enum: ['all', 'admins', 'none'],
+      default: 'all',
+    },
     hiddenFor: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -197,6 +203,7 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
           : {},
       }))
       .filter((row) => row.userId),
+    writeAccess: this.writeAccess === 'admins' || this.writeAccess === 'none' ? this.writeAccess : 'all',
     writeBans: (Array.isArray(this.writeBans) ? this.writeBans : [])
       .map((row) => {
         const userId = String(row?.userId || '').trim();

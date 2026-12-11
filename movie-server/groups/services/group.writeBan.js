@@ -32,7 +32,32 @@ const banOf = (group, userId) => {
 
 const activeUntilOf = (group, userId) => serializeUntil(banOf(group, userId));
 
+const writeAccessOf = (raw) => {
+  const value = String(raw || 'all').trim().toLowerCase();
+  if (value === 'admins' || value === 'none') return value;
+  return 'all';
+};
+
+const canWriteByAccess = (group, userId) => {
+  const me = memberKey(userId);
+  const owner = memberKey(group?.ownerId);
+  if (!me) return false;
+  if (owner && me === owner) return true;
+  const access = writeAccessOf(group?.writeAccess);
+  if (access === 'all') return true;
+  if (access === 'none') return false;
+  return (Array.isArray(group?.admins) ? group.admins : []).some(
+    (row) => memberKey(row?.userId?._id || row?.userId) === me
+  );
+};
+
 const assertCanWrite = (group, userId) => {
+  if (!canWriteByAccess(group, userId)) {
+    throw createHttpError(403, 'Yozish taqiqlangan', {
+      code: 'WRITE_RESTRICTED',
+      writeAccess: writeAccessOf(group?.writeAccess),
+    });
+  }
   const until = activeUntilOf(group, userId);
   if (!until) return;
   throw createHttpError(403, 'Yozish taqiqlangan', {
@@ -114,6 +139,8 @@ module.exports = {
   serializeUntil,
   banOf,
   activeUntilOf,
+  writeAccessOf,
+  canWriteByAccess,
   assertCanWrite,
   joinMemberUpdate,
   idsOf,

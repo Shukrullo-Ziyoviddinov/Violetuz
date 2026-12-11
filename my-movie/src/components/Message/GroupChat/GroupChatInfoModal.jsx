@@ -615,6 +615,7 @@ const GroupChatInfoModal = ({
             setManageOpen(false);
             setManageClosing(false);
           }}
+          onGroupChange={onGroupChange}
         />
       ) : null}
       {membersOpen ? (

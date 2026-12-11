@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
+import { setGroupWriteAccess } from '../../../api/groupsApi';
+import { writeAccessOf } from './groupChatPowers';
 import GroupChatGlobalModal from './GroupChatGlobalModal';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
@@ -29,6 +31,7 @@ const GroupChatManageModal = ({
   closing = false,
   onClose,
   onExited,
+  onGroupChange,
 }) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim() || (ru ? 'Группа' : 'Guruh');
@@ -42,8 +45,11 @@ const GroupChatManageModal = ({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [writeOpen, setWriteOpen] = useState(false);
   const [writeClosing, setWriteClosing] = useState(false);
-  const [writeWho, setWriteWho] = useState('all');
+  const [writeWho, setWriteWho] = useState(() => writeAccessOf(group));
+  const [writeBusy, setWriteBusy] = useState(false);
   const onCloseRef = useRef(onClose);
+  const onGroupChangeRef = useRef(onGroupChange);
+  onGroupChangeRef.current = onGroupChange;
   const onExitedRef = useRef(onExited);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
@@ -92,6 +98,27 @@ const GroupChatManageModal = ({
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [closing, writeClosing, writeOpen]);
+
+  useEffect(() => {
+    setWriteWho(writeAccessOf(group));
+  }, [group?.id, group?.writeAccess]);
+
+  const pickWriteWho = (id) => {
+    if (!id || id === writeWho || writeBusy) return;
+    const prev = writeWho;
+    const gid = String(group?.id || '').trim();
+    if (!gid) return;
+    setWriteWho(id);
+    setWriteBusy(true);
+    setGroupWriteAccess(gid, id)
+      .then((row) => {
+        if (row?.id) onGroupChangeRef.current?.(row);
+      })
+      .catch(() => setWriteWho(prev))
+      .finally(() => setWriteBusy(false));
+  };
+
+  const writeLabel = WRITE_WHO.find((item) => item.id === writeWho) || WRITE_WHO[0];
 
   const close = () => {
     if (closing) return;
@@ -175,7 +202,7 @@ const GroupChatManageModal = ({
           >
             <span>{ru ? 'Писать сообщения' : 'Xabar yozish'}</span>
             <span className="group-chat-manage-row-value">
-              {ru ? 'Все' : 'Hamma'}
+              {ru ? writeLabel.ru : writeLabel.uz}
               <i className="fa-solid fa-angle-right" aria-hidden="true" />
             </span>
           </button>
@@ -220,7 +247,8 @@ const GroupChatManageModal = ({
                   role="radio"
                   aria-checked={on}
                   className="group-chat-global-option"
-                  onClick={() => setWriteWho(item.id)}
+                  disabled={writeBusy}
+                  onClick={() => pickWriteWho(item.id)}
                 >
                   <span>{ru ? item.ru : item.uz}</span>
                   <GroupChatRadio on={on} />

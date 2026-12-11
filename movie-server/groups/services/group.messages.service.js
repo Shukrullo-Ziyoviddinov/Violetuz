@@ -35,7 +35,7 @@ const assertMember = async (userId, groupId) => {
   const group = await Group.findOne({
     _id: id,
     members: { $in: [meOid, me] },
-  }).select('_id members writeBans ownerId admins').lean();
+  }).select('_id members writeBans ownerId admins writeAccess').lean();
   if (!group) throw notFound('Guruh topilmadi');
   const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
   return { me, groupId: id, members, group };

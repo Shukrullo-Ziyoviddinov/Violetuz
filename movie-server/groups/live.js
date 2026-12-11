@@ -98,6 +98,18 @@ const publishGroupAdmins = (memberIds, payload) => {
   })}\n\n`);
 };
 
+const publishGroupSettings = (memberIds, payload) => {
+  const groupId = String(payload?.groupId || '');
+  if (!groupId) return 0;
+  const writeAccess = payload?.writeAccess === 'admins' || payload?.writeAccess === 'none'
+    ? payload.writeAccess
+    : 'all';
+  return writeToMembers(memberIds, `event: group-settings\ndata: ${JSON.stringify({
+    groupId,
+    writeAccess,
+  })}\n\n`);
+};
+
 const publishGroupWrite = (memberIds, payload) => {
   const groupId = String(payload?.groupId || '');
   const userId = String(payload?.userId || '');
@@ -160,6 +172,7 @@ module.exports = {
   publishGroupGone,
   publishGroupPin,
   publishGroupWrite,
+  publishGroupSettings,
   publishGroupAdmins,
   publishGroupMembers,
 };

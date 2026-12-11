@@ -95,6 +95,15 @@ export const kickGroupMember = async (groupId, userId) => {
   return parseJson(res);
 };
 
+export const setGroupWriteAccess = async (groupId, writeAccess) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/write-access`, {
+    method: 'POST',
+    body: JSON.stringify({ writeAccess }),
+  });
+  return parseJson(res);
+};
+
 export const restrictGroupWrite = async (groupId, { userId, duration } = {}) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/restrict-write`, {
@@ -283,6 +292,7 @@ const fanGroupLive = (type, item) => {
       else if (type === 'gone') handlers.onGone?.(item);
       else if (type === 'pin') handlers.onPin?.(item);
       else if (type === 'write') handlers.onWrite?.(item);
+      else if (type === 'settings') handlers.onSettings?.(item);
       else if (type === 'admins') handlers.onAdmins?.(item);
       else if (type === 'members') handlers.onMembers?.(item);
       else if (type === 'reconnect') handlers.onReconnect?.();
@@ -323,6 +333,10 @@ const bindGroupLiveSource = (source) => {
   source.addEventListener('group-write', (event) => {
     const item = parseLive(event);
     if (item?.groupId && item?.userId) fanGroupLive('write', item);
+  });
+  source.addEventListener('group-settings', (event) => {
+    const item = parseLive(event);
+    if (item?.groupId) fanGroupLive('settings', item);
   });
   source.addEventListener('group-admins', (event) => {
     const item = parseLive(event);

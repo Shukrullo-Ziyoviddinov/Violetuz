@@ -30,7 +30,7 @@ const formatBanClock = (until) => {
   return `${minutes}:${pad(seconds)}`;
 };
 
-const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker, onTyping, disabled = false, writeBanUntil = '', reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
+const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker, onTyping, disabled = false, writeBanUntil = '', writeLocked = false, reply = null, onCancelReply, edit = null, onCancelEdit, onCommitEdit, selfId = '', peerName = '', onOpenVideo, onSendVoice, onPickPhotos, onPickClips }) => {
   const recorder = useVoiceRecorder(onSendVoice);
   const recording = recorder.phase !== 'idle';
   const inputRef = useRef(null);
@@ -44,7 +44,8 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   const banLeft = banUntil === 'forever'
     ? Infinity
     : (Date.parse(banUntil) - banNow);
-  const writeBanned = Boolean(banUntil) && (banUntil === 'forever' || (Number.isFinite(banLeft) && banLeft > 0));
+  const timedBan = Boolean(banUntil) && (banUntil === 'forever' || (Number.isFinite(banLeft) && banLeft > 0));
+  const writeBanned = writeLocked || timedBan;
   const locked = disabled || writeBanned;
   const banClock = writeBanned ? formatBanClock(banUntil) : '';
   const placeholder = writeBanned
@@ -63,10 +64,16 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   const canSend = text.trim().length > 0;
 
   useEffect(() => {
-    if (!writeBanned || banUntil === 'forever') return undefined;
+    if (!timedBan || banUntil === 'forever') return undefined;
     const tick = window.setInterval(() => setBanNow(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [banUntil, writeBanned]);
+  }, [banUntil, timedBan]);
+
+  useEffect(() => {
+    if (!writeBanned) return;
+    setEmojiOpen(false);
+    emojiRef.current?.close();
+  }, [writeBanned]);
 
   useEffect(() => {
     if ((reply?.id || edit?.id) && !locked && !document.querySelector('.chat-video-player')) inputRef.current?.focus();
@@ -161,6 +168,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
   };
 
   const insertEmoji = (char) => {
+    if (writeBanned) return;
     setText((current) => {
       const next = `${current}${char}`.slice(0, 2000);
       onTyping?.(next.trim().length > 0);
@@ -245,7 +253,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
       <VoiceRecorderPanel recorder={recorder} />
       <form aria-hidden={recording || undefined} className={`chat-composer${open ? ' is-open' : ''}${writeBanned ? ' is-write-ban' : ''}`} onSubmit={submit}>
         <div className={`chat-composer-field${canSend ? ' has-text' : ''}${writeBanned ? ' is-banned' : ''}`} onPointerDown={openComposer}>
-          {writeBanned ? (
+          {timedBan ? (
             <span className="chat-composer-ban-clock" aria-hidden="true">
               <i className="fa-regular fa-clock" />
               {banClock ? <span>{banClock}</span> : null}
@@ -393,14 +401,17 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
           onClose={() => setEmojiOpen(false)}
           onPick={insertEmoji}
           onSendAnimation={(item) => {
+            if (writeBanned) return;
             setEmojiOpen(false);
             onSendAnimation?.(item);
           }}
           onSendGif={(item) => {
+            if (writeBanned) return;
             setEmojiOpen(false);
             onSendGif?.(item);
           }}
           onSendSticker={(item) => {
+            if (writeBanned) return;
             setEmojiOpen(false);
             onSendSticker?.(item);
           }}

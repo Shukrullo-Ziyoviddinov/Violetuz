@@ -269,6 +269,32 @@ export const writeDurationOf = (person, group, selfId = '') => {
   return '';
 };
 
+export const writeAccessOf = (group) => {
+  const value = String(group?.writeAccess || 'all').trim().toLowerCase();
+  if (value === 'admins' || value === 'none') return value;
+  return 'all';
+};
+
+export const groupCanWrite = ({ meId, group } = {}) => {
+  const me = idOf(meId);
+  if (!me) return false;
+  const role = groupRoleOf({
+    userId: me,
+    ownerId: group?.ownerId,
+    adminIds: adminIdsOf(group),
+  });
+  if (role === GROUP_ROLE.owner) return true;
+  const access = writeAccessOf(group);
+  if (access === 'all') return true;
+  if (access === 'none') return false;
+  return role === GROUP_ROLE.admin;
+};
+
+export const applyGroupWriteAccess = (group, payload) => {
+  if (!group?.id || idOf(group.id) !== idOf(payload?.groupId)) return group;
+  return { ...group, writeAccess: writeAccessOf(payload) };
+};
+
 export const applyGroupWriteBan = (group, payload, selfId = '') => {
   if (!group?.id || String(group.id) !== String(payload?.groupId || '')) return group;
   const uid = idOf(payload?.userId);

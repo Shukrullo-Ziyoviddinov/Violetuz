@@ -1222,9 +1222,12 @@ input.chat-reply-draft-text {
   display: none;
 }
 
+.chat-composer.is-write-ban {
+  opacity: 0.52;
+}
+
 .chat-composer.is-write-ban .chat-composer-tools {
   pointer-events: none;
-  opacity: 0.45;
 }
 
 .chat-composer-input {

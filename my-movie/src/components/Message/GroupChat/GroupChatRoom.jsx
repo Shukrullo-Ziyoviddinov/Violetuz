@@ -70,7 +70,7 @@ import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
-import { applyGroupAdmins, applyGroupWriteBan, groupCanPinMessage, groupCanWipeMessage, writeUntilOf } from './groupChatPowers';
+import { applyGroupAdmins, applyGroupWriteAccess, applyGroupWriteBan, groupCanPinMessage, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
@@ -743,6 +743,10 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
         if (closed || !sameGroup(item.groupId) || !item.userId) return;
         setGroup((current) => applyGroupWriteBan(current, item, selfIdRef.current));
       },
+      onSettings: (item) => {
+        if (closed || !sameGroup(item.groupId)) return;
+        setGroup((current) => applyGroupWriteAccess(current, item));
+      },
       onAdmins: (item) => {
         if (closed || !sameGroup(item.groupId)) return;
         setGroup((current) => applyGroupAdmins(current, item));
@@ -900,6 +904,26 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     return () => window.removeEventListener('violet-chat-bubbles', onBubbles);
   }, []);
 
+  const applyWriteDenied = useCallback((error) => {
+    if (error?.details?.code !== 'WRITE_RESTRICTED') return;
+    const access = error.details.writeAccess;
+    const until = error.details.until;
+    setGroup((current) => {
+      let next = current;
+      if (access === 'all' || access === 'admins' || access === 'none') {
+        next = applyGroupWriteAccess(next, { groupId: next?.id || groupId, writeAccess: access });
+      }
+      if (until) {
+        next = applyGroupWriteBan(next, {
+          groupId: next?.id || groupId,
+          userId: selfId,
+          until,
+        }, selfId);
+      }
+      return next;
+    });
+  }, [groupId, selfId]);
+
   const postMessage = useCallback(async (payload, reuseId = '') => {
     if (!groupId || !isLoggedIn) return;
     const localId = reuseId || `local-${Date.now()}-${localSeq.current + 1}`;
@@ -952,18 +976,12 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
         .filter((item) => item.id !== localId && item.id !== row.id)
         .concat([{ ...row, ...(replyTo && !row.replyTo ? { replyTo } : {}) }]));
     } catch (error) {
-      if (error?.details?.code === 'WRITE_RESTRICTED') {
-        setGroup((current) => applyGroupWriteBan(current, {
-          groupId,
-          userId: selfId,
-          until: error.details.until,
-        }, selfId));
-      }
+      applyWriteDenied(error);
       setMessages((current) => current.map((item) => (
         item.id === localId ? { ...item, status: 'failed' } : item
       )));
     }
-  }, [groupId, isLoggedIn, selfId]);
+  }, [applyWriteDenied, groupId, isLoggedIn, selfId]);
 
   const deliverGroupVoice = useCallback(async (row) => {
     const localId = row?.id;
@@ -1010,6 +1028,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       });
     } catch (error) {
       if (controller.signal.aborted) return;
+      applyWriteDenied(error);
       setMessages((current) => current.map((item) => (
         item.id === localId
           ? { ...item, status: 'failed', sendError: error.userMessage }
@@ -1018,7 +1037,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     } finally {
       if (uploads.get(localId) === controller) uploads.delete(localId);
     }
-  }, [groupId, isLoggedIn, selfId]);
+  }, [applyWriteDenied, groupId, isLoggedIn, selfId]);
 
   const queueVoice = useCallback((blob, draftId, duration) => {
     if (!groupId || !isLoggedIn || !blob) return;
@@ -2306,6 +2325,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           lang={lang}
           disabled={!canCompose}
           writeBanUntil={writeUntilOf({ id: selfId }, group, selfId)}
+          writeLocked={Boolean(selfId) && !groupCanWrite({ meId: selfId, group })}
           selfId={selfId}
           peerName={group?.name || ''}
           reply={editTarget ? null : replyTarget}

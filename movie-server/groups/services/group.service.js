@@ -23,7 +23,7 @@ const {
   idsOf,
   requireUserOid,
 } = require('./group.writeBan');
-const { publishGroupWrite, publishGroupAdmins, publishGroupMembers } = require('../live');
+const { publishGroupWrite, publishGroupAdmins, publishGroupMembers, publishGroupSettings } = require('../live');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 const { blockMapFor } = require('../../message/block');
 const { isOnline } = require('../../presence/live');
@@ -151,6 +151,7 @@ const createGroup = async ({ ownerId, name, avatar, description, visibility, use
     avatar: avatarUrl || '',
     visibility: vis,
     members,
+    writeAccess: 'all',
   };
 
   if (vis === 'public') {
@@ -810,6 +811,42 @@ const addMembersToGroup = async (actorId, groupId, memberIds) => {
   return row;
 };
 
+const setGroupWriteAccess = async (actorId, groupId, rawAccess) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  const owner = memberKey(group.ownerId) === me;
+  const admin = (Array.isArray(group.admins) ? group.admins : []).some(
+    (row) => memberKey(row?.userId) === me
+  );
+  if (!owner && !admin) {
+    throw createHttpError(403, 'Sozlama huquqi yo‘q');
+  }
+  const access = String(rawAccess || '').trim().toLowerCase();
+  if (access !== 'all' && access !== 'admins' && access !== 'none') {
+    throw badRequest('Sozlama noto‘g‘ri');
+  }
+  await Group.updateOne({ _id: group._id }, { $set: { writeAccess: access } });
+  const row = await getGroupForMember(me, gid);
+  const notify = notifyUserIds(group.members);
+  try {
+    publishGroupSettings(notify, { groupId: gid, writeAccess: access });
+  } catch (_err) {
+    /* Sozlama saqlangan. */
+  }
+  return row;
+};
+
 const hideGroupForMe = async (userId, groupId) => {
   const me = memberKey(userId);
   const id = memberKey(groupId);
@@ -856,6 +893,7 @@ module.exports = {
   restrictWrite,
   kickMember,
   addMembersToGroup,
+  setGroupWriteAccess,
   hideGroupForMe,
   joinMemberUpdate,
 };
