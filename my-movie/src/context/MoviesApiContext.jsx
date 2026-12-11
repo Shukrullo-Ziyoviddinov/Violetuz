@@ -1,22 +1,29 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchAllMovies, fetchMovieById, fetchMovieSections, fetchHomeContent } from '../api/moviesApi';
+import { fetchAllMovies, fetchHomeMovieCards, fetchMovieById, fetchMovieSections, fetchHomeContent } from '../api/moviesApi';
 import { fetchAllBanners } from '../api/bannersApi';
 import { fetchAllGenres } from '../api/genresApi';
 import { fetchAllCategories } from '../api/categoriesApi';
 import { fetchAllAds } from '../api/adsApi';
 import { fetchAllShorts } from '../api/shortsApi';
 import { fetchSiteLinks } from '../api/siteLinksApi';
-import { fetchAllVideoBanners } from '../api/videoBannersApi';
+import { fetchAllVideoBanners, fetchVideoBannersByType } from '../api/videoBannersApi';
 import { resolveShortsWithMovies } from '../utils/resolveShortsWithMovies';
+import { useHomeResources } from './HomeResourcesContext';
 
 const MoviesApiContext = createContext(null);
 
 export const MoviesApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
+  const resources = useHomeResources();
+  const home = resources?.home === true;
+  const wants = (key) => resources?.keys.includes(key);
+  const fullCatalog = !home || wants('movieCatalog');
+  const useHomeCards = home && !fullCatalog;
   const moviesQuery = useQuery({
-    queryKey: ['movies'],
-    queryFn: fetchAllMovies,
+    queryKey: useHomeCards ? ['home-movie-cards'] : ['movies'],
+    queryFn: useHomeCards ? fetchHomeMovieCards : fetchAllMovies,
+    enabled: fullCatalog || wants('movieCards'),
     staleTime: 60_000,
     retry: 1,
   });
@@ -40,6 +47,7 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const genresQuery = useQuery({
     queryKey: ['genres'],
+    enabled: !home || wants('movieCatalog'),
     queryFn: fetchAllGenres,
     staleTime: 5 * 60_000,
     retry: 1,
@@ -52,25 +60,29 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const adsQuery = useQuery({
     queryKey: ['ads'],
+    enabled: !home || wants('ads'),
     queryFn: fetchAllAds,
     staleTime: 60_000,
     retry: 1,
   });
   const shortsQuery = useQuery({
     queryKey: ['shorts'],
+    enabled: !home || wants('shorts'),
     queryFn: fetchAllShorts,
     staleTime: 60_000,
     retry: 1,
   });
   const siteLinksQuery = useQuery({
     queryKey: ['site-links'],
+    enabled: !home || wants('siteLinks'),
     queryFn: fetchSiteLinks,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const videoBannersQuery = useQuery({
-    queryKey: ['video-banners'],
-    queryFn: fetchAllVideoBanners,
+    queryKey: home ? ['video-banners', 'movie'] : ['video-banners'],
+    enabled: !home || wants('videoBanners'),
+    queryFn: home ? () => fetchVideoBannersByType('movie') : fetchAllVideoBanners,
     staleTime: 60_000,
     retry: 1,
   });
@@ -136,9 +148,10 @@ export const MoviesApiProvider = ({ children }) => {
     shortsQuery.isPending ||
     siteLinksQuery.isPending ||
     videoBannersQuery.isPending;
-  const bannersLoading = moviesQuery.isPending || bannersQuery.isPending;
+  const bannersLoading = bannersQuery.isPending;
   const moviesLoading =
-    moviesQuery.isPending || sectionsQuery.isPending || homeContentQuery.isPending;
+    ((!home || fullCatalog || wants('movieCards')) && moviesQuery.isPending) ||
+    sectionsQuery.isPending || homeContentQuery.isPending;
   const categoriesLoading = categoriesQuery.isPending;
   const shortsLoading = shortsQuery.isPending;
   const videoBannersLoading = videoBannersQuery.isPending;

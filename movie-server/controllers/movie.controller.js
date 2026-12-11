@@ -5,8 +5,8 @@ const { badRequest } = require('../utils/errors');
 const { getTopRatedMovieWindow } = require('../services/topRatedMovies.service');
 
 const getMovies = async (req, res) => {
-  const { categoryName, search } = req.query;
-  const movies = await movieService.getAll({ categoryName, search });
+  const { categoryName, search, view, ids } = req.query;
+  const movies = await movieService.getAll({ categoryName, search, view, ids });
   sendSuccess(res, {
     count: movies.length,
     data: movies,

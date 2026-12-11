@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_LIMIT } from '../components/ShowMoreButton/ShowMoreButton';
 import Banner from '../components/Banner/Banner';
@@ -19,37 +19,41 @@ import HomeTrailerRows from '../trailer-home-feed/HomeTrailerRows';
 import { useMoviesApi } from '../context/MoviesApiContext';
 import { useHomeCategoryRecommendations } from '../hooks/useHomeCategoryRecommendations';
 import { isPagedMovieCategory } from '../paged-list/movieCategories';
+import DeferredHomeBlock, { HOME_BLOCK_RESOURCES } from './DeferredHomeBlock';
 import './Home.css';
 
 const HOME_MOVIE_SKELETON_COUNT = 3;
 
+function LegacyHomeMovieRow({ section }) {
+  const { t } = useTranslation();
+  const { getMoviesByCategory, moviesLoading } = useMoviesApi();
+  const { categoryName, id, titleKey, moreTo, showHorizontalScroll } = section;
+  const { byCategory, isLoading } = useHomeCategoryRecommendations([categoryName]);
+  const personalized = byCategory[categoryName];
+  const waiting = !personalized?.length && (isLoading || moviesLoading);
+  return (
+    <Movies
+      sectionType={id}
+      filteredMovies={personalized?.length ? personalized : waiting ? [] : getMoviesByCategory(categoryName)}
+      limit={DEFAULT_LIMIT}
+      showHorizontalScroll={Boolean(showHorizontalScroll)}
+      headerTitle={t(titleKey)}
+      moreTo={moreTo}
+      isLoading={waiting}
+    />
+  );
+}
+
 const Home = () => {
   const { t } = useTranslation();
   const {
-    getMoviesByCategory,
     getSectionById,
     homeContent,
     moviesLoading,
-    sections,
   } = useMoviesApi();
 
   const blocks = Array.isArray(homeContent) ? homeContent : [];
   const showHomeMovieSkeletons = moviesLoading && blocks.length === 0;
-
-  const homeCategoryNames = useMemo(() => {
-    const sectionList = Array.isArray(sections) ? sections : [];
-    const byId = new Map(sectionList.map((s) => [s.id, s]));
-    const names = [];
-    for (const block of blocks) {
-      if (!block?.sectionId) continue;
-      const section = byId.get(block.sectionId);
-      if (section?.categoryName && !isPagedMovieCategory(section.categoryName)) names.push(section.categoryName);
-    }
-    return names;
-  }, [blocks, sections]);
-
-  const { byCategory: personalizedByCategory, isLoading: recsLoading } =
-    useHomeCategoryRecommendations(homeCategoryNames);
 
   return (
     <div className="home">
@@ -71,20 +75,19 @@ const Home = () => {
         : blocks.map((block, idx) => {
             if (block.type === 'shorts') {
               return (
-                <HomeShorts
-                  key={`shorts-${block.variant || idx}`}
-                  variant={block.variant}
-                />
+                <DeferredHomeBlock key={`shorts-${block.variant || idx}`}>
+                  <HomeShorts variant={block.variant} />
+                </DeferredHomeBlock>
               );
             }
             if (block.type === 'topRated') {
               return <TopRatedContent key="topRated" />;
             }
             if (block.type === 'videoBanner') {
-              return <VideoBanner key="videoBanner" typeFilter="movie" />;
+              return <DeferredHomeBlock key="videoBanner" resources={HOME_BLOCK_RESOURCES.videoBanner}><VideoBanner typeFilter="movie" /></DeferredHomeBlock>;
             }
             if (block.type === 'recommendedActors') {
-              return <RecommendedActors key="recommendedActors" />;
+              return <DeferredHomeBlock key="recommendedActors"><RecommendedActors /></DeferredHomeBlock>;
             }
             const section = getSectionById(block.sectionId);
             if (!section) {
@@ -107,19 +110,8 @@ const Home = () => {
               categoryName,
               titleKey,
               moreTo,
-              showHorizontalScroll,
             } = section;
-            // Guest/login API birinchi; katalog faqat fetch tugagach / bo‘sh / xatoda
-            // authReady oldin ham recsLoading=true → skeleton, katalog flash yo‘q
             const isPaged = isPagedMovieCategory(categoryName);
-            const personalized = personalizedByCategory[categoryName];
-            const hasPersonalized = personalized?.length > 0;
-            const waitingRecs = recsLoading && !hasPersonalized;
-            const filteredMovies = hasPersonalized
-              ? personalized
-              : waitingRecs
-                ? []
-                : isPaged ? [] : getMoviesByCategory(categoryName);
             return (
               <React.Fragment key={sectionType}>
                 {isPaged ? (
@@ -129,20 +121,16 @@ const Home = () => {
                     headerTitle={t(titleKey)}
                     moreTo={moreTo || `/category/${encodeURIComponent(categoryName)}`}
                   />
-                ) : <Movies
-                  sectionType={sectionType}
-                  filteredMovies={filteredMovies}
-                  limit={DEFAULT_LIMIT}
-                  showHorizontalScroll={!!showHorizontalScroll}
-                  headerTitle={t(titleKey)}
-                  moreTo={moreTo}
-                  isLoading={waitingRecs}
-                />}
-                {sectionType === 'koreaDrama' ? <WeeklyTopMovies /> : null}
-                {sectionType === 'animations' ? <MonthlyTopMovies /> : null}
+                ) : (
+                  <DeferredHomeBlock resources={HOME_BLOCK_RESOURCES.movieCards}>
+                    <LegacyHomeMovieRow section={section} />
+                  </DeferredHomeBlock>
+                )}
+                {sectionType === 'koreaDrama' ? <DeferredHomeBlock><WeeklyTopMovies /></DeferredHomeBlock> : null}
+                {sectionType === 'animations' ? <DeferredHomeBlock><MonthlyTopMovies /></DeferredHomeBlock> : null}
                 {sectionType === 'koreaDrama' ? <TrillerSection /> : null}
-                {sectionType === 'russianMovies' ? <TopActors /> : null}
-                {sectionType === 'actionMovies' ? <WeeklyTopActors /> : null}
+                {sectionType === 'russianMovies' ? <DeferredHomeBlock><TopActors /></DeferredHomeBlock> : null}
+                {sectionType === 'actionMovies' ? <DeferredHomeBlock><WeeklyTopActors /></DeferredHomeBlock> : null}
               </React.Fragment>
             );
           })}

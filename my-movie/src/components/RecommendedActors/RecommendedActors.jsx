@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import { useActorsApi } from '../../context/ActorsApiContext';
+import { useHomeResourceRequest, useHomeResources } from '../../context/HomeResourcesContext';
+import { useHomeActorCards } from '../../hooks/useHomeActorCards';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useRecommendedActorsRanking } from '../../hooks/useRecommendedActorsRanking';
 import { useTrendingActorsRanking } from '../../hooks/useTrendingActorsRanking';
@@ -12,6 +14,7 @@ import RecommendedActorCard from './RecommendedActorCard';
 import './RecommendedActors.css';
 
 const RECOMMENDED_ACTORS_SKELETON_COUNT = 8;
+const ACTOR_FALLBACK = ['actors'];
 
 const uniqueActorsById = (list) => {
   const seen = new Set();
@@ -55,10 +58,17 @@ const RecommendedActors = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const lang = i18n.language === 'ru' ? 'ru' : 'uz';
-  const { allActors, actorsLoading } = useActorsApi();
+  const { allActors: catalog, actorsLoading } = useActorsApi();
   const authReady = useAppSelector(selectAuthReady);
   const { ranked, loading: rankingLoading } = useRecommendedActorsRanking();
   const { trending, loading: trendingLoading } = useTrendingActorsRanking();
+  const waitingPersonalized = !authReady || rankingLoading;
+  const rankingReady = !waitingPersonalized && !trendingLoading;
+  const home = useHomeResources()?.home === true;
+  const cards = useHomeActorCards([...(ranked ?? []), ...(trending ?? [])], rankingReady);
+  const useFallback = home && rankingReady && !cards.loading && !cards.actors.length;
+  useHomeResourceRequest(useFallback ? ACTOR_FALLBACK : null);
+  const allActors = cards.actors && !useFallback ? cards.actors : catalog;
 
   const displayActors = useMemo(
     () => mergeActorsByPersonalAndTrending(allActors, ranked, trending),
@@ -66,9 +76,9 @@ const RecommendedActors = () => {
   );
   // Login + guest: shaxsiy ranking kelguncha skeleton (trending flash yo‘q)
   // Merge tartibi o‘zgarmaydi: shaxsiy → trending
-  const waitingPersonalized = !authReady || rankingLoading;
-  const showSectionSkeleton = actorsLoading || trendingLoading || waitingPersonalized;
-  const showTitleSkeleton = actorsLoading && allActors.length === 0;
+  const waitingActors = home && !useFallback ? cards.loading : actorsLoading;
+  const showSectionSkeleton = waitingActors || trendingLoading || waitingPersonalized;
+  const showTitleSkeleton = waitingActors && allActors.length === 0;
 
   const handleActorClick = (actorId) => {
     navigate(`/actor/${actorId}`);

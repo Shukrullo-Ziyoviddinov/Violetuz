@@ -24,6 +24,15 @@ export const fetchAllMovies = async () => {
   return normalizeMoviesPayload(data);
 };
 
+export const fetchHomeMovieCards = async ({ ids, signal } = {}) => {
+  const query = new URLSearchParams({ view: 'home' });
+  if (ids?.length) query.set('ids', ids.join(','));
+  const cards = normalizeMoviesPayload(await fetchJson(`${API_BASE_URL}/movies?${query}`, signal));
+  if (!ids?.length) return cards;
+  const wanted = new Set(ids.map(String));
+  return cards.filter((card) => wanted.has(String(card.id)));
+};
+
 export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters, signal, readCatalog }) => {
   const readFallback = async () =>
     readTopRatedCatalogPage(await readCatalog(), { offset, limit, version, filters });

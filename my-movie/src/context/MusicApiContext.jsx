@@ -1,3 +1,4 @@
+import { useHomeResources } from './HomeResourcesContext';
 import React, { createContext, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,8 +29,11 @@ const MusicApiContext = createContext(null);
 
 export const MusicApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
+  const resources = useHomeResources();
+  const enabled = !resources?.home || resources.keys.includes('musicCatalog');
 
   const musicQuery = useQuery({
+    enabled,
     queryKey: ['music'],
     queryFn: fetchAllMusic,
     staleTime: 60_000,
@@ -37,6 +41,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const albumsQuery = useQuery({
+    enabled,
     queryKey: ['albums'],
     queryFn: fetchAllAlbums,
     staleTime: 60_000,
@@ -44,6 +49,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const clipsQuery = useQuery({
+    enabled,
     queryKey: ['clips'],
     queryFn: fetchAllClips,
     staleTime: 60_000,
@@ -51,6 +57,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const concertsQuery = useQuery({
+    enabled,
     queryKey: ['concerts'],
     queryFn: fetchAllConcerts,
     staleTime: 60_000,
@@ -58,6 +65,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const artistMusicStoriesQuery = useQuery({
+    enabled,
     queryKey: ['artist-music-stories'],
     queryFn: fetchAllArtistMusicStories,
     staleTime: 60_000,
@@ -65,18 +73,21 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const artistsQuery = useQuery({
+    enabled,
     queryKey: ['artists'],
     queryFn: fetchAllArtists,
     staleTime: 60_000,
     retry: 1,
   });
   const musicShortsQuery = useQuery({
+    enabled,
     queryKey: ['music-shorts'],
     queryFn: fetchAllMusicShorts,
     staleTime: 60_000,
     retry: 1,
   });
   const musicBannersQuery = useQuery({
+    enabled,
     queryKey: ['music-banners'],
     queryFn: fetchAllMusicBanners,
     staleTime: 60_000,
@@ -84,6 +95,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const sectionsQuery = useQuery({
+    enabled,
     queryKey: ['music-sections'],
     queryFn: fetchMusicSections,
     staleTime: 5 * 60_000,
@@ -91,6 +103,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const clipSectionsQuery = useQuery({
+    enabled,
     queryKey: ['clip-sections'],
     queryFn: fetchClipSections,
     staleTime: 5 * 60_000,
@@ -98,6 +111,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const concertSectionsQuery = useQuery({
+    enabled,
     queryKey: ['concert-sections'],
     queryFn: fetchConcertSections,
     staleTime: 5 * 60_000,
@@ -105,6 +119,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const pageContentQuery = useQuery({
+    enabled,
     queryKey: ['music-page-content'],
     queryFn: fetchMusicPageContent,
     staleTime: 5 * 60_000,

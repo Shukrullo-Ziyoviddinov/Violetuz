@@ -1,9 +1,13 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest, useHomeResources } from '../../context/HomeResourcesContext';
+import { useHomeMovieCards } from '../../hooks/useHomeMovieCards';
+import { fetchShortsByIds } from '../../api/shortsApi';
 import { resolveShortsWithMovies } from '../../utils/resolveShortsWithMovies';
 import { fetchShortsShelf } from '../../api/shortsRecoApi';
 import { getShortsForHomeBlock } from '../../algo/shortsRecommendationAlgo';
@@ -17,6 +21,7 @@ import './HomeShorts.css';
 const blockIndexMap = { default: 0, primary: 0, secondary: 1, tertiary: 2, quaternary: 3, quinary: 4 };
 const HOME_SHORTS_SKELETON_COUNT = 8;
 const SHELF_SIZE = 10;
+const SHORTS_FALLBACK = ['shorts'];
 
 /** 2-, 4-, 6-... pozitsiyadagi videolar ko'rinishda avto-ijro */
 const shouldAutoPlay = (index) => (index + 1) % 2 === 0;
@@ -37,18 +42,33 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const [shelfFailed, setShelfFailed] = useState(false);
 
   const isMusic = source === 'music';
+  const isMovieHome = useHomeResources()?.home && !isMusic;
+  const ids = (shelfIds ?? []).map(({ id }) => Number(id)).filter((id) => Number.isSafeInteger(id) && id > 0);
+  const shelfQuery = useQuery({
+    queryKey: ['home-short-cards', ids],
+    queryFn: ({ signal }) => fetchShortsByIds(ids, signal),
+    enabled: Boolean(isMovieHome && ids.length),
+    staleTime: 60_000,
+  });
+  const useFallback = shelfFailed || (isMovieHome && shelfQuery.isError);
+  useHomeResourceRequest(isMovieHome && useFallback ? SHORTS_FALLBACK : null);
+  const blockIndex = blockIndexMap[variant] ?? 0;
+  const rawShorts = isMovieHome
+    ? useFallback ? getShortsForHomeBlock(allShortsVideos, [], blockIndex).slice(0, SHELF_SIZE) : shelfQuery.data
+    : allShortsVideos;
+  const homeCards = useHomeMovieCards((rawShorts ?? []).map(({ movieId }) => movieId));
+  const movieCards = homeCards.movies ?? allMovies;
   const movieShortsCatalog = useMemo(
     () =>
-      resolveShortsWithMovies(allShortsVideos, allMovies, allMusic, allClips, allConcerts),
-    [allShortsVideos, allMovies, allMusic, allClips, allConcerts]
+      resolveShortsWithMovies(rawShorts, movieCards, allMusic, allClips, allConcerts),
+    [rawShorts, movieCards, allMusic, allClips, allConcerts]
   );
   const allShorts = isMusic ? musicShortsCatalog : movieShortsCatalog;
   /* API + bog‘liq kataloglar tugaguncha skeleton */
   const isDataLoading = isMusic
     ? musicShortsLoading
-    : shortsLoading || moviesLoading;
-
-  const blockIndex = blockIndexMap[variant] ?? 0;
+    : isMovieHome ? (useFallback ? shortsLoading : ids.length > 0 && shelfQuery.isPending) || homeCards.loading
+      : shortsLoading || moviesLoading;
 
   useEffect(() => {
     let cancelled = false;
@@ -73,7 +93,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
 
   const homeShorts = useMemo(() => {
     const fallback = () => getShortsForHomeBlock(allShorts, [], blockIndex).slice(0, SHELF_SIZE);
-    if (shelfFailed) return fallback();
+    if (useFallback) return isMovieHome ? allShorts : fallback();
     if (!Array.isArray(shelfIds)) return [];
     return shelfIds
       .map((row) => allShorts.find((item) => {
@@ -83,7 +103,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
       }))
       .filter(Boolean)
       .slice(0, SHELF_SIZE);
-  }, [allShorts, blockIndex, shelfFailed, shelfIds]);
+  }, [allShorts, blockIndex, isMovieHome, useFallback, shelfIds]);
 
   const shelfLoading = !shelfFailed && shelfIds == null;
   const showSectionSkeleton = shelfLoading || (isDataLoading && homeShorts.length === 0);
@@ -172,6 +192,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
                   >
                     <ShortsVideoThumb
                       videoSrc={getVideo(item)}
+                      deferMedia={Boolean(isMovieHome)}
                       onMouseEnter={
                         !isAutoPlay
                           ? (e) => {

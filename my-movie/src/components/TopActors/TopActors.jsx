@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import FollowingButton from '../../Music/FollowingButton/FollowingButton';
 import { useActorsApi } from '../../context/ActorsApiContext';
+import { useHomeActorCards } from '../../hooks/useHomeActorCards';
 import { useTopActors } from '../../hooks/useTopActors';
 import { topRankSrc } from '../../utils/topRankPreview';
 import './TopActors.css';
@@ -16,8 +17,11 @@ const TopActors = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const lang = i18n.language === 'ru' ? 'ru' : 'uz';
-  const { allActors } = useActorsApi();
-  const { items, loading } = useTopActors(10);
+  const { allActors: catalog } = useActorsApi();
+  const { items, loading: rankingLoading } = useTopActors(10);
+  const cards = useHomeActorCards(items);
+  const allActors = cards.actors ?? catalog;
+  const loading = rankingLoading || cards.loading;
 
   const displayActors = useMemo(() => {
     const byId = new Map((allActors || []).map((a) => [String(a.id), a]));

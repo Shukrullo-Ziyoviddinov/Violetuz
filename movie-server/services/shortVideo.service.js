@@ -11,6 +11,13 @@ const stripMongoId = (doc) => {
 class ShortVideoService {
   async getAll(filters = {}) {
     const query = {};
+    if (filters.ids != null) {
+      const ids = String(filters.ids).split(',').map(Number);
+      if (ids.length > 50 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+        throw badRequest('Invalid shorts ids');
+      }
+      query.id = { $in: ids };
+    }
 
     if (filters.movieId != null) {
       query.movieId = Number(filters.movieId);

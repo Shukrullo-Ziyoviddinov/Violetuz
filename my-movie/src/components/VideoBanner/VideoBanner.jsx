@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useHomeMovieCards } from '../../hooks/useHomeMovieCards';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { normalizeImagePath } from '../../utils/utils';
 import { matchId } from '../../utils/musicDataUtils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
@@ -32,8 +34,12 @@ const VideoBannerCard = ({
   onOpen,
   cardRef,
   videoRef,
+  deferMedia = false,
 }) => {
   const videoElRef = useRef(null);
+  const cardNode = useRef(null);
+  const visible = useSectionInView(cardNode);
+  const canPreload = !deferMedia || visible;
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
@@ -119,7 +125,7 @@ const VideoBannerCard = ({
   }, [videoSrc, banner.id]);
 
   useEffect(() => {
-    if (!videoSrc || videoReady || videoFailed) return undefined;
+    if (!canPreload || !videoSrc || videoReady || videoFailed) return undefined;
 
     const check = () => {
       const el = videoElRef.current;
@@ -144,7 +150,7 @@ const VideoBannerCard = ({
       window.clearInterval(intervalId);
       window.clearTimeout(timeoutId);
     };
-  }, [videoSrc, videoReady, videoFailed]);
+  }, [canPreload, videoSrc, videoReady, videoFailed]);
 
   const markVideoReady = (e) => {
     const el = e?.currentTarget || videoElRef.current;
@@ -194,7 +200,10 @@ const VideoBannerCard = ({
 
   return (
     <div
-      ref={cardRef}
+      ref={(node) => {
+        cardNode.current = deferMedia ? node : null;
+        cardRef?.(node);
+      }}
       data-banner-id={banner.id}
       className={`video-banner-card${showContentSkeleton || showVideoSkeleton ? ' video-banner-card--loading' : ''}`}
       onClick={() => !showVideoSkeleton && onOpen?.(banner)}
@@ -221,7 +230,7 @@ const VideoBannerCard = ({
             src={videoSrc}
             muted={!unmuted}
             playsInline
-            preload="auto"
+            preload={canPreload ? 'auto' : 'none'}
             autoPlay={false}
             onLoadedData={markVideoReady}
             onLoadedMetadata={markVideoReady}
@@ -390,12 +399,15 @@ const VideoBanner = ({ typeFilter }) => {
     () => getVideoBannersByType(typeFilter),
     [getVideoBannersByType, typeFilter]
   );
+  const homeCards = useHomeMovieCards(filteredBanners.filter(({ type }) => type === 'movie').map(({ refId }) => refId));
+  const bannerMovies = homeCards.movies ?? allMovies;
+  const bannerMoviesLoading = homeCards.movies ? homeCards.loading : moviesLoading;
 
   const showSectionSkeleton =
     filteredBanners.length === 0 &&
     (typeFilter === 'music'
       ? videoBannersLoading
-      : videoBannersLoading || moviesLoading);
+      : videoBannersLoading || bannerMoviesLoading);
 
   const getNavigatePath = (banner) => {
     if (banner.type === 'movie') return `/movie/${banner.refId}`;
@@ -511,7 +523,7 @@ const VideoBanner = ({ typeFilter }) => {
             : filteredBanners.map((banner) => {
                 const isMovie = banner.type === 'movie';
                 const movie = isMovie
-                  ? (Array.isArray(allMovies) ? allMovies : []).find((m) =>
+                  ? (Array.isArray(bannerMovies) ? bannerMovies : []).find((m) =>
                       matchId(m.id, banner.refId)
                     )
                   : null;
@@ -522,7 +534,8 @@ const VideoBanner = ({ typeFilter }) => {
                     banner={banner}
                     movie={movie}
                     contentLang={contentLang}
-                    moviesLoading={moviesLoading}
+                    moviesLoading={bannerMoviesLoading}
+                    deferMedia={Boolean(homeCards.movies)}
                     unmuted={Boolean(unmutedIds[banner.id])}
                     onToggleMute={toggleMute}
                     onEnded={handleVideoEnded}

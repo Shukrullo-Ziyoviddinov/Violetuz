@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 
 const VIDEO_READY_TIMEOUT_MS = 20000;
 
@@ -12,12 +13,16 @@ const ShortsVideoThumb = ({
   className = 'shorts-video-thumb',
   still = false,
   loading = false,
+  deferMedia = false,
   onClick,
   onMouseEnter,
   onMouseLeave,
   children,
 }) => {
   const videoRef = useRef(null);
+  const thumbRef = useRef(null);
+  const visible = useSectionInView(thumbRef);
+  const canPreload = !deferMedia || visible;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -27,7 +32,7 @@ const ShortsVideoThumb = ({
   }, [videoSrc]);
 
   useEffect(() => {
-    if (!videoSrc || ready || failed) return undefined;
+    if (!canPreload || !videoSrc || ready || failed) return undefined;
 
     const check = () => {
       const el = videoRef.current;
@@ -52,7 +57,7 @@ const ShortsVideoThumb = ({
       window.clearInterval(intervalId);
       window.clearTimeout(timeoutId);
     };
-  }, [videoSrc, ready, failed]);
+  }, [canPreload, videoSrc, ready, failed]);
 
   const markReady = (e) => {
     const el = e?.currentTarget || videoRef.current;
@@ -106,6 +111,7 @@ const ShortsVideoThumb = ({
 
   return (
     <div
+      ref={deferMedia ? thumbRef : undefined}
       className={`${className}${showSkeleton ? ' shorts-video-thumb--loading' : ''}`}
       onClick={onClick}
       onMouseEnter={onMouseEnter}
@@ -128,7 +134,7 @@ const ShortsVideoThumb = ({
           muted
           loop={!still}
           playsInline
-          preload="auto"
+          preload={canPreload ? 'auto' : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
@@ -137,7 +143,7 @@ const ShortsVideoThumb = ({
           onError={markFailed}
         />
       )}
-      {children}
+      {canPreload ? children : null}
     </div>
   );
 };

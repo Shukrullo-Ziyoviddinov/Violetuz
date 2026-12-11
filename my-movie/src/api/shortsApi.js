@@ -19,8 +19,8 @@ export const normalizeShortsPayload = (payload) => {
   return list.filter(isShortVideoLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url, { credentials: 'include' });
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, { credentials: 'include', signal });
   if (!res.ok) {
     throw new Error(`Shorts API error: ${res.status}`);
   }
@@ -30,6 +30,13 @@ const fetchJson = async (url) => {
 export const fetchAllShorts = async () => {
   const data = await fetchJson(`${API_BASE_URL}/shorts`);
   return normalizeShortsPayload(data);
+};
+
+export const fetchShortsByIds = async (ids, signal) => {
+  const query = new URLSearchParams({ ids: ids.join(',') });
+  const wanted = new Set(ids.map(String));
+  return normalizeShortsPayload(await fetchJson(`${API_BASE_URL}/shorts?${query}`, signal))
+    .filter((short) => wanted.has(String(short.id)));
 };
 
 export const fetchShortsByMovieId = async (movieId) => {

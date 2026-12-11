@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { normalizeImagePath } from '../../utils/utils';
 import { matchId } from '../../utils/musicDataUtils';
 import { formatMovieRating } from '../Rating/CalculateRating';
@@ -32,7 +33,8 @@ const pickLocalized = (value, lang) => {
 
 const BANNER_SKELETON_SLIDES = ['left', 'center', 'right'];
 /** Broken/slow CDN — skeleton ushlab qolmasin */
-const BANNER_IMAGE_READY_TIMEOUT_MS = 20000;
+const BANNER_IMAGE_READY_TIMEOUT_MS = 5000;
+const BANNER_CATALOG_FALLBACK = ['movieCards'];
 /** Rasm ko‘rinib turadi, keyin video */
 const BANNER_VIDEO_REVEAL_MS = 5000;
 
@@ -48,12 +50,15 @@ const Banner = () => {
         if (uz.length) return uz;
         return getBannersByLang('ru');
     }, [contentLang, getBannersByLang]);
+    useHomeResourceRequest(currentBanners.some((banner) =>
+        linkedMovieId(banner.movieId) && !Object.prototype.hasOwnProperty.call(banner, 'movie')
+    ) ? BANNER_CATALOG_FALLBACK : null);
 
     const images = useMemo(() => {
         const movies = Array.isArray(allMovies) ? allMovies : [];
         return currentBanners.map((banner) => {
             const movieId = linkedMovieId(banner.movieId);
-            const movie = movieId ? movies.find((m) => matchId(m.id, movieId)) : null;
+            const movie = banner.movie ?? (movieId ? movies.find((m) => matchId(m.id, movieId)) : null);
             const movieImg = movie?.homeImg?.[contentLang] || movie?.homeImg?.uz || movie?.homeImg?.ru;
             const src = banner.image || movieImg || '';
             const manualTitleImg = String(banner.titleImg || '').trim();
@@ -149,20 +154,8 @@ const Banner = () => {
     useEffect(() => {
         if (bannersLoading || images.length === 0) return undefined;
 
-        const normalized = images.map((img) => normalizeImagePath(img.src)).filter(Boolean);
-        const uniqueSrcs = [...new Set(normalized)];
-        const titleSrcs = [...new Set(
-            images.flatMap((img) => [img.movieTitleImg, img.manualTitleImg, img.titleImg])
-                .map((src) => normalizeImagePath(src))
-                .filter(Boolean)
-        )];
+        const uniqueSrcs = [normalizeImagePath(images[0].src)].filter(Boolean);
         const preloaders = [];
-
-        titleSrcs.forEach((src) => {
-            const img = new Image();
-            img.src = src;
-            preloaders.push(img);
-        });
 
         uniqueSrcs.forEach((src) => {
             const existing = typeof document !== 'undefined'
@@ -194,12 +187,11 @@ const Banner = () => {
         };
     }, [bannersLoading, images, imageSrcKey, markSrcReady]);
 
-    const allBannerImagesReady =
-        images.length > 0 &&
-        images.every((img) => loadedSrcs.has(normalizeImagePath(img.src)));
+    const firstBannerReady =
+        images.length > 0 && loadedSrcs.has(normalizeImagePath(images[0].src));
 
     const showBannerSkeleton =
-        bannersLoading || (images.length > 0 && !allBannerImagesReady);
+        bannersLoading || (images.length > 0 && !firstBannerReady);
 
     const goToSlide = useCallback((index) => {
         if (index >= 0 && index < images.length) {
@@ -385,7 +377,7 @@ const Banner = () => {
 
     /* Rasm → 5s → video; video tugasa keyingi slayd */
     useEffect(() => {
-        if (!allBannerImagesReady || images.length === 0) return undefined;
+        if (!firstBannerReady || images.length === 0) return undefined;
         if (!bannerInView || isUserInteracting || isDragging) return undefined;
 
         const current = images[currentIndex];
@@ -411,7 +403,7 @@ const Banner = () => {
         bannerInView,
         isUserInteracting,
         isDragging,
-        allBannerImagesReady,
+        firstBannerReady,
         images,
         clearVideoTimers,
         pauseCenterVideo,
@@ -447,7 +439,7 @@ const Banner = () => {
     }, []);
 
     useEffect(() => {
-        if (!slidesRef.current || !carouselRef.current || images.length === 0 || !allBannerImagesReady) {
+        if (!slidesRef.current || !carouselRef.current || images.length === 0 || !firstBannerReady) {
             return;
         }
 
@@ -492,7 +484,7 @@ const Banner = () => {
             cancelAnimationFrame(rafId);
             resizeObserver.disconnect();
         };
-    }, [currentIndex, dragOffset, isDragging, images.length, allBannerImagesReady]);
+    }, [currentIndex, dragOffset, isDragging, images.length, firstBannerReady]);
 
     const getSlideClass = (index) => {
         const total = images.length;
@@ -779,13 +771,16 @@ const Banner = () => {
         const src = normalizeImagePath(image.src);
         const videoSrc = normalizeImagePath(image.video);
         const isActiveCenter = isPrimaryCenter && index === currentIndex;
+        const distance = Math.abs(index - currentIndex);
+        const loadImage = loadedSrcs.has(src) || distance <= 1 || images.length - distance <= 1;
         const videoVisible = isActiveCenter && showCenterVideo && Boolean(videoSrc);
 
         return (
             <>
                 <img
                     className={videoVisible ? 'manga-banner-media--hidden' : undefined}
-                    src={src}
+                    src={loadImage ? src : undefined}
+                    fetchPriority={isActiveCenter ? 'high' : 'auto'}
                     alt={`Banner ${index + 1}`}
                     draggable={false}
                     onLoad={() => markSrcReady(src)}
@@ -801,7 +796,7 @@ const Banner = () => {
                         src={videoSrc}
                         muted={!unmuted}
                         playsInline
-                        preload="auto"
+                        preload="metadata"
                         draggable={false}
                         onEnded={handleVideoEnded}
                     />

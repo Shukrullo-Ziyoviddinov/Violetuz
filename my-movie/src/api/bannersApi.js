@@ -26,7 +26,7 @@ const fetchJson = async (url) => {
 };
 
 export const fetchAllBanners = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/banners`);
+  const data = await fetchJson(`${API_BASE_URL}/banners?includeMovie=1`);
   return normalizeBannersPayload(data);
 };
 

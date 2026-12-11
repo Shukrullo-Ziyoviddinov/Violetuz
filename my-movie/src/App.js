@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
@@ -51,6 +51,7 @@ import { LoadingProvider } from './context/LoadingContext';
 import { MoviesApiProvider } from './context/MoviesApiContext';
 import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
+import { HomeResourcesContext } from './context/HomeResourcesContext';
 import { store, persistor } from './store/store';
 import './App.css';
 
@@ -133,6 +134,40 @@ function AppShell() {
   );
 }
 
+function CatalogProviders() {
+  const { pathname, key } = useLocation();
+  const [demand, setDemand] = useState(null);
+  const request = useCallback((keys) => {
+    if (pathname !== '/') return;
+    setDemand((previous) => {
+      const active = previous?.routeKey === key ? previous.keys : [];
+      if (keys.every((resource) => active.includes(resource))) return previous;
+      return { routeKey: key, keys: [...new Set([...active, ...keys])] };
+    });
+  }, [pathname, key]);
+  const keys = demand?.routeKey === key ? demand.keys : [];
+  const home = pathname === '/';
+  return (
+    <HomeResourcesContext.Provider value={{ home, request, keys }}>
+      <MoviesApiProvider>
+        <ActorsApiProvider>
+          <MusicApiProvider>
+            <ContentLanguageProvider>
+              <MusicPlayerProvider>
+                <MiniVideoPlaybackProvider>
+                  <LoadingProvider>
+                    <TrailerFeedProvider><AppShell /></TrailerFeedProvider>
+                  </LoadingProvider>
+                </MiniVideoPlaybackProvider>
+              </MusicPlayerProvider>
+            </ContentLanguageProvider>
+          </MusicApiProvider>
+        </ActorsApiProvider>
+      </MoviesApiProvider>
+    </HomeResourcesContext.Provider>
+  );
+}
+
 function App() {
   return (
     <Provider store={store}>
@@ -146,23 +181,7 @@ function App() {
           <RepostsBootstrap />
           <ReactionsBootstrap />
           <ViewedMoviesProvider>
-            <MoviesApiProvider>
-              <ActorsApiProvider>
-              <MusicApiProvider>
-                <Router>
-                  <ContentLanguageProvider>
-                    <MusicPlayerProvider>
-                      <MiniVideoPlaybackProvider>
-                        <LoadingProvider>
-                          <TrailerFeedProvider><AppShell /></TrailerFeedProvider>
-                        </LoadingProvider>
-                      </MiniVideoPlaybackProvider>
-                    </MusicPlayerProvider>
-                  </ContentLanguageProvider>
-                </Router>
-              </MusicApiProvider>
-              </ActorsApiProvider>
-            </MoviesApiProvider>
+            <Router><CatalogProviders /></Router>
           </ViewedMoviesProvider>
         </PersistGate>
       </QueryClientProvider>

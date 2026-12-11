@@ -4,6 +4,7 @@ import Movies from '../Movies/Movies';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMonthlyTopMovies } from '../../hooks/useMonthlyTopMovies';
 import { monthlyTopRankSrc } from '../../utils/topRankPreview';
+import { useHomeMovieCards } from '../../hooks/useHomeMovieCards';
 
 /**
  * Oyning top filmlari.
@@ -13,7 +14,9 @@ import { monthlyTopRankSrc } from '../../utils/topRankPreview';
 const MonthlyTopMovies = () => {
   const { t } = useTranslation();
   const { movies, loading } = useMonthlyTopMovies();
-  const { allMovies, moviesLoading } = useMoviesApi();
+  const { allMovies: catalog, moviesLoading } = useMoviesApi();
+  const homeCards = useHomeMovieCards(movies.map(({ movieId }) => movieId));
+  const allMovies = homeCards.movies ?? catalog;
 
   const displayMovies = useMemo(() => {
     const byId = new Map((allMovies || []).map((movie) => [String(movie.id), movie]));
@@ -31,7 +34,7 @@ const MonthlyTopMovies = () => {
   }, [allMovies, movies]);
 
   const waiting =
-    loading || (movies.length > 0 && moviesLoading && displayMovies.length === 0);
+    loading || (movies.length > 0 && (homeCards.movies ? homeCards.loading : moviesLoading) && displayMovies.length === 0);
 
   if (!waiting && displayMovies.length === 0) return null;
 
