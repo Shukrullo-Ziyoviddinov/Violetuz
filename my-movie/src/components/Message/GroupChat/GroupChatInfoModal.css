@@ -378,12 +378,13 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  width: auto;
+  box-sizing: border-box;
+  width: calc(100% - 1.4rem);
   margin: 0 0.7rem 0.55rem;
   padding: 0.82rem 0.95rem;
   border: 0;
   border-radius: 16px;
-  background: #7F00FF;
+  background: #ffffff0f;
   color: #fff;
   font: inherit;
   font-size: 0.95rem;
@@ -395,7 +396,7 @@
 }
 
 .group-chat-info-manage:hover {
-  background: #6800D6;
+  background: #ffffff14;
 }
 
 .group-chat-info-manage > .fa-shield-halved {
