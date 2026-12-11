@@ -35,7 +35,7 @@ const ChatLinkText = ({ text, link = null, onOpenImage }) => {
           {parts.length ? parts.map((item, index) => (
             item.type === 'url' ? (
               <React.Fragment key={`${item.value}:${index}`}>
-                <a href={item.value} target="_blank" rel="noopener noreferrer" onPointerDown={(event) => event.stopPropagation()}>
+                <a href={item.value} target="_blank" rel="noopener noreferrer">
                   {item.value}
                 </a>
                 {item.tail || ''}

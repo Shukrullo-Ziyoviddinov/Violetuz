@@ -14,13 +14,17 @@ export function usePagedTrillers({ enabled, getLimit, preserveOrder = false }) {
   const accountId = useAppSelector(selectProfile)?.id;
   const queryClient = useQueryClient();
   const checkedKey = useRef(null);
-  const [history, setHistory] = useState(() => ({ localHistory: getWatchHistory(), videoProgress: getGuestTrillerProgress() }));
+  const [historyEpoch, setHistoryEpoch] = useState(0);
   useEffect(() => {
     if (isLoggedIn) return undefined;
-    const update = () => setHistory({ localHistory: getWatchHistory(), videoProgress: getGuestTrillerProgress() });
+    const update = () => setHistoryEpoch((epoch) => epoch + 1);
     window.addEventListener(GUEST_MOVIE_HISTORY_CHANGED, update);
     return () => window.removeEventListener(GUEST_MOVIE_HISTORY_CHANGED, update);
   }, [isLoggedIn]);
+  const history = useMemo(() => isLoggedIn ? null : ({
+    localHistory: getWatchHistory(),
+    videoProgress: getGuestTrillerProgress(),
+  }), [isLoggedIn, historyEpoch]);
 
   const viewer = isLoggedIn ? `account:${accountId || ''}` : `guest:${JSON.stringify(history)}`;
   const queryKey = useMemo(() => ['paged-trillers', viewer], [viewer]);

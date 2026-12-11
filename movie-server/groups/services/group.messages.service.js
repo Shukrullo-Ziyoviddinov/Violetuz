@@ -126,6 +126,34 @@ const photosOf = (raw) => {
 };
 
 const VIDEO_MAX_SECONDS = 60;
+const VOICE_MAX_SECONDS = 60;
+
+const chatVoiceKey = (url, base) => {
+  if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
+  try {
+    const key = decodeURIComponent(url.slice(base.length + 1));
+    if (!key.startsWith('chatVoice/') || key.includes('..') || key.includes('\\') || key.includes('//')) {
+      return '';
+    }
+    return key;
+  } catch {
+    return '';
+  }
+};
+
+const voiceOf = (raw) => {
+  if (raw == null || raw === false) return null;
+  if (typeof raw !== 'object') throw badRequest('Ovoz noto‘g‘ri');
+  const url = String(raw.url || '').trim();
+  const base = String(R2_PUBLIC_URL || '').replace(/\/+$/, '');
+  const key = chatVoiceKey(url, base);
+  if (!key || !/\.mp3$/i.test(key)) throw badRequest('Ovoz manzili noto‘g‘ri');
+  const duration = Number(raw.duration);
+  if (!Number.isFinite(duration) || duration <= 0 || duration > VOICE_MAX_SECONDS) {
+    throw badRequest('Ovoz noto‘g‘ri');
+  }
+  return { url, duration: Math.round(duration * 10) / 10 };
+};
 
 const chatVideoKey = (url, base) => {
   if (!base || !url.startsWith(`${base}/`) || url.includes('?') || url.includes('#')) return '';
@@ -456,25 +484,26 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   const clips = clipsOf(payload.clips);
   const photos = clips ? null : photosOf(payload.photos);
   const video = clips || photos ? null : videoOf(payload.video);
+  const voice = clips || photos || video ? null : voiceOf(payload.voice);
   const wantAnim = String(payload.animationId || '').trim() !== '';
   const wantGif = String(payload.gif || '').trim() !== '';
   const wantSticker = String(payload.sticker || '').trim() !== '';
-  const animationId = clips || photos || video ? '' : animationIdOf(payload.animationId);
-  if (wantAnim && !clips && !photos && !video && !animationId) {
+  const animationId = clips || photos || video || voice ? '' : animationIdOf(payload.animationId);
+  if (wantAnim && !clips && !photos && !video && !voice && !animationId) {
     throw badRequest('Animatsiya noto‘g‘ri');
   }
-  const gif = clips || photos || video || animationId ? '' : gifOf(payload.gif);
-  if (wantGif && !clips && !photos && !video && !animationId && !gif) {
+  const gif = clips || photos || video || voice || animationId ? '' : gifOf(payload.gif);
+  if (wantGif && !clips && !photos && !video && !voice && !animationId && !gif) {
     throw badRequest('GIF noto‘g‘ri');
   }
-  const sticker = clips || photos || video || animationId || gif ? '' : stickerOf(payload.sticker);
-  if (wantSticker && !clips && !photos && !video && !animationId && !gif && !sticker) {
+  const sticker = clips || photos || video || voice || animationId || gif ? '' : stickerOf(payload.sticker);
+  if (wantSticker && !clips && !photos && !video && !voice && !animationId && !gif && !sticker) {
     throw badRequest('Stiker noto‘g‘ri');
   }
-  const groupShare = clips || photos || video || animationId || gif || sticker
+  const groupShare = clips || photos || video || voice || animationId || gif || sticker
     ? null
     : await resolveGroupShare(payload.groupShare);
-  const hasMedia = Boolean(clips || photos || video || animationId || gif || sticker || groupShare);
+  const hasMedia = Boolean(clips || photos || video || voice || animationId || gif || sticker || groupShare);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
     : cleanText(payload.text);
@@ -493,6 +522,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     ...(photos ? { photos } : {}),
     ...(clips ? { clips } : {}),
     ...(video ? { video } : {}),
+    ...(voice ? { voice } : {}),
     ...(groupShare ? { groupShare } : {}),
     ...(replyTo ? { replyTo } : {}),
   });

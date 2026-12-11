@@ -212,6 +212,7 @@ const GroupChatThread = ({
           || item.gif
           || item.animationId
           || item.animated
+          || item.groupShare?.slug
           || text
         );
         if (!hasBubble) return null;

@@ -4,6 +4,7 @@
   gap: 10px;
   width: 100%;
   min-width: 0;
+  min-height: 92px;
   box-sizing: border-box;
 }
 

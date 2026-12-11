@@ -159,11 +159,17 @@ const ShareButton = forwardRef(({
     if (!queryNeedle) return [];
     const local = sharePeople.filter(matchesShareQuery);
     const seen = new Set(local.map((row) => String(row.id)));
-    const extra = (Array.isArray(userHits) ? userHits : []).filter((row) => {
-      const id = String(row?.id || '').trim();
-      if (!id || seen.has(id)) return false;
+    const extra = (Array.isArray(userHits) ? userHits : []).flatMap((row) => {
+      const id = String(row?.id || row?._id || '').trim();
+      if (!id || seen.has(id)) return [];
       seen.add(id);
-      return true;
+      return [{
+        id,
+        name: String(row.name || '').trim() || String(row.username || '').trim(),
+        username: String(row.username || '').trim(),
+        avatar: String(row.avatar || '').trim(),
+        kind: 'user',
+      }];
     });
     return [...local, ...extra];
   })();

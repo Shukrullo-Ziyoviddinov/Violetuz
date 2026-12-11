@@ -25,6 +25,12 @@ export const beginChatHoldPress = (event, { item, mine, quote, onHold }) => {
         width: rect.width,
       },
     });
+    const blockClick = (click) => {
+      click.preventDefault();
+      click.stopPropagation();
+    };
+    window.addEventListener('click', blockClick, true);
+    window.setTimeout(() => window.removeEventListener('click', blockClick, true), 600);
   }, 420);
   const move = (ev) => {
     if (Math.hypot(ev.clientX - startX, ev.clientY - startY) <= 10) return;

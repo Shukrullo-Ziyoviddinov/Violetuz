@@ -5,6 +5,7 @@ import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
 import ShareButton from '../../ShareButton/ShareButton';
 import { fetchGroup, fetchMyGroups, kickGroupMember } from '../../../api/groupsApi';
+import { fetchChatInbox } from '../../../api/messagesApi';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { sharePeopleList, shareGroupInviteToPeople } from '../Chat/chatHoldShare';
 import { unwatchPresence, watchPresence } from '../../../api/presenceApi';
@@ -118,22 +119,24 @@ const GroupChatInfoModal = ({
   }, [members, selfId]);
   useEffect(() => {
     let alive = true;
-    setSharePeople(sharePeopleList({ following, selfId, skipGroupId: group?.id }));
-    fetchMyGroups()
-      .then((rows) => {
-        if (!alive) return;
-        setSharePeople(sharePeopleList({
-          groups: rows,
-          following,
-          selfId,
-          skipGroupId: group?.id,
-        }));
-      })
-      .catch(() => {
-        if (alive) {
-          setSharePeople(sharePeopleList({ following, selfId, skipGroupId: group?.id }));
-        }
-      });
+    const paint = (groups = [], inbox = []) => {
+      if (!alive) return;
+      setSharePeople(sharePeopleList({
+        groups,
+        following,
+        inbox,
+        members,
+        selfId,
+        skipGroupId: group?.id,
+      }));
+    };
+    paint();
+    Promise.all([
+      fetchMyGroups().catch(() => []),
+      fetchChatInbox().catch(() => ({ items: [] })),
+    ]).then(([groups, inbox]) => {
+      paint(groups, Array.isArray(inbox?.items) ? inbox.items : []);
+    });
     return () => {
       alive = false;
     };

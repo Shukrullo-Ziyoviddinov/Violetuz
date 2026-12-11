@@ -189,7 +189,7 @@ const listMessages = async (conversationId, meId) => {
   })
     .sort({ createdAt: -1, _id: -1 })
     .limit(50)
-    .select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice createdAt readAt replyTo reactions')
+    .select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice link groupShare createdAt readAt replyTo reactions')
     .lean();
   const replyIds = [...new Set(rows
     .map((row) => String(row.replyTo?.messageId || '').trim())
@@ -317,7 +317,7 @@ const openThread = async (meId, peerId) => {
     const extra = await ChatMessage.find({
       _id: { $in: missing },
       hiddenFor: { $nin: asUserKeys(me) },
-    }).select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice createdAt readAt replyTo reactions').lean();
+    }).select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice link groupShare createdAt readAt replyTo reactions').lean();
     messages.push(...extra.map(toClientMessage));
   }
   const readAt = await markThreadRead(me, conversation?._id);
@@ -397,7 +397,7 @@ const listInbox = async (meId) => {
             { $match: { hiddenFor: { $nin: [meOid] } } },
             { $sort: { createdAt: -1, _id: -1 } },
             { $limit: 1 },
-            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, createdAt: 1 } },
+            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, groupShare: 1, createdAt: 1 } },
           ],
           as: 'last',
         },

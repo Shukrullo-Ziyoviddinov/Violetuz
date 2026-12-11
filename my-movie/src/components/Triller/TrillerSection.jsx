@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import TrillerCard, { TrillerCardSkeleton } from './TrillerCard';
-import ShowMoreButton, { DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
+import { DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
 import { usePagedTrillers } from '../../hooks/usePagedTrillers';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
@@ -39,8 +39,6 @@ const TrillerSection = () => {
           ) : (
             <h2 className="triller-section-title">Parda ortida</h2>
           )}
-          {!waiting && items.length > 0 && (hasMore || items.length > DEFAULT_LIMIT) &&
-            <ShowMoreButton to="/recommended/parda-ortida" state={{ continueTrillers: true }} />}
         </div>
         <div className="triller-section-scroll">
           <HorizontalScroll key={scrollKey} pendingSlots={tailCount} onVisibleSlots={notifyNearEnd}>

@@ -185,8 +185,16 @@ const liveMatchesLocal = (row, item) => {
   if (localClips.length && item.clips?.length) {
     return localClips.join('|') === (item.clips || []).map((clip) => String(clip?.url || '').trim()).join('|');
   }
+  if (row.groupShare || item.groupShare) {
+    return Boolean(row.groupShare?.slug)
+      && row.groupShare.slug === item.groupShare?.slug
+      && String(row.groupShare.id || '') === String(item.groupShare?.id || '');
+  }
   if (row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration) return false;
-  return String(row.text || '') === String(item.text || '');
+  const localText = String(row.text || '').trim();
+  const liveText = String(item.text || '').trim();
+  if (!localText || !liveText) return false;
+  return localText === liveText;
 };
 
 const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
@@ -1446,7 +1454,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const beginEdit = (item) => {
     const text = String(item?.text || '').trim();
     if (!item?.id || !item?.mine || !text || String(item.id).startsWith('local-')) return false;
-    if (item.gif || item.animationId || item.animated || item.photos?.length || item.clips?.length || item.video?.url || item.voice) return false;
+    if (item.gif || item.sticker || item.animationId || item.animated || item.photos?.length || item.clips?.length || item.video?.url || item.voice) return false;
     setReplyTarget(null);
     setEditTarget({
       id: item.id,
@@ -1481,6 +1489,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const quoted = messages.find((row) => sameId(row.id, item.replyTo?.id));
     openHoldSheet({
       id: item.id,
+      groupId,
       text: item.text,
       senderId: item.senderId,
       mine,
@@ -1536,8 +1545,16 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   };
 
   const shareHoldToPeople = async (ids) => {
-    const item = messagesRef.current.find((row) => sameId(row.id, holdRef.current?.id)) || holdRef.current;
-    await forwardHoldItem(item, ids);
+    const held = holdRef.current;
+    const live = messagesRef.current.find((row) => sameId(row.id, held?.id)) || held;
+    const photos = (Array.isArray(live?.photos) ? live.photos : [])
+      .map((url) => remoteHttp(url?.url || url))
+      .filter(Boolean);
+    await forwardHoldItem({
+      ...live,
+      photos,
+      text: String(live?.text || held?.text || '').trim(),
+    }, ids);
   };
 
   const applyOwnReaction = (id, me, mine) => {
@@ -2349,6 +2366,8 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           lang={lang}
           peerName={group?.name || ''}
           selfId={profile?.id}
+          members={threadMembers}
+          skipGroupId={groupId}
           shareUrl={(() => {
             const live = messages.find((row) => sameId(row.id, hold.id)) || hold;
             const photo = (Array.isArray(live.photos) ? live.photos : []).map((url) => remoteHttp(url?.url || url)).find(Boolean);

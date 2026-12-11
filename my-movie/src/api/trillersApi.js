@@ -86,5 +86,8 @@ export const fetchTrillerWindow = async ({
       body: JSON.stringify({ ...window, localHistory, videoProgress }),
     });
   const page = result?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset)) {
+    throw new Error('Invalid triller window response');
+  }
   return { ...page, items: normalizeTrillersPayload(page?.items) };
 };

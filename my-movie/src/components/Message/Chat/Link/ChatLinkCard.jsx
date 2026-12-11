@@ -44,7 +44,6 @@ const ChatLinkCard = ({ link, onOpenImage }) => {
       rel="noopener noreferrer"
       target={kind === 'app' ? undefined : '_blank'}
       onClick={open}
-      onPointerDown={(event) => event.stopPropagation()}
     >
       {image ? (
         <span className="chat-link-card-shot">

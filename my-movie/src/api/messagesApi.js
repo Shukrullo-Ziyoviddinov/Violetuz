@@ -84,10 +84,11 @@ export const fetchChatInbox = async () => {
   return parseJson(response);
 };
 
-export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null, voice = null, sticker = '') => {
+export const sendChatMessage = async (userId, text, replyTo = null, animationId = '', gif = '', video = null, photos = null, voice = null, sticker = '', extras = null) => {
   const id = String(animationId || '').trim();
   const gifFile = String(gif || '').trim();
   const stickerFile = String(sticker || '').trim();
+  const loopAnim = extras && typeof extras === 'object' && extras.animated === true;
   const videoUrl = String(video?.url || '').trim();
   const voiceUrl = String(voice?.url || '').trim();
   const photoList = (Array.isArray(photos) ? photos : [])
@@ -99,7 +100,7 @@ export const sendChatMessage = async (userId, text, replyTo = null, animationId 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       text,
-      ...(id ? { animationId: id, animated: true } : {}),
+      ...(id ? { animationId: id, animated: true } : loopAnim ? { animated: true } : {}),
       ...(gifFile ? { gif: gifFile } : {}),
       ...(stickerFile ? { sticker: stickerFile } : {}),
       ...(photoList.length ? { photos: photoList } : {}),

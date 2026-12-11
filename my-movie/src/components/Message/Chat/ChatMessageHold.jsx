@@ -6,6 +6,7 @@ import GroupChatHoldReads from '../GroupChat/GroupChatHoldReads';
 import ShareButton from '../../ShareButton/ShareButton';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { fetchMyGroups } from '../../../api/groupsApi';
+import { fetchChatInbox } from '../../../api/messagesApi';
 import { sharePeopleList } from './chatHoldShare';
 import { warmAvatars } from '../../UserAvatar/UserAvatar';
 import { shatterElement, SHATTER_MS } from './chatShatter';
@@ -34,7 +35,7 @@ const mediaMessage = (message) => Boolean(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', reads = [], onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true }, ref) => {
+const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', reads = [], members = [], skipGroupId = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true }, ref) => {
   const ru = lang === 'ru';
   const mine = message.mine === true;
   const textOnly = Boolean(String(message.text || '').trim())
@@ -56,6 +57,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
   const shareRef = useRef(null);
   const following = useFollowingItems();
   const [groups, setGroups] = useState([]);
+  const [inbox, setInbox] = useState([]);
   useEffect(() => {
     let alive = true;
     fetchMyGroups()
@@ -65,13 +67,21 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
       .catch(() => {
         if (alive) setGroups([]);
       });
+    fetchChatInbox()
+      .then((data) => {
+        const rows = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+        if (alive) setInbox(rows);
+      })
+      .catch(() => {
+        if (alive) setInbox([]);
+      });
     return () => {
       alive = false;
     };
   }, []);
   const sharePeople = useMemo(
-    () => sharePeopleList({ groups, following, selfId }),
-    [following, groups, selfId]
+    () => sharePeopleList({ groups, following, inbox, members, selfId, skipGroupId }),
+    [following, groups, inbox, members, selfId, skipGroupId]
   );
   useEffect(() => {
     warmAvatars(sharePeople.map((row) => row.avatar));

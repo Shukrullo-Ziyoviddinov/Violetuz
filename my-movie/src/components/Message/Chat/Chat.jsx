@@ -138,6 +138,9 @@ const upsertMessage = (current, item) => {
     ...((item.clipLocal?.length || current[index].clipLocal?.length) ? {
       clipLocal: item.clipLocal?.length ? item.clipLocal : current[index].clipLocal,
     } : {}),
+    ...(item.groupShare || current[index].groupShare ? {
+      groupShare: item.groupShare || current[index].groupShare,
+    } : {}),
   };
   return next;
 };
@@ -186,8 +189,18 @@ const pendingMatch = (row, item) => {
   if (row.animationId || item.animationId) {
     return row.status === 'sending' && row.animationId && row.animationId === item.animationId && sameId(row.senderId, item.senderId);
   }
+  if (row.groupShare || item.groupShare) {
+    return row.status === 'sending'
+      && Boolean(row.groupShare?.slug)
+      && row.groupShare.slug === item.groupShare?.slug
+      && sameId(row.senderId, item.senderId);
+  }
+  const localText = String(row.text || '').trim();
+  const liveText = String(item.text || '').trim();
   return !row.voice && row.status === 'sending'
-    && row.text === item.text && sameId(row.senderId, item.senderId);
+    && Boolean(localText)
+    && localText === liveText
+    && sameId(row.senderId, item.senderId);
 };
 
 const dropMatchedPending = (rows, incoming) => {
@@ -734,6 +747,7 @@ const Chat = ({ userId }) => {
             if (previous?.photoLocal?.length) next = { ...next, photoLocal: previous.photoLocal };
             else if (next.photos?.length) next = { ...next, photoCaching: true };
             if (previous?.clipLocal?.length) next = { ...next, clipLocal: previous.clipLocal };
+            if (previous?.groupShare && !next.groupShare) next = { ...next, groupShare: previous.groupShare };
             return next;
           });
           setMessages(kept);
@@ -1406,8 +1420,16 @@ const Chat = ({ userId }) => {
   };
 
   const shareHoldToPeople = async (ids) => {
-    const item = messagesRef.current.find((row) => sameId(row.id, holdRef.current?.id)) || holdRef.current;
-    await forwardHoldItem(item, ids);
+    const held = holdRef.current;
+    const live = messagesRef.current.find((row) => sameId(row.id, held?.id)) || held;
+    const photos = (Array.isArray(live?.photos) ? live.photos : [])
+      .map((url) => remoteHttp(url?.url || url))
+      .filter(Boolean);
+    await forwardHoldItem({
+      ...live,
+      photos,
+      text: String(live?.text || held?.text || '').trim(),
+    }, ids);
   };
 
   const reactToMessage = (id, emoji) => {

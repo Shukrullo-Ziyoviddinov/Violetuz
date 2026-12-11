@@ -22,18 +22,17 @@ jest.mock('./TrillerCard', () => ({ __esModule: true,
 jest.mock('../HorizontalScroll/HorizontalScroll', () => ({ children, onVisibleSlots }) => (
   <div><button type="button" onClick={onVisibleSlots}>Scroll right</button>{children}</div>
 ));
-jest.mock('../ShowMoreButton/ShowMoreButton', () => ({ __esModule: true, DEFAULT_LIMIT: 10,
-  default: ({ to }) => <a href={to}>Ko‘proq</a> }));
+jest.mock('../ShowMoreButton/ShowMoreButton', () => ({ DEFAULT_LIMIT: 10 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key, options) => options.defaultValue }) }));
 const list = [42, 3, 18, 9, 6, 17, 8, 2, 90, 5, 1, 12].map((id) => ({ id, title: `Video ${id}` }));
 beforeEach(() => {
   mockList = { items: list, hasLoaded: true, hasMore: false, refresh: jest.fn(), fetchNextPage: jest.fn() };
 });
 
-test('Home shows only the first ten in server rank order and links to the dedicated page', () => {
+test('Home shows only the first ten in server rank order without a More link', () => {
   render(<TrillerSection />);
   expect([...document.querySelectorAll('article')].map((node) => Number(node.dataset.id))).toEqual(list.slice(0, 10).map((item) => item.id));
-  expect(screen.getByRole('link', { name: 'Ko‘proq' }).getAttribute('href')).toBe('/recommended/parda-ortida');
+  expect(screen.queryByRole('link')).toBeNull();
 });
 
 test.each([0, 5, 10])('Home does not show More for %s entries', (count) => {
@@ -56,6 +55,7 @@ test('Home reserves the rest of its ten slots and requests the revealed suffix',
   mockList.items = list.slice(0, 4);
   mockList.hasMore = true;
   render(<TrillerSection />);
+  expect(screen.queryByRole('link')).toBeNull();
   expect(screen.getAllByTestId('triller-skeleton')).toHaveLength(6);
   fireEvent.click(screen.getByRole('button', { name: 'Scroll right' }));
   expect(mockList.fetchNextPage).toHaveBeenCalledWith(6);

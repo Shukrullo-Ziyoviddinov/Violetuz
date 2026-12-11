@@ -25,6 +25,11 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
   const memberLabel = `${members} ${ru ? 'подписчиков' : 'obunachi'}`;
 
   const openGroup = () => {
+    const id = String(card?.id || '').trim();
+    if (/^[a-f0-9]{24}$/i.test(id)) {
+      navigate(`/groups/${encodeURIComponent(id)}`);
+      return;
+    }
     navigate(`/${encodeURIComponent(slug)}`);
   };
 
