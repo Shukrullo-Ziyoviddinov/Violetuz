@@ -623,13 +623,30 @@ const kickMember = async (actorId, groupId, { userId } = {}) => {
     members: { $in: idsOf(me) },
   });
   if (!group) throw notFound('Guruh topilmadi');
-  if (!canKickMember(group, me)) {
-    throw createHttpError(403, 'A’zolarni chiqarish huquqi yo‘q');
+  if (memberKey(group.ownerId) === target) {
+    throw badRequest('Guruh egasini chiqarib bo‘lmaydi');
   }
-  assertActBelow(group, me, target, {
-    owner: 'Guruh egasini chiqarib bo‘lmaydi',
-    forbidden: 'Bu a’zoni chiqarib bo‘lmaydi',
-  });
+  const owner = memberKey(group.ownerId) === me;
+  const adminSet = new Set(
+    (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
+  );
+  const targetAdmin = adminSet.has(target);
+  if (targetAdmin) {
+    if (!canManageAdmins(group, me)) {
+      throw createHttpError(403, 'Adminlarni chiqarish huquqi yo‘q');
+    }
+    if (!owner && lastAdminRights(group, target).manageAdmins === true) {
+      throw createHttpError(403, 'Bu adminni chiqarib bo‘lmaydi');
+    }
+  } else {
+    if (!canKickMember(group, me)) {
+      throw createHttpError(403, 'A’zolarni chiqarish huquqi yo‘q');
+    }
+    assertActBelow(group, me, target, {
+      owner: 'Guruh egasini chiqarib bo‘lmaydi',
+      forbidden: 'Bu a’zoni chiqarib bo‘lmaydi',
+    });
+  }
 
   const isMember = (group.members || []).some((row) => memberKey(row) === target);
   if (!isMember) {

@@ -15,6 +15,7 @@ router.get(
   validateCategoryParam,
   asyncHandler(movieController.getMoviesByCategory)
 );
+router.get('/top-rated', asyncHandler(movieController.getTopRatedMovies));
 router.get('/:id', optionalAuth, validateMovieIdParam, asyncHandler(movieController.getMovieById));
 router.get('/', validateMovieListQuery, asyncHandler(movieController.getMovies));
 

@@ -22,6 +22,7 @@ test('legacy category requests keep their response and paged categories use thei
       animations: [84, 29],
       turkishSeries: [61, 34],
       russianMovies: [97, 46],
+      tvSeries: [88, 24],
     }[params.category] || [7, 3];
     return {
       category: params.category,
@@ -142,6 +143,17 @@ test('legacy category requests keep their response and paged categories use thei
     assert.deepEqual(requests.slice(14, 16).map(({ userId, category }) => ({ userId, category })), [
       { userId: 'fixture-account', category: 'russianMovies' },
       { userId: 'fixture-account', category: 'russianMovies' },
+    ]);
+
+    const series = (await (await fetch(`${base}/tvSeries?offset=0&limit=1`)).json()).data;
+    const seriesNext = (await (await fetch(
+      `${base}/tvSeries?offset=${series.nextOffset}&limit=1&version=${series.version}`
+    )).json()).data;
+    assert.deepEqual([...series.movies, ...seriesNext.movies].map(({ id }) => id), [88, 24]);
+    assert.notEqual(series.version, turkish.version);
+    assert.deepEqual(requests.slice(16).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'tvSeries' },
+      { userId: 'fixture-account', category: 'tvSeries' },
     ]);
   } finally {
     await new Promise((resolve) => {

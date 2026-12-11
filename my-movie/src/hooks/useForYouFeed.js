@@ -4,6 +4,7 @@ import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
 import { fetchCategoryRecommendationWindow } from '../api/recommendationsApi';
+import { fetchTopRatedMovieWindow } from '../api/moviesApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import { usePagedList } from '../paged-list/usePagedList';
@@ -25,21 +26,22 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
   const profileId = useAppSelector(selectProfile)?.id;
   const [historyEpoch, setHistoryEpoch] = useState(0);
   const checkedQuery = useRef(null);
+  const isTopRated = category === 'topRated';
 
   useEffect(() => {
-    if (isLoggedIn) return undefined;
+    if (isLoggedIn || isTopRated) return undefined;
     const onHistory = () => setHistoryEpoch((value) => value + 1);
     window.addEventListener(GUEST_MOVIE_HISTORY_CHANGED, onHistory);
     return () => window.removeEventListener(GUEST_MOVIE_HISTORY_CHANGED, onHistory);
-  }, [isLoggedIn]);
+  }, [isLoggedIn, isTopRated]);
 
   const localHistory = useMemo(
-    () => (isLoggedIn ? undefined : getWatchHistory()),
-    [historyEpoch, isLoggedIn]
+    () => (isLoggedIn || isTopRated ? undefined : getWatchHistory()),
+    [historyEpoch, isLoggedIn, isTopRated]
   );
 
-  const viewerKey = isLoggedIn ? `user:${profileId || ''}` : `guest:${historyKeyOf(localHistory)}`;
-  const ready = authReady && (!isLoggedIn || Boolean(profileId));
+  const viewerKey = isTopRated ? 'public' : isLoggedIn ? `user:${profileId || ''}` : `guest:${historyKeyOf(localHistory)}`;
+  const ready = isTopRated || (authReady && (!isLoggedIn || Boolean(profileId)));
 
   const readLimit = useCallback(() => {
     const requested = Number(getLimit?.() ?? 0);
@@ -59,7 +61,9 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
     staleTime: Infinity,
     getLimit: readLimit,
     fetchPage: async ({ offset, limit, signal, version }) => {
-      const fetchPage = category ? fetchCategoryRecommendationWindow : fetchViewerHomeFeedPage;
+      const fetchPage = isTopRated
+        ? fetchTopRatedMovieWindow
+        : category ? fetchCategoryRecommendationWindow : fetchViewerHomeFeedPage;
       const page = await fetchPage({
         isLoggedIn,
         localHistory,

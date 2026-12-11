@@ -78,14 +78,7 @@ const Home = () => {
               );
             }
             if (block.type === 'topRated') {
-              return (
-                <TopRatedContent
-                  key="topRated"
-                  limit={DEFAULT_LIMIT}
-                  showHorizontalScroll
-                  moreTo="/category/topRated"
-                />
-              );
+              return <TopRatedContent key="topRated" />;
             }
             if (block.type === 'videoBanner') {
               return <VideoBanner key="videoBanner" typeFilter="movie" />;

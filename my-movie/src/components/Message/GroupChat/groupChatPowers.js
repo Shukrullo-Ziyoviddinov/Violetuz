@@ -332,7 +332,7 @@ export const groupMemberPowers = ({
     promoteAdmin: !self && canAppoint && targetRole === GROUP_ROLE.member,
     manageAdmin: !self && canManage && targetRole === GROUP_ROLE.admin,
     restrict: !self && canRestrict && below,
-    kick: !self && canKick && below,
+    kick: !self && ((canKick && below) || (canManage && targetRole === GROUP_ROLE.admin)),
     block: !self && staff,
   };
 };

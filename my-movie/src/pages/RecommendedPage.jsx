@@ -94,7 +94,7 @@ const RecommendedPage = () => {
 
   const isForYouPage = location.pathname === '/recommended';
   const isPlainForYou = isForYouPage && !genreFromUrl;
-  const pagedCategory = isPagedMovieCategory(categoryId) ? categoryId : undefined;
+  const pagedCategory = categoryId === 'topRated' || isPagedMovieCategory(categoryId) ? categoryId : undefined;
   const isPaged = isPlainForYou || Boolean(pagedCategory);
   const categoryFilters = pagedCategory && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
     ? { ratingType: selectedRatingType, rating: selectedRating, country: selectedCountry, genres: selectedGenres, age: selectedAge }

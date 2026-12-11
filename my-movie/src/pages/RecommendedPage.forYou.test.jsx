@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecommendedPage from './RecommendedPage';
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
+import { fetchTopRatedMovieWindow } from '../api/moviesApi';
 import { fetchCategoryRecommendationWindow, fetchViewerCategoryRecommendations } from '../api/recommendationsApi';
 
 let mockAuth;
@@ -39,6 +40,7 @@ jest.mock('../store/slices/userSlice', () => ({
 jest.mock('../api/homeFeedApi', () => ({
   fetchViewerHomeFeedPage: jest.fn(),
 }));
+jest.mock('../api/moviesApi', () => ({ fetchTopRatedMovieWindow: jest.fn() }));
 jest.mock('../utils/localStorage/guestHistory/movieGuestHistory', () => ({
   getWatchHistory: () => [],
 }));
@@ -184,7 +186,7 @@ test('a rating choice does not change this feed', async () => {
   expect(fetchViewerHomeFeedPage.mock.calls[0][0]).toMatchObject({ offset: 0, limit: 8 });
 });
 
-test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries', 'russianMovies'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
+test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries', 'russianMovies', 'tvSeries'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
   mockCategoryId = category;
   mockRoute.pathname = `/category/${category}`;
   mockVisibleMissing = 1;
@@ -257,4 +259,30 @@ test('other movie categories keep the legacy recommendation loader', async () =>
     expect.objectContaining({ category: 'actionMovies', limit: 120 })
   );
   expect(fetchCategoryRecommendationWindow).not.toHaveBeenCalled();
+});
+
+test('top-rated content continues its public ranking from Home without a personalized request', async () => {
+  mockAuth = { ready: false, logged: false };
+  mockCategoryId = 'topRated';
+  mockRoute.pathname = '/category/topRated';
+  mockVisibleMissing = 1;
+  fetchTopRatedMovieWindow.mockResolvedValueOnce({
+    ...page([92, 37], { offset: 0, hasMore: true }),
+    version: 'catalog-v1',
+  }).mockResolvedValueOnce({
+    ...page([51], { offset: 2, hasMore: false }),
+    version: 'catalog-v1',
+  });
+  const { wrapper } = wrapperFor();
+  const home = renderHook(() => useForYouFeed({ category: 'topRated', getLimit: () => 2 }), { wrapper });
+  await waitFor(() => expect(home.result.current.items).toHaveLength(2));
+  home.unmount();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['92', '37']));
+  expect(fetchTopRatedMovieWindow).toHaveBeenCalledTimes(1);
+  act(() => mockTrigger.onLoadMore());
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['92', '37', '51']));
+  expect(fetchTopRatedMovieWindow.mock.calls[1][0]).toMatchObject({ offset: 2, limit: 1, version: 'catalog-v1' });
+  expect(fetchCategoryRecommendationWindow).not.toHaveBeenCalled();
+  expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
 });

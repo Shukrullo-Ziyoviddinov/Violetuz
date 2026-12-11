@@ -1,8 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMoviesApi } from '../../context/MoviesApiContext';
-import Movies from '../Movies/Movies';
-import { DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
+import PagedCategoryRow from '../Movies/PagedCategoryRow';
 
 const MIN_RATING = 5;
 
@@ -22,19 +20,15 @@ export const getTopRatedMovies = (movies) => {
     });
 };
 
-const TopRatedContent = ({ limit = DEFAULT_LIMIT, showHorizontalScroll = true, moreTo = '/category/topRated' }) => {
+const TopRatedContent = () => {
   const { t } = useTranslation();
-  const { allMovies } = useMoviesApi();
-  const topRatedMovies = React.useMemo(() => getTopRatedMovies(allMovies), [allMovies]);
 
   return (
-    <Movies
+    <PagedCategoryRow
+      category="topRated"
       sectionType="topRated"
-      filteredMovies={topRatedMovies}
-      limit={limit}
-      showHorizontalScroll={showHorizontalScroll}
       headerTitle={t('movies.topRated')}
-      moreTo={moreTo}
+      moreTo="/category/topRated"
     />
   );
 };

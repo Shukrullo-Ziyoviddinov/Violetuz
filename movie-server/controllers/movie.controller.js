@@ -1,6 +1,8 @@
 const movieService = require('../services/movie.service');
 const { sendSuccess } = require('../utils/response');
 const { attachDocLikeCounts } = require('../utils/reactionCounts');
+const { badRequest } = require('../utils/errors');
+const { getTopRatedMovieWindow } = require('../services/topRatedMovies.service');
 
 const getMovies = async (req, res) => {
   const { categoryName, search } = req.query;
@@ -26,8 +28,22 @@ const getMoviesByCategory = async (req, res) => {
   });
 };
 
+const getTopRatedMovies = async (req, res) => {
+  let filters;
+  if (req.query.filters != null) {
+    try {
+      filters = JSON.parse(req.query.filters);
+    } catch {
+      throw badRequest('Invalid movie filters');
+    }
+  }
+  const data = await getTopRatedMovieWindow({ ...req.query, filters });
+  return sendSuccess(res, { data });
+};
+
 module.exports = {
   getMovies,
   getMovieById,
   getMoviesByCategory,
+  getTopRatedMovies,
 };
