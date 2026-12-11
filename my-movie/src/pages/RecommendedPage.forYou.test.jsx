@@ -186,7 +186,7 @@ test('a rating choice does not change this feed', async () => {
   expect(fetchViewerHomeFeedPage.mock.calls[0][0]).toMatchObject({ offset: 0, limit: 8 });
 });
 
-test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries', 'russianMovies', 'tvSeries', 'actionMovies', 'horrorMovies', 'anime', 'adventureMovies'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
+test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries', 'russianMovies', 'tvSeries', 'actionMovies', 'horrorMovies', 'anime', 'adventureMovies', 'romanceMovies', 'retroMovies', 'uzbekMovies'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
   mockCategoryId = category;
   mockRoute.pathname = `/category/${category}`;
   mockVisibleMissing = 1;
@@ -248,15 +248,15 @@ test('family recommendations do not reuse the Korean ranking for the same viewer
 });
 
 test('other movie categories keep the legacy recommendation loader', async () => {
-  mockCategoryId = 'romanceMovies';
-  mockRoute.pathname = '/category/romanceMovies';
-  mockCatalog.sections = [{ categoryName: 'romanceMovies' }];
+  mockCategoryId = 'legacyMovies';
+  mockRoute.pathname = '/category/legacyMovies';
+  mockCatalog.sections = [{ categoryName: 'legacyMovies' }];
   fetchViewerCategoryRecommendations.mockResolvedValueOnce(page([5, 4], { offset: 0 }));
   const { wrapper } = wrapperFor();
   render(<RecommendedPage />, { wrapper });
   await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['5', '4']));
   expect(fetchViewerCategoryRecommendations).toHaveBeenCalledWith(
-    expect.objectContaining({ category: 'romanceMovies', limit: 120 })
+    expect.objectContaining({ category: 'legacyMovies', limit: 120 })
   );
   expect(fetchCategoryRecommendationWindow).not.toHaveBeenCalled();
 });

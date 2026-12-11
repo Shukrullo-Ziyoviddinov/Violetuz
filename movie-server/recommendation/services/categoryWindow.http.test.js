@@ -27,6 +27,9 @@ test('legacy category requests keep their response and paged categories use thei
       horrorMovies: [62, 31],
       anime: [95, 27],
       adventureMovies: [81, 54],
+      romanceMovies: [64, 35],
+      retroMovies: [70, 39],
+      uzbekMovies: [83, 57],
     }[params.category] || [7, 3];
     return {
       category: params.category,
@@ -52,8 +55,8 @@ test('legacy category requests keep their response and paged categories use thei
   try {
     await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
     const base = `http://127.0.0.1:${server.address().port}`;
-    const legacy = (await (await fetch(`${base}/romanceMovies?limit=2&lazy=1`)).json()).data;
-    assert.deepEqual(legacy.movies, [{ id: 7 }, { id: 3 }]);
+    const legacy = (await (await fetch(`${base}/uzbekMovies?limit=2&lazy=1`)).json()).data;
+    assert.deepEqual(legacy.movies, [{ id: 83 }, { id: 57 }]);
     assert.equal(requests[0].lazy, '1');
     assert.equal(requests[0].limit, '2');
 
@@ -196,9 +199,39 @@ test('legacy category requests keep their response and paged categories use thei
     )).json()).data;
     assert.deepEqual([...adventure.movies, ...adventureNext.movies].map(({ id }) => id), [81, 54]);
     assert.notEqual(adventure.version, anime.version);
-    assert.deepEqual(requests.slice(24).map(({ userId, category }) => ({ userId, category })), [
+    assert.deepEqual(requests.slice(24, 26).map(({ userId, category }) => ({ userId, category })), [
       { userId: 'fixture-account', category: 'adventureMovies' },
       { userId: 'fixture-account', category: 'adventureMovies' },
+    ]);
+    const romance = (await (await fetch(`${base}/romanceMovies?offset=0&limit=1`)).json()).data;
+    const romanceNext = (await (await fetch(
+      `${base}/romanceMovies?offset=${romance.nextOffset}&limit=1&version=${romance.version}`
+    )).json()).data;
+    assert.deepEqual([...romance.movies, ...romanceNext.movies].map(({ id }) => id), [64, 35]);
+    assert.notEqual(romance.version, adventure.version);
+    assert.deepEqual(requests.slice(26, 28).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'romanceMovies' },
+      { userId: 'fixture-account', category: 'romanceMovies' },
+    ]);
+    const retro = (await (await fetch(`${base}/retroMovies?offset=0&limit=1`)).json()).data;
+    const retroNext = (await (await fetch(
+      `${base}/retroMovies?offset=${retro.nextOffset}&limit=1&version=${retro.version}`
+    )).json()).data;
+    assert.deepEqual([...retro.movies, ...retroNext.movies].map(({ id }) => id), [70, 39]);
+    assert.notEqual(retro.version, romance.version);
+    assert.deepEqual(requests.slice(28, 30).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'retroMovies' },
+      { userId: 'fixture-account', category: 'retroMovies' },
+    ]);
+    const uzbek = (await (await fetch(`${base}/uzbekMovies?offset=0&limit=1`)).json()).data;
+    const uzbekNext = (await (await fetch(
+      `${base}/uzbekMovies?offset=${uzbek.nextOffset}&limit=1&version=${uzbek.version}`
+    )).json()).data;
+    assert.deepEqual([...uzbek.movies, ...uzbekNext.movies].map(({ id }) => id), [83, 57]);
+    assert.notEqual(uzbek.version, retro.version);
+    assert.deepEqual(requests.slice(30).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'uzbekMovies' },
+      { userId: 'fixture-account', category: 'uzbekMovies' },
     ]);
   } finally {
     await new Promise((resolve) => {

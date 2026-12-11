@@ -19,7 +19,7 @@ jest.mock('./Movies', () => ({ filteredMovies, onVisibleSlots }) => (
   </div>
 ));
 
-test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries', 'russianMovies', 'tvSeries', 'actionMovies', 'horrorMovies', 'anime', 'adventureMovies'])('opens the %s Home row at intersection and requests the next visible card', async (category) => {
+test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries', 'russianMovies', 'tvSeries', 'actionMovies', 'horrorMovies', 'anime', 'adventureMovies', 'romanceMovies', 'retroMovies', 'uzbekMovies'])('opens the %s Home row at intersection and requests the next visible card', async (category) => {
   fetchCategoryRecommendationWindow.mockReset();
   const original = global.IntersectionObserver;
   let notify;
