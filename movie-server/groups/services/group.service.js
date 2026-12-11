@@ -63,6 +63,7 @@ const ADMIN_RIGHT_KEYS = [
   'manageSession',
   'pinMessage',
   'appointAdmins',
+  'manageAdmins',
 ];
 
 const normalizeAdminRights = (raw) => {
@@ -517,13 +518,14 @@ const canAppointAdmin = (group, me) => {
   return lastAdminRights(group, me).appointAdmins === true;
 };
 
+const canManageAdmins = (group, me) => {
+  if (memberKey(group?.ownerId) === me) return true;
+  return lastAdminRights(group, me).manageAdmins === true;
+};
+
 const rightsForAppoint = (group, me, raw) => {
   const next = normalizeAdminRights(raw);
-  if (memberKey(group?.ownerId) === me) return next;
-  const mine = lastAdminRights(group, me);
-  ADMIN_RIGHT_KEYS.forEach((key) => {
-    if (key === 'appointAdmins' || mine[key] !== true) next[key] = false;
-  });
+  if (memberKey(group?.ownerId) !== me) next.manageAdmins = false;
   return next;
 };
 
@@ -679,13 +681,24 @@ const appointAdmin = async (actorId, groupId, { userId, title, rights } = {}) =>
     members: { $in: idsOf(me) },
   });
   if (!group) throw notFound('Guruh topilmadi');
-  if (!canAppointAdmin(group, me)) {
-    throw createHttpError(403, 'Admin tayinlash huquqi yo‘q');
-  }
   if (memberKey(group.ownerId) === target) {
     throw badRequest('Guruh egasi allaqachon egasi');
   }
-  if (memberKey(group.ownerId) !== me) {
+  const owner = memberKey(group.ownerId) === me;
+  const adminSet = new Set(
+    (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
+  );
+  const targetAdmin = adminSet.has(target);
+  if (targetAdmin) {
+    if (!canManageAdmins(group, me)) {
+      throw createHttpError(403, 'Adminlarni boshqarish huquqi yo‘q');
+    }
+    if (!owner && lastAdminRights(group, target).manageAdmins === true) {
+      throw createHttpError(403, 'Bu adminni boshqarib bo‘lmaydi');
+    }
+  } else if (!canAppointAdmin(group, me)) {
+    throw createHttpError(403, 'Admin tayinlash huquqi yo‘q');
+  } else if (!owner) {
     assertActBelow(group, me, target, {
       owner: 'Guruh egasini admin qilib bo‘lmaydi',
       forbidden: 'Bu a’zoni admin qilib bo‘lmaydi',

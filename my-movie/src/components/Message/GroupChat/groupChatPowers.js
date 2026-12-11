@@ -81,6 +81,15 @@ export const GROUP_ADMIN_RIGHTS = [
     subRu: 'Добавить другого админа',
     defaultOn: false,
   },
+  {
+    id: 'manageAdmins',
+    uz: 'Adminlarni boshqarish',
+    ru: 'Управлять админами',
+    subUz: 'Huquqi yo‘q adminlarni tahrirlash',
+    subRu: 'Править админов без этого права',
+    defaultOn: false,
+    ownerOnly: true,
+  },
 ];
 
 export const adminIdsOf = (group) => {
@@ -144,36 +153,45 @@ export const adminRightsOf = (group, userId) => {
   return next;
 };
 
-/** Egasi hammaga ruxsat beradi; oddiy admin faqat o‘zida bor huquqlarni (appointAdmins siz). */
-export const grantableAdminRights = ({ group, meId, draft = {} } = {}) => {
+/** Ega yoki appointAdmins / manageAdmins: huquq oynasini ochish. manageAdmins faqat ega beradi. */
+export const canGrantAdminRights = ({ group, meId } = {}) => {
   const me = idOf(meId);
-  const owner = groupRoleOf({
+  if (!me) return false;
+  if (groupRoleOf({
     userId: me,
     ownerId: group?.ownerId,
     adminIds: adminIdsOf(group),
+  }) === GROUP_ROLE.owner) return true;
+  const mine = adminRightsOf(group, me);
+  return mine.appointAdmins === true || mine.manageAdmins === true;
+};
+
+export const grantableAdminRights = ({ group, meId, draft = {} } = {}) => {
+  const allowed = canGrantAdminRights({ group, meId });
+  const owner = groupRoleOf({
+    userId: meId,
+    ownerId: group?.ownerId,
+    adminIds: adminIdsOf(group),
   }) === GROUP_ROLE.owner;
-  const mine = owner ? null : adminRightsOf(group, me);
   const next = {};
   GROUP_ADMIN_RIGHTS.forEach((row) => {
-    if (!owner && (row.id === 'appointAdmins' || mine[row.id] !== true)) {
+    if (row.ownerOnly && !owner) {
       next[row.id] = false;
       return;
     }
-    next[row.id] = draft[row.id] === true;
+    next[row.id] = allowed && draft[row.id] === true;
   });
   return next;
 };
 
 export const grantableAdminRightRows = ({ group, meId } = {}) => {
-  const me = idOf(meId);
+  if (!canGrantAdminRights({ group, meId })) return [];
   const owner = groupRoleOf({
-    userId: me,
+    userId: meId,
     ownerId: group?.ownerId,
     adminIds: adminIdsOf(group),
   }) === GROUP_ROLE.owner;
-  if (owner) return GROUP_ADMIN_RIGHTS;
-  const mine = adminRightsOf(group, me);
-  return GROUP_ADMIN_RIGHTS.filter((row) => row.id !== 'appointAdmins' && mine[row.id] === true);
+  return owner ? GROUP_ADMIN_RIGHTS : GROUP_ADMIN_RIGHTS.filter((row) => row.ownerOnly !== true);
 };
 
 export const applyGroupAdmins = (group, payload) => {
@@ -301,12 +319,18 @@ export const groupMemberPowers = ({
     || (meRole === GROUP_ROLE.admin && rights.kickMembers === true);
   const canAppoint = meRole === GROUP_ROLE.owner
     || (meRole === GROUP_ROLE.admin && rights.appointAdmins === true);
+  const targetManagesAdmins = adminRightsOf(group, target).manageAdmins === true;
+  const canManage = meRole === GROUP_ROLE.owner
+    || (meRole === GROUP_ROLE.admin
+      && rights.manageAdmins === true
+      && targetRole === GROUP_ROLE.admin
+      && !targetManagesAdmins);
 
   return {
     viewProfile: !self,
     message: !self,
     promoteAdmin: !self && canAppoint && targetRole === GROUP_ROLE.member,
-    manageAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.admin,
+    manageAdmin: !self && canManage && targetRole === GROUP_ROLE.admin,
     restrict: !self && canRestrict && below,
     kick: !self && canKick && below,
     block: !self && staff,
