@@ -9,11 +9,68 @@ import GroupChatGlobalModal from './GroupChatGlobalModal';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
 
-const WRITE_WHO = [
+const WHO_OPTIONS = [
   { id: 'all', uz: 'Hamma', ru: 'Все' },
   { id: 'admins', uz: 'Adminlar', ru: 'Админы' },
   { id: 'none', uz: 'Hech kim', ru: 'Никто' },
 ];
+
+const whoLabelOf = (id) => WHO_OPTIONS.find((item) => item.id === id) || WHO_OPTIONS[0];
+
+const WhoPickSheet = ({
+  ru,
+  title,
+  ariaLabel,
+  historyKey,
+  closing,
+  onClose,
+  onExited,
+  value,
+  onChange,
+  onSave,
+  busy = false,
+  error = '',
+}) => (
+  <GroupChatGlobalModal
+    title={title}
+    historyKey={historyKey}
+    closing={closing}
+    onClose={onClose}
+    onExited={onExited}
+  >
+    <div className="group-chat-global-options" role="radiogroup" aria-label={ariaLabel}>
+      {WHO_OPTIONS.map((item) => {
+        const on = value === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className="group-chat-global-option"
+            disabled={busy}
+            onClick={() => {
+              if (busy) return;
+              onChange(item.id);
+            }}
+          >
+            <span>{ru ? item.ru : item.uz}</span>
+            <GroupChatRadio on={on} />
+          </button>
+        );
+      })}
+    </div>
+    {error ? <p className="group-chat-global-error">{error}</p> : null}
+    <button
+      type="button"
+      className="group-chat-global-save"
+      disabled={busy}
+      onClick={onSave}
+    >
+      {ru ? 'Сохранить' : 'Saqlash'}
+    </button>
+  </GroupChatGlobalModal>
+);
 
 const MOBILE_QUERY = '(max-width: 768px)';
 const CLOSE_MS = 380;
@@ -48,6 +105,10 @@ const GroupChatManageModal = ({
   const [writeWho, setWriteWho] = useState(() => writeAccessOf(group));
   const [writeBusy, setWriteBusy] = useState(false);
   const [writeError, setWriteError] = useState('');
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [sessionClosing, setSessionClosing] = useState(false);
+  const [sessionSaved, setSessionSaved] = useState('admins');
+  const [sessionWho, setSessionWho] = useState('admins');
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
   onGroupChangeRef.current = onGroupChange;
@@ -58,8 +119,11 @@ const GroupChatManageModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatManage',
     isOpen: true,
-    hasNested: writeOpen && !writeClosing,
-    onNestedBack: () => setWriteClosing(true),
+    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing),
+    onNestedBack: () => {
+      if (writeOpen && !writeClosing) setWriteClosing(true);
+      else if (sessionOpen && !sessionClosing) setSessionClosing(true);
+    },
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
 
@@ -85,6 +149,7 @@ const GroupChatManageModal = ({
   useEffect(() => {
     if (!closing) return undefined;
     if (writeOpen) setWriteClosing(true);
+    if (sessionOpen) setSessionClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -92,16 +157,17 @@ const GroupChatManageModal = ({
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || closing) return;
-      if (writeOpen && !writeClosing) return;
+      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing)) return;
       event.stopImmediatePropagation();
       onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [closing, writeClosing, writeOpen]);
+  }, [closing, sessionClosing, sessionOpen, writeClosing, writeOpen]);
 
   const writeSaved = writeAccessOf(group);
-  const writeLabel = WRITE_WHO.find((item) => item.id === writeSaved) || WRITE_WHO[0];
+  const writeLabel = whoLabelOf(writeSaved);
+  const sessionLabel = whoLabelOf(sessionSaved);
 
   const openWrite = () => {
     setWriteWho(writeSaved);
@@ -130,6 +196,18 @@ const GroupChatManageModal = ({
         setWriteError(String(err?.message || (ru ? 'Не удалось сохранить' : 'Saqlab bo‘lmadi')));
       })
       .finally(() => setWriteBusy(false));
+  };
+
+  const openSession = () => {
+    setSessionWho(sessionSaved);
+    setSessionClosing(false);
+    setSessionOpen(true);
+  };
+
+  const saveSessionWho = () => {
+    if (sessionClosing) return;
+    setSessionSaved(sessionWho);
+    setSessionClosing(true);
   };
 
   const close = () => {
@@ -215,10 +293,10 @@ const GroupChatManageModal = ({
               <i className="fa-solid fa-angle-right" aria-hidden="true" />
             </span>
           </button>
-          <button type="button" className="group-chat-manage-row">
-            <span>{ru ? 'Начать сеанс' : 'Seans boshlash'}</span>
+          <button type="button" className="group-chat-manage-row" onClick={openSession}>
+            <span>{ru ? 'Управление сеансом' : 'Seans boshqarish'}</span>
             <span className="group-chat-manage-row-value">
-              {ru ? 'Админы' : 'Adminlar'}
+              {ru ? sessionLabel.ru : sessionLabel.uz}
               <i className="fa-solid fa-angle-right" aria-hidden="true" />
             </span>
           </button>
@@ -236,8 +314,10 @@ const GroupChatManageModal = ({
         </div>
       </section>
       {writeOpen ? (
-        <GroupChatGlobalModal
+        <WhoPickSheet
+          ru={ru}
           title={ru ? 'Писать сообщения' : 'Xabar yozish'}
+          ariaLabel={ru ? 'Кто может писать' : 'Kim yozishi mumkin'}
           historyKey="violetGroupChatManageWrite"
           closing={writeClosing || closing}
           onClose={() => setWriteClosing(true)}
@@ -245,40 +325,32 @@ const GroupChatManageModal = ({
             setWriteOpen(false);
             setWriteClosing(false);
           }}
-        >
-          <div className="group-chat-global-options" role="radiogroup" aria-label={ru ? 'Кто может писать' : 'Kim yozishi mumkin'}>
-            {WRITE_WHO.map((item) => {
-              const on = writeWho === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className="group-chat-global-option"
-                  disabled={writeBusy}
-                  onClick={() => {
-                    if (writeBusy) return;
-                    setWriteWho(item.id);
-                    setWriteError('');
-                  }}
-                >
-                  <span>{ru ? item.ru : item.uz}</span>
-                  <GroupChatRadio on={on} />
-                </button>
-              );
-            })}
-          </div>
-          {writeError ? <p className="group-chat-global-error">{writeError}</p> : null}
-          <button
-            type="button"
-            className="group-chat-global-save"
-            disabled={writeBusy}
-            onClick={saveWriteWho}
-          >
-            {ru ? 'Сохранить' : 'Saqlash'}
-          </button>
-        </GroupChatGlobalModal>
+          value={writeWho}
+          onChange={(id) => {
+            setWriteWho(id);
+            setWriteError('');
+          }}
+          onSave={saveWriteWho}
+          busy={writeBusy}
+          error={writeError}
+        />
+      ) : null}
+      {sessionOpen ? (
+        <WhoPickSheet
+          ru={ru}
+          title={ru ? 'Управление сеансом' : 'Seans boshqarish'}
+          ariaLabel={ru ? 'Кто может управлять сеансом' : 'Kim seansni boshqaradi'}
+          historyKey="violetGroupChatManageSession"
+          closing={sessionClosing || closing}
+          onClose={() => setSessionClosing(true)}
+          onExited={() => {
+            setSessionOpen(false);
+            setSessionClosing(false);
+          }}
+          value={sessionWho}
+          onChange={setSessionWho}
+          onSave={saveSessionWho}
+        />
       ) : null}
     </div>,
     document.body
