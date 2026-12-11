@@ -121,10 +121,10 @@ const sendToUser = (id, item, media) => {
       duration: Number(item.voice?.duration) || 0,
     });
   }
+  if (media.groupShare) return sendChatGroupShare(id, media.groupShare);
   if (media.voiceBlob && isWavBlob(media.voiceBlob)) {
     return sendVoiceMessage(id, media.voiceBlob, voiceDraftId());
   }
-  if (media.groupShare) return sendChatGroupShare(id, media.groupShare);
   return sendChatMessage(id, media.text, null, '', '', null, null, null, '', item.animated === true ? { animated: true } : null);
 };
 
@@ -159,10 +159,10 @@ const sendToGroup = (id, item, media) => {
       },
     });
   }
+  if (media.groupShare) return sendGroupMessageRequest(id, { groupShare: media.groupShare });
   if (media.voiceBlob && isWavBlob(media.voiceBlob)) {
     return sendGroupVoiceRequest(id, media.voiceBlob, voiceDraftId());
   }
-  if (media.groupShare) return sendGroupMessageRequest(id, { groupShare: media.groupShare });
   return sendGroupMessageRequest(id, {
     text: media.text,
     ...(item.animated === true ? { animated: true } : {}),

@@ -41,6 +41,19 @@
   color: #141414;
 }
 
+.group-chat-join-btn.is-visit {
+  background: transparent;
+  border: 1.5px solid #fff;
+  color: #fff;
+  box-sizing: border-box;
+}
+
+.group-chat-join-btn.is-visit:hover {
+  background: transparent;
+  border-color: #fff;
+  color: #fff;
+}
+
 .group-chat-join-btn:disabled {
   opacity: 0.72;
   cursor: wait;

@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { useAuth } from '../../../context/AuthContext';
-import { joinGroupInvite } from '../../../api/groupsApi';
+import { fetchMyGroups, forgetMyGroupsCache, joinGroupInvite } from '../../../api/groupsApi';
 import GroupChatJoinBar from './GroupChatJoinBar';
 import './GroupShareCard.css';
 
@@ -13,6 +13,10 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
+const sameKey = (left, right) =>
+  String(left || '').trim().replace(/^@+/, '').toLowerCase()
+  === String(right || '').trim().replace(/^@+/, '').toLowerCase();
+
 const GroupShareCard = ({ card, lang = 'uz' }) => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
@@ -21,6 +25,29 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
   const slug = String(card?.slug || '').trim().replace(/^@+/, '');
   const avatar = String(card?.avatar || '').trim();
   const members = Math.max(0, Number(card?.memberCount) || 0);
+  const [joined, setJoined] = useState(false);
+  useEffect(() => {
+    if (!isLoggedIn || (!card?.id && !slug)) {
+      setJoined(false);
+      return undefined;
+    }
+    let alive = true;
+    fetchMyGroups()
+      .then((rows) => {
+        if (!alive) return;
+        const id = String(card?.id || '').trim();
+        setJoined((Array.isArray(rows) ? rows : []).some((row) => (
+          (id && sameKey(row?.id, id))
+          || (slug && sameKey(row?.username, slug))
+        )));
+      })
+      .catch(() => {
+        if (alive) setJoined(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [card?.id, isLoggedIn, slug]);
   if (!name || !slug) return null;
   const memberLabel = `${members} ${ru ? 'подписчиков' : 'obunachi'}`;
 
@@ -35,7 +62,9 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
 
   const joinGroup = async () => {
     const row = await joinGroupInvite(slug);
+    forgetMyGroupsCache();
     if (row?.id) {
+      setJoined(true);
       navigate(`/groups/${encodeURIComponent(row.id)}`, { replace: false, state: { group: row } });
     }
   };
@@ -46,7 +75,6 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
         type="button"
         className="group-share-card-main"
         onClick={openGroup}
-        onPointerDown={(event) => event.stopPropagation()}
       >
         <span className="group-share-card-avatar" aria-hidden="true">
           <UserAvatar
@@ -60,17 +88,24 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
           <span className="group-share-card-members">{memberLabel}</span>
         </span>
       </button>
-      <div
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <GroupChatJoinBar
-          lang={lang}
-          loggedIn={isLoggedIn}
-          onJoin={joinGroup}
-          tone="white"
-          embedded
-        />
+      <div onClick={(event) => event.stopPropagation()}>
+        {joined ? (
+          <button
+            type="button"
+            className="group-chat-join-btn is-visit"
+            onClick={openGroup}
+          >
+            {ru ? 'Перейти' : 'Tashrif'}
+          </button>
+        ) : (
+          <GroupChatJoinBar
+            lang={lang}
+            loggedIn={isLoggedIn}
+            onJoin={joinGroup}
+            tone="white"
+            embedded
+          />
+        )}
       </div>
     </div>
   );

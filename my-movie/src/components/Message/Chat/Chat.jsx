@@ -1429,6 +1429,7 @@ const Chat = ({ userId }) => {
       ...live,
       photos,
       text: String(live?.text || held?.text || '').trim(),
+      groupShare: live?.groupShare || held?.groupShare || null,
     }, ids);
   };
 

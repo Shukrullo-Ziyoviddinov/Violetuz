@@ -1554,6 +1554,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       ...live,
       photos,
       text: String(live?.text || held?.text || '').trim(),
+      groupShare: live?.groupShare || held?.groupShare || null,
     }, ids);
   };
 
