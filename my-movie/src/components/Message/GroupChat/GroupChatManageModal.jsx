@@ -47,6 +47,7 @@ const GroupChatManageModal = ({
   const [writeClosing, setWriteClosing] = useState(false);
   const [writeWho, setWriteWho] = useState(() => writeAccessOf(group));
   const [writeBusy, setWriteBusy] = useState(false);
+  const [writeError, setWriteError] = useState('');
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
   onGroupChangeRef.current = onGroupChange;
@@ -99,26 +100,37 @@ const GroupChatManageModal = ({
     return () => document.removeEventListener('keydown', onKey, true);
   }, [closing, writeClosing, writeOpen]);
 
-  useEffect(() => {
-    setWriteWho(writeAccessOf(group));
-  }, [group?.id, group?.writeAccess]);
+  const writeSaved = writeAccessOf(group);
+  const writeLabel = WRITE_WHO.find((item) => item.id === writeSaved) || WRITE_WHO[0];
 
-  const pickWriteWho = (id) => {
-    if (!id || id === writeWho || writeBusy) return;
-    const prev = writeWho;
-    const gid = String(group?.id || '').trim();
-    if (!gid) return;
-    setWriteWho(id);
-    setWriteBusy(true);
-    setGroupWriteAccess(gid, id)
-      .then((row) => {
-        if (row?.id) onGroupChangeRef.current?.(row);
-      })
-      .catch(() => setWriteWho(prev))
-      .finally(() => setWriteBusy(false));
+  const openWrite = () => {
+    setWriteWho(writeSaved);
+    setWriteError('');
+    setWriteBusy(false);
+    setWriteClosing(false);
+    setWriteOpen(true);
   };
 
-  const writeLabel = WRITE_WHO.find((item) => item.id === writeWho) || WRITE_WHO[0];
+  const saveWriteWho = () => {
+    if (writeBusy || writeClosing) return;
+    const gid = String(group?.id || '').trim();
+    if (!gid) return;
+    if (writeWho === writeSaved) {
+      setWriteClosing(true);
+      return;
+    }
+    setWriteBusy(true);
+    setWriteError('');
+    setGroupWriteAccess(gid, writeWho)
+      .then((row) => {
+        if (row?.id) onGroupChangeRef.current?.(row);
+        setWriteClosing(true);
+      })
+      .catch((err) => {
+        setWriteError(String(err?.message || (ru ? 'Не удалось сохранить' : 'Saqlab bo‘lmadi')));
+      })
+      .finally(() => setWriteBusy(false));
+  };
 
   const close = () => {
     if (closing) return;
@@ -195,10 +207,7 @@ const GroupChatManageModal = ({
           <button
             type="button"
             className="group-chat-manage-row"
-            onClick={() => {
-              setWriteClosing(false);
-              setWriteOpen(true);
-            }}
+            onClick={openWrite}
           >
             <span>{ru ? 'Писать сообщения' : 'Xabar yozish'}</span>
             <span className="group-chat-manage-row-value">
@@ -248,7 +257,11 @@ const GroupChatManageModal = ({
                   aria-checked={on}
                   className="group-chat-global-option"
                   disabled={writeBusy}
-                  onClick={() => pickWriteWho(item.id)}
+                  onClick={() => {
+                    if (writeBusy) return;
+                    setWriteWho(item.id);
+                    setWriteError('');
+                  }}
                 >
                   <span>{ru ? item.ru : item.uz}</span>
                   <GroupChatRadio on={on} />
@@ -256,6 +269,15 @@ const GroupChatManageModal = ({
               );
             })}
           </div>
+          {writeError ? <p className="group-chat-global-error">{writeError}</p> : null}
+          <button
+            type="button"
+            className="group-chat-global-save"
+            disabled={writeBusy}
+            onClick={saveWriteWho}
+          >
+            {ru ? 'Сохранить' : 'Saqlash'}
+          </button>
         </GroupChatGlobalModal>
       ) : null}
     </div>,

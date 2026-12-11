@@ -179,6 +179,37 @@
   border-bottom: 0;
 }
 
+.group-chat-global-error {
+  margin: 0.35rem 0 0;
+  color: #ef4444;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.group-chat-global-save {
+  width: 100%;
+  height: 46px;
+  flex: 0 0 auto;
+  margin-top: clamp(0.55rem, 1.8dvh, 1rem);
+  border: none;
+  border-radius: 999px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-chat-global-save:hover {
+  background: #6800D6;
+}
+
+.group-chat-global-save:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
 @keyframes group-chat-global-in {
   from { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.96); }
   to { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
