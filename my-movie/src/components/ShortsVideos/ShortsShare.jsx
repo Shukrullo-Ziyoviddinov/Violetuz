@@ -450,7 +450,7 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
                         <UserAvatar
                           src={person.avatar}
                           className="shorts-share-person-img"
-                          fallback={<span>{personInitials(person.name)}</span>}
+                          fallback={<span className="shorts-share-person-initials">{personInitials(person.name)}</span>}
                         />
                       </span>
                       {on ? (

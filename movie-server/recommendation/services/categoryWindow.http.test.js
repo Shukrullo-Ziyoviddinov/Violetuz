@@ -19,6 +19,7 @@ test('legacy category requests keep their response and paged categories use thei
     const ids = {
       kinolar: [23, 19],
       worldMovies: [56, 12],
+      animations: [84, 29],
     }[params.category] || [7, 3];
     return {
       category: params.category,
@@ -91,6 +92,25 @@ test('legacy category requests keep their response and paged categories use thei
       { userId: 'fixture-account', category: 'worldMovies' },
     ]);
     assert.notEqual(worldFirst.version, familyFirst.version);
+
+    const cartoons = (await (await fetch(`${base}/animations?offset=0&limit=1`)).json()).data;
+    const moreCartoons = (await (await fetch(
+      `${base}/animations?offset=${cartoons.nextOffset}&limit=1&version=${cartoons.version}`
+    )).json()).data;
+    assert.deepEqual([...cartoons.movies, ...moreCartoons.movies].map(({ id }) => id), [84, 29]);
+    assert.notEqual(cartoons.version, worldFirst.version);
+    const cartoonHistory = [{ m: 84, c: 'animations', r: 0.8, t: Date.now() }];
+    const guestCartoons = (await (await fetch(`${base}/animations/guest`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localHistory: cartoonHistory, offset: 0, limit: 1 }),
+    })).json()).data;
+    assert.deepEqual(guestCartoons.movies.map(({ id }) => id), [84]);
+    assert.deepEqual(requests.slice(8, 10).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'animations' },
+      { userId: 'fixture-account', category: 'animations' },
+    ]);
+    assert.equal(requests[10].category, 'animations');
+    assert.deepEqual(requests[10].localHistory, cartoonHistory);
   } finally {
     await new Promise((resolve) => {
       server.close(resolve);

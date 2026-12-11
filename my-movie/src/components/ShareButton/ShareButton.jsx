@@ -643,7 +643,7 @@ const ShareButton = forwardRef(({
                       <UserAvatar
                         src={person.avatar}
                         className="share-modal-person-img"
-                        fallback={<span>{personInitials(person.name)}</span>}
+                        fallback={<span className="share-modal-person-initials">{personInitials(person.name)}</span>}
                       />
                     </span>
                     {on ? (
