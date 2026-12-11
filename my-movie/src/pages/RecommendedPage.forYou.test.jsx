@@ -184,7 +184,7 @@ test('a rating choice does not change this feed', async () => {
   expect(fetchViewerHomeFeedPage.mock.calls[0][0]).toMatchObject({ offset: 0, limit: 8 });
 });
 
-test.each(['koreaDrama', 'kinolar'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
+test.each(['koreaDrama', 'kinolar', 'worldMovies'])('%s shares its Home prefix and continues with the category ranking version', async (category) => {
   mockCategoryId = category;
   mockRoute.pathname = `/category/${category}`;
   mockVisibleMissing = 1;

@@ -16,7 +16,10 @@ test('legacy category requests keep their response and paged categories use thei
   const requests = [];
   const rank = async (params) => {
     requests.push(params);
-    const ids = params.category === 'kinolar' ? [23, 19] : [7, 3];
+    const ids = {
+      kinolar: [23, 19],
+      worldMovies: [56, 12],
+    }[params.category] || [7, 3];
     return {
       category: params.category,
       items: ids.map((id) => ({ movieId: String(id) })),
@@ -76,6 +79,18 @@ test('legacy category requests keep their response and paged categories use thei
     assert.deepEqual(familyGuest.movies.map((movie) => movie.id), [23]);
     assert.equal(requests[5].category, 'kinolar');
     assert.deepEqual(requests[5].localHistory, familyHistory);
+
+    const worldFirst = (await (await fetch(`${base}/worldMovies?offset=0&limit=1`)).json()).data;
+    assert.deepEqual(worldFirst.movies.map((movie) => movie.id), [56]);
+    const worldNext = (await (await fetch(
+      `${base}/worldMovies?offset=${worldFirst.nextOffset}&limit=1&version=${worldFirst.version}`
+    )).json()).data;
+    assert.deepEqual(worldNext.movies.map((movie) => movie.id), [12]);
+    assert.deepEqual(requests.slice(6).map(({ userId, category }) => ({ userId, category })), [
+      { userId: 'fixture-account', category: 'worldMovies' },
+      { userId: 'fixture-account', category: 'worldMovies' },
+    ]);
+    assert.notEqual(worldFirst.version, familyFirst.version);
   } finally {
     await new Promise((resolve) => {
       server.close(resolve);
