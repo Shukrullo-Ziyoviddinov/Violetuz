@@ -6,7 +6,8 @@
  * if (owner) ni komponentlarga tarqatilmaydi.
  *
  * Rollar (yuqoridan pastga): owner > admin > member.
- * Adminlarni faqat egasi tayinlaydi. adminIds / adminTitle guruh
+ * Adminlarni egasi tayinlaydi; oddiy admin ham — egasi unga
+ * appointAdmins huquqini yoqqan bo‘lsa. adminIds / adminTitle guruh
  * hujjatidan keladi. O‘ziga (self) hech qanday a’zo amali yo‘q.
  *
  * Bu fayl himoya emas: kick/admin API serverda ham shu qoida bilan
@@ -143,6 +144,38 @@ export const adminRightsOf = (group, userId) => {
   return next;
 };
 
+/** Egasi hammaga ruxsat beradi; oddiy admin faqat o‘zida bor huquqlarni (appointAdmins siz). */
+export const grantableAdminRights = ({ group, meId, draft = {} } = {}) => {
+  const me = idOf(meId);
+  const owner = groupRoleOf({
+    userId: me,
+    ownerId: group?.ownerId,
+    adminIds: adminIdsOf(group),
+  }) === GROUP_ROLE.owner;
+  const mine = owner ? null : adminRightsOf(group, me);
+  const next = {};
+  GROUP_ADMIN_RIGHTS.forEach((row) => {
+    if (!owner && (row.id === 'appointAdmins' || mine[row.id] !== true)) {
+      next[row.id] = false;
+      return;
+    }
+    next[row.id] = draft[row.id] === true;
+  });
+  return next;
+};
+
+export const grantableAdminRightRows = ({ group, meId } = {}) => {
+  const me = idOf(meId);
+  const owner = groupRoleOf({
+    userId: me,
+    ownerId: group?.ownerId,
+    adminIds: adminIdsOf(group),
+  }) === GROUP_ROLE.owner;
+  if (owner) return GROUP_ADMIN_RIGHTS;
+  const mine = adminRightsOf(group, me);
+  return GROUP_ADMIN_RIGHTS.filter((row) => row.id !== 'appointAdmins' && mine[row.id] === true);
+};
+
 export const applyGroupAdmins = (group, payload) => {
   if (!group?.id || String(group.id) !== String(payload?.groupId || '')) return group;
   const adminIds = Array.isArray(payload?.adminIds) ? payload.adminIds : group.adminIds;
@@ -162,6 +195,13 @@ export const groupCanWipeMessage = ({
   if (sender && me === sender) return true;
   if (me === idOf(ownerId || group?.ownerId)) return true;
   return adminRightsOf(group, me).deleteMessages === true;
+};
+
+export const groupCanPinMessage = ({ meId, ownerId, group }) => {
+  const me = idOf(meId);
+  if (!me) return false;
+  if (me === idOf(ownerId || group?.ownerId)) return true;
+  return adminRightsOf(group, me).pinMessage === true;
 };
 
 export const writeUntilActive = (raw) => {
@@ -259,11 +299,13 @@ export const groupMemberPowers = ({
     || (meRole === GROUP_ROLE.admin && rights.restrictMembers === true);
   const canKick = meRole === GROUP_ROLE.owner
     || (meRole === GROUP_ROLE.admin && rights.kickMembers === true);
+  const canAppoint = meRole === GROUP_ROLE.owner
+    || (meRole === GROUP_ROLE.admin && rights.appointAdmins === true);
 
   return {
     viewProfile: !self,
     message: !self,
-    promoteAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.member,
+    promoteAdmin: !self && canAppoint && targetRole === GROUP_ROLE.member,
     manageAdmin: !self && meRole === GROUP_ROLE.owner && targetRole === GROUP_ROLE.admin,
     restrict: !self && canRestrict && below,
     kick: !self && canKick && below,

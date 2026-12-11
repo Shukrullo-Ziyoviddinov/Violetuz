@@ -70,7 +70,7 @@ import ChatMediaModal from '../Chat/ChatMediaModal';
 import { drainModalHistory, useModalHardwareBack } from '../../../useModalHardwareBack';
 import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
-import { applyGroupAdmins, applyGroupWriteBan, groupCanWipeMessage, writeUntilOf } from './groupChatPowers';
+import { applyGroupAdmins, applyGroupWriteBan, groupCanPinMessage, groupCanWipeMessage, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
@@ -329,6 +329,11 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const canWipeHold = groupCanWipeMessage({
     meId: selfId,
     senderId: hold?.senderId,
+    ownerId: group?.ownerId,
+    group,
+  });
+  const canPinHold = groupCanPinMessage({
+    meId: selfId,
     ownerId: group?.ownerId,
     group,
   });
@@ -1646,7 +1651,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
 
   const confirmPin = (forAll) => {
     const item = hold;
-    if (!item?.id || pinBusy || !groupId) return;
+    if (!item?.id || pinBusy || !groupId || !canPinHold) return;
     const live = messagesRef.current.find((row) => sameId(row.id, item.id)) || item;
     setPinBusy(true);
     setMessages((current) => current.map((row) => (
@@ -1669,7 +1674,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
 
   const unpinHold = () => {
     const item = hold;
-    if (!item?.id || !groupId) return;
+    if (!item?.id || !groupId || !canPinHold) return;
     const live = messagesRef.current.find((row) => sameId(row.id, item.id)) || item;
     setMessages((current) => current.map((row) => (
       sameId(row.id, item.id) ? { ...row, pinned: false, pinnedAt: undefined } : row
@@ -2385,7 +2390,11 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
             releaseHold();
           }}
           onCopy={copyHold}
-          onPin={() => setPinOpen(true)}
+          canPin={canPinHold}
+          onPin={() => {
+            if (!canPinHold) return;
+            setPinOpen(true);
+          }}
           onUnpin={unpinHold}
           onEdit={() => {
             beginEdit(hold);
@@ -2425,7 +2434,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           }}
         />
       ) : null}
-      {hold && pinOpen ? (
+      {hold && pinOpen && canPinHold ? (
         <ChatPinMessageModal
           peerName={group?.name}
           lang={lang}

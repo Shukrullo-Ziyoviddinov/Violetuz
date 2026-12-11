@@ -6,10 +6,11 @@ import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import {
   ADMIN_TITLE_MAX,
   DEFAULT_ADMIN_TITLE,
-  GROUP_ADMIN_RIGHTS,
   adminIdsOf,
   adminRightsOf,
   adminTitleOf,
+  grantableAdminRightRows,
+  grantableAdminRights,
 } from './groupChatPowers';
 import './GroupChatAppointAdminModal.css';
 
@@ -28,6 +29,7 @@ const GroupChatAppointAdminModal = ({
   groupId = '',
   group,
   person,
+  meId = '',
   closing = false,
   onClose,
   onExited,
@@ -48,11 +50,11 @@ const GroupChatAppointAdminModal = ({
   const [error, setError] = useState('');
   const [rights, setRights] = useState(() => {
     const saved = managing ? adminRightsOf(group, personId) : {};
-    const next = {};
-    GROUP_ADMIN_RIGHTS.forEach((row) => {
-      next[row.id] = managing ? saved[row.id] === true : row.defaultOn === true;
+    const draft = {};
+    grantableAdminRightRows({ group, meId }).forEach((row) => {
+      draft[row.id] = managing ? saved[row.id] === true : row.defaultOn === true;
     });
-    return next;
+    return grantableAdminRights({ group, meId, draft });
   });
   const titleRef = useRef(null);
   const busyRef = useRef(false);
@@ -122,7 +124,7 @@ const GroupChatAppointAdminModal = ({
       const row = await appointGroupAdmin(groupId, {
         userId: id,
         title,
-        rights,
+        rights: grantableAdminRights({ group, meId, draft: rights }),
       });
       onAppointed?.(row);
       onCloseRef.current?.();
@@ -147,7 +149,10 @@ const GroupChatAppointAdminModal = ({
     closing ? 'is-closing' : '',
   ].filter(Boolean).join(' ');
 
-  const rows = useMemo(() => GROUP_ADMIN_RIGHTS, []);
+  const rows = useMemo(
+    () => grantableAdminRightRows({ group, meId }),
+    [group, meId]
+  );
 
   return createPortal(
     <div
@@ -231,7 +236,11 @@ const GroupChatAppointAdminModal = ({
                   role="switch"
                   aria-checked={rights[row.id] === true}
                   onClick={() => {
-                    setRights((prev) => ({ ...prev, [row.id]: !prev[row.id] }));
+                    setRights((prev) => grantableAdminRights({
+                      group,
+                      meId,
+                      draft: { ...prev, [row.id]: !prev[row.id] },
+                    }));
                   }}
                 >
                   <span className="group-chat-appoint-knob" />

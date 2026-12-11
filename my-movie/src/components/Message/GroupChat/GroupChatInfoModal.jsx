@@ -299,6 +299,18 @@ const GroupChatInfoModal = ({
   }, [adminIds, group, ownerId, restrictClosing, restrictPerson, selfId]);
 
   useEffect(() => {
+    if (!appointPerson || appointClosing) return;
+    const powers = groupMemberPowers({
+      meId: selfId,
+      targetId: appointPerson.id,
+      ownerId,
+      adminIds,
+      group,
+    });
+    if (!powers.promoteAdmin && !powers.manageAdmin) setAppointClosing(true);
+  }, [adminIds, appointClosing, appointPerson, group, ownerId, selfId]);
+
+  useEffect(() => {
     if (!actionPerson) return;
     const id = memberIdOf(actionPerson);
     if (!members.some((row) => memberIdOf(row) === id)) setActionPerson(null);
@@ -636,6 +648,7 @@ const GroupChatInfoModal = ({
           lang={lang}
           groupId={group?.id}
           group={group}
+          meId={selfId}
           person={appointPerson}
           closing={appointClosing || closing}
           onClose={() => setAppointClosing(true)}

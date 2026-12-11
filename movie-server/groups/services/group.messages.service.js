@@ -35,7 +35,7 @@ const assertMember = async (userId, groupId) => {
   const group = await Group.findOne({
     _id: id,
     members: { $in: [meOid, me] },
-  }).select('_id members writeBans').lean();
+  }).select('_id members writeBans ownerId admins').lean();
   if (!group) throw notFound('Guruh topilmadi');
   const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
   return { me, groupId: id, members, group };
@@ -645,8 +645,21 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
   return item;
 };
 
+const adminUserIdOf = (row) => String(row?.userId?._id || row?.userId || '').trim().toLowerCase();
+
+const canPinGroupMessage = (me, group) => {
+  const owner = String(group?.ownerId || '').trim().toLowerCase();
+  if (me && owner && me === owner) return true;
+  return (Array.isArray(group?.admins) ? group.admins : []).some(
+    (rowAdmin) => adminUserIdOf(rowAdmin) === me && rowAdmin?.rights?.pinMessage === true
+  );
+};
+
 const pinGroupMessage = async (userId, groupId, messageId, forAll) => {
-  const { me, groupId: gid, members, row } = await loadGroupMessage(userId, groupId, messageId);
+  const { me, groupId: gid, members, row, group } = await loadGroupMessage(userId, groupId, messageId);
+  if (!canPinGroupMessage(me, group)) {
+    throw createHttpError(403, 'Xabarni qadash huquqi yo‘q');
+  }
   const at = new Date();
   const ids = forAll === true ? members : [me];
   for (const id of ids) {
@@ -670,15 +683,16 @@ const pinGroupMessage = async (userId, groupId, messageId, forAll) => {
 };
 
 const unpinGroupMessage = async (userId, groupId, messageId) => {
-  const { me, groupId: gid, row } = await loadGroupMessage(userId, groupId, messageId);
+  const { me, groupId: gid, row, group } = await loadGroupMessage(userId, groupId, messageId);
+  if (!canPinGroupMessage(me, group)) {
+    throw createHttpError(403, 'Xabarni qadash huquqi yo‘q');
+  }
   await GroupMessage.updateOne(
     { _id: row._id },
     { $pull: { pinnedFor: { userId: new mongoose.Types.ObjectId(me) } } }
   );
   return { id: String(row._id), groupId: gid, pinned: false };
 };
-
-const adminUserIdOf = (row) => String(row?.userId?._id || row?.userId || '').trim().toLowerCase();
 
 const canWipeGroupMessage = (me, row, group) => {
   const sender = String(row?.senderId || '').trim().toLowerCase();

@@ -36,7 +36,7 @@ const mediaMessage = (message) => Boolean(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', reads = [], members = [], skipGroupId = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true }, ref) => {
+const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', selfId = '', reads = [], members = [], skipGroupId = '', onClose, onReply, onEdit, onCopy, onPin, onUnpin, onDelete, onPick, onMore, onDownloadVideo, onSharePeople, shareUrl = '', showReply = true, canPin = true }, ref) => {
   const ru = lang === 'ru';
   const mine = message.mine === true;
   const textOnly = Boolean(String(message.text || '').trim())
@@ -366,7 +366,8 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
             </MenuIcon>
             <span>{ru ? 'Отправить' : 'Yuborish'}</span>
           </button>
-          {message.pinned ? (
+          {canPin ? (
+            message.pinned ? (
             <button type="button" role="menuitem" onClick={() => settle(onUnpin)}>
               <MenuIcon>
                 <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
@@ -375,7 +376,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
               </MenuIcon>
               <span>{ru ? 'Открепить' : 'Yechib olish'}</span>
             </button>
-          ) : (
+            ) : (
             <button type="button" role="menuitem" onClick={onPin}>
               <MenuIcon>
                 <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
@@ -383,7 +384,8 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
               </MenuIcon>
               <span>{ru ? 'Закрепить' : 'Qadash'}</span>
             </button>
-          )}
+            )
+          ) : null}
           <button type="button" role="menuitem" className="is-danger" onClick={onDelete}>
             <MenuIcon>
               <path d="M4.5 7h15" strokeLinecap="round" />

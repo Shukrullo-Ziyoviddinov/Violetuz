@@ -512,6 +512,21 @@ const canKickMember = (group, me) => {
   return lastAdminRights(group, me).kickMembers === true;
 };
 
+const canAppointAdmin = (group, me) => {
+  if (memberKey(group?.ownerId) === me) return true;
+  return lastAdminRights(group, me).appointAdmins === true;
+};
+
+const rightsForAppoint = (group, me, raw) => {
+  const next = normalizeAdminRights(raw);
+  if (memberKey(group?.ownerId) === me) return next;
+  const mine = lastAdminRights(group, me);
+  ADMIN_RIGHT_KEYS.forEach((key) => {
+    if (key === 'appointAdmins' || mine[key] !== true) next[key] = false;
+  });
+  return next;
+};
+
 const assertActBelow = (group, me, target, messages = {}) => {
   if (memberKey(group.ownerId) === target) {
     throw badRequest(messages.owner || 'Guruh egasiga amal qilib bo‘lmaydi');
@@ -642,8 +657,8 @@ const kickMember = async (actorId, groupId, { userId } = {}) => {
   return getGroupForMember(me, gid);
 };
 
-const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) => {
-  const me = memberKey(ownerId);
+const appointAdmin = async (actorId, groupId, { userId, title, rights } = {}) => {
+  const me = memberKey(actorId);
   const gid = memberKey(groupId);
   const target = memberKey(userId);
   if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
@@ -664,11 +679,17 @@ const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) =>
     members: { $in: idsOf(me) },
   });
   if (!group) throw notFound('Guruh topilmadi');
-  if (memberKey(group.ownerId) !== me) {
-    throw badRequest('Adminni faqat guruh egasi tayinlaydi');
+  if (!canAppointAdmin(group, me)) {
+    throw createHttpError(403, 'Admin tayinlash huquqi yo‘q');
   }
   if (memberKey(group.ownerId) === target) {
     throw badRequest('Guruh egasi allaqachon egasi');
+  }
+  if (memberKey(group.ownerId) !== me) {
+    assertActBelow(group, me, target, {
+      owner: 'Guruh egasini admin qilib bo‘lmaydi',
+      forbidden: 'Bu a’zoni admin qilib bo‘lmaydi',
+    });
   }
 
   const memberIds = (group.members || []).map((row) => memberKey(row));
@@ -677,7 +698,7 @@ const appointAdmin = async (ownerId, groupId, { userId, title, rights } = {}) =>
   }
 
   const titleNext = normalizeAdminTitle(title);
-  const rightsNext = normalizeAdminRights(rights);
+  const rightsNext = rightsForAppoint(group, me, rights);
   const targetOid = new mongoose.Types.ObjectId(target);
   const adminsNext = (Array.isArray(group.admins) ? group.admins : [])
     .filter((row) => memberKey(row?.userId) !== target)
