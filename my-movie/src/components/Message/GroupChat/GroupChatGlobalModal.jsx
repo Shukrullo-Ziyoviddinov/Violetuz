@@ -151,7 +151,14 @@ const GroupChatGlobalModal = ({
 
   return createPortal(
     <>
-      <div className={overlayClass} onClick={requestClose} aria-hidden="true" />
+      <div
+        className={overlayClass}
+        onClick={(event) => {
+          event.stopPropagation();
+          requestClose();
+        }}
+        aria-hidden="true"
+      />
       <section
         className={sheetClass}
         style={mobile ? { '--drag-y': `${dragY}px` } : undefined}

@@ -331,6 +331,33 @@
   font-weight: 550;
 }
 
+.group-chat-global-body.is-owned-empty {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.group-chat-owned-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.05rem;
+  min-height: 200px;
+  padding: 0.4rem 0.2rem 0.2rem;
+  text-align: center;
+}
+
+.group-chat-owned-empty .group-chat-global-empty {
+  margin: 0;
+}
+
+.group-chat-owned-empty .group-chat-global-save {
+  width: auto;
+  min-width: 200px;
+  padding: 0 1.35rem;
+  margin-top: 0;
+}
+
 @keyframes group-chat-global-in {
   from { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.96); }
   to { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }

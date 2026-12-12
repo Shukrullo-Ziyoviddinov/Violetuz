@@ -11,7 +11,7 @@ const initialsOf = (name) => {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 };
 
-const GroupChatOwnedGroupsModal = ({ lang, onClose, onPick }) => {
+const GroupChatOwnedGroupsModal = ({ lang, onClose, onPick, onCreate }) => {
   const ru = lang === 'ru';
   const [rows, setRows] = useState([]);
   const [ready, setReady] = useState(false);
@@ -49,6 +49,7 @@ const GroupChatOwnedGroupsModal = ({ lang, onClose, onPick }) => {
       title={ru ? 'Ваши существующие группы' : 'Sizning mavjud guruhlaringgiz'}
       historyKey="violetOwnedGroups"
       elevate
+      bodyClassName={!ready || failed || !rows.length ? 'is-owned-empty' : ''}
       onClose={onClose}
     >
       {!ready ? (
@@ -56,7 +57,16 @@ const GroupChatOwnedGroupsModal = ({ lang, onClose, onPick }) => {
       ) : failed ? (
         <p className="group-chat-global-empty">{ru ? 'Список не открылся' : 'Ro‘yxat ochilmadi'}</p>
       ) : !rows.length ? (
-        <p className="group-chat-global-empty">{ru ? 'Пока нет групп' : 'Hozircha guruh yo‘q'}</p>
+        <div className="group-chat-owned-empty">
+          <p className="group-chat-global-empty">{ru ? 'Пока нет групп' : 'Hozircha guruh yo‘q'}</p>
+          <button
+            type="button"
+            className="group-chat-global-save"
+            onClick={() => onCreate?.()}
+          >
+            {ru ? 'Создать группу' : 'Guruh yaratish'}
+          </button>
+        </div>
       ) : (
         <div className="group-chat-global-people">
           {rows.map((row) => {

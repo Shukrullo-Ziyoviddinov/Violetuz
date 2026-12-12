@@ -201,6 +201,7 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
   const headerTitle = view === 'members' ? addMembers : view === 'create' ? createGroup : title;
 
   return createPortal(
+    <>
     <div className={overlayClass} onClick={requestClose} role="presentation">
       <div
         className={sheetClass}
@@ -272,18 +273,24 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
           ) : null}
         </div>
       </div>
-      {ownedOpen ? (
-        <GroupChatOwnedGroupsModal
-          lang={ru ? 'ru' : 'uz'}
-          onClose={() => setOwnedOpen(false)}
-          onPick={(row) => {
-            const id = String(row?.id || '').trim();
-            if (!id) return;
-            leaveForGroup(`/groups/${encodeURIComponent(id)}`, row);
-          }}
-        />
-      ) : null}
-    </div>,
+    </div>
+    {ownedOpen ? (
+      <GroupChatOwnedGroupsModal
+        lang={ru ? 'ru' : 'uz'}
+        onClose={() => setOwnedOpen(false)}
+        onCreate={() => {
+          setOwnedOpen(false);
+          drainModalHistory(['violetOwnedGroups']);
+          openCreate();
+        }}
+        onPick={(row) => {
+          const id = String(row?.id || '').trim();
+          if (!id) return;
+          leaveForGroup(`/groups/${encodeURIComponent(id)}`, row);
+        }}
+      />
+    ) : null}
+    </>,
     document.body
   );
 };
