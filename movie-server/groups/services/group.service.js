@@ -455,6 +455,20 @@ const findGroupBySlug = async (raw) => {
   });
 };
 
+const assertGroupVisit = async (userId, groupId) => {
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findById(gid).select('blockedUsers').lean();
+  if (!group) throw notFound('Guruh topilmadi');
+  const me = memberKey(userId);
+  if (me && blockedSetOf(group).has(me)) {
+    throw createHttpError(403, 'Siz bu guruhda bloklangansiz', { code: 'GROUP_BLOCKED' });
+  }
+  return { ok: true };
+};
+
 const lookupGroupBySlug = async (userId, raw) => {
   const group = await findGroupBySlug(raw);
   if (!group) throw notFound('Guruh topilmadi');
@@ -1133,6 +1147,7 @@ module.exports = {
   getGroupForMember,
   getGroupForViewer,
   lookupGroupBySlug,
+  assertGroupVisit,
   joinGroupBySlug,
   appointAdmin,
   restrictWrite,

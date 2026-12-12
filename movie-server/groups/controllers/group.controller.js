@@ -44,6 +44,11 @@ const lookupGroup = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const visitGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.assertGroupVisit(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data });
+});
+
 const joinGroup = asyncHandler(async (req, res) => {
   const data = await groupService.joinGroupBySlug(req.authUser?._id, req.params.slug);
   return sendSuccess(res, { data });
@@ -228,6 +233,7 @@ module.exports = {
   streamMessages,
   getGroup,
   lookupGroup,
+  visitGroup,
   joinGroup,
   hideGroup,
   appointAdmin,

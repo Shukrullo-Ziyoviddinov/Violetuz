@@ -87,6 +87,12 @@ export const addGroupMembers = async (groupId, memberIds = []) => {
 
 export const isGroupBlockedError = (err) => err?.details?.code === 'GROUP_BLOCKED';
 
+export const assertGroupVisit = async (groupId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/visit`);
+  return parseJson(res);
+};
+
 export const blockGroupMember = async (groupId, userId) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/block-member`, {

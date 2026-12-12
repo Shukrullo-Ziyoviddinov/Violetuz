@@ -12,7 +12,9 @@ import {
 } from '../../api/messagesApi';
 import MessageSearchCard from './MessageSearchCard';
 import MessageSearchClearModal from './MessageSearchClearModal';
+import GroupChatBlockedNoticeModal from './GroupChat/GroupChatBlockedNoticeModal';
 import SemicircleLoader from '../SemicircleLoader/SemicircleLoader';
+import { assertGroupVisit, isGroupBlockedError } from '../../api/groupsApi';
 import './MessageSearch.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -59,6 +61,8 @@ const MessageSearch = ({ onClose }) => {
   const [searching, setSearching] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
+  const [blockedNotice, setBlockedNotice] = useState(false);
+  const visitLock = useRef(false);
   const searchToken = useRef(0);
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
@@ -91,9 +95,22 @@ const MessageSearch = ({ onClose }) => {
     releaseHistory();
   };
 
-  const openItem = (item) => {
+  const openItem = async (item) => {
     const path = pathOf(item);
-    if (!path) return;
+    if (!path || visitLock.current) return;
+    if (item?.kind === 'group') {
+      visitLock.current = true;
+      try {
+        await assertGroupVisit(item.id);
+      } catch (err) {
+        visitLock.current = false;
+        if (isGroupBlockedError(err)) {
+          setBlockedNotice(true);
+          return;
+        }
+      }
+      visitLock.current = false;
+    }
     saveMessageSearchHistory(item).catch(() => {});
     abandonHistory();
     onCloseRef.current?.();
@@ -320,6 +337,12 @@ const MessageSearch = ({ onClose }) => {
         ) : null}
       </div>
     </div>
+    {blockedNotice ? (
+      <GroupChatBlockedNoticeModal
+        lang={ru ? 'ru' : 'uz'}
+        onClose={() => setBlockedNotice(false)}
+      />
+    ) : null}
     {clearOpen ? (
       <MessageSearchClearModal
         lang={ru ? 'ru' : 'uz'}

@@ -21,6 +21,8 @@ import SearchModalResultsMovieItem from './SearchModalResultsMovieItem';
 import SearchModalResultsActorItem from './SearchModalResultsActorItem';
 import SearchShortsCard from '../SearchShorts/SearchShortsCard';
 import SearchModalIdentityRow from './SearchModalIdentityRow';
+import GroupChatBlockedNoticeModal from '../Message/GroupChat/GroupChatBlockedNoticeModal';
+import { assertGroupVisit, isGroupBlockedError } from '../../api/groupsApi';
 import './SearchModalResults.css';
 import '../../Music/SearchMusicResults/SearchMusicResults.css';
 
@@ -74,6 +76,8 @@ const SearchModalResults = ({ query, onMovieClick }) => {
     groups: [],
   });
   const [sectionsMeta, setSectionsMeta] = useState(() => cloneEmptyMetaSections());
+  const [blockedNotice, setBlockedNotice] = useState(false);
+  const visitLock = useRef(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadMoreLockRef = useRef(false);
   const requestIdRef = useRef(0);
@@ -363,8 +367,19 @@ const SearchModalResults = ({ query, onMovieClick }) => {
     closeAndNavigate(`/user/${encodeURIComponent(person.id)}`);
   };
 
-  const openGroup = (group) => {
-    if (group?.id == null || group.id === '') return;
+  const openGroup = async (group) => {
+    if (group?.id == null || group.id === '' || visitLock.current) return;
+    visitLock.current = true;
+    try {
+      await assertGroupVisit(group.id);
+    } catch (err) {
+      visitLock.current = false;
+      if (isGroupBlockedError(err)) {
+        setBlockedNotice(true);
+        return;
+      }
+    }
+    visitLock.current = false;
     closeAndNavigate(`/groups/${encodeURIComponent(group.id)}`);
   };
 
@@ -615,6 +630,13 @@ const SearchModalResults = ({ query, onMovieClick }) => {
           </section>
         );
       })}
+
+      {blockedNotice ? (
+        <GroupChatBlockedNoticeModal
+          lang={String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz'}
+          onClose={() => setBlockedNotice(false)}
+        />
+      ) : null}
 
       {!hasAny && (
         <p className="search-modal-results-empty">{t('searchModal.noResults', 'Natija topilmadi')}</p>
