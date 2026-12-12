@@ -1,7 +1,7 @@
 .group-chat-center-alert {
   position: fixed;
   inset: 0;
-  z-index: 2400;
+  z-index: 4200;
   display: flex;
   align-items: center;
   justify-content: center;
