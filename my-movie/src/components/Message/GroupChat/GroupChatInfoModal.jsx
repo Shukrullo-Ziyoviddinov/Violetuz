@@ -513,19 +513,17 @@ const GroupChatInfoModal = ({
             {description ? <p className="group-chat-info-bio">{description}</p> : null}
           </div>
           <div className="group-chat-info-tools">
-            {joined ? (
-              <button
-                type="button"
-                className="group-chat-info-tool"
-                onClick={() => {
-                  setAddClosing(false);
-                  setAddOpen(true);
-                }}
-              >
-                <i className="fa-solid fa-user-plus" aria-hidden="true" />
-                <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="group-chat-info-tool"
+              onClick={() => {
+                setAddClosing(false);
+                setAddOpen(true);
+              }}
+            >
+              <i className="fa-solid fa-user-plus" aria-hidden="true" />
+              <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
+            </button>
             <button
               type="button"
               className="group-chat-info-tool"

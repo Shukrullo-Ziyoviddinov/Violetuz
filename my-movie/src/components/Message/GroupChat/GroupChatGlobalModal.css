@@ -333,6 +333,7 @@
 
 .group-chat-global-body.is-owned-empty {
   flex: 1 1 auto;
+  align-items: center;
   justify-content: center;
 }
 

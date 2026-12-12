@@ -1022,11 +1022,16 @@ const addMembersToGroup = async (actorId, groupId, memberIds) => {
   if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
     throw notFound('Guruh topilmadi');
   }
-  const group = await Group.findOne({
-    _id: gid,
-    members: { $in: idsOf(me) },
-  });
+  const group = await Group.findById(gid);
   if (!group) throw notFound('Guruh topilmadi');
+  if (blockedSetOf(group).has(me)) {
+    throw createHttpError(403, 'Siz bu guruhda bloklangansiz', { code: 'GROUP_BLOCKED' });
+  }
+  const joined = (group.members || []).some((row) => memberKey(row) === me);
+  const owner = memberKey(group.ownerId) === me;
+  if (!joined && group.visibility !== 'public' && !owner) {
+    throw notFound('Guruh topilmadi');
+  }
 
   const current = new Set((group.members || []).map((row) => memberKey(row)));
   const want = [];
@@ -1056,7 +1061,9 @@ const addMembersToGroup = async (actorId, groupId, memberIds) => {
       $pull: { hiddenFor: { $in: hiddenPull } },
     }
   );
-  const row = await getGroupForMember(me, gid);
+  const row = joined
+    ? await getGroupForMember(me, gid)
+    : await getGroupForViewer(me, gid);
   const notify = notifyUserIds([...current, ...want]);
   try {
     publishGroupMembers(notify, { groupId: gid, addedUserIds: want });

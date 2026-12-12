@@ -53,9 +53,13 @@ const GroupChatOwnedGroupsModal = ({ lang, onClose, onPick, onCreate }) => {
       onClose={onClose}
     >
       {!ready ? (
-        <p className="group-chat-global-empty">{ru ? 'Загрузка…' : 'Yuklanmoqda…'}</p>
+        <div className="group-chat-owned-empty">
+          <p className="group-chat-global-empty">{ru ? 'Загрузка…' : 'Yuklanmoqda…'}</p>
+        </div>
       ) : failed ? (
-        <p className="group-chat-global-empty">{ru ? 'Список не открылся' : 'Ro‘yxat ochilmadi'}</p>
+        <div className="group-chat-owned-empty">
+          <p className="group-chat-global-empty">{ru ? 'Список не открылся' : 'Ro‘yxat ochilmadi'}</p>
+        </div>
       ) : !rows.length ? (
         <div className="group-chat-owned-empty">
           <p className="group-chat-global-empty">{ru ? 'Пока нет групп' : 'Hozircha guruh yo‘q'}</p>
