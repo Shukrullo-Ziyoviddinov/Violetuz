@@ -15,6 +15,6 @@
     padding:
       max(0.45rem, env(safe-area-inset-top, 0px))
       0.7rem
-      calc(6.5rem + env(safe-area-inset-bottom, 0px));
+      0;
   }
 }
