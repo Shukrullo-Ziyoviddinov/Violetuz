@@ -106,6 +106,11 @@ const groupSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     }],
+    /** Guruhdan butunlay chiqarilgan: qayta qo‘shila olmaydi. */
+    blockedUsers: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    }],
     /** A’zo chiqsa ham qoladi: until yo‘q = hardoim. */
     writeBans: {
       type: [

@@ -7,6 +7,7 @@ import {
   fetchGroupMessages,
   lookupGroupInvite,
   joinGroupInvite,
+  isGroupBlockedError,
   sendGroupMessageRequest,
   sendGroupVoiceRequest,
   viewGroupVideoRequest,
@@ -76,6 +77,7 @@ import { pinDraftOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
+import GroupChatBlockedNoticeModal from './GroupChatBlockedNoticeModal';
 import GroupChatInfoModal from './GroupChatInfoModal';
 import GroupChatThread from './GroupChatThread';
 import GroupChatReactionsModal from './GroupChatReactionsModal';
@@ -264,6 +266,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const [chatSettingsNested, setChatSettingsNested] = useState(false);
   const [groupHideOpen, setGroupHideOpen] = useState(false);
   const [groupHideBusy, setGroupHideBusy] = useState(false);
+  const [blockedNotice, setBlockedNotice] = useState(false);
   const closeChatColorRef = useRef(null);
   const replyTargetRef = useRef(null);
   const voiceUploadsRef = useRef(new Map());
@@ -419,6 +422,8 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatMemberActions',
       'violetGroupChatManageWrite',
       'violetGroupChatManageSession',
+      'violetGroupChatBlockConfirm',
+      'violetGroupChatManageBlocked',
       'violetGroupChatManagePin',
       'violetGroupChatManage',
       'violetGroupChatMembers',
@@ -455,6 +460,9 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatMemberActions',
       'violetGroupChatManageWrite',
       'violetGroupChatManageSession',
+      'violetGroupChatBlockConfirm',
+      'violetGroupChatBlockedNotice',
+      'violetGroupChatManageBlocked',
       'violetGroupChatManagePin',
       'violetGroupChatManage',
       'violetGroupChatMembers',
@@ -1500,6 +1508,9 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatMemberActions',
       'violetGroupChatManageWrite',
       'violetGroupChatManageSession',
+      'violetGroupChatBlockConfirm',
+      'violetGroupChatBlockedNotice',
+      'violetGroupChatManageBlocked',
       'violetGroupChatManagePin',
       'violetGroupChatManage',
       'violetGroupChatMembers',
@@ -1868,11 +1879,19 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const joinThisGroup = async () => {
     const slug = String(inviteSlug || group?.username || '').trim().replace(/^@+/, '');
     if (!slug) return;
-    const row = await joinGroupInvite(slug);
-    if (!row?.id) return;
-    setGroup(row);
-    setFailed(false);
-    navigate(`/groups/${encodeURIComponent(row.id)}`, { replace: true, state: { group: row } });
+    try {
+      const row = await joinGroupInvite(slug);
+      if (!row?.id) return;
+      setGroup(row);
+      setFailed(false);
+      navigate(`/groups/${encodeURIComponent(row.id)}`, { replace: true, state: { group: row } });
+    } catch (err) {
+      if (isGroupBlockedError(err)) {
+        setBlockedNotice(true);
+        return;
+      }
+      throw err;
+    }
   };
   const gallery = Array.isArray(photoView?.gallery) && photoView.gallery.length ? photoView.gallery : null;
   const galleryAt = gallery
@@ -2712,6 +2731,12 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
             setGroupHideOpen(false);
           }}
           onConfirm={confirmHideGroup}
+        />
+      ) : null}
+      {blockedNotice ? (
+        <GroupChatBlockedNoticeModal
+          lang={lang}
+          onClose={() => setBlockedNotice(false)}
         />
       ) : null}
       {reactsId ? (

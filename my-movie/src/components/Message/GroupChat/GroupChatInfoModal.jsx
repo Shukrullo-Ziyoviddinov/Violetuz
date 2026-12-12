@@ -4,7 +4,7 @@ import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { getShareUrl } from '../../../config/api';
 import ShareButton from '../../ShareButton/ShareButton';
-import { fetchGroup, fetchMyGroups, kickGroupMember } from '../../../api/groupsApi';
+import { blockGroupMember, fetchGroup, fetchMyGroups, kickGroupMember } from '../../../api/groupsApi';
 import { fetchChatInbox } from '../../../api/messagesApi';
 import { useFollowingItems } from '../../../context/FollowingContext';
 import { sharePeopleList, shareGroupInviteToPeople } from '../Chat/chatHoldShare';
@@ -19,8 +19,10 @@ import GroupChatAppointAdminModal from './GroupChatAppointAdminModal';
 import GroupChatRestrictWriteModal from './GroupChatRestrictWriteModal';
 import GroupChatAddMembersModal from './GroupChatAddMembersModal';
 import GroupChatManageModal from './GroupChatManageModal';
+import GroupChatBlockConfirmModal from './GroupChatBlockConfirmModal';
 import { adminIdsOf, adminTitleOf, groupMemberPowers, groupRoleOf, isGroupStaff } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
+import { drainModalHistory } from '../../../useModalHardwareBack';
 import './GroupChatInfoModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -106,6 +108,8 @@ const GroupChatInfoModal = ({
   const [appointClosing, setAppointClosing] = useState(false);
   const [restrictPerson, setRestrictPerson] = useState(null);
   const [restrictClosing, setRestrictClosing] = useState(false);
+  const [blockPerson, setBlockPerson] = useState(null);
+  const [blockBusy, setBlockBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addClosing, setAddClosing] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -304,6 +308,11 @@ const GroupChatInfoModal = ({
     setMembersClosing(true);
     if (appointPerson) setAppointClosing(true);
     if (restrictPerson) setRestrictClosing(true);
+    if (blockPerson) {
+      setBlockPerson(null);
+      setBlockBusy(false);
+      drainModalHistory(['violetGroupChatBlockConfirm']);
+    }
     if (addOpen) setAddClosing(true);
     if (manageOpen) setManageClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
@@ -352,6 +361,7 @@ const GroupChatInfoModal = ({
       if (actionPerson) return;
       if (appointPerson && !appointClosing) return;
       if (restrictPerson && !restrictClosing) return;
+      if (blockPerson) return;
       if (addOpen && !addClosing) return;
       if (manageOpen && !manageClosing) return;
       if (membersOpen && !membersClosing) return;
@@ -363,7 +373,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, closing, manageClosing, manageOpen, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
+  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, blockPerson, closing, manageClosing, manageOpen, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -387,7 +397,7 @@ const GroupChatInfoModal = ({
       className={overlayClass}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (closing || actionPerson || appointPerson || restrictPerson || addOpen) return;
+        if (closing || actionPerson || appointPerson || restrictPerson || addOpen || blockPerson) return;
         onCloseRef.current?.();
       }}
     >
@@ -404,7 +414,7 @@ const GroupChatInfoModal = ({
             type="button"
             className="group-chat-info-back"
             onClick={() => {
-              if (closing || actionPerson || appointPerson || restrictPerson || addOpen) return;
+              if (closing || actionPerson || appointPerson || restrictPerson || addOpen || blockPerson) return;
               onCloseRef.current?.();
             }}
             aria-label={ru ? 'Назад' : 'Orqaga'}
@@ -609,6 +619,7 @@ const GroupChatInfoModal = ({
         <GroupChatManageModal
           lang={lang}
           group={group}
+          meId={selfId}
           closing={manageClosing || closing}
           onClose={() => setManageClosing(true)}
           onExited={() => {
@@ -646,7 +657,7 @@ const GroupChatInfoModal = ({
               if (row?.id) onGroupChange?.(row);
             }).catch(() => {});
           }}
-          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson) || Boolean(restrictPerson) || addOpen}
+          actionsOpen={Boolean(actionPerson) || Boolean(appointPerson) || Boolean(restrictPerson) || addOpen || Boolean(blockPerson)}
         />
       ) : null}
       {actionPerson ? (
@@ -676,6 +687,11 @@ const GroupChatInfoModal = ({
             if (pending.action === 'restrict') {
               setRestrictClosing(false);
               setRestrictPerson(pending.person);
+              return;
+            }
+            if (pending.action === 'block') {
+              setBlockBusy(false);
+              setBlockPerson(pending.person);
               return;
             }
             rememberGroupInfoKeep(group?.id, {
@@ -751,6 +767,32 @@ const GroupChatInfoModal = ({
           }}
           onAdded={(row) => {
             if (row?.id) onGroupChange?.(row);
+          }}
+        />
+      ) : null}
+      {blockPerson ? (
+        <GroupChatBlockConfirmModal
+          lang={lang}
+          name={blockPerson.name}
+          busy={blockBusy}
+          onClose={() => {
+            setBlockBusy(false);
+            setBlockPerson(null);
+          }}
+          onConfirm={() => {
+            const person = blockPerson;
+            const gid = String(group?.id || '').trim();
+            const uid = String(person?.id || '').trim();
+            if (!gid || !uid || blockBusy) return Promise.reject();
+            setBlockBusy(true);
+            return blockGroupMember(gid, uid)
+              .then((row) => {
+                if (row?.id) onGroupChange?.(row);
+              })
+              .catch((err) => {
+                setBlockBusy(false);
+                throw err;
+              });
           }}
         />
       ) : null}

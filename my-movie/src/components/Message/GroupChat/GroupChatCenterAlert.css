@@ -1,0 +1,94 @@
+.group-chat-center-alert {
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.group-chat-center-alert.is-open {
+  opacity: 1;
+}
+
+.group-chat-center-alert-card {
+  width: min(100%, 360px);
+  padding: 1.2rem 1.15rem 1.05rem;
+  border-radius: 18px;
+  background: #161616;
+  color: #fff;
+  box-sizing: border-box;
+  transform: scale(0.92);
+  transition: transform 0.22s ease;
+}
+
+.group-chat-center-alert.is-open .group-chat-center-alert-card {
+  transform: scale(1);
+}
+
+.group-chat-center-alert-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.group-chat-center-alert-card p {
+  margin: 0 0 1rem;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.group-chat-center-alert-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.group-chat-center-alert-actions button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+  background: #ffffff14;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.group-chat-center-alert-actions button.is-danger {
+  background: #be123c;
+}
+
+.group-chat-center-alert-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.group-chat-center-alert-hop {
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 999px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-chat-center-alert-hop:hover {
+  background: #6800D6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-chat-center-alert,
+  .group-chat-center-alert-card {
+    transition: none;
+  }
+}

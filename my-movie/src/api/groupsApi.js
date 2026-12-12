@@ -85,6 +85,27 @@ export const addGroupMembers = async (groupId, memberIds = []) => {
   return parseJson(res);
 };
 
+export const isGroupBlockedError = (err) => err?.details?.code === 'GROUP_BLOCKED';
+
+export const blockGroupMember = async (groupId, userId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/block-member`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+  forgetMyGroupsCache();
+  return parseJson(res);
+};
+
+export const unblockGroupMember = async (groupId, userId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/unblock-member`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+  return parseJson(res);
+};
+
 export const kickGroupMember = async (groupId, userId) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/kick-member`, {

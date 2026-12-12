@@ -65,6 +65,16 @@ const ADMIN_RIGHT_KEYS = [
   'appointAdmins',
   'manageAdmins',
 ];
+const ADMIN_RIGHT_DEFAULTS = {
+  deleteMessages: true,
+  kickMembers: true,
+  blockMembers: true,
+  restrictMembers: true,
+  manageSession: true,
+  pinMessage: false,
+  appointAdmins: false,
+  manageAdmins: false,
+};
 
 const normalizeAdminRights = (raw) => {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -372,9 +382,11 @@ const getGroupForMember = async (userId, groupId) => {
   if (!group) throw notFound('Guruh topilmadi');
 
   const memberIds = (group.members || []).map((row) => String(row));
+  const bannedIds = isGroupStaffActor(group, me) ? [...blockedSetOf(group)] : [];
+  const userQueryIds = [...new Set([...memberIds, ...bannedIds].filter(Boolean))];
   const [users, { blockedMe }] = await Promise.all([
-    memberIds.length
-      ? User.find({ _id: { $in: memberIds } }).select('name username avatar').lean()
+    userQueryIds.length
+      ? User.find({ _id: { $in: userQueryIds } }).select('name username avatar').lean()
       : Promise.resolve([]),
     blockMapFor(me),
   ]);
@@ -406,6 +418,16 @@ const getGroupForMember = async (userId, groupId) => {
     }),
     writeRestrictedUntil: activeUntilOf(group, me),
     joined: true,
+    ...(bannedIds.length || isGroupStaffActor(group, me)
+      ? {
+        blockedUsers: bannedIds.map((id) => {
+          const user = byId.get(id);
+          return user
+            ? toCandidate(user)
+            : { id, name: '', username: '', avatar: '' };
+        }),
+      }
+      : {}),
   };
 };
 
@@ -468,6 +490,9 @@ const joinGroupBySlug = async (userId, raw) => {
   }
   const group = await findGroupBySlug(raw);
   if (!group) throw notFound('Guruh topilmadi');
+  if (blockedSetOf(group).has(me)) {
+    throw createHttpError(403, 'Siz bu guruhda bloklangansiz', { code: 'GROUP_BLOCKED' });
+  }
   const current = (group.members || []).map((row) => memberKey(row));
   const was = current.includes(me);
   if (!was && current.length >= MEMBERS_MAX) {
@@ -503,7 +528,15 @@ const lastAdminRights = (group, userId) => {
   const id = memberKey(userId);
   const rows = Array.isArray(group?.admins) ? group.admins : [];
   const hit = [...rows].reverse().find((row) => memberKey(row?.userId) === id);
-  return normalizeAdminRights(hit?.rights);
+  const stored = hit?.rights && typeof hit.rights === 'object' && !Array.isArray(hit.rights)
+    ? hit.rights
+    : {};
+  const rights = normalizeAdminRights(stored);
+  ADMIN_RIGHT_KEYS.forEach((key) => {
+    if (Object.prototype.hasOwnProperty.call(stored, key)) return;
+    rights[key] = ADMIN_RIGHT_DEFAULTS[key] === true;
+  });
+  return rights;
 };
 
 const canRestrictMember = (group, me) => {
@@ -514,6 +547,27 @@ const canRestrictMember = (group, me) => {
 const canKickMember = (group, me) => {
   if (memberKey(group?.ownerId) === me) return true;
   return lastAdminRights(group, me).kickMembers === true;
+};
+
+const canBlockMember = (group, me) => {
+  if (memberKey(group?.ownerId) === me) return true;
+  return lastAdminRights(group, me).blockMembers === true;
+};
+
+const isGroupStaffActor = (group, me) => {
+  if (memberKey(group?.ownerId) === me) return true;
+  return (Array.isArray(group?.admins) ? group.admins : []).some(
+    (row) => memberKey(row?.userId) === me
+  );
+};
+
+const blockedSetOf = (group) => {
+  const set = new Set();
+  (Array.isArray(group?.blockedUsers) ? group.blockedUsers : []).forEach((row) => {
+    const id = memberKey(row?._id || row?.userId || row);
+    if (id) set.add(id);
+  });
+  return set;
 };
 
 const canAppointAdmin = (group, me) => {
@@ -679,6 +733,108 @@ const kickMember = async (actorId, groupId, { userId } = {}) => {
   return getGroupForMember(me, gid);
 };
 
+const blockMember = async (actorId, groupId, { userId } = {}) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  const target = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const targetOid = requireUserOid(target, 'A’zo topilmadi');
+  if (me === target) {
+    throw badRequest('O‘zingizni bloklay olmaysiz');
+  }
+
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  if (memberKey(group.ownerId) === target) {
+    throw badRequest('Guruh egasini bloklab bo‘lmaydi');
+  }
+  const owner = memberKey(group.ownerId) === me;
+  const adminSet = new Set(
+    (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
+  );
+  const targetAdmin = adminSet.has(target);
+  if (targetAdmin) {
+    if (!canManageAdmins(group, me)) {
+      throw createHttpError(403, 'Adminlarni bloklash huquqi yo‘q');
+    }
+    if (!owner && lastAdminRights(group, target).manageAdmins === true) {
+      throw createHttpError(403, 'Bu adminni bloklab bo‘lmaydi');
+    }
+  } else {
+    if (!canBlockMember(group, me)) {
+      throw createHttpError(403, 'A’zolarni bloklash huquqi yo‘q');
+    }
+    assertActBelow(group, me, target, {
+      owner: 'Guruh egasini bloklab bo‘lmaydi',
+      forbidden: 'Bu a’zoni bloklab bo‘lmaydi',
+    });
+  }
+
+  const isMember = (group.members || []).some((row) => memberKey(row) === target);
+  if (!isMember && blockedSetOf(group).has(target)) {
+    return getGroupForMember(me, gid);
+  }
+  if (!isMember) {
+    throw badRequest('Bu odam guruhda yo‘q');
+  }
+
+  const targetIds = idsOf(targetOid);
+  await Group.updateOne(
+    { _id: group._id },
+    {
+      $pull: {
+        members: { $in: targetIds },
+        reads: { userId: { $in: targetIds } },
+        admins: { userId: { $in: targetIds } },
+      },
+      $addToSet: { hiddenFor: targetOid, blockedUsers: targetOid },
+    }
+  );
+
+  const notify = notifyUserIds(group.members);
+  if (!notify.includes(target)) notify.push(target);
+  try {
+    publishGroupMembers(notify, { groupId: gid, removedUserId: target });
+  } catch (_err) {
+    /* Bloklangan. */
+  }
+  return getGroupForMember(me, gid);
+};
+
+const unblockMember = async (actorId, groupId, { userId } = {}) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  const target = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const targetOid = requireUserOid(target, 'Foydalanuvchi topilmadi');
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  if (!canBlockMember(group, me) && !canManageAdmins(group, me)) {
+    throw createHttpError(403, 'A’zolarni bloklash huquqi yo‘q');
+  }
+  await Group.updateOne(
+    { _id: group._id },
+    { $pull: { blockedUsers: { $in: idsOf(targetOid) } } }
+  );
+  return getGroupForMember(me, gid);
+};
+
 const appointAdmin = async (actorId, groupId, { userId, title, rights } = {}) => {
   const me = memberKey(actorId);
   const gid = memberKey(groupId);
@@ -782,7 +938,7 @@ const addMembersToGroup = async (actorId, groupId, memberIds) => {
   for (const raw of list) {
     const id = memberKey(raw);
     if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id) || id === me) continue;
-    if (seen.has(id) || current.has(id)) continue;
+    if (seen.has(id) || current.has(id) || blockedSetOf(group).has(id)) continue;
     if (current.size + want.length >= MEMBERS_MAX) break;
     seen.add(id);
     want.push(id);
@@ -981,6 +1137,8 @@ module.exports = {
   appointAdmin,
   restrictWrite,
   kickMember,
+  blockMember,
+  unblockMember,
   addMembersToGroup,
   setGroupWriteAccess,
   setGroupAllowMedia,

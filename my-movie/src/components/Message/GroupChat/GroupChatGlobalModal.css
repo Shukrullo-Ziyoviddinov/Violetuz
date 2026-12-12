@@ -210,6 +210,85 @@
   cursor: default;
 }
 
+.group-chat-global-people {
+  display: flex;
+  flex-direction: column;
+}
+
+.group-chat-global-person {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 56px;
+  padding: 0.35rem 0.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.group-chat-global-person:last-child {
+  border-bottom: 0;
+}
+
+.group-chat-global-person-face {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #2a2a2a;
+}
+
+.group-chat-global-person-img,
+.group-chat-global-person-face span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.group-chat-global-person-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+.group-chat-global-unblock {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #ef4444;
+  font-size: 1.15rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.group-chat-global-unblock:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.group-chat-global-empty {
+  margin: 0.85rem 0.2rem 0.35rem;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
 @keyframes group-chat-global-in {
   from { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.96); }
   to { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }

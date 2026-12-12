@@ -98,6 +98,20 @@ const restrictWrite = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const blockMember = asyncHandler(async (req, res) => {
+  const data = await groupService.blockMember(req.authUser?._id, req.params.id, {
+    userId: req.body?.userId,
+  });
+  return sendSuccess(res, { data });
+});
+
+const unblockMember = asyncHandler(async (req, res) => {
+  const data = await groupService.unblockMember(req.authUser?._id, req.params.id, {
+    userId: req.body?.userId,
+  });
+  return sendSuccess(res, { data });
+});
+
 const addMembers = asyncHandler(async (req, res) => {
   const data = await groupService.addMembersToGroup(req.authUser?._id, req.params.id, req.body?.memberIds);
   return sendSuccess(res, { data });
@@ -222,6 +236,8 @@ module.exports = {
   setAllowMedia,
   setPinAccess,
   kickMember,
+  blockMember,
+  unblockMember,
   addMembers,
   listMessages,
   sendMessage,

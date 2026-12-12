@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
-import { setGroupAllowMedia, setGroupPinAccess, setGroupWriteAccess } from '../../../api/groupsApi';
-import { allowMediaOf, pinAccessOf, writeAccessOf } from './groupChatPowers';
+import { setGroupAllowMedia, setGroupPinAccess, setGroupWriteAccess, unblockGroupMember } from '../../../api/groupsApi';
+import { adminIdsOf, adminRightsOf, allowMediaOf, GROUP_ROLE, groupRoleOf, pinAccessOf, writeAccessOf } from './groupChatPowers';
 import GroupChatGlobalModal from './GroupChatGlobalModal';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
@@ -88,6 +88,7 @@ const initialsOf = (name) => {
 const GroupChatManageModal = ({
   lang,
   group,
+  meId = '',
   closing = false,
   onClose,
   onExited,
@@ -119,6 +120,9 @@ const GroupChatManageModal = ({
   const [pinWho, setPinWho] = useState(() => pinAccessOf(group));
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState('');
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [blockedClosing, setBlockedClosing] = useState(false);
+  const [unblockBusy, setUnblockBusy] = useState('');
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
   onGroupChangeRef.current = onGroupChange;
@@ -129,11 +133,12 @@ const GroupChatManageModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatManage',
     isOpen: true,
-    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing),
+    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing),
     onNestedBack: () => {
       if (writeOpen && !writeClosing) setWriteClosing(true);
       else if (sessionOpen && !sessionClosing) setSessionClosing(true);
       else if (pinOpen && !pinClosing) setPinClosing(true);
+      else if (blockedOpen && !blockedClosing) setBlockedClosing(true);
     },
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
@@ -162,6 +167,7 @@ const GroupChatManageModal = ({
     if (writeOpen) setWriteClosing(true);
     if (sessionOpen) setSessionClosing(true);
     if (pinOpen) setPinClosing(true);
+    if (blockedOpen) setBlockedClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -169,13 +175,13 @@ const GroupChatManageModal = ({
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || closing) return;
-      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing)) return;
+      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing)) return;
       event.stopImmediatePropagation();
       onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [closing, pinClosing, pinOpen, sessionClosing, sessionOpen, writeClosing, writeOpen]);
+  }, [blockedClosing, blockedOpen, closing, pinClosing, pinOpen, sessionClosing, sessionOpen, writeClosing, writeOpen]);
 
   const writeSaved = writeAccessOf(group);
   const writeLabel = whoLabelOf(writeSaved);
@@ -248,6 +254,35 @@ const GroupChatManageModal = ({
     setPinBusy(false);
     setPinClosing(false);
     setPinOpen(true);
+  };
+
+  const blockedPeople = Array.isArray(group?.blockedUsers) ? group.blockedUsers.filter((row) => row?.id) : [];
+  const meRole = groupRoleOf({
+    userId: meId,
+    ownerId: group?.ownerId,
+    adminIds: adminIdsOf(group),
+  });
+  const meRights = adminRightsOf(group, meId);
+  const canUnblock = meRole === GROUP_ROLE.owner
+    || meRights.blockMembers === true
+    || meRights.manageAdmins === true;
+
+  const openBlocked = () => {
+    setUnblockBusy('');
+    setBlockedClosing(false);
+    setBlockedOpen(true);
+  };
+
+  const unblockPerson = (person) => {
+    const gid = String(group?.id || '').trim();
+    const uid = String(person?.id || '').trim();
+    if (!gid || !uid || unblockBusy || !canUnblock) return;
+    setUnblockBusy(uid);
+    unblockGroupMember(gid, uid)
+      .then((row) => {
+        if (row?.id) onGroupChangeRef.current?.(row);
+      })
+      .finally(() => setUnblockBusy(''));
   };
 
   const savePinWho = () => {
@@ -386,6 +421,13 @@ const GroupChatManageModal = ({
               <i className="fa-solid fa-angle-right" aria-hidden="true" />
             </span>
           </button>
+          <button type="button" className="group-chat-manage-row" onClick={openBlocked}>
+            <span>{ru ? 'Заблокированные' : 'Bloklangan foydalanuvchilar'}</span>
+            <span className="group-chat-manage-row-value">
+              {blockedPeople.length ? blockedPeople.length : ''}
+              <i className="fa-solid fa-angle-right" aria-hidden="true" />
+            </span>
+          </button>
         </div>
       </section>
       {writeOpen ? (
@@ -449,6 +491,55 @@ const GroupChatManageModal = ({
           busy={pinBusy}
           error={pinError}
         />
+      ) : null}
+      {blockedOpen ? (
+        <GroupChatGlobalModal
+          title={ru ? 'Заблокированные' : 'Bloklangan foydalanuvchilar'}
+          historyKey="violetGroupChatManageBlocked"
+          closing={blockedClosing || closing}
+          onClose={() => setBlockedClosing(true)}
+          onExited={() => {
+            setBlockedOpen(false);
+            setBlockedClosing(false);
+            setUnblockBusy('');
+          }}
+        >
+          {blockedPeople.length ? (
+            <div className="group-chat-global-people">
+              {blockedPeople.map((person) => {
+                const uid = String(person.id || '').trim();
+                const label = String(person.name || '').trim() || (person.username ? `@${person.username}` : uid);
+                return (
+                  <div key={uid} className="group-chat-global-person">
+                    <span className="group-chat-global-person-face" aria-hidden="true">
+                      <UserAvatar
+                        src={String(person.avatar || '').trim()}
+                        className="group-chat-global-person-img"
+                        fallback={<span>{initialsOf(label)}</span>}
+                      />
+                    </span>
+                    <span className="group-chat-global-person-name">{label}</span>
+                    {canUnblock ? (
+                      <button
+                        type="button"
+                        className="group-chat-global-unblock"
+                        disabled={Boolean(unblockBusy)}
+                        aria-label={ru ? 'Разблокировать' : 'Blokdan chiqarish'}
+                        onClick={() => unblockPerson(person)}
+                      >
+                        <i className="fa-solid fa-xmark" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="group-chat-global-empty">
+              {ru ? 'Пока никого нет' : 'Hozircha hech kim yo‘q'}
+            </p>
+          )}
+        </GroupChatGlobalModal>
       ) : null}
     </div>,
     document.body

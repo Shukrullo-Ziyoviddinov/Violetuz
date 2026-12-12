@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchMyGroups, forgetMyGroupsCache, joinGroupInvite } from '../../../api/groupsApi';
+import { fetchMyGroups, forgetMyGroupsCache, isGroupBlockedError, joinGroupInvite } from '../../../api/groupsApi';
 import GroupChatJoinBar from './GroupChatJoinBar';
+import GroupChatBlockedNoticeModal from './GroupChatBlockedNoticeModal';
 import './GroupShareCard.css';
 
 const initialsOf = (name) => {
@@ -26,6 +27,7 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
   const avatar = String(card?.avatar || '').trim();
   const members = Math.max(0, Number(card?.memberCount) || 0);
   const [joined, setJoined] = useState(false);
+  const [blockedNotice, setBlockedNotice] = useState(false);
   useEffect(() => {
     if (!isLoggedIn || (!card?.id && !slug)) {
       setJoined(false);
@@ -61,11 +63,19 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
   };
 
   const joinGroup = async () => {
-    const row = await joinGroupInvite(slug);
-    forgetMyGroupsCache();
-    if (row?.id) {
-      setJoined(true);
-      navigate(`/groups/${encodeURIComponent(row.id)}`, { replace: false, state: { group: row } });
+    try {
+      const row = await joinGroupInvite(slug);
+      forgetMyGroupsCache();
+      if (row?.id) {
+        setJoined(true);
+        navigate(`/groups/${encodeURIComponent(row.id)}`, { replace: false, state: { group: row } });
+      }
+    } catch (err) {
+      if (isGroupBlockedError(err)) {
+        setBlockedNotice(true);
+        return;
+      }
+      throw err;
     }
   };
 
@@ -107,6 +117,12 @@ const GroupShareCard = ({ card, lang = 'uz' }) => {
           />
         )}
       </div>
+      {blockedNotice ? (
+        <GroupChatBlockedNoticeModal
+          lang={lang}
+          onClose={() => setBlockedNotice(false)}
+        />
+      ) : null}
     </div>
   );
 };
