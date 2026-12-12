@@ -215,9 +215,14 @@ export const groupCanWipeMessage = ({
   return adminRightsOf(group, me).deleteMessages === true;
 };
 
+export const pinAccessOf = (group) => (
+  String(group?.pinAccess || 'admins').trim().toLowerCase() === 'all' ? 'all' : 'admins'
+);
+
 export const groupCanPinMessage = ({ meId, ownerId, group }) => {
   const me = idOf(meId);
   if (!me) return false;
+  if (pinAccessOf(group) === 'all') return true;
   if (me === idOf(ownerId || group?.ownerId)) return true;
   return adminRightsOf(group, me).pinMessage === true;
 };
@@ -306,6 +311,9 @@ export const applyGroupSettings = (group, payload) => {
   }
   if (payload.allowMedia !== undefined) {
     next = { ...next, allowMedia: payload.allowMedia !== false };
+  }
+  if (payload.pinAccess != null) {
+    next = { ...next, pinAccess: pinAccessOf(payload) };
   }
   return next;
 };

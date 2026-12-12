@@ -153,6 +153,7 @@ const createGroup = async ({ ownerId, name, avatar, description, visibility, use
     members,
     writeAccess: 'all',
     allowMedia: true,
+    pinAccess: 'admins',
   };
 
   if (vis === 'public') {
@@ -845,6 +846,7 @@ const setGroupWriteAccess = async (actorId, groupId, rawAccess) => {
       groupId: gid,
       writeAccess: access,
       allowMedia: row?.allowMedia !== false,
+      pinAccess: row?.pinAccess,
     });
   } catch (_err) {
     /* Sozlama saqlangan. */
@@ -885,6 +887,48 @@ const setGroupAllowMedia = async (actorId, groupId, rawAllow) => {
       groupId: gid,
       writeAccess: row?.writeAccess,
       allowMedia,
+      pinAccess: row?.pinAccess,
+    });
+  } catch (_err) {
+    /* Sozlama saqlangan. */
+  }
+  return row;
+};
+
+const setGroupPinAccess = async (actorId, groupId, rawAccess) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  const owner = memberKey(group.ownerId) === me;
+  const admin = (Array.isArray(group.admins) ? group.admins : []).some(
+    (row) => memberKey(row?.userId) === me
+  );
+  if (!owner && !admin) {
+    throw createHttpError(403, 'Sozlama huquqi yo‘q');
+  }
+  const access = String(rawAccess || '').trim().toLowerCase();
+  if (access !== 'all' && access !== 'admins') {
+    throw badRequest('Sozlama noto‘g‘ri');
+  }
+  await Group.updateOne({ _id: group._id }, { $set: { pinAccess: access } });
+  const row = await getGroupForMember(me, gid);
+  const notify = notifyUserIds(group.members);
+  try {
+    publishGroupSettings(notify, {
+      groupId: gid,
+      writeAccess: row?.writeAccess,
+      allowMedia: row?.allowMedia !== false,
+      pinAccess: access,
     });
   } catch (_err) {
     /* Sozlama saqlangan. */
@@ -940,6 +984,7 @@ module.exports = {
   addMembersToGroup,
   setGroupWriteAccess,
   setGroupAllowMedia,
+  setGroupPinAccess,
   hideGroupForMe,
   joinMemberUpdate,
 };

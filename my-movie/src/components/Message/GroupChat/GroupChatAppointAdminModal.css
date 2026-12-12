@@ -214,6 +214,11 @@
   gap: 0.75rem;
 }
 
+.group-chat-appoint-right.is-locked {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .group-chat-appoint-right-text {
   min-width: 0;
   flex: 1;

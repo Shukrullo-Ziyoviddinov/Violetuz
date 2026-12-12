@@ -11,6 +11,7 @@ import {
   adminTitleOf,
   grantableAdminRightRows,
   grantableAdminRights,
+  pinAccessOf,
 } from './groupChatPowers';
 import './GroupChatAppointAdminModal.css';
 
@@ -224,8 +225,10 @@ const GroupChatAppointAdminModal = ({
 
           <p className="group-chat-appoint-rights-label">{ru ? 'Права' : 'HUQUQLAR'}</p>
           <div className="group-chat-appoint-rights">
-            {rows.map((row) => (
-              <div key={row.id} className="group-chat-appoint-right">
+            {rows.map((row) => {
+              const pinLocked = row.id === 'pinMessage' && pinAccessOf(group) === 'all';
+              return (
+              <div key={row.id} className={`group-chat-appoint-right${pinLocked ? ' is-locked' : ''}`}>
                 <span className="group-chat-appoint-right-text">
                   <span>{ru ? row.ru : row.uz}</span>
                   <span className="group-chat-appoint-right-sub">{ru ? row.subRu : row.subUz}</span>
@@ -235,7 +238,9 @@ const GroupChatAppointAdminModal = ({
                   className={`group-chat-appoint-switch${rights[row.id] ? ' is-on' : ''}`}
                   role="switch"
                   aria-checked={rights[row.id] === true}
+                  disabled={pinLocked}
                   onClick={() => {
+                    if (pinLocked) return;
                     setRights((prev) => grantableAdminRights({
                       group,
                       meId,
@@ -246,7 +251,8 @@ const GroupChatAppointAdminModal = ({
                   <span className="group-chat-appoint-knob" />
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
           {error ? <p className="group-chat-appoint-error">{error}</p> : null}
         </div>

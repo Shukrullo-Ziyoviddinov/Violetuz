@@ -110,6 +110,9 @@ const publishGroupSettings = (memberIds, payload) => {
   if (payload.allowMedia !== undefined) {
     body.allowMedia = payload.allowMedia !== false;
   }
+  if (payload.pinAccess != null) {
+    body.pinAccess = payload.pinAccess === 'all' ? 'all' : 'admins';
+  }
   return writeToMembers(memberIds, `event: group-settings\ndata: ${JSON.stringify(body)}\n\n`);
 };
 

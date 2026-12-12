@@ -96,6 +96,12 @@ const groupSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    /** all | admins — kim xabar qadaydi. Default: adminlar (huquq bilan). */
+    pinAccess: {
+      type: String,
+      enum: ['all', 'admins'],
+      default: 'admins',
+    },
     hiddenFor: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -210,6 +216,7 @@ groupSchema.methods.toPublicJSON = function toPublicJSON({ includeSecret = false
       .filter((row) => row.userId),
     writeAccess: this.writeAccess === 'admins' || this.writeAccess === 'none' ? this.writeAccess : 'all',
     allowMedia: this.allowMedia !== false,
+    pinAccess: this.pinAccess === 'all' ? 'all' : 'admins',
     writeBans: (Array.isArray(this.writeBans) ? this.writeBans : [])
       .map((row) => {
         const userId = String(row?.userId || '').trim();

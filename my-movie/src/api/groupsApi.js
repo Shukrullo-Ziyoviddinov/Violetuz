@@ -113,6 +113,15 @@ export const setGroupAllowMedia = async (groupId, allowMedia) => {
   return parseJson(res);
 };
 
+export const setGroupPinAccess = async (groupId, pinAccess) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}/pin-access`, {
+    method: 'POST',
+    body: JSON.stringify({ pinAccess }),
+  });
+  return parseJson(res);
+};
+
 export const restrictGroupWrite = async (groupId, { userId, duration } = {}) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/restrict-write`, {

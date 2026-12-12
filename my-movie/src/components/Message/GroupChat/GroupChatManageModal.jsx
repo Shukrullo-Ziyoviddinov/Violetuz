@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
-import { setGroupAllowMedia, setGroupWriteAccess } from '../../../api/groupsApi';
-import { allowMediaOf, writeAccessOf } from './groupChatPowers';
+import { setGroupAllowMedia, setGroupPinAccess, setGroupWriteAccess } from '../../../api/groupsApi';
+import { allowMediaOf, pinAccessOf, writeAccessOf } from './groupChatPowers';
 import GroupChatGlobalModal from './GroupChatGlobalModal';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
@@ -16,6 +16,8 @@ const WHO_OPTIONS = [
 ];
 
 const whoLabelOf = (id) => WHO_OPTIONS.find((item) => item.id === id) || WHO_OPTIONS[0];
+
+const PIN_WHO = WHO_OPTIONS.filter((item) => item.id !== 'none');
 
 const WhoPickSheet = ({
   ru,
@@ -30,6 +32,7 @@ const WhoPickSheet = ({
   onSave,
   busy = false,
   error = '',
+  options = WHO_OPTIONS,
 }) => (
   <GroupChatGlobalModal
     title={title}
@@ -39,7 +42,7 @@ const WhoPickSheet = ({
     onExited={onExited}
   >
     <div className="group-chat-global-options" role="radiogroup" aria-label={ariaLabel}>
-      {WHO_OPTIONS.map((item) => {
+      {options.map((item) => {
         const on = value === item.id;
         return (
           <button
@@ -111,6 +114,11 @@ const GroupChatManageModal = ({
   const [sessionWho, setSessionWho] = useState('admins');
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaWait, setMediaWait] = useState(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinClosing, setPinClosing] = useState(false);
+  const [pinWho, setPinWho] = useState(() => pinAccessOf(group));
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
   onGroupChangeRef.current = onGroupChange;
@@ -121,10 +129,11 @@ const GroupChatManageModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatManage',
     isOpen: true,
-    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing),
+    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing),
     onNestedBack: () => {
       if (writeOpen && !writeClosing) setWriteClosing(true);
       else if (sessionOpen && !sessionClosing) setSessionClosing(true);
+      else if (pinOpen && !pinClosing) setPinClosing(true);
     },
     onCloseFromHardware: () => onCloseRef.current?.(),
   });
@@ -152,6 +161,7 @@ const GroupChatManageModal = ({
     if (!closing) return undefined;
     if (writeOpen) setWriteClosing(true);
     if (sessionOpen) setSessionClosing(true);
+    if (pinOpen) setPinClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -159,18 +169,20 @@ const GroupChatManageModal = ({
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || closing) return;
-      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing)) return;
+      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing)) return;
       event.stopImmediatePropagation();
       onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [closing, sessionClosing, sessionOpen, writeClosing, writeOpen]);
+  }, [closing, pinClosing, pinOpen, sessionClosing, sessionOpen, writeClosing, writeOpen]);
 
   const writeSaved = writeAccessOf(group);
   const writeLabel = whoLabelOf(writeSaved);
   const sessionLabel = whoLabelOf(sessionSaved);
   const mediaOn = mediaWait == null ? allowMediaOf(group) : mediaWait;
+  const pinSaved = pinAccessOf(group);
+  const pinLabel = whoLabelOf(pinSaved);
 
   const openWrite = () => {
     setWriteWho(writeSaved);
@@ -228,6 +240,35 @@ const GroupChatManageModal = ({
         setMediaBusy(false);
         setMediaWait(null);
       });
+  };
+
+  const openPin = () => {
+    setPinWho(pinSaved);
+    setPinError('');
+    setPinBusy(false);
+    setPinClosing(false);
+    setPinOpen(true);
+  };
+
+  const savePinWho = () => {
+    if (pinBusy || pinClosing) return;
+    const gid = String(group?.id || '').trim();
+    if (!gid) return;
+    if (pinWho === pinSaved) {
+      setPinClosing(true);
+      return;
+    }
+    setPinBusy(true);
+    setPinError('');
+    setGroupPinAccess(gid, pinWho)
+      .then((row) => {
+        if (row?.id) onGroupChangeRef.current?.(row);
+        setPinClosing(true);
+      })
+      .catch((err) => {
+        setPinError(String(err?.message || (ru ? 'Не удалось сохранить' : 'Saqlab bo‘lmadi')));
+      })
+      .finally(() => setPinBusy(false));
   };
 
   const close = () => {
@@ -338,6 +379,13 @@ const GroupChatManageModal = ({
               <span className="group-chat-manage-knob" />
             </span>
           </button>
+          <button type="button" className="group-chat-manage-row" onClick={openPin}>
+            <span>{ru ? 'Закреплять сообщения' : 'Xabarlarni qadash'}</span>
+            <span className="group-chat-manage-row-value">
+              {ru ? pinLabel.ru : pinLabel.uz}
+              <i className="fa-solid fa-angle-right" aria-hidden="true" />
+            </span>
+          </button>
         </div>
       </section>
       {writeOpen ? (
@@ -377,6 +425,29 @@ const GroupChatManageModal = ({
           value={sessionWho}
           onChange={setSessionWho}
           onSave={saveSessionWho}
+        />
+      ) : null}
+      {pinOpen ? (
+        <WhoPickSheet
+          ru={ru}
+          title={ru ? 'Закреплять сообщения' : 'Xabarlarni qadash'}
+          ariaLabel={ru ? 'Кто может закреплять' : 'Kim qadaydi'}
+          historyKey="violetGroupChatManagePin"
+          closing={pinClosing || closing}
+          onClose={() => setPinClosing(true)}
+          onExited={() => {
+            setPinOpen(false);
+            setPinClosing(false);
+          }}
+          options={PIN_WHO}
+          value={pinWho}
+          onChange={(id) => {
+            setPinWho(id);
+            setPinError('');
+          }}
+          onSave={savePinWho}
+          busy={pinBusy}
+          error={pinError}
         />
       ) : null}
     </div>,

@@ -51,6 +51,8 @@ const canWriteByAccess = (group, userId) => {
   );
 };
 
+const pinAccessOf = (raw) => (String(raw || 'admins').trim().toLowerCase() === 'all' ? 'all' : 'admins');
+
 const allowMediaOf = (group) => group?.allowMedia !== false;
 
 const canSendMedia = (group, userId) => {
@@ -158,6 +160,7 @@ module.exports = {
   activeUntilOf,
   writeAccessOf,
   canWriteByAccess,
+  pinAccessOf,
   allowMediaOf,
   canSendMedia,
   assertCanSendMedia,

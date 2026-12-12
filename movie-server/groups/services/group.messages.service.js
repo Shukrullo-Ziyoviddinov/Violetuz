@@ -35,7 +35,7 @@ const assertMember = async (userId, groupId) => {
   const group = await Group.findOne({
     _id: id,
     members: { $in: [meOid, me] },
-  }).select('_id members writeBans ownerId admins writeAccess allowMedia').lean();
+  }).select('_id members writeBans ownerId admins writeAccess allowMedia pinAccess').lean();
   if (!group) throw notFound('Guruh topilmadi');
   const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
   return { me, groupId: id, members, group };
@@ -649,8 +649,10 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
 const adminUserIdOf = (row) => String(row?.userId?._id || row?.userId || '').trim().toLowerCase();
 
 const canPinGroupMessage = (me, group) => {
+  if (!me) return false;
+  if (String(group?.pinAccess || '').trim().toLowerCase() === 'all') return true;
   const owner = String(group?.ownerId || '').trim().toLowerCase();
-  if (me && owner && me === owner) return true;
+  if (owner && me === owner) return true;
   return (Array.isArray(group?.admins) ? group.admins : []).some(
     (rowAdmin) => adminUserIdOf(rowAdmin) === me && rowAdmin?.rights?.pinMessage === true
   );
