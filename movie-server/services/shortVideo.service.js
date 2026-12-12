@@ -27,7 +27,8 @@ class ShortVideoService {
       query.type = String(filters.type).trim();
     }
 
-    const items = await ShortVideoModel.find(query).sort({ id: 1 }).lean();
+    const fields = filters.homeCards ? { id: 1, movieId: 1, type: 1, video: 1 } : undefined;
+    const items = await ShortVideoModel.find(query, fields).sort({ id: 1 }).lean();
     return items.map(stripMongoId);
   }
 

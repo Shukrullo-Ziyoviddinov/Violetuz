@@ -17,9 +17,10 @@ const attachShortSocial = async (type, doc, userId) => {
 };
 
 const getShorts = async (req, res) => {
-  const { movieId, type, ids } = req.query;
-  const items = await shortVideoService.getAll({ movieId, type, ids });
-  const data = await attachShortsSocial('movieShorts', items, req.authUser?._id);
+  const { movieId, type, ids, view } = req.query;
+  const homeCards = view === 'home' && ids != null;
+  const items = await shortVideoService.getAll({ movieId, type, ids, homeCards });
+  const data = homeCards ? items : await attachShortsSocial('movieShorts', items, req.authUser?._id);
 
   sendSuccess(res, {
     count: data.length,

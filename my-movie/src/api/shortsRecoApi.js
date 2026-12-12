@@ -18,13 +18,13 @@ const fetchJson = async (url, options) => {
   return res.json();
 };
 
-export const fetchShortsShelf = async ({ type, block = 0, limit = 10 }) => {
+export const fetchShortsShelf = async ({ type, block = 0, limit = 10, signal }) => {
   const params = new URLSearchParams({
     type: String(type),
     block: String(block),
     limit: String(limit),
   });
-  return fetchJson(`${API_BASE_URL}/shorts-reco/shelf?${params.toString()}`);
+  return fetchJson(`${API_BASE_URL}/shorts-reco/shelf?${params.toString()}`, { signal });
 };
 
 export const fetchShortsRecoPage = async () => (

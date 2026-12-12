@@ -33,7 +33,7 @@ export const fetchAllShorts = async () => {
 };
 
 export const fetchShortsByIds = async (ids, signal) => {
-  const query = new URLSearchParams({ ids: ids.join(',') });
+  const query = new URLSearchParams({ ids: ids.join(','), view: 'home' });
   const wanted = new Set(ids.map(String));
   return normalizeShortsPayload(await fetchJson(`${API_BASE_URL}/shorts?${query}`, signal))
     .filter((short) => wanted.has(String(short.id)));

@@ -6,6 +6,8 @@ const Movie = require('../models/Movie.model');
 const movieService = require('./movie.service');
 const bannerService = require('./banner.service');
 const { getBanners } = require('../controllers/banner.controller');
+const ShortVideo = require('../models/ShortVideo.model');
+const { getShorts } = require('../controllers/shortVideo.controller');
 
 test('Home card requests project fields and look up only the requested film IDs', async (t) => {
   const find = t.mock.method(Movie, 'find', () => ({
@@ -35,4 +37,20 @@ test('the enriched banner response selects metadata for linked films and preserv
   await getBanners({ query: { includeMovie: '1' } }, res);
   assert.deepEqual(find.mock.calls[0].arguments[0], { id: { $in: [9, 99] } });
   assert.deepEqual(payload.data.map(({ movie }) => movie?.id ?? null), [9, 9, null]);
+});
+
+test('Home Shorts requests only preview fields for the ranked IDs', async (t) => {
+  const preview = { id: 9, movieId: 101, type: 'movieShorts', video: { uz: '/preview.mp4' } };
+  const find = t.mock.method(ShortVideo, 'find', () => ({
+    sort() { return this; },
+    lean: async () => [preview],
+  }));
+  let payload;
+  const res = { status: () => res, json: (data) => { payload = data; } };
+  await getShorts({ query: { ids: '9,3', view: 'home' } }, res);
+  assert.deepEqual(find.mock.calls[0].arguments, [
+    { id: { $in: [9, 3] } },
+    { id: 1, movieId: 1, type: 1, video: 1 },
+  ]);
+  assert.deepEqual(payload.data, [preview]);
 });

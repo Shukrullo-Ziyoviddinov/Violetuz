@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchHomeMovieCards } from '../api/moviesApi';
 import { useHomeResources } from '../context/HomeResourcesContext';
 
+const EMPTY_CARDS = [];
+
 export function useHomeMovieCards(movieIds) {
   const home = useHomeResources()?.home === true;
   const ids = [...new Set(movieIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
@@ -18,7 +20,7 @@ export function useHomeMovieCards(movieIds) {
     staleTime: 60_000,
   });
   return {
-    movies: home ? query.data ?? [] : undefined,
+    movies: home ? query.data ?? EMPTY_CARDS : undefined,
     loading: home && ids.length > 0 && query.isPending,
   };
 }

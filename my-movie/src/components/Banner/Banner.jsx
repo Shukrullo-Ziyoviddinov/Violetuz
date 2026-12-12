@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
-import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useHomeMovieCards } from '../../hooks/useHomeMovieCards';
 import { normalizeImagePath } from '../../utils/utils';
 import { matchId } from '../../utils/musicDataUtils';
 import { formatMovieRating } from '../Rating/CalculateRating';
@@ -34,7 +34,6 @@ const pickLocalized = (value, lang) => {
 const BANNER_SKELETON_SLIDES = ['left', 'center', 'right'];
 /** Broken/slow CDN — skeleton ushlab qolmasin */
 const BANNER_IMAGE_READY_TIMEOUT_MS = 5000;
-const BANNER_CATALOG_FALLBACK = ['movieCards'];
 /** Rasm ko‘rinib turadi, keyin video */
 const BANNER_VIDEO_REVEAL_MS = 5000;
 
@@ -50,12 +49,12 @@ const Banner = () => {
         if (uz.length) return uz;
         return getBannersByLang('ru');
     }, [contentLang, getBannersByLang]);
-    useHomeResourceRequest(currentBanners.some((banner) =>
-        linkedMovieId(banner.movieId) && !Object.prototype.hasOwnProperty.call(banner, 'movie')
-    ) ? BANNER_CATALOG_FALLBACK : null);
+    const fallbackCards = useHomeMovieCards(currentBanners
+        .filter((banner) => !Object.prototype.hasOwnProperty.call(banner, 'movie'))
+        .map((banner) => linkedMovieId(banner.movieId)));
 
     const images = useMemo(() => {
-        const movies = Array.isArray(allMovies) ? allMovies : [];
+        const movies = fallbackCards.movies ?? allMovies;
         return currentBanners.map((banner) => {
             const movieId = linkedMovieId(banner.movieId);
             const movie = banner.movie ?? (movieId ? movies.find((m) => matchId(m.id, movieId)) : null);
@@ -87,7 +86,7 @@ const Banner = () => {
                 specs: movie?.specs || null,
             };
         }).filter((img) => img.src);
-    }, [currentBanners, contentLang, allMovies]);
+    }, [currentBanners, contentLang, allMovies, fallbackCards.movies]);
 
     const imageSrcKey = useMemo(
         () => images.map((img) => normalizeImagePath(img.src)).join('|'),
@@ -191,7 +190,7 @@ const Banner = () => {
         images.length > 0 && loadedSrcs.has(normalizeImagePath(images[0].src));
 
     const showBannerSkeleton =
-        bannersLoading || (images.length > 0 && !firstBannerReady);
+        bannersLoading || (!images.length && fallbackCards.loading) || (images.length > 0 && !firstBannerReady);
 
     const goToSlide = useCallback((index) => {
         if (index >= 0 && index < images.length) {

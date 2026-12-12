@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useState } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
@@ -6,34 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Navbar from './components/Navbar/Navbar';
 import NavbarMobile from './components/Navbar/NavbarMobile';
 import Home from './pages/Home';
-import FeedPage from './pages/feedPage';
-import RecommendedPage from './pages/RecommendedPage';
-import TrailerRecommendedPage from './trailer-home-feed/TrailerRecommendedPage';
-import TrillerRecommendedPage from './components/Triller/TrillerRecommendedPage';
 import { TrailerFeedProvider } from './trailer-home-feed/TrailerFeedContext';
-import WishlistPage from './pages/WishlistPage';
-import ProfilePage from './pages/ProfilePage';
-import PublicProfilePage from './pages/PublicProfilePage';
-import ShortsPage from './pages/ShortsPage';
-import MusicPage from './pageMusic/MusicPage';
-import MusicShortsPage from './pageMusic/MusicShortsPage';
-import MusicDetail from './pageMusic/MusicDetail';
-import VideoPage from './pageMusic/VideoPage';
-import MusicAlbumDetail from './pageMusic/MusicAlbumDetail';
-import MusicMorePage from './pageMusic/MusicMorePage';
-import ArtistDetail from './pageMusic/ArtistDetail';
-import ActorsPage from './pages/ActorsPage';
-import ChanelPage from './pages/ChanelPage';
-import LikeHistoryPage from './pages/LikeHistoryPage';
-import MessagePage from './pages/MessagePage';
-import ChatsPage from './pages/ChatsPage';
-import GroupChatsPage from './pages/GroupChatsPage';
-import GroupInvitePage from './pages/GroupInvitePage';
-import RatingPage from './pages/RatingPage';
-import TrailerPage from './pages/TrailerPage';
-import TrillerPage from './pages/TrillerPage';
-import AdminPage from './pages/admin/AdminPage';
-import MovieDetail from './components/MovieDetail/MovieDetail';
 import PullToRefresh from './components/PullToRefresh/PullToRefresh';
 import AuthModalHost from './components/AuthModal/AuthModalHost';
 import AuthSessionBootstrap from './components/AuthSessionBootstrap';
@@ -54,6 +27,34 @@ import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
 import { store, persistor } from './store/store';
 import './App.css';
+
+const FeedPage = lazy(() => import('./pages/feedPage'));
+const RecommendedPage = lazy(() => import('./pages/RecommendedPage'));
+const TrailerRecommendedPage = lazy(() => import('./trailer-home-feed/TrailerRecommendedPage'));
+const TrillerRecommendedPage = lazy(() => import('./components/Triller/TrillerRecommendedPage'));
+const WishlistPage = lazy(() => import('./pages/WishlistPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
+const ShortsPage = lazy(() => import('./pages/ShortsPage'));
+const MusicPage = lazy(() => import('./pageMusic/MusicPage'));
+const MusicShortsPage = lazy(() => import('./pageMusic/MusicShortsPage'));
+const MusicDetail = lazy(() => import('./pageMusic/MusicDetail'));
+const VideoPage = lazy(() => import('./pageMusic/VideoPage'));
+const MusicAlbumDetail = lazy(() => import('./pageMusic/MusicAlbumDetail'));
+const MusicMorePage = lazy(() => import('./pageMusic/MusicMorePage'));
+const ArtistDetail = lazy(() => import('./pageMusic/ArtistDetail'));
+const ActorsPage = lazy(() => import('./pages/ActorsPage'));
+const ChanelPage = lazy(() => import('./pages/ChanelPage'));
+const LikeHistoryPage = lazy(() => import('./pages/LikeHistoryPage'));
+const MessagePage = lazy(() => import('./pages/MessagePage'));
+const ChatsPage = lazy(() => import('./pages/ChatsPage'));
+const GroupChatsPage = lazy(() => import('./pages/GroupChatsPage'));
+const GroupInvitePage = lazy(() => import('./pages/GroupInvitePage'));
+const RatingPage = lazy(() => import('./pages/RatingPage'));
+const TrailerPage = lazy(() => import('./pages/TrailerPage'));
+const TrillerPage = lazy(() => import('./pages/TrillerPage'));
+const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
+const MovieDetail = lazy(() => import('./components/MovieDetail/MovieDetail'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -78,9 +79,11 @@ function AppShell() {
   if (isAdmin) {
     return (
       <>
-        <Routes>
-          <Route path="/admin/*" element={<AdminPage />} />
-        </Routes>
+        <Suspense fallback={<div role="status" aria-label="Yuklanmoqda" />}>
+          <Routes>
+            <Route path="/admin/*" element={<AdminPage />} />
+          </Routes>
+        </Suspense>
         <AuthModalHost />
       </>
     );
@@ -91,6 +94,7 @@ function AppShell() {
       <div className="App">
         <Navbar />
         <main className="App-main">
+          <Suspense fallback={<div role="status" aria-label="Yuklanmoqda" />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />
@@ -126,6 +130,7 @@ function AppShell() {
             <Route path="/rating-page" element={<RatingPage />} />
             <Route path="/:slug" element={<GroupInvitePage />} />
           </Routes>
+          </Suspense>
         </main>
         <NavbarMobile />
         <AuthModalHost />
