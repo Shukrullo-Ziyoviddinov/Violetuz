@@ -450,22 +450,39 @@ const GroupChatEditGroupForm = ({
         </label>
       ) : null}
 
-      {shareHost ? (
+      {visibility === 'secret' || shareHost ? (
         <div className="group-create-link">
-          <p className="group-create-section">{ru ? 'Ссылка группы' : 'Guruh havolasi'}</p>
+          <p className="group-create-section">
+            {visibility === 'secret'
+              ? (ru ? 'Адрес группы' : 'Guruh manzili')
+              : (ru ? 'Ссылка группы' : 'Guruh havolasi')}
+          </p>
           <div className="group-create-link-card">
-            <p className="group-create-link-url">
-              <i className="fa-solid fa-link" aria-hidden="true" />
-              <span>{shareHost}</span>
-            </p>
+            {shareHost ? (
+              <p className="group-create-link-url">
+                <i className="fa-solid fa-link" aria-hidden="true" />
+                <span>{shareHost}</span>
+              </p>
+            ) : (
+              <p className="group-create-link-url">
+                <i className="fa-solid fa-link" aria-hidden="true" />
+                <span>
+                  {ru
+                    ? 'Ссылка появится после сохранения'
+                    : 'Saqlashdan keyin manzil chiqadi'}
+                </span>
+              </p>
+            )}
             <div className="group-chat-edit-link-actions">
-              <button type="button" className="group-create-link-copy" onClick={copyLink}>
-                <i className="fa-regular fa-copy" aria-hidden="true" />
-                {copied
-                  ? (ru ? 'Скопировано' : 'Nusxa olindi')
-                  : (ru ? 'Копировать' : 'Nusxa olish')}
-              </button>
-              {visibility === 'secret' && canSave ? (
+              {shareHost ? (
+                <button type="button" className="group-create-link-copy" onClick={copyLink}>
+                  <i className="fa-regular fa-copy" aria-hidden="true" />
+                  {copied
+                    ? (ru ? 'Скопировано' : 'Nusxa olindi')
+                    : (ru ? 'Копировать' : 'Nusxa olish')}
+                </button>
+              ) : null}
+              {visibility === 'secret' && canSave && group?.visibility === 'secret' ? (
                 <button
                   type="button"
                   className="group-chat-edit-link-refresh"

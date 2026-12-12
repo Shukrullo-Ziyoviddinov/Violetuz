@@ -388,7 +388,7 @@ const listMyGroups = async (ownerId) => {
     .map((row) => {
       const last = lastById.get(String(row._id));
       return {
-        ...row.toPublicJSON(),
+        ...row.toPublicJSON({ includeSecret: true }),
         text: inboxPreviewText(last),
         lastAt: last?.createdAt || row.updatedAt || row.createdAt,
         unread: unreadById.get(String(row._id)) || 0,
