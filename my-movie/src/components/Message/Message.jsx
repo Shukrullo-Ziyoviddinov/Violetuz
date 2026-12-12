@@ -20,6 +20,28 @@ import {
 } from '../../notificationModalBridge';
 import './Message.css';
 
+const FILTER_IDS = new Set(['chats', 'groups', 'channels', 'artists', 'actors']);
+const FILTER_KEY = 'violetMessageFilter';
+
+const readMessageFilter = () => {
+  try {
+    const id = String(sessionStorage.getItem(FILTER_KEY) || '').trim();
+    if (FILTER_IDS.has(id)) return id;
+  } catch {
+    /* sessionStorage yo‘q */
+  }
+  return 'chats';
+};
+
+const writeMessageFilter = (id) => {
+  if (!FILTER_IDS.has(id)) return;
+  try {
+    sessionStorage.setItem(FILTER_KEY, id);
+  } catch {
+    /* sessionStorage yo‘q */
+  }
+};
+
 const selfCardOf = (profile) => {
   const id = String(profile?.id || '').trim();
   const name = String(profile?.name || '').trim();
@@ -35,7 +57,12 @@ const selfCardOf = (profile) => {
 const Message = () => {
   const { t, i18n } = useTranslation();
   const { isLoggedIn, authReady, profile } = useAuth();
-  const [filter, setFilter] = useState('chats');
+  const [filter, setFilterState] = useState(readMessageFilter);
+  const setFilter = (id) => {
+    const next = FILTER_IDS.has(id) ? id : 'chats';
+    writeMessageFilter(next);
+    setFilterState(next);
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [groupsTick, setGroupsTick] = useState(0);
