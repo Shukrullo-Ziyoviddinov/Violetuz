@@ -47,6 +47,7 @@ router.post('/:id/block-member', requireAuth, groupController.blockMember);
 router.post('/:id/unblock-member', requireAuth, groupController.unblockMember);
 router.post('/:id/members', requireAuth, groupController.addMembers);
 router.get('/:id/visit', optionalAuth, groupController.visitGroup);
+router.patch('/:id', requireAuth, groupController.updateGroup);
 router.get('/:id', requireAuth, groupController.getGroup);
 
 module.exports = router;

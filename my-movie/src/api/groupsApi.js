@@ -29,9 +29,27 @@ const parseJson = async (response) => {
   return body?.data ?? body;
 };
 
-export const checkGroupUsernameAvailable = async (username) => {
+export const checkGroupUsernameAvailable = async (username, excludeId = '') => {
   const q = encodeURIComponent(String(username || '').trim());
-  const res = await groupsFetch(`/groups/username-available?username=${q}`);
+  const extra = excludeId ? `&exclude=${encodeURIComponent(String(excludeId).trim())}` : '';
+  const res = await groupsFetch(`/groups/username-available?username=${q}${extra}`);
+  return parseJson(res);
+};
+
+export const updateGroupProfile = async (groupId, payload = {}) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const body = {};
+  if (payload.name !== undefined) body.name = payload.name;
+  if (payload.description !== undefined) body.description = payload.description;
+  if (payload.visibility !== undefined) body.visibility = payload.visibility;
+  if (payload.username !== undefined) body.username = payload.username;
+  if (payload.avatar !== undefined) body.avatar = payload.avatar;
+  if (payload.rotateSecret === true) body.rotateSecret = true;
+  const res = await groupsFetch(`/groups/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+  forgetMyGroupsCache();
   return parseJson(res);
 };
 

@@ -25,6 +25,7 @@ const {
 } = require('./group.writeBan');
 const { publishGroupWrite, publishGroupAdmins, publishGroupMembers, publishGroupSettings } = require('../live');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
+const r2Service = require('../../services/r2Service');
 const { blockMapFor } = require('../../message/block');
 const { isOnline } = require('../../presence/live');
 
@@ -104,6 +105,36 @@ const adminTitleMap = (group) => {
 
 const checkGroupUsernameAvailability = (rawUsername, excludeGroupId = null) =>
   checkVioletUsernameAvailability(rawUsername, { excludeGroupId });
+
+const dropGroupAvatarFile = async (url) => {
+  const key = r2Service.resolveObjectKey(url);
+  if (!key || !String(key).startsWith('groups/')) return;
+  try {
+    await r2Service.deleteObject(key);
+  } catch (_err) {
+    /* Eski rasm qolishi mumkin. */
+  }
+};
+
+const publishProfileSettings = (group, row) => {
+  const notify = notifyUserIds(group.members);
+  try {
+    publishGroupSettings(notify, {
+      groupId: String(group._id),
+      writeAccess: row?.writeAccess,
+      allowMedia: row?.allowMedia !== false,
+      pinAccess: row?.pinAccess,
+      name: row?.name,
+      description: row?.description,
+      avatar: row?.avatar,
+      visibility: row?.visibility,
+      username: row?.username,
+      secretToken: row?.secretToken || '',
+    });
+  } catch (_err) {
+    /* Profil saqlangan. */
+  }
+};
 
 const collectMemberIds = async (owner, rawIds) => {
   const ownerKey = String(owner).trim().toLowerCase();
@@ -1141,6 +1172,124 @@ const hideGroupForMe = async (userId, groupId) => {
   return { id: String(group._id), hidden: true };
 };
 
+const updateGroupProfile = async (actorId, groupId, payload = {}) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findOne({
+    _id: gid,
+    members: { $in: idsOf(me) },
+  });
+  if (!group) throw notFound('Guruh topilmadi');
+  if (memberKey(group.ownerId) !== me) {
+    throw createHttpError(403, 'Guruhni faqat egasi o‘zgartira oladi');
+  }
+
+  const rotateOnly = payload.rotateSecret === true
+    && payload.name === undefined
+    && payload.description === undefined
+    && payload.visibility === undefined
+    && payload.username === undefined
+    && payload.avatar === undefined;
+
+  if (rotateOnly) {
+    if (group.visibility !== 'secret') {
+      throw badRequest('Faqat maxfiy guruh havolasi yangilanadi');
+    }
+    group.secretToken = await allocateSecretSlug(group._id);
+    await group.save();
+    const row = await getGroupForMember(me, gid);
+    publishProfileSettings(group, row);
+    return row;
+  }
+
+  const trimmedName = String(payload.name != null ? payload.name : group.name || '').trim();
+  if (!trimmedName) throw badRequest('Guruh nomi majburiy');
+  if (trimmedName.length > NAME_MAX) {
+    throw badRequest(`Guruh nomi ${NAME_MAX} belgidan oshmasin`);
+  }
+  const trimmedDesc = String(
+    payload.description != null ? payload.description : group.description || ''
+  ).trim();
+  if (trimmedDesc.length > DESC_MAX) {
+    throw badRequest(`Tavsif ${DESC_MAX} belgidan oshmasin`);
+  }
+
+  const visRaw = payload.visibility != null ? payload.visibility : group.visibility;
+  const vis = String(visRaw || 'secret').trim() === 'public' ? 'public' : 'secret';
+  const wasPublic = group.visibility === 'public';
+
+  let nextAvatar = group.avatar || '';
+  let oldAvatar = '';
+  if (payload.avatar !== undefined) {
+    const avatarUrl = assertR2MediaUrl(payload.avatar, {
+      field: 'avatar',
+      allowEmpty: true,
+      allowLegacyRelative: false,
+      requirePrefix: 'groups/',
+    });
+    nextAvatar = avatarUrl || '';
+    if (nextAvatar !== String(group.avatar || '')) {
+      oldAvatar = String(group.avatar || '');
+    }
+  }
+
+  group.name = trimmedName;
+  group.description = trimmedDesc;
+  group.visibility = vis;
+  group.avatar = nextAvatar;
+
+  if (vis === 'public') {
+    const cleanUsername = normalizeUsername(
+      payload.username != null ? payload.username : group.username
+    );
+    assertUsernameFormat(cleanUsername);
+    const same = wasPublic
+      && String(group.usernameNormalized || '').toLowerCase() === cleanUsername.toLowerCase();
+    if (!same) {
+      const availability = await checkGroupUsernameAvailability(cleanUsername, group._id);
+      if (!availability.available) {
+        throw badRequest('Bu username band', { field: 'username' });
+      }
+    }
+    group.username = cleanUsername;
+  } else {
+    group.username = '';
+    if (payload.rotateSecret === true || !group.secretToken) {
+      group.secretToken = await allocateSecretSlug(group._id);
+    }
+  }
+
+  try {
+    await group.save();
+  } catch (err) {
+    if (err?.code === 11000) {
+      const key = err.keyPattern && Object.keys(err.keyPattern)[0];
+      if (key === 'usernameNormalized') {
+        throw badRequest('Bu username band', { field: 'username' });
+      }
+      if (key === 'secretToken') {
+        throw badRequest('Guruh saqlanmadi');
+      }
+      throw badRequest('Guruh saqlanmadi');
+    }
+    if (err?.name === 'ValidationError') {
+      throw badRequest(err.message);
+    }
+    throw err;
+  }
+
+  if (oldAvatar) await dropGroupAvatarFile(oldAvatar);
+  const row = await getGroupForMember(me, gid);
+  publishProfileSettings(group, row);
+  return row;
+};
+
 module.exports = {
   checkGroupUsernameAvailability,
   createGroup,
@@ -1160,6 +1309,7 @@ module.exports = {
   setGroupWriteAccess,
   setGroupAllowMedia,
   setGroupPinAccess,
+  updateGroupProfile,
   hideGroupForMe,
   joinMemberUpdate,
 };

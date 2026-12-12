@@ -6,6 +6,7 @@ import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import { setGroupAllowMedia, setGroupPinAccess, setGroupWriteAccess, unblockGroupMember } from '../../../api/groupsApi';
 import { adminIdsOf, adminRightsOf, allowMediaOf, GROUP_ROLE, groupRoleOf, pinAccessOf, writeAccessOf } from './groupChatPowers';
 import GroupChatGlobalModal from './GroupChatGlobalModal';
+import GroupChatEditGroupForm from './GroupChatEditGroupForm';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
 
@@ -123,6 +124,8 @@ const GroupChatManageModal = ({
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [blockedClosing, setBlockedClosing] = useState(false);
   const [unblockBusy, setUnblockBusy] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
+  const [editClosing, setEditClosing] = useState(false);
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
   onGroupChangeRef.current = onGroupChange;
@@ -133,9 +136,10 @@ const GroupChatManageModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatManage',
     isOpen: true,
-    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing),
+    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing) || (editOpen && !editClosing),
     onNestedBack: () => {
-      if (writeOpen && !writeClosing) setWriteClosing(true);
+      if (editOpen && !editClosing) setEditClosing(true);
+      else if (writeOpen && !writeClosing) setWriteClosing(true);
       else if (sessionOpen && !sessionClosing) setSessionClosing(true);
       else if (pinOpen && !pinClosing) setPinClosing(true);
       else if (blockedOpen && !blockedClosing) setBlockedClosing(true);
@@ -168,6 +172,7 @@ const GroupChatManageModal = ({
     if (sessionOpen) setSessionClosing(true);
     if (pinOpen) setPinClosing(true);
     if (blockedOpen) setBlockedClosing(true);
+    if (editOpen) setEditClosing(true);
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -175,13 +180,13 @@ const GroupChatManageModal = ({
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || closing) return;
-      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing)) return;
+      if ((writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing) || (editOpen && !editClosing)) return;
       event.stopImmediatePropagation();
       onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [blockedClosing, blockedOpen, closing, pinClosing, pinOpen, sessionClosing, sessionOpen, writeClosing, writeOpen]);
+  }, [blockedClosing, blockedOpen, closing, editClosing, editOpen, pinClosing, pinOpen, sessionClosing, sessionOpen, writeClosing, writeOpen]);
 
   const writeSaved = writeAccessOf(group);
   const writeLabel = whoLabelOf(writeSaved);
@@ -356,7 +361,14 @@ const GroupChatManageModal = ({
 
         <div className="group-chat-manage-body">
           <p className="group-chat-manage-label">{ru ? 'ОБЩЕЕ' : 'UMUMIY'}</p>
-          <button type="button" className="group-chat-manage-group">
+          <button
+            type="button"
+            className="group-chat-manage-group"
+            onClick={() => {
+              setEditClosing(false);
+              setEditOpen(true);
+            }}
+          >
             <span className="group-chat-manage-group-avatar">
               <UserAvatar
                 src={avatarSrc}
@@ -429,6 +441,28 @@ const GroupChatManageModal = ({
           </button>
         </div>
       </section>
+      {editOpen ? (
+        <GroupChatGlobalModal
+          historyKey="violetGroupChatManageEdit"
+          closing={editClosing || closing}
+          bodyClassName="is-edit-group"
+          onClose={() => setEditClosing(true)}
+          onExited={() => {
+            setEditOpen(false);
+            setEditClosing(false);
+          }}
+        >
+          <GroupChatEditGroupForm
+            lang={lang}
+            group={group}
+            canSave={meRole === GROUP_ROLE.owner}
+            onChange={(row) => {
+              if (row?.id) onGroupChangeRef.current?.(row);
+            }}
+            onSaved={() => setEditClosing(true)}
+          />
+        </GroupChatGlobalModal>
+      ) : null}
       {writeOpen ? (
         <WhoPickSheet
           ru={ru}

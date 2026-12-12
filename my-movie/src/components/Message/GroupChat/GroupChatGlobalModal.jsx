@@ -16,6 +16,7 @@ const GroupChatGlobalModal = ({
   closing: closingProp = false,
   onClose,
   onExited,
+  bodyClassName = '',
   children,
 }) => {
   const titleId = useId();
@@ -183,7 +184,7 @@ const GroupChatGlobalModal = ({
             </button>
           </div>
         )}
-        <div className="group-chat-global-body">{children}</div>
+        <div className={`group-chat-global-body${bodyClassName ? ` ${bodyClassName}` : ''}`}>{children}</div>
       </section>
     </>,
     document.body

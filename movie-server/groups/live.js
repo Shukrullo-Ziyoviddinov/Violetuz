@@ -113,6 +113,14 @@ const publishGroupSettings = (memberIds, payload) => {
   if (payload.pinAccess != null) {
     body.pinAccess = payload.pinAccess === 'all' ? 'all' : 'admins';
   }
+  if (payload.name != null) body.name = String(payload.name || '').trim();
+  if (payload.description != null) body.description = String(payload.description || '');
+  if (payload.avatar !== undefined) body.avatar = String(payload.avatar || '');
+  if (payload.visibility === 'public' || payload.visibility === 'secret') {
+    body.visibility = payload.visibility;
+  }
+  if (payload.username !== undefined) body.username = String(payload.username || '');
+  if (payload.secretToken !== undefined) body.secretToken = String(payload.secretToken || '');
   return writeToMembers(memberIds, `event: group-settings\ndata: ${JSON.stringify(body)}\n\n`);
 };
 

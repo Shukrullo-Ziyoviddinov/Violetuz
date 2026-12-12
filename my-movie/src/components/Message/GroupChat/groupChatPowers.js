@@ -325,6 +325,14 @@ export const applyGroupSettings = (group, payload) => {
   if (payload.pinAccess != null) {
     next = { ...next, pinAccess: pinAccessOf(payload) };
   }
+  if (payload.name != null) next = { ...next, name: String(payload.name || '').trim() };
+  if (payload.description != null) next = { ...next, description: String(payload.description || '') };
+  if (payload.avatar !== undefined) next = { ...next, avatar: String(payload.avatar || '') };
+  if (payload.visibility === 'public' || payload.visibility === 'secret') {
+    next = { ...next, visibility: payload.visibility };
+  }
+  if (payload.username !== undefined) next = { ...next, username: String(payload.username || '') };
+  if (payload.secretToken !== undefined) next = { ...next, secretToken: String(payload.secretToken || '') };
   return next;
 };
 

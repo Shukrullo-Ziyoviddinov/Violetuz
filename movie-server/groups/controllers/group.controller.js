@@ -6,7 +6,10 @@ const groupVoice = require('../services/group.voice.service');
 const { attachGroupStream } = require('../live');
 
 const checkUsername = asyncHandler(async (req, res) => {
-  const result = await groupService.checkGroupUsernameAvailability(req.query.username);
+  const result = await groupService.checkGroupUsernameAvailability(
+    req.query.username,
+    req.query.exclude
+  );
   return sendSuccess(res, { data: result });
 });
 
@@ -56,6 +59,18 @@ const joinGroup = asyncHandler(async (req, res) => {
 
 const hideGroup = asyncHandler(async (req, res) => {
   const data = await groupService.hideGroupForMe(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data });
+});
+
+const updateGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.updateGroupProfile(req.authUser?._id, req.params.id, {
+    name: req.body?.name,
+    description: req.body?.description,
+    visibility: req.body?.visibility,
+    username: req.body?.username,
+    avatar: req.body?.avatar,
+    rotateSecret: req.body?.rotateSecret === true,
+  });
   return sendSuccess(res, { data });
 });
 
@@ -236,6 +251,7 @@ module.exports = {
   visitGroup,
   joinGroup,
   hideGroup,
+  updateGroup,
   appointAdmin,
   restrictWrite,
   setWriteAccess,
