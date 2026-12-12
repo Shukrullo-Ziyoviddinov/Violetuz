@@ -12,6 +12,7 @@ const {
   savePublicVoice,
   readVoice,
   readPublicVoice,
+  dropStoredVoice,
   isMissingObject,
   voiceObjectKeyFromUrl,
   publicVoiceKey,
@@ -50,6 +51,15 @@ const sendGroupVoice = async (userId, groupId, draftId, body, replyRaw) => {
     voiceUrl = await savePublicVoice(hashId, audio);
   } catch {
     await saveVoice(hashId, audio);
+  }
+
+  if (!(await Group.exists({ _id: id }))) {
+    try {
+      await dropStoredVoice({ url: voiceUrl, duration }, hashId);
+    } catch (_err) {
+      /* Guruh o‘chirilgan. */
+    }
+    throw notFound('Guruh topilmadi');
   }
 
   let row;

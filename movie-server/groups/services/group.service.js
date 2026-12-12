@@ -23,7 +23,10 @@ const {
   idsOf,
   requireUserOid,
 } = require('./group.writeBan');
-const { publishGroupWrite, publishGroupAdmins, publishGroupMembers, publishGroupSettings } = require('../live');
+const { publishGroupWrite, publishGroupAdmins, publishGroupMembers, publishGroupSettings, publishGroupDeleted } = require('../live');
+const { dropStoredClips } = require('../../message/clips');
+const { dropStoredVideo, dropStoredPhotos } = require('../../message/view');
+const { dropStoredVoice } = require('../../message/microphone/voiceStorage');
 const { assertR2MediaUrl } = require('../../utils/assertR2MediaUrl');
 const r2Service = require('../../services/r2Service');
 const { blockMapFor } = require('../../message/block');
@@ -1196,6 +1199,68 @@ const setGroupPinAccess = async (actorId, groupId, rawAccess) => {
   return row;
 };
 
+const dropGroupMessageFiles = async (row) => {
+  try { await dropStoredVideo(row?.video); } catch (_err) { /* davom */ }
+  try { await dropStoredPhotos(row?.photos); } catch (_err) { /* davom */ }
+  try { await dropStoredClips(row?.clips); } catch (_err) { /* davom */ }
+  try { await dropStoredVideo(row?.replyTo?.video); } catch (_err) { /* davom */ }
+  try { await dropStoredClips(row?.replyTo?.clips); } catch (_err) { /* davom */ }
+  const replyPhoto = row?.replyTo?.photo;
+  if (replyPhoto) {
+    try { await dropStoredPhotos([replyPhoto]); } catch (_err) { /* davom */ }
+  }
+  if (row?.voice?.url || row?.voice?.duration) {
+    try { await dropStoredVoice(row.voice, String(row._id)); } catch (_err) { /* davom */ }
+  }
+};
+
+const wipeGroupMessagesOnce = async (gid) => {
+  const rows = await GroupMessage.find({ groupId: gid })
+    .select('_id photos clips video voice replyTo')
+    .lean();
+  if (!rows.length) return 0;
+  for (let i = 0; i < rows.length; i += 8) {
+    await Promise.all(rows.slice(i, i + 8).map((row) => dropGroupMessageFiles(row)));
+  }
+  await GroupMessage.deleteMany({
+    groupId: gid,
+    _id: { $in: rows.map((row) => row._id) },
+  });
+  return rows.length;
+};
+
+const deleteGroupForever = async (actorId, groupId) => {
+  const me = memberKey(actorId);
+  const gid = memberKey(groupId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  if (!USER_ID_RE.test(gid) || !mongoose.Types.ObjectId.isValid(gid)) {
+    throw notFound('Guruh topilmadi');
+  }
+  const group = await Group.findById(gid);
+  if (!group) throw notFound('Guruh topilmadi');
+  if (memberKey(group.ownerId) !== me) {
+    throw createHttpError(403, 'Guruhni faqat egasi o‘chira oladi');
+  }
+
+  const notify = notifyUserIds([...(group.members || []), group.ownerId]);
+  const avatar = group.avatar;
+  for (let pass = 0; pass < 6; pass += 1) {
+    const n = await wipeGroupMessagesOnce(gid);
+    if (!n) break;
+  }
+  await Group.deleteOne({ _id: gid });
+  await wipeGroupMessagesOnce(gid);
+  await dropGroupAvatarFile(avatar);
+  try {
+    publishGroupDeleted(notify, gid);
+  } catch (_err) {
+    /* Guruh o‘chirilgan. */
+  }
+  return { ok: true, id: gid };
+};
+
 const hideGroupForMe = async (userId, groupId) => {
   const me = memberKey(userId);
   const id = memberKey(groupId);
@@ -1369,5 +1434,6 @@ module.exports = {
   setGroupPinAccess,
   updateGroupProfile,
   hideGroupForMe,
+  deleteGroupForever,
   joinMemberUpdate,
 };

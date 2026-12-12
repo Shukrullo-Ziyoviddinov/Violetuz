@@ -69,6 +69,7 @@ const GroupChatInfoModal = ({
   onOpenPhoto,
   onOpenVideo,
   onGroupChange,
+  onDeleted,
 }) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim();
@@ -643,6 +644,7 @@ const GroupChatInfoModal = ({
             setManageClosing(false);
           }}
           onGroupChange={onGroupChange}
+          onDeleted={onDeleted}
         />
       ) : null}
       {membersOpen ? (

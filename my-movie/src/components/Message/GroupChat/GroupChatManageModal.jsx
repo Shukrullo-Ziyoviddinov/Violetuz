@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import UserAvatar from '../../UserAvatar/UserAvatar';
 import { normalizeUsername } from '../../../store/slices/userUtils';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
-import { setGroupAllowMedia, setGroupPinAccess, setGroupWriteAccess, unblockGroupMember } from '../../../api/groupsApi';
+import { deleteGroupRequest, setGroupAllowMedia, setGroupPinAccess, setGroupWriteAccess, unblockGroupMember } from '../../../api/groupsApi';
 import { adminIdsOf, adminRightsOf, allowMediaOf, GROUP_ROLE, groupRoleOf, pinAccessOf, writeAccessOf } from './groupChatPowers';
 import GroupChatGlobalModal from './GroupChatGlobalModal';
 import GroupChatEditGroupForm from './GroupChatEditGroupForm';
+import GroupChatDeleteGroupModal from './GroupChatDeleteGroupModal';
 import GroupChatRadio from './GroupChatRadio';
 import './GroupChatManageModal.css';
 
@@ -94,6 +95,7 @@ const GroupChatManageModal = ({
   onClose,
   onExited,
   onGroupChange,
+  onDeleted,
 }) => {
   const ru = lang === 'ru';
   const name = String(group?.name || '').trim() || (ru ? 'Группа' : 'Guruh');
@@ -126,9 +128,13 @@ const GroupChatManageModal = ({
   const [unblockBusy, setUnblockBusy] = useState('');
   const [editOpen, setEditOpen] = useState(false);
   const [editClosing, setEditClosing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const onCloseRef = useRef(onClose);
   const onGroupChangeRef = useRef(onGroupChange);
+  const onDeletedRef = useRef(onDeleted);
   onGroupChangeRef.current = onGroupChange;
+  onDeletedRef.current = onDeleted;
   const onExitedRef = useRef(onExited);
   onCloseRef.current = onClose;
   onExitedRef.current = onExited;
@@ -136,8 +142,9 @@ const GroupChatManageModal = ({
   const { releaseAll } = useModalHardwareBack({
     historyKey: 'violetGroupChatManage',
     isOpen: true,
-    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing) || (editOpen && !editClosing),
+    hasNested: (writeOpen && !writeClosing) || (sessionOpen && !sessionClosing) || (pinOpen && !pinClosing) || (blockedOpen && !blockedClosing) || (editOpen && !editClosing) || deleteOpen,
     onNestedBack: () => {
+      if (deleteOpen) return;
       if (editOpen && !editClosing) setEditClosing(true);
       else if (writeOpen && !writeClosing) setWriteClosing(true);
       else if (sessionOpen && !sessionClosing) setSessionClosing(true);
@@ -439,6 +446,18 @@ const GroupChatManageModal = ({
               <i className="fa-solid fa-angle-right" aria-hidden="true" />
             </span>
           </button>
+          {meRole === GROUP_ROLE.owner ? (
+            <>
+              <p className="group-chat-manage-label">{ru ? 'ОПАСНАЯ ЗОНА' : 'XAVFLI ZONA'}</p>
+              <button
+                type="button"
+                className="group-chat-manage-row is-danger"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <span>{ru ? 'Удалить группу' : 'Guruhni o‘chirish'}</span>
+              </button>
+            </>
+          ) : null}
         </div>
       </section>
       {editOpen ? (
@@ -573,6 +592,29 @@ const GroupChatManageModal = ({
             </p>
           )}
         </GroupChatGlobalModal>
+      ) : null}
+      {deleteOpen ? (
+        <GroupChatDeleteGroupModal
+          lang={lang}
+          busy={deleteBusy}
+          onClose={() => {
+            if (deleteBusy) return;
+            setDeleteOpen(false);
+          }}
+          onConfirm={() => {
+            const gid = String(group?.id || '').trim();
+            if (!gid || deleteBusy) return Promise.reject();
+            setDeleteBusy(true);
+            return deleteGroupRequest(gid)
+              .then(() => {
+                onDeletedRef.current?.();
+              })
+              .catch((err) => {
+                setDeleteBusy(false);
+                throw err;
+              });
+          }}
+        />
       ) : null}
     </div>,
     document.body

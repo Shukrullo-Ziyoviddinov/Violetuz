@@ -147,6 +147,12 @@ const publishGroupGone = (memberIds, payload) => {
   })}\n\n`);
 };
 
+const publishGroupDeleted = (memberIds, groupId) => {
+  const id = String(groupId || '').trim();
+  if (!id) return 0;
+  return writeToMembers(memberIds, `event: group-deleted\ndata: ${JSON.stringify({ groupId: id })}\n\n`);
+};
+
 const attachGroupStream = (userId, req, res) => {
   res.status(200);
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -184,6 +190,7 @@ module.exports = {
   publishGroupRead,
   publishGroupReact,
   publishGroupGone,
+  publishGroupDeleted,
   publishGroupPin,
   publishGroupWrite,
   publishGroupSettings,

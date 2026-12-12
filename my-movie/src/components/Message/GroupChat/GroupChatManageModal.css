@@ -237,6 +237,11 @@
   font-size: 0.78rem;
 }
 
+.group-chat-manage-row.is-danger {
+  color: #ef4444;
+  border-bottom: 0;
+}
+
 .group-chat-manage-row-text {
   display: flex;
   min-width: 0;

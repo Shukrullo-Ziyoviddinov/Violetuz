@@ -536,6 +536,12 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   const animated = Boolean(animationId)
     || (payload.animated === true && text.length <= 32 && !/\p{L}/u.test(text));
   const replyTo = await loadReply(id, payload.replyTo);
+  if (!(await Group.exists({ _id: id }))) {
+    try { await dropStoredVideo(video); } catch (_err) { /* guruh yo‘q */ }
+    try { await dropStoredPhotos(photos); } catch (_err) { /* guruh yo‘q */ }
+    try { await dropStoredClips(clips); } catch (_err) { /* guruh yo‘q */ }
+    throw notFound('Guruh topilmadi');
+  }
 
   const row = await GroupMessage.create({
     groupId: id,

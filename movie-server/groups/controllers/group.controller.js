@@ -67,6 +67,11 @@ const hideGroup = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data });
 });
 
+const deleteGroup = asyncHandler(async (req, res) => {
+  const data = await groupService.deleteGroupForever(req.authUser?._id, req.params.id);
+  return sendSuccess(res, { data });
+});
+
 const updateGroup = asyncHandler(async (req, res) => {
   const data = await groupService.updateGroupProfile(req.authUser?._id, req.params.id, {
     name: req.body?.name,
@@ -257,6 +262,7 @@ module.exports = {
   visitGroup,
   joinGroup,
   hideGroup,
+  deleteGroup,
   updateGroup,
   appointAdmin,
   restrictWrite,

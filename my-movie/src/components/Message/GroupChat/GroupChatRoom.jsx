@@ -426,6 +426,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatBlockConfirm',
       'violetGroupChatManageBlocked',
       'violetGroupChatManagePin',
+      'violetGroupChatDeleteConfirm',
       'violetGroupChatManage',
       'violetGroupChatMembers',
       'violetGroupChatAvatarPreview',
@@ -467,6 +468,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatBlockedNotice',
       'violetGroupChatManageBlocked',
       'violetGroupChatManagePin',
+      'violetGroupChatDeleteConfirm',
       'violetGroupChatManage',
       'violetGroupChatMembers',
       'violetGroupChatAvatarPreview',
@@ -780,6 +782,10 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       onAdmins: (item) => {
         if (closed || !sameGroup(item.groupId)) return;
         setGroup((current) => applyGroupAdmins(current, item));
+      },
+      onDeleted: (item) => {
+        if (closed || !sameGroup(item.groupId)) return;
+        leaveHiddenGroupRef.current?.();
       },
       onMembers: (item) => {
         if (closed || !sameGroup(item.groupId)) return;
@@ -1521,6 +1527,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatBlockedNotice',
       'violetGroupChatManageBlocked',
       'violetGroupChatManagePin',
+      'violetGroupChatDeleteConfirm',
       'violetGroupChatManage',
       'violetGroupChatMembers',
       'violetGroupChatAvatarPreview',
@@ -2559,6 +2566,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           onGroupChange={(row) => {
             if (row?.id) setGroup(row);
           }}
+          onDeleted={() => leaveHiddenGroup()}
           onClose={closeProfile}
           onOpenPhoto={(messageId, index, origin, url, shots) => {
             const list = Array.isArray(shots) ? shots.filter((shot) => shot?.url) : [];

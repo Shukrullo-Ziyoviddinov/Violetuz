@@ -93,6 +93,13 @@ export const fetchOwnedGroups = async () => {
   return items.filter((item) => item && item.id);
 };
 
+export const deleteGroupRequest = async (groupId) => {
+  const id = encodeURIComponent(String(groupId || '').trim());
+  const res = await groupsFetch(`/groups/${id}`, { method: 'DELETE' });
+  forgetMyGroupsCache();
+  return parseJson(res);
+};
+
 export const hideGroupRequest = async (groupId) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/hide`, { method: 'POST' });
@@ -365,6 +372,7 @@ const fanGroupLive = (type, item) => {
       else if (type === 'settings') handlers.onSettings?.(item);
       else if (type === 'admins') handlers.onAdmins?.(item);
       else if (type === 'members') handlers.onMembers?.(item);
+      else if (type === 'deleted') handlers.onDeleted?.(item);
       else if (type === 'reconnect') handlers.onReconnect?.();
     } catch {
       /* Bitta listener xatosi qolganlarni to‘xtatmasin. */
@@ -415,6 +423,10 @@ const bindGroupLiveSource = (source) => {
   source.addEventListener('group-members', (event) => {
     const item = parseLive(event);
     if (item?.groupId) fanGroupLive('members', item);
+  });
+  source.addEventListener('group-deleted', (event) => {
+    const item = parseLive(event);
+    if (item?.groupId) fanGroupLive('deleted', item);
   });
 };
 
