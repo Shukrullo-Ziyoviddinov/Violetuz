@@ -20,6 +20,7 @@ import GroupChatRestrictWriteModal from './GroupChatRestrictWriteModal';
 import GroupChatAddMembersModal from './GroupChatAddMembersModal';
 import GroupChatManageModal from './GroupChatManageModal';
 import GroupChatBlockConfirmModal from './GroupChatBlockConfirmModal';
+import GroupChatAvatarPreview from './GroupChatAvatarPreview';
 import { adminIdsOf, adminTitleOf, groupMemberPowers, groupRoleOf, isGroupStaff } from './groupChatPowers';
 import { rememberGroupInfoKeep } from './groupChatInfoKeep';
 import { drainModalHistory } from '../../../useModalHardwareBack';
@@ -115,6 +116,7 @@ const GroupChatInfoModal = ({
   const [manageOpen, setManageOpen] = useState(false);
   const [manageClosing, setManageClosing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [onlineIds, setOnlineIds] = useState({});
   const menuId = useId();
   const watchKey = useMemo(() => {
@@ -315,6 +317,10 @@ const GroupChatInfoModal = ({
     }
     if (addOpen) setAddClosing(true);
     if (manageOpen) setManageClosing(true);
+    if (avatarOpen) {
+      setAvatarOpen(false);
+      drainModalHistory(['violetGroupChatAvatarPreview']);
+    }
     const timer = window.setTimeout(() => onExitedRef.current?.(), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [closing]);
@@ -365,6 +371,7 @@ const GroupChatInfoModal = ({
       if (addOpen && !addClosing) return;
       if (manageOpen && !manageClosing) return;
       if (membersOpen && !membersClosing) return;
+      if (avatarOpen) return;
       if (menuOpen) {
         setMenuOpen(false);
         return;
@@ -373,7 +380,7 @@ const GroupChatInfoModal = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, blockPerson, closing, manageClosing, manageOpen, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
+  }, [actionPerson, addClosing, addOpen, appointClosing, appointPerson, avatarOpen, blockPerson, closing, manageClosing, manageOpen, membersClosing, membersOpen, menuOpen, restrictClosing, restrictPerson]);
 
   const opened = sheetOpen && !closing;
   const overlayClass = [
@@ -465,13 +472,21 @@ const GroupChatInfoModal = ({
         </header>
         <div className="group-chat-info-scroll">
           <div className="group-chat-info-hero">
-            <span className="group-chat-info-face" aria-hidden="true">
+            <button
+              type="button"
+              className="group-chat-info-face"
+              onClick={() => {
+                if (closing) return;
+                setAvatarOpen(true);
+              }}
+              aria-label={ru ? 'Фото группы' : 'Guruh rasmi'}
+            >
               <UserAvatar
                 src={avatarSrc}
                 className="group-chat-info-face-img"
                 fallback={<span>{initialsOf(name)}</span>}
               />
-            </span>
+            </button>
             <div className="group-chat-info-copy">
               <h2 id="group-chat-info-title">{name}</h2>
               {isPublic && username ? (
@@ -768,6 +783,15 @@ const GroupChatInfoModal = ({
           onAdded={(row) => {
             if (row?.id) onGroupChange?.(row);
           }}
+        />
+      ) : null}
+      {avatarOpen ? (
+        <GroupChatAvatarPreview
+          group={group}
+          lang={lang}
+          inviteUrl={inviteUrl}
+          sharePeople={sharePeople}
+          onClose={() => setAvatarOpen(false)}
         />
       ) : null}
       {blockPerson ? (

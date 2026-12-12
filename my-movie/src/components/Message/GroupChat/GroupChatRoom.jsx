@@ -428,6 +428,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatManagePin',
       'violetGroupChatManage',
       'violetGroupChatMembers',
+      'violetGroupChatAvatarPreview',
       'violetGroupChatInfo',
     ]);
   };
@@ -468,6 +469,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatManagePin',
       'violetGroupChatManage',
       'violetGroupChatMembers',
+      'violetGroupChatAvatarPreview',
       'violetGroupChatInfo',
       'violetGroupChatHide',
     ], () => {
@@ -1517,6 +1519,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       'violetGroupChatManagePin',
       'violetGroupChatManage',
       'violetGroupChatMembers',
+      'violetGroupChatAvatarPreview',
       'violetGroupChatInfo',
     ]);
   };
