@@ -53,3 +53,7 @@
   position: relative;
   font-size: 18px;
 }
+
+.message-carousel-page .message-inbox {
+  margin-top: 0;
+}

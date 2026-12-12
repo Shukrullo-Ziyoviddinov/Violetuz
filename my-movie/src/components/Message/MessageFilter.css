@@ -4,7 +4,6 @@
   align-items: stretch;
   width: max-content;
   max-width: 100%;
-  margin-top: 1.15rem;
   padding: 4px;
   border-radius: 16px;
   background: #14141c;
@@ -25,6 +24,10 @@
   transition:
     transform 0.38s cubic-bezier(0.22, 0.8, 0.24, 1),
     width 0.38s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.message-filter-pill.is-dragging {
+  transition: none;
 }
 
 .message-filter-btn {
@@ -61,7 +64,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .message-filter-pill.is-ready {
+  .message-filter-pill.is-ready,
+  .message-filter-pill.is-dragging {
     transition: none;
   }
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { forgetMyGroupsCache } from '../../api/groupsApi';
@@ -6,7 +6,8 @@ import { fetchMessageSelf, fetchMyChatBackground } from '../../api/messagesApi';
 import { warmWallpaper } from './Chat/chatWallpaper';
 import { setChatGifCdn } from './Chat/chatGifs';
 import { setChatStickerCdn } from './Chat/chatStickers';
-import MessageFilter from './MessageFilter';
+import MessageFilter, { MESSAGE_FILTERS } from './MessageFilter';
+import MessageCarousel from './MessageCarousel';
 import MessageInbox from './MessageInbox';
 import MessageFollowList from './MessageFollowList';
 import MessageGroupList from './MessageGroupList';
@@ -20,7 +21,7 @@ import {
 } from '../../notificationModalBridge';
 import './Message.css';
 
-const FILTER_IDS = new Set(['chats', 'groups', 'channels', 'artists', 'actors']);
+const FILTER_IDS = new Set(MESSAGE_FILTERS.map((item) => item.id));
 const FILTER_KEY = 'violetMessageFilter';
 
 const readMessageFilter = () => {
@@ -58,11 +59,20 @@ const Message = () => {
   const { t, i18n } = useTranslation();
   const { isLoggedIn, authReady, profile } = useAuth();
   const [filter, setFilterState] = useState(readMessageFilter);
-  const setFilter = (id) => {
+  const filterRef = useRef(null);
+  const setFilter = useCallback((id) => {
     const next = FILTER_IDS.has(id) ? id : 'chats';
     writeMessageFilter(next);
     setFilterState(next);
-  };
+  }, []);
+  const filterIndex = Math.max(0, MESSAGE_FILTERS.findIndex((item) => item.id === filter));
+  const onCarouselDrag = useCallback((shift, dragging) => {
+    filterRef.current?.setDrag(shift, dragging);
+  }, []);
+  const onCarouselIndex = useCallback((at) => {
+    const id = MESSAGE_FILTERS[at]?.id;
+    if (id) setFilter(id);
+  }, [setFilter]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [groupsTick, setGroupsTick] = useState(0);
@@ -163,21 +173,20 @@ const Message = () => {
         </div>
       </header>
       <RomLiveUser self={self} />
-      <MessageFilter active={filter} onChange={setFilter} />
-      <div hidden={filter !== 'chats'}>
-        <MessageInbox />
-      </div>
-      <div hidden={filter !== 'channels'}>
-        <MessageFollowList type="channel" />
-      </div>
-      <div hidden={filter !== 'artists'}>
-        <MessageFollowList type="artist" />
-      </div>
-      <div hidden={filter !== 'actors'}>
-        <MessageFollowList type="actor" />
-      </div>
-      <div hidden={filter !== 'groups'}>
-        <MessageGroupList refresh={groupsTick} />
+      <div className="message-board">
+        <MessageFilter ref={filterRef} active={filter} onChange={setFilter} />
+        <MessageCarousel
+          index={filterIndex}
+          count={MESSAGE_FILTERS.length}
+          onIndexChange={onCarouselIndex}
+          onDrag={onCarouselDrag}
+        >
+          <MessageInbox />
+          <MessageGroupList refresh={groupsTick} />
+          <MessageFollowList type="channel" />
+          <MessageFollowList type="artist" />
+          <MessageFollowList type="actor" />
+        </MessageCarousel>
       </div>
       {searchOpen ? <MessageSearch onClose={() => setSearchOpen(false)} /> : null}
       {actionsOpen ? (
