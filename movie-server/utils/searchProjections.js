@@ -95,6 +95,13 @@ const CHANNEL_SEARCH_PROJECTION = {
   avatar: 1,
 };
 
+const GROUP_SEARCH_PROJECTION = {
+  name: 1,
+  username: 1,
+  usernameNormalized: 1,
+  avatar: 1,
+};
+
 const ALBUM_SEARCH_PROJECTION = {
   _id: 0,
   id: 1,
@@ -120,4 +127,5 @@ module.exports = {
   ALBUM_SEARCH_PROJECTION,
   USER_SEARCH_PROJECTION,
   CHANNEL_SEARCH_PROJECTION,
+  GROUP_SEARCH_PROJECTION,
 };

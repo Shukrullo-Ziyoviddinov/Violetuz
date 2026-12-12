@@ -5,9 +5,10 @@ const displayUsername = (username) => {
   return value ? `@${value}` : '';
 };
 
-const SearchModalIdentityRow = ({ name, username, avatar, onClick }) => {
+const SearchModalIdentityRow = ({ name, username, avatar, caption = '', onClick }) => {
   const handle = displayUsername(username);
   const title = String(name || '').trim() || handle.replace(/^@/, '');
+  const sub = String(caption || '').trim() || handle;
   const initial = (title || '?').charAt(0).toUpperCase();
   const interactive = typeof onClick === 'function';
 
@@ -22,7 +23,7 @@ const SearchModalIdentityRow = ({ name, username, avatar, onClick }) => {
       )}
       <span className="search-modal-identity-copy">
         <span className="search-modal-identity-name">{title}</span>
-        {handle ? <span className="search-modal-identity-username">{handle}</span> : null}
+        {sub ? <span className="search-modal-identity-username">{sub}</span> : null}
       </span>
     </>
   );

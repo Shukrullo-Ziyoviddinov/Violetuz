@@ -34,6 +34,7 @@ const SECTION_KEYS = [
   'concerts',
   'people',
   'channels',
+  'groups',
 ];
 
 const mergeUniqueById = (prev = [], next = []) => {
@@ -51,7 +52,7 @@ const mergeUniqueById = (prev = [], next = []) => {
 };
 
 const SearchModalResults = ({ query, onMovieClick }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { getArtistById } = useMusicApi();
@@ -70,6 +71,7 @@ const SearchModalResults = ({ query, onMovieClick }) => {
     shorts: [],
     people: [],
     channels: [],
+    groups: [],
   });
   const [sectionsMeta, setSectionsMeta] = useState(() => cloneEmptyMetaSections());
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -97,6 +99,7 @@ const SearchModalResults = ({ query, onMovieClick }) => {
       shorts: [],
       people: [],
       channels: [],
+      groups: [],
     });
     setSectionsMeta(cloneEmptyMetaSections());
     setActiveFilter(SEARCH_FILTER_ALL);
@@ -130,6 +133,7 @@ const SearchModalResults = ({ query, onMovieClick }) => {
       shorts: firstPage.shorts || [],
       people: firstPage.people || [],
       channels: firstPage.channels || [],
+      groups: firstPage.groups || [],
     });
     setSectionsMeta(firstPage.meta?.sections || cloneEmptyMetaSections());
   }, [isSuccess, firstPage, debouncedQuery]);
@@ -145,6 +149,7 @@ const SearchModalResults = ({ query, onMovieClick }) => {
     shorts = [],
     people = [],
     channels = [],
+    groups = [],
   } = accumulated;
 
   const availableFilters = useMemo(
@@ -181,6 +186,7 @@ const SearchModalResults = ({ query, onMovieClick }) => {
       konsert: 'concerts',
       people: 'people',
       channel: 'channels',
+      group: 'groups',
     };
 
     return SECTION_KEYS.filter((key) => {
@@ -357,6 +363,11 @@ const SearchModalResults = ({ query, onMovieClick }) => {
     closeAndNavigate(`/user/${encodeURIComponent(person.id)}`);
   };
 
+  const openGroup = (group) => {
+    if (group?.id == null || group.id === '') return;
+    closeAndNavigate(`/groups/${encodeURIComponent(group.id)}`);
+  };
+
   const handleMusicClick = (item, type) => {
     if (
       type === 'music' ||
@@ -412,6 +423,12 @@ const SearchModalResults = ({ query, onMovieClick }) => {
       title: t('searchModal.filterChannel', 'Kanal'),
       topScore: Number(sectionsMeta?.channels?.topScore) || 0,
     },
+    {
+      id: 'group',
+      items: groups,
+      title: t('searchModal.filterGroup', 'Guruh'),
+      topScore: Number(sectionsMeta?.groups?.topScore) || 0,
+    },
   ].sort((a, b) => {
     if (b.topScore !== a.topScore) return b.topScore - a.topScore;
     if (a.id === 'people') return -1;
@@ -425,6 +442,7 @@ const SearchModalResults = ({ query, onMovieClick }) => {
     shorts.length > 0 ||
     people.length > 0 ||
     channels.length > 0 ||
+    groups.length > 0 ||
     musicSections.some((s) => s.items.length > 0);
 
   const hasMoreAny = getSectionsToLoadMore().length > 0;
@@ -575,14 +593,21 @@ const SearchModalResults = ({ query, onMovieClick }) => {
                 <SearchModalIdentityRow
                   key={`${block.id}-${item.id}`}
                   name={item.name}
-                  username={item.username}
+                  username={block.id === 'group' ? '' : item.username}
+                  caption={
+                    block.id === 'group'
+                      ? t('searchModal.filterGroup', String(i18n.language || '').startsWith('ru') ? 'Группа' : 'Guruh')
+                      : ''
+                  }
                   avatar={item.avatar}
                   onClick={
                     block.id === 'channel'
                       ? () => openChannel(item)
                       : block.id === 'people'
                         ? () => openPerson(item)
-                        : undefined
+                        : block.id === 'group'
+                          ? () => openGroup(item)
+                          : undefined
                   }
                 />
               ))}

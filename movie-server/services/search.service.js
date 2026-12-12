@@ -11,6 +11,7 @@ const Concert = require('../models/Concert.model');
 const Artist = require('../models/Artist.model');
 const User = require('../models/User.model');
 const Channel = require('../models/Channel.model');
+const Group = require('../groups/models/Group.model');
 const {
   rankAllResults,
   paginateRankedResults,
@@ -36,14 +37,16 @@ const {
   ALBUM_SEARCH_PROJECTION,
   USER_SEARCH_PROJECTION,
   CHANNEL_SEARCH_PROJECTION,
+  GROUP_SEARCH_PROJECTION,
 } = require('../utils/searchProjections');
 const searchCache = require('../utils/searchQueryCache');
 const { attachSearchShorts } = require('./searchShortsAttach.service');
 
-const IDENTITY_SECTIONS = ['people', 'channels'];
+const IDENTITY_SECTIONS = ['people', 'channels', 'groups'];
 const IDENTITY_LIMITS = {
   people: 8,
   channels: 8,
+  groups: 8,
 };
 
 /** Tur filtri («kino», «musiqa», «klip») va juda qisqa so'rovda odam/kanal qo'shilmaydi. */
@@ -67,28 +70,41 @@ const toSearchChannel = (channel) => ({
   avatar: channel?.avatar || '',
 });
 
+const toSearchGroup = (group) => ({
+  id: String(group?._id || ''),
+  username: group?.username || '',
+  usernameNormalized: group?.usernameNormalized || '',
+  name: group?.name || '',
+  avatar: group?.avatar || '',
+});
+
 const loadIdentityCollections = async () => {
-  const [users, channels] = await Promise.all([
+  const [users, channels, groups] = await Promise.all([
     User.find({}, USER_SEARCH_PROJECTION).lean(),
     Channel.find({}, CHANNEL_SEARCH_PROJECTION).lean(),
+    Group.find({ visibility: 'public' }, GROUP_SEARCH_PROJECTION).lean(),
   ]);
   return {
     people: (users || []).map(toSearchUser),
     channels: (channels || []).map(toSearchChannel),
+    groups: (groups || []).map(toSearchGroup),
   };
 };
 
 const attachIdentityRank = async (ranked, query) => {
-  const { people, channels } = await loadIdentityCollections();
+  const { people, channels, groups } = await loadIdentityCollections();
   const peopleRank = rankIdentityUsernames(people, query);
   const channelsRank = rankIdentityUsernames(channels, query);
+  const groupsRank = rankIdentityUsernames(groups, query);
   return {
     ...ranked,
     people: peopleRank.items,
     channels: channelsRank.items,
+    groups: groupsRank.items,
     identityTopScores: {
       people: peopleRank.topScore,
       channels: channelsRank.topScore,
+      groups: groupsRank.topScore,
     },
   };
 };
@@ -132,13 +148,15 @@ const applyIdentityToPage = (page, ranked, { section = null, cursor = 0, limits 
   }
 
   if (section && IDENTITY_SECTIONS.includes(section)) {
-    const other = section === 'people' ? 'channels' : 'people';
-    page.meta.sections[other] = {
-      hasMore: false,
-      nextCursor: null,
-      total: (ranked[other] || []).length,
-      topScore: ranked.identityTopScores[other] ?? 0,
-    };
+    for (const other of IDENTITY_SECTIONS) {
+      if (other === section) continue;
+      page.meta.sections[other] = {
+        hasMore: false,
+        nextCursor: null,
+        total: (ranked[other] || []).length,
+        topScore: ranked.identityTopScores[other] ?? 0,
+      };
+    }
   }
 
   return page;

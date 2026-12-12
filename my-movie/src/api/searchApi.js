@@ -12,6 +12,7 @@ const EMPTY_RESULTS = {
   concerts: [],
   people: [],
   channels: [],
+  groups: [],
 };
 
 const EMPTY_SECTION_META = {
@@ -36,6 +37,7 @@ const EMPTY_META = {
     concerts: { ...EMPTY_SECTION_META },
     people: { ...EMPTY_IDENTITY_SECTION_META },
     channels: { ...EMPTY_IDENTITY_SECTION_META },
+    groups: { ...EMPTY_IDENTITY_SECTION_META },
   },
 };
 
@@ -49,6 +51,7 @@ const cloneEmptyMetaSections = () => ({
   concerts: { ...EMPTY_SECTION_META },
   people: { ...EMPTY_IDENTITY_SECTION_META },
   channels: { ...EMPTY_IDENTITY_SECTION_META },
+  groups: { ...EMPTY_IDENTITY_SECTION_META },
 });
 
 export const fetchSearchResults = async (query, lang = 'uz', options = {}) => {

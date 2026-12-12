@@ -63,6 +63,12 @@ export const SEARCH_FILTER_TYPES = [
     labelKey: 'searchModal.filterChannel',
     labelDefault: 'Kanal',
   },
+  {
+    id: 'group',
+    resultKey: 'groups',
+    labelKey: 'searchModal.filterGroup',
+    labelDefault: 'Guruh',
+  },
 ];
 
 /** Natijada mavjud bo'lgan filterlarni qaytaradi */
