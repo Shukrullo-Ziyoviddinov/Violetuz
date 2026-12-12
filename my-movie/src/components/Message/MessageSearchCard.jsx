@@ -25,6 +25,7 @@ const typeLabel = (kind, ru) => {
   if (kind === 'actor') return ru ? 'Актёр' : 'Aktyor';
   if (kind === 'artist') return ru ? 'Артист' : 'Artist';
   if (kind === 'channel') return ru ? 'Канал' : 'Kanal';
+  if (kind === 'group') return ru ? 'Группа' : 'Guruh';
   return '';
 };
 
@@ -33,8 +34,8 @@ const MessageSearchCard = ({ item, lang = 'uz', onOpen, onRemove, skeleton = fal
   const name = String(item?.name || '').trim();
   const kind = String(item?.kind || '');
   const username = String(item?.username || '').trim().replace(/^@+/, '');
-  const sub = kind === 'user'
-    ? (username ? `@${username}` : '')
+  const sub = kind === 'user' || kind === 'group'
+    ? (username ? `@${username}` : typeLabel(kind, ru))
     : typeLabel(kind, ru);
   const verifiedSrc = kind === 'actor' ? '/img/galichka2.png' : kind === 'artist' ? '/img/galichka.png' : '';
   const history = Boolean(onRemove) || skeleton;

@@ -2,7 +2,7 @@
 
 const mongoose = require('mongoose');
 
-const KINDS = Object.freeze(['user', 'channel', 'actor', 'artist']);
+const KINDS = Object.freeze(['user', 'channel', 'actor', 'artist', 'group']);
 
 const messageSearchHistorySchema = new mongoose.Schema(
   {

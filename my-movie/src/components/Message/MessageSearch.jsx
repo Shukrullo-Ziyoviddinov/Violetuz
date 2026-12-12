@@ -27,6 +27,7 @@ const pathOf = (item) => {
   if (item.kind === 'channel') return `/channel/${encodeURIComponent(id)}`;
   if (item.kind === 'actor') return `/actor/${encodeURIComponent(id)}`;
   if (item.kind === 'artist') return `/music/artist/${encodeURIComponent(id)}`;
+  if (item.kind === 'group') return `/groups/${encodeURIComponent(id)}`;
   return '';
 };
 
@@ -41,7 +42,7 @@ const MessageSearch = ({ onClose }) => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const ru = String(i18n.language || '').startsWith('ru');
-  const placeholder = ru ? 'Поиск каналов и людей' : 'Kanal va odamlarni qidirish';
+  const placeholder = ru ? 'Поиск каналов, групп и людей' : 'Kanal, guruh va odamlarni qidirish';
   const inputRef = useRef(null);
   const closingRef = useRef(false);
   const onCloseRef = useRef(onClose);
