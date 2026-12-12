@@ -660,7 +660,11 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   }, [authReady, isLoggedIn, groupId, inviteSlug, seed?.id, seed?.joined]);
 
   useEffect(() => {
-    if (!authReady || !isLoggedIn || !group?.id || failed || group.joined === false) return undefined;
+    if (!authReady || !isLoggedIn || !group?.id || failed) return undefined;
+    const canRead = group.joined !== false
+      || group.visibility === 'public'
+      || String(group.ownerId || '').trim().toLowerCase() === String(selfId || '').trim().toLowerCase();
+    if (!canRead) return undefined;
     let alive = true;
     fetchGroupMessages(group.id)
       .then((rows) => {
@@ -709,7 +713,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     return () => {
       alive = false;
     };
-  }, [authReady, isLoggedIn, group?.id, group?.joined, failed]);
+  }, [authReady, failed, group?.id, group?.joined, group?.ownerId, group?.visibility, isLoggedIn, selfId]);
 
   useEffect(() => {
     if (!authReady || !isLoggedIn || !groupId || failed) return undefined;
@@ -1883,7 +1887,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
   const canCompose = Boolean(ready && isLoggedIn && group && !failed && joined);
 
   const joinThisGroup = async () => {
-    const slug = String(inviteSlug || group?.username || '').trim().replace(/^@+/, '');
+    const slug = String(inviteSlug || group?.username || group?.secretToken || '').trim().replace(/^@+/, '');
     if (!slug) return;
     try {
       const row = await joinGroupInvite(slug);
@@ -2325,11 +2329,11 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
             groupId={group?.id}
             lang={lang}
             heldId={hold?.id || ''}
-            onHold={openHold}
+            onHold={joined ? openHold : undefined}
             onOpenSender={(id) => navigate(`/user/${encodeURIComponent(id)}`)}
-            onReply={beginReply}
+            onReply={joined ? beginReply : undefined}
             onRetry={retrySend}
-            onToggleReaction={toggleReaction}
+            onToggleReaction={joined ? toggleReaction : undefined}
             onOpenReactions={(item) => setReactsId(item?.id || '')}
             onOpenVideo={async (item) => {
               if (!item?.video || item.uploading || item.downloadProgress != null) return;

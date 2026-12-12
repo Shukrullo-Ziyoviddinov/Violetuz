@@ -462,18 +462,59 @@ const getGroupForMember = async (userId, groupId) => {
   };
 };
 
-const toGuestGroup = (group) => ({
-  id: String(group._id),
-  ownerId: String(group.ownerId || ''),
-  name: group.name,
-  description: group.description || '',
-  avatar: group.avatar || '',
-  visibility: group.visibility,
-  username: group.visibility === 'public' ? (group.username || '') : '',
-  memberCount: Array.isArray(group.members) ? group.members.length : 0,
-  members: [],
-  joined: false,
-});
+const guestMembersOf = async (group) => {
+  const memberIds = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
+  if (!memberIds.length) return [];
+  const users = await User.find({ _id: { $in: memberIds } }).select('name username avatar').lean();
+  const byId = new Map(users.map((user) => [String(user._id), user]));
+  const titles = adminTitleMap(group);
+  return memberIds.map((memberId) => {
+    const user = byId.get(memberId);
+    const person = user
+      ? toCandidate(user)
+      : { id: memberId, name: '', username: '', avatar: '' };
+    const key = memberKey(memberId);
+    const online = isOnline(key);
+    const adminTitle = titles.get(key) || '';
+    if (adminTitle && online) return { ...person, adminTitle, online: true };
+    if (adminTitle) return { ...person, adminTitle };
+    if (online) return { ...person, online: true };
+    return person;
+  });
+};
+
+const toGuestGroup = async (group, { includeSecret = false } = {}) => {
+  const payload = {
+    id: String(group._id),
+    ownerId: String(group.ownerId || ''),
+    name: group.name,
+    description: group.description || '',
+    avatar: group.avatar || '',
+    visibility: group.visibility,
+    username: group.visibility === 'public' ? (group.username || '') : '',
+    memberCount: Array.isArray(group.members) ? group.members.length : 0,
+    members: await guestMembersOf(group),
+    joined: false,
+  };
+  if (includeSecret && group.visibility === 'secret' && group.secretToken) {
+    payload.secretToken = String(group.secretToken);
+  }
+  return payload;
+};
+
+const listOwnedGroups = async (userId) => {
+  const me = memberKey(userId);
+  if (!USER_ID_RE.test(me) || !mongoose.Types.ObjectId.isValid(me)) {
+    throw badRequest('Hisob topilmadi');
+  }
+  const meOid = new mongoose.Types.ObjectId(me);
+  const rows = await Group.find({ ownerId: meOid }).sort({ updatedAt: -1, createdAt: -1 });
+  return rows.map((row) => {
+    const payload = row.toPublicJSON({ includeSecret: true });
+    const joined = (row.members || []).some((id) => memberKey(id) === me);
+    return { ...payload, joined };
+  });
+};
 
 const findGroupBySlug = async (raw) => {
   const slug = String(raw || '').trim().replace(/^@+/, '').toLowerCase();
@@ -504,13 +545,16 @@ const lookupGroupBySlug = async (userId, raw) => {
   const group = await findGroupBySlug(raw);
   if (!group) throw notFound('Guruh topilmadi');
   const me = memberKey(userId);
+  if (me && blockedSetOf(group).has(me)) {
+    throw createHttpError(403, 'Siz bu guruhda bloklangansiz', { code: 'GROUP_BLOCKED' });
+  }
   const isMember = Boolean(me) && (group.members || []).some((row) => memberKey(row) === me);
   if (isMember) return getGroupForMember(me, String(group._id));
   return toGuestGroup(group);
 };
 
 const getGroupForViewer = async (userId, groupId) => {
-  const me = String(userId || '').trim();
+  const me = memberKey(userId);
   if (me && USER_ID_RE.test(me) && mongoose.Types.ObjectId.isValid(me)) {
     try {
       return await getGroupForMember(me, groupId);
@@ -522,10 +566,16 @@ const getGroupForViewer = async (userId, groupId) => {
   if (!USER_ID_RE.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
     throw notFound('Guruh topilmadi');
   }
-  const group = await Group.findById(id).select('ownerId name description avatar visibility username members').lean();
+  const group = await Group.findById(id)
+    .select('ownerId name description avatar visibility username secretToken members admins blockedUsers')
+    .lean();
   if (!group) throw notFound('Guruh topilmadi');
-  if (group.visibility !== 'public') throw notFound('Guruh topilmadi');
-  return toGuestGroup(group);
+  const isOwner = memberKey(group.ownerId) === me;
+  if (group.visibility !== 'public' && !isOwner) throw notFound('Guruh topilmadi');
+  if (me && blockedSetOf(group).has(me)) {
+    throw createHttpError(403, 'Siz bu guruhda bloklangansiz', { code: 'GROUP_BLOCKED' });
+  }
+  return toGuestGroup(group, { includeSecret: isOwner });
 };
 
 const joinGroupBySlug = async (userId, raw) => {
@@ -1295,6 +1345,7 @@ module.exports = {
   createGroup,
   listMemberCandidates,
   listMyGroups,
+  listOwnedGroups,
   getGroupForMember,
   getGroupForViewer,
   lookupGroupBySlug,

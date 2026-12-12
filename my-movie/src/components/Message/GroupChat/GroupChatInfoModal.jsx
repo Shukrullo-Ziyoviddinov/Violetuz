@@ -88,6 +88,7 @@ const GroupChatInfoModal = ({
   const memberCount = members.length || Number(group?.memberCount) || 0;
   const ownerId = String(group?.ownerId || '').trim().toLowerCase();
   const adminIds = adminIdsOf(group);
+  const joined = group?.joined !== false;
   const staff = isGroupStaff(groupRoleOf({ userId: selfId, ownerId, adminIds }));
   const ownerBadge = ru ? 'ВЛАДЕЛЕЦ' : 'EGASI';
   const avatarSrc = String(group?.avatar || '').trim();
@@ -512,17 +513,19 @@ const GroupChatInfoModal = ({
             {description ? <p className="group-chat-info-bio">{description}</p> : null}
           </div>
           <div className="group-chat-info-tools">
-            <button
-              type="button"
-              className="group-chat-info-tool"
-              onClick={() => {
-                setAddClosing(false);
-                setAddOpen(true);
-              }}
-            >
-              <i className="fa-solid fa-user-plus" aria-hidden="true" />
-              <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
-            </button>
+            {joined ? (
+              <button
+                type="button"
+                className="group-chat-info-tool"
+                onClick={() => {
+                  setAddClosing(false);
+                  setAddOpen(true);
+                }}
+              >
+                <i className="fa-solid fa-user-plus" aria-hidden="true" />
+                <span>{ru ? 'Добавить участников' : 'A’zolar qo‘shish'}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               className="group-chat-info-tool"
@@ -536,7 +539,7 @@ const GroupChatInfoModal = ({
               <span>{ru ? 'Фильтр участников' : 'A’zolar filteri'}</span>
             </button>
           </div>
-          {staff ? (
+          {staff && joined ? (
             <button
               type="button"
               className="group-chat-info-manage"
@@ -606,7 +609,7 @@ const GroupChatInfoModal = ({
                         <span className="group-chat-member-title">{title}</span>
                       ) : null}
                     </button>
-                    {mine ? null : (
+                    {mine || !joined ? null : (
                       <button
                         type="button"
                         className="group-chat-info-member-more"

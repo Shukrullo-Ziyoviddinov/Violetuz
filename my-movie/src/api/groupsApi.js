@@ -86,6 +86,13 @@ export const forgetMyGroupsCache = () => {
   myGroupsCache = { at: 0, items: null };
 };
 
+export const fetchOwnedGroups = async () => {
+  const res = await groupsFetch('/groups/owned');
+  const data = await parseJson(res);
+  const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+  return items.filter((item) => item && item.id);
+};
+
 export const hideGroupRequest = async (groupId) => {
   const id = encodeURIComponent(String(groupId || '').trim());
   const res = await groupsFetch(`/groups/${id}/hide`, { method: 'POST' });

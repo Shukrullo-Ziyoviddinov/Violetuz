@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useModalHardwareBack } from '../../useModalHardwareBack';
+import { drainModalHistory, useModalHardwareBack } from '../../useModalHardwareBack';
 import { GroupAddMembers, GroupCreateForm } from './GroupChat/GroupChat';
+import GroupChatOwnedGroupsModal from './GroupChat/GroupChatOwnedGroupsModal';
 import './MessageActionsModal.css';
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -12,9 +14,11 @@ const MOBILE_CLOSE_MS = 320;
 
 const MessageActionsModal = ({ onClose, onCreated }) => {
   const { i18n } = useTranslation();
+  const navigate = useNavigate();
   const ru = String(i18n.language || '').startsWith('ru');
   const title = ru ? 'Ваши действия' : 'Amallaringgiz';
   const createGroup = ru ? 'Создать группу' : 'Guruh yaratish';
+  const ownedGroups = ru ? 'Ваши существующие группы' : 'Sizning mavjud guruhlaringgiz';
   const addMembers = ru ? 'Добавить участников' : 'A‘zo qo‘shish';
   const backLabel = ru ? 'Назад' : 'Orqaga';
 
@@ -28,12 +32,15 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
   const [exiting, setExiting] = useState(false);
   const [view, setView] = useState('main');
   const [animDir, setAnimDir] = useState('forward');
+  const [ownedOpen, setOwnedOpen] = useState(false);
   const createFormRef = useRef(null);
 
   onCloseRef.current = onClose;
   mobileRef.current = mobile;
   const viewRef = useRef(view);
   viewRef.current = view;
+  const ownedOpenRef = useRef(ownedOpen);
+  ownedOpenRef.current = ownedOpen;
 
   const finishClose = () => {
     closingRef.current = false;
@@ -66,7 +73,7 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
     setView('members');
   };
 
-  const { releaseHistory } = useModalHardwareBack({
+  const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetMessageActions',
     isOpen: !exiting,
     onCloseFromHardware: beginClose,
@@ -94,8 +101,25 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
     if (closingRef.current) return;
     if (viewRef.current === 'members') abandonMembersHistory();
     if (viewRef.current === 'create' || viewRef.current === 'members') abandonCreateHistory();
+    if (ownedOpenRef.current) {
+      setOwnedOpen(false);
+      drainModalHistory(['violetOwnedGroups']);
+    }
     releaseHistory();
     beginClose();
+  };
+
+  const leaveForGroup = (path, row) => {
+    if (closingRef.current) return;
+    if (viewRef.current === 'members') abandonMembersHistory();
+    if (viewRef.current === 'create' || viewRef.current === 'members') abandonCreateHistory();
+    setOwnedOpen(false);
+    abandonHistory();
+    beginClose();
+    drainModalHistory(
+      ['violetOwnedGroups', 'violetMessageActions', 'violetGroupCreate', 'violetGroupMembers'],
+      () => navigate(path, { state: { group: row } })
+    );
   };
 
   const onBack = () => {
@@ -141,6 +165,7 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
     document.body.style.overflow = 'hidden';
     const onKey = (event) => {
       if (event.key !== 'Escape') return;
+      if (ownedOpenRef.current) return;
       if (viewRef.current === 'members') {
         releaseMembersHistory();
         goCreate();
@@ -210,6 +235,12 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
                   </span>
                   <span className="message-actions-row-label">{createGroup}</span>
                 </button>
+                <button type="button" className="message-actions-row" onClick={() => setOwnedOpen(true)}>
+                  <span className="message-actions-row-icon" aria-hidden="true">
+                    <i className="fa-solid fa-layer-group" />
+                  </span>
+                  <span className="message-actions-row-label">{ownedGroups}</span>
+                </button>
               </div>
             </div>
           ) : null}
@@ -241,6 +272,17 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
           ) : null}
         </div>
       </div>
+      {ownedOpen ? (
+        <GroupChatOwnedGroupsModal
+          lang={ru ? 'ru' : 'uz'}
+          onClose={() => setOwnedOpen(false)}
+          onPick={(row) => {
+            const id = String(row?.id || '').trim();
+            if (!id) return;
+            leaveForGroup(`/groups/${encodeURIComponent(id)}`, row);
+          }}
+        />
+      ) : null}
     </div>,
     document.body
   );

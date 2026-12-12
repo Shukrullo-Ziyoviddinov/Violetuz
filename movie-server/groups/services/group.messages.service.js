@@ -28,17 +28,40 @@ const requireObjectId = (value, missing) => {
   return id.toLowerCase();
 };
 
-const assertMember = async (userId, groupId) => {
+const memberKeyOf = (value) => String(value || '').trim().toLowerCase();
+
+const blockedIdsOf = (group) => {
+  const set = new Set();
+  (Array.isArray(group?.blockedUsers) ? group.blockedUsers : []).forEach((row) => {
+    const id = memberKeyOf(row?._id || row?.userId || row);
+    if (id) set.add(id);
+  });
+  return set;
+};
+
+const assertViewer = async (userId, groupId) => {
   const me = requireObjectId(userId);
   const id = requireObjectId(groupId, 'Guruh topilmadi');
-  const meOid = new mongoose.Types.ObjectId(me);
-  const group = await Group.findOne({
-    _id: id,
-    members: { $in: [meOid, me] },
-  }).select('_id members writeBans ownerId admins writeAccess allowMedia pinAccess').lean();
+  const group = await Group.findById(id)
+    .select('_id members writeBans ownerId admins writeAccess allowMedia pinAccess visibility blockedUsers')
+    .lean();
   if (!group) throw notFound('Guruh topilmadi');
+  if (blockedIdsOf(group).has(me)) {
+    throw createHttpError(403, 'Siz bu guruhda bloklangansiz', { code: 'GROUP_BLOCKED' });
+  }
   const members = (group.members || []).map((row) => String(row || '').trim()).filter(Boolean);
-  return { me, groupId: id, members, group };
+  const joined = members.some((row) => memberKeyOf(row) === me);
+  const owner = memberKeyOf(group.ownerId) === me;
+  if (!joined && group.visibility !== 'public' && !owner) {
+    throw notFound('Guruh topilmadi');
+  }
+  return { me, groupId: id, members, group, joined };
+};
+
+const assertMember = async (userId, groupId) => {
+  const view = await assertViewer(userId, groupId);
+  if (!view.joined) throw notFound('Guruh topilmadi');
+  return view;
 };
 
 const cleanText = (value, { allowEmpty = false } = {}) => {
@@ -453,7 +476,7 @@ const markGroupRead = async (me, groupId) => {
 };
 
 const listGroupMessages = async (userId, groupId) => {
-  const { me, groupId: id, members } = await assertMember(userId, groupId);
+  const { me, groupId: id, members, joined } = await assertViewer(userId, groupId);
   const meOid = new mongoose.Types.ObjectId(me);
   const rows = await GroupMessage.find({
     groupId: id,
@@ -462,17 +485,19 @@ const listGroupMessages = async (userId, groupId) => {
     .sort({ createdAt: -1 })
     .limit(LIST_LIMIT)
     .lean();
-  await markGroupRead(me, id);
-  const now = new Date();
-  const marked = await GroupMessage.updateMany(
-    { groupId: id, senderId: { $ne: meOid }, 'reads.userId': { $ne: meOid } },
-    { $push: { reads: { userId: meOid, at: now } } }
-  );
-  if (marked.modifiedCount) {
-    try {
-      publishGroupRead(members, { groupId: id, userId: me, at: now.toISOString() });
-    } catch (_err) {
-      /* O‘qilgan holat keyin yangilanadi. */
+  if (joined) {
+    await markGroupRead(me, id);
+    const now = new Date();
+    const marked = await GroupMessage.updateMany(
+      { groupId: id, senderId: { $ne: meOid }, 'reads.userId': { $ne: meOid } },
+      { $push: { reads: { userId: meOid, at: now } } }
+    );
+    if (marked.modifiedCount) {
+      try {
+        publishGroupRead(members, { groupId: id, userId: me, at: now.toISOString() });
+      } catch (_err) {
+        /* O‘qilgan holat keyin yangilanadi. */
+      }
     }
   }
   return attachSenders(rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean));
@@ -740,6 +765,7 @@ const removeGroupMessage = async (userId, groupId, messageId, forAll) => {
 
 module.exports = {
   assertMember,
+  assertViewer,
   toClientMessage,
   attachSenders,
   loadReply,

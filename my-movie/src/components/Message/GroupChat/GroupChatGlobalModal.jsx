@@ -17,6 +17,7 @@ const GroupChatGlobalModal = ({
   onClose,
   onExited,
   bodyClassName = '',
+  elevate = false,
   children,
 }) => {
   const titleId = useId();
@@ -136,6 +137,7 @@ const GroupChatGlobalModal = ({
     sheetOpen ? 'is-open' : '',
     exiting ? 'is-closing' : '',
     mobile ? 'is-mobile' : 'is-desktop',
+    elevate ? 'is-elevate' : '',
   ].filter(Boolean).join(' ');
 
   const sheetClass = [
@@ -144,6 +146,7 @@ const GroupChatGlobalModal = ({
     mobile && dragY > 0 && !exiting ? 'is-dragging' : '',
     exiting ? 'is-closing' : '',
     mobile ? 'is-mobile' : 'is-desktop',
+    elevate ? 'is-elevate' : '',
   ].filter(Boolean).join(' ');
 
   return createPortal(

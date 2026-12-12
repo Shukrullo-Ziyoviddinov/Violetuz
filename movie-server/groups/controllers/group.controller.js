@@ -32,6 +32,11 @@ const listMyGroups = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: { items: data } });
 });
 
+const listOwnedGroups = asyncHandler(async (req, res) => {
+  const data = await groupService.listOwnedGroups(req.authUser?._id);
+  return sendSuccess(res, { data: { items: data } });
+});
+
 const listMemberCandidates = asyncHandler(async (req, res) => {
   const data = await groupService.listMemberCandidates(req.authUser?._id);
   return sendSuccess(res, { data: { items: data } });
@@ -245,6 +250,7 @@ module.exports = {
   createGroup,
   listMemberCandidates,
   listMyGroups,
+  listOwnedGroups,
   streamMessages,
   getGroup,
   lookupGroup,

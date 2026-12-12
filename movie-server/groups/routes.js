@@ -18,6 +18,7 @@ router.get('/member-candidates', requireAuth, groupController.listMemberCandidat
 router.get('/stream', requireAuth, groupController.streamMessages);
 router.get('/invite/:slug', optionalAuth, groupController.lookupGroup);
 router.post('/invite/:slug/join', requireAuth, groupController.joinGroup);
+router.get('/owned', requireAuth, groupController.listOwnedGroups);
 router.get('/', requireAuth, groupController.listMyGroups);
 router.post('/', requireAuth, groupController.createGroup);
 router.post(

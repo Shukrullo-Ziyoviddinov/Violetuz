@@ -2,7 +2,7 @@ const { createHash } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const Group = require('../models/Group.model');
 const GroupMessage = require('../models/GroupMessage.model');
-const { assertMember, toClientMessage, attachSenders, loadReply } = require('./group.messages.service');
+const { assertMember, assertViewer, toClientMessage, attachSenders, loadReply } = require('./group.messages.service');
 const { publishGroupMessage } = require('../live');
 const { badRequest, notFound, createHttpError } = require('../../utils/errors');
 const { assertCanWrite, assertCanSendMedia } = require('./group.writeBan');
@@ -81,7 +81,7 @@ const sendGroupVoice = async (userId, groupId, draftId, body, replyRaw) => {
 };
 
 const readGroupVoice = async (userId, groupId, messageId, rangeHeader, res) => {
-  const { groupId: gid } = await assertMember(userId, groupId);
+  const { groupId: gid } = await assertViewer(userId, groupId);
   const id = String(messageId || '').trim().toLowerCase();
   if (!USER_ID_RE.test(id)) throw notFound('Ovozli xabar topilmadi');
   const row = await GroupMessage.findOne({
