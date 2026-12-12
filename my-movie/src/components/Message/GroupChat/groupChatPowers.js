@@ -144,7 +144,8 @@ export const adminRightsOf = (group, userId) => {
   if (!id) return {};
   const rows = Array.isArray(group?.admins) ? group.admins : [];
   const hit = [...rows].reverse().find((row) => idOf(row?.userId || row?.id) === id);
-  const rights = hit?.rights;
+  if (!hit) return {};
+  const rights = hit.rights;
   if (!rights || typeof rights !== 'object' || Array.isArray(rights)) {
     const fallback = {};
     GROUP_ADMIN_RIGHTS.forEach((row) => {
@@ -155,7 +156,7 @@ export const adminRightsOf = (group, userId) => {
   const next = {};
   GROUP_ADMIN_RIGHTS.forEach((row) => {
     if (rights[row.id] === true) next[row.id] = true;
-    else if (!Object.prototype.hasOwnProperty.call(rights, row.id) && row.defaultOn === true) {
+    else if (rights[row.id] !== false && row.defaultOn === true) {
       next[row.id] = true;
     }
   });
@@ -395,6 +396,6 @@ export const groupMemberPowers = ({
     manageAdmin: !self && canManage && targetRole === GROUP_ROLE.admin,
     restrict: !self && canRestrict && below,
     kick: !self && ((canKick && below) || (canManage && targetRole === GROUP_ROLE.admin)),
-    block: !self && ((canBlock && below) || (canManage && targetRole === GROUP_ROLE.admin)),
+    block: !self && canBlock && (below || (canManage && targetRole === GROUP_ROLE.admin)),
   };
 };

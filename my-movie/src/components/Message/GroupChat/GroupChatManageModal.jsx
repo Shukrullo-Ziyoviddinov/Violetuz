@@ -264,8 +264,7 @@ const GroupChatManageModal = ({
   });
   const meRights = adminRightsOf(group, meId);
   const canUnblock = meRole === GROUP_ROLE.owner
-    || meRights.blockMembers === true
-    || meRights.manageAdmins === true;
+    || meRights.blockMembers === true;
 
   const openBlocked = () => {
     setUnblockBusy('');

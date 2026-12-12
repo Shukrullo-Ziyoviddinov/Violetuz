@@ -51,6 +51,8 @@ const beginSkipPop = () => {
   }, 120);
 };
 
+export const isSkippingModalPop = () => skipPopClose;
+
 /** History.back qiladi, lekin ochiq modal yopilmaydi. */
 export const skipModalHistoryBack = (onDone) => {
   skipPopClose = true;

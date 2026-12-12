@@ -542,12 +542,14 @@ const lastAdminRights = (group, userId) => {
   const id = memberKey(userId);
   const rows = Array.isArray(group?.admins) ? group.admins : [];
   const hit = [...rows].reverse().find((row) => memberKey(row?.userId) === id);
-  const stored = hit?.rights && typeof hit.rights === 'object' && !Array.isArray(hit.rights)
+  if (!hit) return normalizeAdminRights({});
+  const raw = hit.rights && typeof hit.rights === 'object' && !Array.isArray(hit.rights)
     ? hit.rights
     : {};
+  const stored = typeof raw.toObject === 'function' ? raw.toObject() : raw;
   const rights = normalizeAdminRights(stored);
   ADMIN_RIGHT_KEYS.forEach((key) => {
-    if (Object.prototype.hasOwnProperty.call(stored, key)) return;
+    if (stored[key] === true || stored[key] === false) return;
     rights[key] = ADMIN_RIGHT_DEFAULTS[key] === true;
   });
   return rights;
@@ -774,6 +776,9 @@ const blockMember = async (actorId, groupId, { userId } = {}) => {
   const adminSet = new Set(
     (Array.isArray(group.admins) ? group.admins : []).map((row) => memberKey(row?.userId))
   );
+  if (!canBlockMember(group, me)) {
+    throw createHttpError(403, 'A’zolarni bloklash huquqi yo‘q');
+  }
   const targetAdmin = adminSet.has(target);
   if (targetAdmin) {
     if (!canManageAdmins(group, me)) {
@@ -783,9 +788,6 @@ const blockMember = async (actorId, groupId, { userId } = {}) => {
       throw createHttpError(403, 'Bu adminni bloklab bo‘lmaydi');
     }
   } else {
-    if (!canBlockMember(group, me)) {
-      throw createHttpError(403, 'A’zolarni bloklash huquqi yo‘q');
-    }
     assertActBelow(group, me, target, {
       owner: 'Guruh egasini bloklab bo‘lmaydi',
       forbidden: 'Bu a’zoni bloklab bo‘lmaydi',
@@ -839,7 +841,7 @@ const unblockMember = async (actorId, groupId, { userId } = {}) => {
     members: { $in: idsOf(me) },
   });
   if (!group) throw notFound('Guruh topilmadi');
-  if (!canBlockMember(group, me) && !canManageAdmins(group, me)) {
+  if (!canBlockMember(group, me)) {
     throw createHttpError(403, 'A’zolarni bloklash huquqi yo‘q');
   }
   await Group.updateOne(

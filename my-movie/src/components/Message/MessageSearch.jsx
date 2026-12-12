@@ -22,14 +22,17 @@ const OPEN_MS = 20;
 const DESKTOP_CLOSE_MS = 280;
 const MOBILE_CLOSE_MS = 320;
 
+const kindOf = (item) => String(item?.kind || '').trim().toLowerCase();
+
 const pathOf = (item) => {
   const id = String(item?.id || '').trim();
   if (!id) return '';
-  if (item.kind === 'user') return `/user/${encodeURIComponent(id)}`;
-  if (item.kind === 'channel') return `/channel/${encodeURIComponent(id)}`;
-  if (item.kind === 'actor') return `/actor/${encodeURIComponent(id)}`;
-  if (item.kind === 'artist') return `/music/artist/${encodeURIComponent(id)}`;
-  if (item.kind === 'group') return `/groups/${encodeURIComponent(id)}`;
+  const kind = kindOf(item);
+  if (kind === 'user') return `/user/${encodeURIComponent(id)}`;
+  if (kind === 'channel') return `/channel/${encodeURIComponent(id)}`;
+  if (kind === 'actor') return `/actor/${encodeURIComponent(id)}`;
+  if (kind === 'artist') return `/music/artist/${encodeURIComponent(id)}`;
+  if (kind === 'group') return `/groups/${encodeURIComponent(id)}`;
   return '';
 };
 
@@ -98,7 +101,7 @@ const MessageSearch = ({ onClose }) => {
   const openItem = async (item) => {
     const path = pathOf(item);
     if (!path || visitLock.current) return;
-    if (item?.kind === 'group') {
+    if (kindOf(item) === 'group') {
       visitLock.current = true;
       try {
         await assertGroupVisit(item.id);
@@ -112,9 +115,24 @@ const MessageSearch = ({ onClose }) => {
       visitLock.current = false;
     }
     saveMessageSearchHistory(item).catch(() => {});
+    const groupId = String(item?.id || '').trim();
+    navigate(
+      path,
+      kindOf(item) === 'group' && groupId
+        ? {
+            state: {
+              group: {
+                id: groupId,
+                name: String(item?.name || '').trim(),
+                username: String(item?.username || '').trim(),
+                avatar: String(item?.avatar || '').trim(),
+              },
+            },
+          }
+        : undefined
+    );
     abandonHistory();
     onCloseRef.current?.();
-    navigate(path);
   };
 
   const dropHistory = (item) => {

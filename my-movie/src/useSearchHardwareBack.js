@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { SEARCH_MODE_COMPOSE } from './searchModalModes';
+import { isSkippingModalPop } from './useModalHardwareBack';
 
 const HISTORY_KEY = 'violetSearch';
 
@@ -52,7 +53,7 @@ export function useSearchHardwareBack({
 
   useEffect(() => {
     const onPopState = () => {
-      if (blockedRef.current) return;
+      if (blockedRef.current || isSkippingModalPop()) return;
 
       if (!showRef.current) {
         ownedRef.current = false;
