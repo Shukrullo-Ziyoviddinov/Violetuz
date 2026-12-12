@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { drainModalHistory, useModalHardwareBack } from '../../useModalHardwareBack';
+import { drainModalHistory, skipModalHistoryBack, useModalHardwareBack } from '../../useModalHardwareBack';
 import { GroupAddMembers, GroupCreateForm } from './GroupChat/GroupChat';
 import GroupChatOwnedGroupsModal from './GroupChat/GroupChatOwnedGroupsModal';
 import './MessageActionsModal.css';
@@ -101,10 +101,7 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
     if (closingRef.current) return;
     if (viewRef.current === 'members') abandonMembersHistory();
     if (viewRef.current === 'create' || viewRef.current === 'members') abandonCreateHistory();
-    if (ownedOpenRef.current) {
-      setOwnedOpen(false);
-      drainModalHistory(['violetOwnedGroups']);
-    }
+    if (ownedOpenRef.current) setOwnedOpen(false);
     releaseHistory();
     beginClose();
   };
@@ -280,8 +277,10 @@ const MessageActionsModal = ({ onClose, onCreated }) => {
         onClose={() => setOwnedOpen(false)}
         onCreate={() => {
           setOwnedOpen(false);
-          drainModalHistory(['violetOwnedGroups']);
-          openCreate();
+          skipModalHistoryBack(() => {
+            if (closingRef.current) return;
+            openCreate();
+          });
         }}
         onPick={(row) => {
           const id = String(row?.id || '').trim();
