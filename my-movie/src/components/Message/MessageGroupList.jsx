@@ -124,6 +124,12 @@ const MessageGroupList = ({ refresh = 0 }) => {
           .then((rows) => setItems(rows))
           .catch(() => {});
       },
+      onDeleted: (item) => {
+        const groupId = String(item?.groupId || '');
+        if (!groupId) return;
+        forgetMyGroupsCache();
+        setItems((current) => current.filter((row) => String(row.id) !== groupId));
+      },
       onGone: () => {
         fetchMyGroups(true)
           .then((rows) => setItems(rows))

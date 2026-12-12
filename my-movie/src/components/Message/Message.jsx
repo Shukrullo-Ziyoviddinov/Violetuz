@@ -52,7 +52,7 @@ const Message = () => {
 
   useEffect(() => {
     const onLive = (event) => {
-      if (event.detail?.type !== 'members') return;
+      if (event.detail?.type !== 'members' && event.detail?.type !== 'deleted') return;
       forgetMyGroupsCache();
       setGroupsTick((n) => n + 1);
     };

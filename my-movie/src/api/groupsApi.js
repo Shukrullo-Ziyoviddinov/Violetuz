@@ -372,8 +372,10 @@ const fanGroupLive = (type, item) => {
       else if (type === 'settings') handlers.onSettings?.(item);
       else if (type === 'admins') handlers.onAdmins?.(item);
       else if (type === 'members') handlers.onMembers?.(item);
-      else if (type === 'deleted') handlers.onDeleted?.(item);
-      else if (type === 'reconnect') handlers.onReconnect?.();
+      else if (type === 'deleted') {
+        forgetMyGroupsCache();
+        handlers.onDeleted?.(item);
+      } else if (type === 'reconnect') handlers.onReconnect?.();
     } catch {
       /* Bitta listener xatosi qolganlarni to‘xtatmasin. */
     }
