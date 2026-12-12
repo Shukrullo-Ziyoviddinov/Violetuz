@@ -171,6 +171,16 @@
   text-transform: uppercase;
 }
 
+.group-create-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.group-create-link > .group-create-section {
+  margin-bottom: 0;
+}
+
 .group-create-types {
   display: flex;
   flex-direction: column;
