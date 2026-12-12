@@ -15,7 +15,7 @@ const GroupChatDeleteGroupModal = ({
   const lockRef = useRef(false);
   const blocked = busy || wait;
 
-  const { releaseHistory } = useModalHardwareBack({
+  const { releaseHistory, abandonHistory } = useModalHardwareBack({
     historyKey: 'violetGroupChatDeleteConfirm',
     isOpen: true,
     hasNested: blocked,
@@ -43,8 +43,7 @@ const GroupChatDeleteGroupModal = ({
     setWait(true);
     try {
       await Promise.resolve(onConfirm?.());
-      releaseHistory();
-      onClose?.();
+      abandonHistory();
     } catch {
       lockRef.current = false;
       setWait(false);

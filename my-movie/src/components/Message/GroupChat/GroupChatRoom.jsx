@@ -443,7 +443,10 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     },
   });
 
+  const leavingGroupRef = useRef(false);
   const leaveHiddenGroup = useCallback(() => {
+    if (leavingGroupRef.current) return;
+    leavingGroupRef.current = true;
     forgetMyGroupsCache();
     abandonGroupHide();
     abandonProfile();
