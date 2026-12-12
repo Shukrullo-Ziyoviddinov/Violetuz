@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import DeferredHomeBlock from '../../pages/DeferredHomeBlock';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useWishlist } from '../../context/WishlistContext';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
@@ -115,7 +116,7 @@ const SKELETON_COUNT = 4;
 const MovieSoundtrackClips = ({ movie, title, pending = false }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { getClipByIdLocal, getConcertByIdLocal, getArtistById, clipsLoading, concertsLoading } = useMusicApi();
+  const { getClipByIdLocal, getConcertByIdLocal, getArtistById, clipsLoading, concertsLoading, artistsLoading } = useMusicApi();
   const ids = useMemo(() => clipIds(movie), [movie]);
   const clips = useMemo(
     () => ids.map((id) => {
@@ -126,7 +127,7 @@ const MovieSoundtrackClips = ({ movie, title, pending = false }) => {
     }).filter(Boolean),
     [ids, getClipByIdLocal, getConcertByIdLocal]
   );
-  const showSkeleton = pending || (ids.length > 0 && clips.length === 0 && (clipsLoading || concertsLoading));
+  const showSkeleton = pending || (ids.length > 0 && (clipsLoading || concertsLoading || artistsLoading));
   const skeletonKeys = ids.length > 0 ? ids : Array.from({ length: SKELETON_COUNT }, (_, index) => `pending-${index}`);
 
   if (!showSkeleton && clips.length === 0) return null;
@@ -166,4 +167,14 @@ const MovieSoundtrackClips = ({ movie, title, pending = false }) => {
   );
 };
 
-export default MovieSoundtrackClips;
+const RESOURCES = ['clips', 'concerts', 'artists'];
+
+export default function MovieSoundtrackClipsSection({ defer = false, ...props }) {
+  if (!defer) return <MovieSoundtrackClips {...props} />;
+  if (!clipIds(props.movie).length) return null;
+  return (
+    <DeferredHomeBlock resources={RESOURCES} placeholder={<MovieSoundtrackClips {...props} pending />}>
+      <MovieSoundtrackClips {...props} />
+    </DeferredHomeBlock>
+  );
+}

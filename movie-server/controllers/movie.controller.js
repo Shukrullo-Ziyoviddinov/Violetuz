@@ -19,6 +19,11 @@ const getMovieById = async (req, res) => {
   sendSuccess(res, { data });
 };
 
+const getMovieCastCounts = async (req, res) => {
+  const data = await movieService.getCastCounts(req.params.id);
+  return sendSuccess(res, { data });
+};
+
 const getMoviesByCategory = async (req, res) => {
   const movies = await movieService.getByCategory(req.params.categoryName);
   sendSuccess(res, {
@@ -44,6 +49,7 @@ const getTopRatedMovies = async (req, res) => {
 module.exports = {
   getMovies,
   getMovieById,
+  getMovieCastCounts,
   getMoviesByCategory,
   getTopRatedMovies,
 };

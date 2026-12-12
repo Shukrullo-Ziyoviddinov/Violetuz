@@ -7,7 +7,7 @@ export const HOME_BLOCK_RESOURCES = {
   videoBanner: ['videoBanners'],
 };
 
-export default function DeferredHomeBlock({ children, resources }) {
+export default function DeferredHomeBlock({ children, resources, placeholder = <div aria-hidden="true" style={{ minHeight: 220 }} /> }) {
   const ref = useRef(null);
   const visible = useSectionInView(ref);
   const [activated, setActivated] = useState(false);
@@ -18,7 +18,7 @@ export default function DeferredHomeBlock({ children, resources }) {
 
   return (
     <div ref={ref}>
-      {activated ? children : <div aria-hidden="true" style={{ minHeight: 220 }} />}
+      {activated ? children : placeholder}
     </div>
   );
 }

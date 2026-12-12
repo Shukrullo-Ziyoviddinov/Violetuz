@@ -18,7 +18,9 @@ export const MoviesApiProvider = ({ children }) => {
   const resources = useHomeResources();
   const home = resources?.home === true;
   const wants = (key) => resources?.keys.includes(key);
-  const fullCatalog = !home || wants('movieCatalog');
+  const onDemand = resources?.onDemand ?? home;
+  const movieDetail = resources?.movieDetail === true;
+  const fullCatalog = !onDemand || wants('movieCatalog');
   const useHomeCards = home && !fullCatalog;
   const moviesQuery = useQuery({
     queryKey: useHomeCards ? ['home-movie-cards'] : ['movies'],
@@ -29,59 +31,63 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const sectionsQuery = useQuery({
     queryKey: ['movie-sections'],
+    enabled: !movieDetail,
     queryFn: fetchMovieSections,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const homeContentQuery = useQuery({
     queryKey: ['home-content'],
+    enabled: !movieDetail,
     queryFn: fetchHomeContent,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const bannersQuery = useQuery({
     queryKey: ['banners'],
+    enabled: !movieDetail,
     queryFn: fetchAllBanners,
     staleTime: 60_000,
     retry: 1,
   });
   const genresQuery = useQuery({
     queryKey: ['genres'],
-    enabled: !home || wants('movieCatalog'),
+    enabled: !onDemand || wants('movieCatalog'),
     queryFn: fetchAllGenres,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
+    enabled: !movieDetail,
     queryFn: fetchAllCategories,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const adsQuery = useQuery({
     queryKey: ['ads'],
-    enabled: !home || wants('ads'),
+    enabled: !onDemand || wants('ads'),
     queryFn: fetchAllAds,
     staleTime: 60_000,
     retry: 1,
   });
   const shortsQuery = useQuery({
     queryKey: ['shorts'],
-    enabled: !home || wants('shorts'),
+    enabled: !onDemand || wants('shorts'),
     queryFn: fetchAllShorts,
     staleTime: 60_000,
     retry: 1,
   });
   const siteLinksQuery = useQuery({
     queryKey: ['site-links'],
-    enabled: !home || wants('siteLinks'),
+    enabled: !onDemand || wants('siteLinks'),
     queryFn: fetchSiteLinks,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const videoBannersQuery = useQuery({
     queryKey: home ? ['video-banners', 'movie'] : ['video-banners'],
-    enabled: !home || wants('videoBanners'),
+    enabled: !onDemand || wants('videoBanners'),
     queryFn: home ? () => fetchVideoBannersByType('movie') : fetchAllVideoBanners,
     staleTime: 60_000,
     retry: 1,
@@ -150,8 +156,8 @@ export const MoviesApiProvider = ({ children }) => {
     videoBannersQuery.isPending;
   const bannersLoading = bannersQuery.isPending;
   const moviesLoading =
-    ((!home || fullCatalog || wants('movieCards')) && moviesQuery.isPending) ||
-    sectionsQuery.isPending || homeContentQuery.isPending;
+    ((fullCatalog || wants('movieCards')) && moviesQuery.isPending) ||
+    (!movieDetail && (sectionsQuery.isPending || homeContentQuery.isPending));
   const categoriesLoading = categoriesQuery.isPending;
   const shortsLoading = shortsQuery.isPending;
   const videoBannersLoading = videoBannersQuery.isPending;
@@ -198,6 +204,7 @@ export const MoviesApiProvider = ({ children }) => {
       type ? allVideoBanners.filter((b) => b.type === type) : allVideoBanners,
     getGenreById: (id) => allGenres.find((g) => g.id === id) || null,
     getCategoryById: (id) => allCategories.find((c) => String(c.id) === String(id)) || null,
+    adsLoading: adsQuery.isPending,
     getActiveAd: () => allAds.find((ad) => ad.isActive) || allAds[0] || null,
     getShortByIdLocal: (id) =>
       movieShortsCatalog.find((s) => String(s.id) === String(id)) || null,
@@ -282,6 +289,7 @@ export const MoviesApiProvider = ({ children }) => {
     shortsLoading,
     videoBannersLoading,
     genresLoading,
+    adsQuery.isPending,
     error,
     queryClient,
   ]);

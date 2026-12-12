@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
-import { useSimilarMovies } from '../../hooks/useSimilarMovies';
+import { useMovieDetailSimilarMovies } from '../../hooks/useSimilarMovies';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
-import ShowMoreButton, { getDisplayItems, DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
+import ShowMoreButton, { DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
+import { useMovieDetailRow } from './MovieDetailRows';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
 import { formatMovieRating } from '../Rating/CalculateRating';
@@ -182,10 +183,7 @@ const SimilarMovies = ({ currentMovie }) => {
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const movieId = currentMovie?.id;
-  const { movies: similarMovies, isLoading } = useSimilarMovies({
-    movieId,
-    enabled: movieId != null && movieId !== '',
-  });
+  const { movies: similarMovies, isLoading } = useMovieDetailSimilarMovies(movieId);
 
   const skeletonItems = useMemo(
     () =>
@@ -197,9 +195,10 @@ const SimilarMovies = ({ currentMovie }) => {
   );
 
   const showSectionSkeleton = !currentMovie || isLoading;
+  const ownedMovies = useMovieDetailRow('similar', similarMovies, DEFAULT_LIMIT);
   const displayMovies = showSectionSkeleton
     ? skeletonItems
-    : getDisplayItems(similarMovies, DEFAULT_LIMIT);
+    : ownedMovies;
 
   const getMovieTitle = (movie) => {
     if (movie.title && typeof movie.title === 'object') {
@@ -213,7 +212,7 @@ const SimilarMovies = ({ currentMovie }) => {
   };
 
   /* Yuklanish tugagach o‘xshash yo‘q — yashirish; loader paytida null emas */
-  if (!showSectionSkeleton && similarMovies.length === 0) {
+  if (!showSectionSkeleton && ownedMovies.length === 0) {
     return null;
   }
 

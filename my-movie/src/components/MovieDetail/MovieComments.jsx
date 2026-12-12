@@ -156,6 +156,7 @@ const MovieComments = forwardRef(
       previewLimit = PREVIEW_LIMIT_DEFAULT,
       mobileSheetUi = false,
       modalOnly = false,
+      loadPreview = true,
     },
     ref
   ) => {
@@ -242,10 +243,14 @@ const MovieComments = forwardRef(
       setIsDraggingModal(false);
       setIsDismissingModal(false);
       setSubmitError('');
-      reloadComments();
-    }, [movieId, targetTypeProp, reloadComments]);
+    }, [movieId, targetTypeProp]);
 
     useEffect(() => {
+      if (loadPreview) reloadComments();
+    }, [loadPreview, reloadComments]);
+
+    useEffect(() => {
+      if (!loadPreview) return undefined;
       const mid = commentsApi.toMovieKey(movieId);
       const onRemote = (e) => {
         if (e.detail?.movieId !== mid) return;
@@ -255,7 +260,7 @@ const MovieComments = forwardRef(
       };
       window.addEventListener(commentsApi.COMMENTS_CHANGED_EVENT, onRemote);
       return () => window.removeEventListener(commentsApi.COMMENTS_CHANGED_EVENT, onRemote);
-    }, [movieId, reloadComments]);
+    }, [loadPreview, movieId, reloadComments]);
 
     useEffect(() => {
       /* scroll lock hook ichida; desktop overflow */

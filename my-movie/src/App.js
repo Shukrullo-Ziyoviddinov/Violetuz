@@ -141,19 +141,21 @@ function AppShell() {
 
 function CatalogProviders() {
   const { pathname, key } = useLocation();
+  const home = pathname === '/';
+  const movieDetail = /^\/movie\/[^/]+\/?$/i.test(pathname);
+  const onDemand = home || movieDetail;
   const [demand, setDemand] = useState(null);
   const request = useCallback((keys) => {
-    if (pathname !== '/') return;
+    if (!onDemand) return;
     setDemand((previous) => {
       const active = previous?.routeKey === key ? previous.keys : [];
       if (keys.every((resource) => active.includes(resource))) return previous;
       return { routeKey: key, keys: [...new Set([...active, ...keys])] };
     });
-  }, [pathname, key]);
+  }, [onDemand, key]);
   const keys = demand?.routeKey === key ? demand.keys : [];
-  const home = pathname === '/';
   return (
-    <HomeResourcesContext.Provider value={{ home, request, keys }}>
+    <HomeResourcesContext.Provider value={{ home, movieDetail, onDemand, request, keys }}>
       <MoviesApiProvider>
         <ActorsApiProvider>
           <MusicApiProvider>

@@ -54,3 +54,18 @@ test('Home Shorts requests only preview fields for the ranked IDs', async (t) =>
   ]);
   assert.deepEqual(payload.data, [preview]);
 });
+
+test('Movie Detail cast counts look up the selected cast and return count rows', async (t) => {
+  const findOne = t.mock.method(Movie, 'findOne', () => ({
+    lean: async () => ({ actors: [7, '7', '12'] }),
+  }));
+  const rows = [{ actorId: '7', count: 3 }, { actorId: '12', count: 1 }];
+  const aggregate = t.mock.method(Movie, 'aggregate', async () => rows);
+
+  assert.deepEqual(await movieService.getCastCounts('9'), rows);
+  assert.deepEqual(findOne.mock.calls[0].arguments, [{ id: 9 }, { actors: 1 }]);
+  const [pipeline] = aggregate.mock.calls[0].arguments;
+  assert.deepEqual(pipeline[0].$project.matchedActors.$setIntersection[1], {
+    $literal: ['7', '12'],
+  });
+});

@@ -8,7 +8,7 @@ const API_BASE_URL = resolveApiBaseUrl();
 
 /**
  * @param {string|number} movieId
- * @param {{ limit?: number }} [options]
+ * @param {{ limit?: number, signal?: AbortSignal }} [options]
  * @returns {Promise<object[]>}
  */
 export const fetchSimilarMovies = async (movieId, options = {}) => {
@@ -26,7 +26,7 @@ export const fetchSimilarMovies = async (movieId, options = {}) => {
     query ? `?${query}` : ''
   }`;
 
-  const response = await fetch(url, { credentials: 'include' });
+  const response = await fetch(url, { credentials: 'include', signal: options.signal });
   let payload = null;
   try {
     payload = await response.json();

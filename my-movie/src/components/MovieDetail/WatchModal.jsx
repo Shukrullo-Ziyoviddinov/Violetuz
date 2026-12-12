@@ -139,7 +139,8 @@ const WatchModal = ({ movie, videoUrl, onClose }) => {
   const [modalTranslateY, setModalTranslateY] = useState(0);
 
   const speedOptions = [1, 1.5, 2];
-  const { getActiveAd } = useMoviesApi();
+  const { getActiveAd, adsLoading } = useMoviesApi();
+  const pendingPlayRef = useRef(false);
   const activeAd = getActiveAd();
 
   const handleAdEnded = () => {
@@ -160,6 +161,10 @@ const WatchModal = ({ movie, videoUrl, onClose }) => {
       showControlsWithDelay();
       return;
     }
+    if (!hasUserStartedWatchingRef.current && adsLoading) {
+      pendingPlayRef.current = true;
+      return;
+    }
     if (!hasUserStartedWatchingRef.current && activeAd?.isActive) {
       if (!owner) requestPauseVideos();
       adsRef.current?.showAd();
@@ -171,6 +176,12 @@ const WatchModal = ({ movie, videoUrl, onClose }) => {
     if (movieSession) activateSession(movieSession);
     showControlsWithDelay();
   };
+
+  useEffect(() => {
+    if (adsLoading || !pendingPlayRef.current) return;
+    pendingPlayRef.current = false;
+    handlePlayPause();
+  }, [adsLoading, handlePlayPause]);
 
   // Ref larni state bilan sinxronlashtirish
   useEffect(() => {

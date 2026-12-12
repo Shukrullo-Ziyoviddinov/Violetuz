@@ -13,14 +13,14 @@ export const ActorsApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const resources = useHomeResources();
   const actorsQuery = useQuery({
-    enabled: !resources?.home || resources.keys.includes('actors'),
+    enabled: !(resources?.onDemand ?? resources?.home) || resources.keys.includes('actors'),
     queryKey: ['actors'],
     queryFn: fetchAllActors,
     staleTime: 60_000,
     retry: 1,
   });
   const labelsQuery = useQuery({
-    enabled: !resources?.home,
+    enabled: !(resources?.onDemand ?? resources?.home),
     queryKey: ['actor-page-labels'],
     queryFn: fetchAllActorPageLabels,
     staleTime: 5 * 60_000,

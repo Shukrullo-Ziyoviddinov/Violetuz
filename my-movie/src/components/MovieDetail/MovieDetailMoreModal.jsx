@@ -283,8 +283,8 @@ const MovieDetailMoreModal = ({ open, onClose, title, movie, children }) => {
         </div>
         <div className="movie-detail-more-modal-body">
           {children}
-          {movie ? <MovieSoundtracks movie={movie} title="Saundtrek" /> : null}
-          {movie ? <MovieSoundtrackClips movie={movie} title="Saundtrek videolar" /> : null}
+          {movie ? <MovieSoundtracks movie={movie} title="Saundtrek" defer /> : null}
+          {movie ? <MovieSoundtrackClips movie={movie} title="Saundtrek videolar" defer /> : null}
         </div>
       </div>
     </div>

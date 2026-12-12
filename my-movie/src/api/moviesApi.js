@@ -61,9 +61,14 @@ export const fetchMoviesByCategory = async (categoryName) => {
   return normalizeMoviesPayload(data);
 };
 
-export const fetchMovieById = async (id) => {
-  const data = await fetchJson(`${API_BASE_URL}/movies/${id}`);
+export const fetchMovieById = async (id, signal) => {
+  const data = await fetchJson(`${API_BASE_URL}/movies/${id}`, signal);
   return isMovieLike(data?.data) ? data.data : null;
+};
+
+export const fetchMovieCastCounts = async (id, signal) => {
+  const result = await fetchJson(`${API_BASE_URL}/movies/${id}/cast-counts`, signal);
+  return new Map((result.data ?? []).map(({ actorId, count }) => [String(actorId), count]));
 };
 
 export const fetchMovieSections = async () => {

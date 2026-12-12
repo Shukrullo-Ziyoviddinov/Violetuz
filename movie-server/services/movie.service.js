@@ -66,6 +66,36 @@ class MovieService {
     return movies.map(stripMongoId);
   }
 
+  async getCastCounts(id) {
+    const movie = await MovieModel.findOne({ id: Number(id) }, { actors: 1 }).lean();
+    if (!movie) throw notFound(`Movie not found: ${id}`);
+
+    const actorIds = [...new Set((movie.actors || []).map(String))];
+    if (!actorIds.length) return [];
+
+    return MovieModel.aggregate([
+      {
+        $project: {
+          matchedActors: {
+            $setIntersection: [
+              {
+                $map: {
+                  input: { $ifNull: ['$actors', []] },
+                  as: 'actor',
+                  in: { $convert: { input: '$$actor', to: 'string', onError: null, onNull: null } },
+                },
+              },
+              { $literal: actorIds },
+            ],
+          },
+        },
+      },
+      { $unwind: '$matchedActors' },
+      { $group: { _id: '$matchedActors', count: { $sum: 1 } } },
+      { $project: { _id: 0, actorId: '$_id', count: 1 } },
+    ]);
+  }
+
   async create(movieData) {
     const { id: _oldId, ...rest } = movieData || {};
     const movie = new MovieModel(rest);

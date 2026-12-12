@@ -30,10 +30,10 @@ const MusicApiContext = createContext(null);
 export const MusicApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const resources = useHomeResources();
-  const enabled = !resources?.home || resources.keys.includes('musicCatalog');
+  const enabled = !(resources?.onDemand ?? resources?.home) || resources.keys.includes('musicCatalog');
 
   const musicQuery = useQuery({
-    enabled,
+    enabled: enabled || Boolean(resources?.keys.includes('music')),
     queryKey: ['music'],
     queryFn: fetchAllMusic,
     staleTime: 60_000,
@@ -49,7 +49,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const clipsQuery = useQuery({
-    enabled,
+    enabled: enabled || Boolean(resources?.keys.includes('clips')),
     queryKey: ['clips'],
     queryFn: fetchAllClips,
     staleTime: 60_000,
@@ -57,7 +57,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const concertsQuery = useQuery({
-    enabled,
+    enabled: enabled || Boolean(resources?.keys.includes('concerts')),
     queryKey: ['concerts'],
     queryFn: fetchAllConcerts,
     staleTime: 60_000,
@@ -73,7 +73,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const artistsQuery = useQuery({
-    enabled,
+    enabled: enabled || Boolean(resources?.keys.includes('artists')),
     queryKey: ['artists'],
     queryFn: fetchAllArtists,
     staleTime: 60_000,

@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
-import { useMoviesApi } from '../../context/MoviesApiContext';
+import { fetchHomeMovieCards } from '../../api/moviesApi';
 import { useAppSelector } from '../../store/hooks';
-import { selectIsLoggedIn } from '../../store/slices/userSlice';
-import { useSimilarMovies } from '../../hooks/useSimilarMovies';
+import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../../store/slices/userSlice';
+import { useMovieDetailRow } from './MovieDetailRows';
 import { fetchViewerHomeFeedPage, isHomeFeedCard } from '../../api/homeFeedApi';
 import { getWatchHistory } from '../../utils/localStorage/guestHistory/movieGuestHistory';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
@@ -36,17 +36,21 @@ const useDesktopRail = () => {
 };
 
 const MovieDetailForYou = ({ movieId }) => {
+  const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const authReady = useAppSelector(selectAuthReady);
+  const accountId = useAppSelector(selectProfile)?.id;
+  const ready = authReady && (!isLoggedIn || Boolean(accountId));
+  const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
+
+  return <MovieDetailRecommendations key={viewer} movieId={movieId} isLoggedIn={isLoggedIn} ready={ready} />;
+};
+
+const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
   const { t } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { getMovieByIdLocal, moviesLoading } = useMoviesApi();
-  const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const isDesktop = useDesktopRail();
   const firstPage = isDesktop ? DESKTOP_FIRST_PAGE : MOBILE_PAGE;
   const nextPage = isDesktop ? DESKTOP_NEXT_PAGE : MOBILE_PAGE;
-  const { movies: similarMovies, isLoading: similarLoading } = useSimilarMovies({
-    movieId,
-    enabled: movieId != null && movieId !== '',
-  });
 
   const [pageMovies, setPageMovies] = useState([]);
   const [pageOffset, setPageOffset] = useState(0);
@@ -63,42 +67,42 @@ const MovieDetailForYou = ({ movieId }) => {
   const headingBarRef = useRef(null);
   const filterPinnedRef = useRef(false);
   const loadTokenRef = useRef(0);
+  const versionRef = useRef(undefined);
+  const pageRequestRef = useRef(null);
   const selectedGenreRef = useRef('all');
 
-  const excludeIds = useMemo(() => {
-    const ids = [];
-    if (movieId != null && movieId !== '') ids.push(String(movieId));
-    for (const row of similarMovies || []) {
-      if (row?.id != null) ids.push(String(row.id));
-      if (row?.movieId != null) ids.push(String(row.movieId));
-    }
-    return [...new Set(ids)];
-  }, [movieId, similarMovies]);
+  const excludeIds = movieId != null && movieId !== '' ? [String(movieId)] : [];
 
-  const excludeKey = excludeIds.join(',');
-
-  const resolveMovies = (rows) =>
-    (rows || [])
-      .map((item) => {
-        if (isHomeFeedCard(item)) {
-          const id = item.id != null && item.id !== '' ? item.id : item.movieId;
-          return { ...item, id };
-        }
-        return getMovieByIdLocal(item?.movieId);
-      })
-      .filter((movie) => movie?.id != null);
+  const resolveMovies = async (rows, signal) => {
+    const missingIds = rows.filter((row) => !isHomeFeedCard(row)).map((row) => row.movieId);
+    const cards = missingIds.length ? await fetchHomeMovieCards({ ids: missingIds, signal }) : [];
+    const byId = new Map(cards.map((movie) => [String(movie.id), movie]));
+    return rows
+      .map((row) => isHomeFeedCard(row)
+        ? { ...row, id: row.id ?? row.movieId }
+        : byId.get(String(row.movieId)))
+      .filter(Boolean);
+  };
 
   const cursorOf = (result, fallback) => {
     const next = Number(result?.nextOffset);
     return Number.isFinite(next) ? next : fallback;
   };
 
-  useEffect(() => () => window.clearTimeout(revealTimerRef.current), []);
+  useEffect(() => () => {
+    loadTokenRef.current += 1;
+    pageRequestRef.current?.abort();
+    window.clearTimeout(revealTimerRef.current);
+  }, []);
 
   useEffect(() => {
-    if (similarLoading || moviesLoading) return undefined;
+    if (!ready || movieId == null) return undefined;
+
+    pageRequestRef.current?.abort();
+    versionRef.current = undefined;
 
     let cancelled = false;
+    const controller = new AbortController();
     const token = ++loadTokenRef.current;
     selectedGenreRef.current = 'all';
     setSelectedGenre('all');
@@ -118,11 +122,14 @@ const MovieDetailForYou = ({ movieId }) => {
       offset: 0,
       limit: firstPage,
       excludeIds,
+      signal: controller.signal,
     })
-      .then((result) => {
+      .then(async (result) => {
+        const movies = await resolveMovies(result.movies, controller.signal);
         if (cancelled || token !== loadTokenRef.current) return;
         setGenreOptions(result.genres);
-        setPageMovies(resolveMovies(result.movies));
+        versionRef.current = result.version;
+        setPageMovies(movies);
         setPageOffset(cursorOf(result, result.movies.length));
         setHasMore(result.hasMore);
       })
@@ -137,15 +144,17 @@ const MovieDetailForYou = ({ movieId }) => {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-    // resolveMovies yopilishi har renderda yangilanadi; katalog funksiyasi yetarli.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDesktop, firstPage, similarLoading, moviesLoading, excludeKey, isLoggedIn, getMovieByIdLocal]);
+  }, [isDesktop, firstPage, isLoggedIn, movieId, ready]);
 
   const handleMore = () => {
     if (phase !== 'idle' || !hasMore || initialLoading || replacing) return;
     const token = ++loadTokenRef.current;
     const genre = selectedGenreRef.current;
+    const controller = new AbortController();
+    pageRequestRef.current = controller;
     setPhase('arc');
     fetchViewerHomeFeedPage({
       isLoggedIn,
@@ -154,10 +163,12 @@ const MovieDetailForYou = ({ movieId }) => {
       limit: nextPage,
       excludeIds,
       genre,
+      version: versionRef.current,
+      signal: controller.signal,
     })
-      .then((result) => {
+      .then(async (result) => {
+        const next = await resolveMovies(result.movies, controller.signal);
         if (token !== loadTokenRef.current) return;
-        const next = resolveMovies(result.movies);
         setGenreOptions(result.genres);
         setPageOffset((current) => cursorOf(result, current + result.movies.length));
         setHasMore(result.hasMore);
@@ -176,14 +187,18 @@ const MovieDetailForYou = ({ movieId }) => {
           setMoreKey((key) => key + 1);
         }, SKELETON_REVEAL_MS);
       })
-      .catch(() => {
-        if (token !== loadTokenRef.current) return;
+      .catch((error) => {
+        if (token !== loadTokenRef.current || controller.signal.aborted) return;
+        if (error.status === 409) {
+          handleGenreSelect(genre, { pin: false, refresh: true });
+          return;
+        }
         setPhase('idle');
       });
   };
 
-  const handleGenreSelect = (genre, { pin = true } = {}) => {
-    if (genre === selectedGenreRef.current || initialLoading || replacing) return;
+  const handleGenreSelect = (genre, { pin = true, refresh = false } = {}) => {
+    if ((!refresh && genre === selectedGenreRef.current) || initialLoading || replacing) return;
     selectedGenreRef.current = genre;
     setSelectedGenre(genre);
     if (pin && !isDesktop) {
@@ -198,6 +213,9 @@ const MovieDetailForYou = ({ movieId }) => {
     }
 
     const token = ++loadTokenRef.current;
+    pageRequestRef.current?.abort();
+    const controller = new AbortController();
+    pageRequestRef.current = controller;
     window.clearTimeout(revealTimerRef.current);
     setPhase('idle');
     setPendingCount(0);
@@ -211,11 +229,14 @@ const MovieDetailForYou = ({ movieId }) => {
       limit: firstPage,
       excludeIds,
       genre,
+      signal: controller.signal,
     })
-      .then((result) => {
+      .then(async (result) => {
+        const movies = await resolveMovies(result.movies, controller.signal);
         if (token !== loadTokenRef.current) return;
         setGenreOptions(result.genres);
-        setPageMovies(resolveMovies(result.movies));
+        versionRef.current = result.version;
+        setPageMovies(movies);
         setPageOffset(cursorOf(result, result.movies.length));
         setHasMore(result.hasMore);
       })
@@ -237,21 +258,22 @@ const MovieDetailForYou = ({ movieId }) => {
     return [];
   };
 
-  const visibleMovies = useMemo(
-    () => pageMovies.filter((movie) => String(movie?.id) !== String(movieId)),
+  const candidates = useMemo(
+    () => pageMovies.filter((movie) => String(movie.id) !== String(movieId)),
     [pageMovies, movieId]
   );
+  const visibleMovies = useMovieDetailRow('for-you', candidates);
 
   const visibleGenres = useMemo(() => {
     if (hasMore) return genreOptions;
     const present = new Set();
-    for (const movie of visibleMovies) {
+    for (const movie of pageMovies) {
       for (const name of genresOfMovie(movie)) present.add(name);
     }
     return genreOptions.filter((genre) => present.has(genre));
-  }, [genreOptions, visibleMovies, hasMore]);
+  }, [genreOptions, pageMovies, hasMore]);
 
-  const waiting = similarLoading || moviesLoading || initialLoading;
+  const waiting = !ready || initialLoading;
 
   useEffect(() => {
     if (waiting || replacing || hasMore) return;

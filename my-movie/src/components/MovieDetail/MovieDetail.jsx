@@ -6,6 +6,10 @@ import { useMusicApi } from '../../context/MusicApiContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { fetchMovieCastCounts } from '../../api/moviesApi';
+import { useHomeResourceRequest, useHomeResources } from '../../context/HomeResourcesContext';
+import DeferredHomeBlock from '../../pages/DeferredHomeBlock';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import WatchModal from './WatchModal';
 import { useMiniVideoDetailPage } from '../../MiniVideo/MiniVideoPlaybackContext';
 import MovieComments from './MovieComments';
@@ -13,6 +17,7 @@ import SimilarMovies from './SimilarMovies';
 import MovieSoundtracks from './MovieSoundtracks';
 import MovieSoundtrackClips from './MovieSoundtrackClips';
 import MovieDetailForYou from './MovieDetailForYou';
+import { MovieDetailRows } from './MovieDetailRows';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import ChanelDetailProfile from '../Chanel/ChanelDetailProfile';
 import ImgModal from '../ImgModal/ImgModal';
@@ -522,12 +527,19 @@ const MovieDetailSceneThumb = ({ src, index, onOpen }) => {
 
 /** Film haqida preview — descriptionImg faqat shu blokda (modalda yo‘q) */
 const MovieDetailDescriptionImg = ({ src }) => {
-  const imgSrc = normalizeImagePath(src);
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  const [activated, setActivated] = useState(false);
+  useEffect(() => {
+    if (visible) setActivated(true);
+  }, [visible]);
+  const imgSrc = activated ? normalizeImagePath(src) : '';
   const img = useImageReady(imgSrc);
-  const showSkeleton = img.showSkeleton;
+  const showSkeleton = !activated || img.showSkeleton;
 
   return (
     <div
+      ref={sectionRef}
       className={`movie-detail-description-img-wrap${
         showSkeleton ? ' movie-detail-description-img-wrap--loading' : ''
       }`}
@@ -539,21 +551,34 @@ const MovieDetailDescriptionImg = ({ src }) => {
           className="movie-detail-description-img-skeleton"
         />
       )}
-      <img
-        ref={img.imgRef}
-        src={imgSrc}
-        alt=""
-        className="movie-detail-description-img"
-        onLoad={img.onLoad}
-        onError={img.onError}
-      />
+      {imgSrc && (
+        <img
+          ref={img.imgRef}
+          src={imgSrc}
+          alt=""
+          className="movie-detail-description-img"
+          onLoad={img.onLoad}
+          onError={img.onError}
+        />
+      )}
     </div>
   );
 };
 
+const PLAYBACK_RESOURCES = ['ads'];
+const CAST_RESOURCES = ['actors', 'artists', 'movieCastCounts'];
+
 const MovieDetail = () => {
-  useMiniVideoDetailPage();
   const { id } = useParams();
+  return (
+    <MovieDetailRows key={id}>
+      <MovieDetailContent id={id} />
+    </MovieDetailRows>
+  );
+};
+
+const MovieDetailContent = ({ id }) => {
+  useMiniVideoDetailPage();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const { isLoggedIn } = useAuth();
@@ -572,6 +597,12 @@ const MovieDetail = () => {
   const modalRef = React.useRef(null);
   const modalContentRef = React.useRef(null);
   const commentsModalRef = useRef(null);
+  const commentsSectionRef = useRef(null);
+  const commentsVisible = useSectionInView(commentsSectionRef);
+  const [commentsRequested, setCommentsRequested] = useState(false);
+  useEffect(() => {
+    if (commentsVisible) setCommentsRequested(true);
+  }, [commentsVisible]);
   const [commentsCount, setCommentsCount] = useState(0);
   const [imgModalOpen, setImgModalOpen] = useState(false);
   const [imgModalIndex, setImgModalIndex] = useState(0);
@@ -581,9 +612,9 @@ const MovieDetail = () => {
   const [movieRatingValue, setMovieRatingValue] = useState(0);
   const [userLastVote, setUserLastVote] = useState(null);
   const [ratingLogosReady, setRatingLogosReady] = useState({});
-  const { allMovies, moviesLoading, fetchMovieByIdRemote } = useMoviesApi();
+  const { fetchMovieByIdRemote } = useMoviesApi();
   const { allActors, actorsLoading } = useActorsApi();
-  const { getArtistById, loading: musicApiLoading } = useMusicApi();
+  const { getArtistById, artistsLoading: musicApiLoading } = useMusicApi();
   const modalHeaderRef = React.useRef(null);
   const isDraggingRef = React.useRef(false);
   const modalStartYRef = React.useRef(0);
@@ -591,15 +622,27 @@ const MovieDetail = () => {
   const descCloseTimerRef = React.useRef(null);
   const DESC_CLOSE_MS = 320;
 
-  const movie = allMovies.find((m) => m.id === parseInt(id, 10));
-  const movieLikeQuery = useQuery({
-    queryKey: ['catalog-like-counts', 'movie', movie?.id],
-    queryFn: () => fetchMovieByIdRemote(movie.id),
-    enabled: movie?.id != null,
+  const movieId = Number(id);
+  const validMovieId = /^\d+$/.test(id) && Number.isSafeInteger(movieId) && movieId > 0;
+
+  const movieQuery = useQuery({
+    queryKey: ['movie-detail', movieId],
+    queryFn: ({ signal }) => fetchMovieByIdRemote(movieId, signal),
+    enabled: validMovieId,
     staleTime: 30_000,
+    retry: (failureCount, error) => error.status !== 404 && failureCount < 1,
   });
-  const movieLikeCount = movieLikeQuery.data?.like ?? movie?.like;
-  const movieDislikeCount = movieLikeQuery.data?.dislike ?? movie?.dislike;
+  const movie = movieQuery.data;
+  const resources = useHomeResources();
+  const castCountsQuery = useQuery({
+    queryKey: ['movie-cast-counts', movieId],
+    queryFn: ({ signal }) => fetchMovieCastCounts(movieId, signal),
+    enabled: Boolean(movie && resources?.keys.includes('movieCastCounts')),
+    staleTime: 60_000,
+  });
+  useHomeResourceRequest(validMovieId ? PLAYBACK_RESOURCES : null);
+  const movieLikeCount = movie?.like;
+  const movieDislikeCount = movie?.dislike;
   useEffect(() => {
     setRatingLogosReady({});
   }, [movie?.id]);
@@ -1319,11 +1362,11 @@ const MovieDetail = () => {
       if (height > 0) root.style.setProperty('--movie-detail-stage', `${Math.round(height)}px`);
     };
     syncStage();
-    const observer = new ResizeObserver(syncStage);
-    observer.observe(root);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncStage);
+    observer?.observe(root);
     window.addEventListener('resize', syncStage);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', syncStage);
     };
   }, [movie?.id]);
@@ -1343,7 +1386,7 @@ const MovieDetail = () => {
   }, [movie?.id]);
 
   if (!movie) {
-    if (moviesLoading) {
+    if (validMovieId && movieQuery.isPending) {
       return (
         <>
         <div className="movie-detail movie-detail--loading" aria-busy="true">
@@ -1537,7 +1580,12 @@ const MovieDetail = () => {
     }
     return (
       <div className="movie-detail-error">
-        <h2>Movie not found</h2>
+        <h2>{movieQuery.isError && movieQuery.error.status !== 404
+          ? 'Unable to load movie'
+          : 'Movie not found'}</h2>
+        {movieQuery.isError && movieQuery.error.status !== 404 && (
+          <button type="button" onClick={() => movieQuery.refetch()}>Retry</button>
+        )}
         <button onClick={() => navigate('/')}>Go Home</button>
       </div>
     );
@@ -1832,7 +1880,10 @@ const MovieDetail = () => {
                 <div className="movie-detail-meta-right movie-detail-actions">
                   <button
                     className="movie-detail-action-btn movie-detail-action-btn-comment"
-                    onClick={() => commentsModalRef.current?.openModal()}
+                    onClick={() => {
+                      setCommentsRequested(true);
+                      commentsModalRef.current?.openModal();
+                    }}
                     aria-label={i18n.language === 'uz' ? 'Izohlar' : 'Комментарии'}
                   >
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -2047,8 +2098,9 @@ const MovieDetail = () => {
                         ))}
                       </div>
                     ) : (
-                      seasonsForLang
-                        .filter((s) => s.seasonNumber === selectedSeason)
+                      <DeferredHomeBlock>
+                        {seasonsForLang
+                          .filter((s) => s.seasonNumber === selectedSeason)
                         .map((season) => (
                           <ScrollTouch
                             key={`${seasonsLang}-${season.seasonNumber}`}
@@ -2074,7 +2126,8 @@ const MovieDetail = () => {
                               );
                             })}
                           </ScrollTouch>
-                        ))
+                        ))}
+                      </DeferredHomeBlock>
                     )}
                   </div>
                 </div>
@@ -2082,6 +2135,7 @@ const MovieDetail = () => {
               })()}
 
               {movieCast.length > 0 && (
+                <DeferredHomeBlock resources={CAST_RESOURCES} placeholder={<MovieDetailActorsSkeleton />}>
                   <div
                     className={`movie-detail-actors${
                       actorsSectionPending ? ' movie-detail-actors--loading' : ''
@@ -2102,15 +2156,8 @@ const MovieDetail = () => {
                       <ScrollTouch className="movie-detail-actors-scroll-inner">
                         <div className="movie-detail-actors-grid">
                           {movieCast.map((actor) => {
-                            const videoCount = allMovies.filter(
-                              (m) =>
-                                Array.isArray(m.actors) &&
-                                m.actors.some(
-                                  (castId) =>
-                                    String(castId) === String(actor.rawId)
-                                )
-                            ).length;
-                            const videoCountLabel = `${videoCount} ${
+                            const videoCount = castCountsQuery.data?.get(String(actor.rawId));
+                            const videoCountLabel = videoCount == null ? '' : `${videoCount} ${
                               i18n.language === 'uz' ? 'ta video' : 'видео'
                             }`;
 
@@ -2128,6 +2175,7 @@ const MovieDetail = () => {
                       </ScrollTouch>
                     </div>
                   </div>
+                </DeferredHomeBlock>
               )}
 
               {sceneSrcs.length > 0 && (
@@ -2135,6 +2183,7 @@ const MovieDetail = () => {
                   <h3 className="movie-detail-section-title">
                     {i18n.language === 'uz' ? 'Lavhalar' : 'Кадры'}
                   </h3>
+                  <DeferredHomeBlock>
                   <ScrollTouch className="movie-detail-scenes-scroll">
                     {sceneSrcs.map((src, idx) => (
                       <MovieDetailSceneThumb
@@ -2148,6 +2197,7 @@ const MovieDetail = () => {
                       />
                     ))}
                   </ScrollTouch>
+                  </DeferredHomeBlock>
                 </div>
               )}
 
@@ -2156,6 +2206,7 @@ const MovieDetail = () => {
                   <h3 className="movie-detail-section-title">
                     {i18n.language === 'uz' ? 'Video lavhalar' : 'Видео кадры'}
                   </h3>
+                  <DeferredHomeBlock>
                   <ScrollTouch className="movie-detail-clips-scroll">
                     {clipItems.map((clip) => (
                       <MovieDetailClipThumb
@@ -2168,25 +2219,33 @@ const MovieDetail = () => {
                       />
                     ))}
                   </ScrollTouch>
+                  </DeferredHomeBlock>
                 </div>
               )}
 
+              <div ref={commentsSectionRef}>
               <MovieComments
                 ref={commentsModalRef}
+                loadPreview={commentsRequested}
                 movieId={movie.id}
                 targetType="movie"
                 previewLimit={4}
                 mobileSheetUi
                 onCountChange={setCommentsCount}
               />
+              </div>
             </div>
           </div>
           <div className="movie-detail-container movie-detail-similar-wrapper">
-            <SimilarMovies currentMovie={movie} />
-            <MovieSoundtracks movie={movie} />
-            <MovieSoundtrackClips movie={movie} title="Saundtrek videolar" />
+            <DeferredHomeBlock placeholder={<SimilarMovies currentMovie={null} />}>
+              <SimilarMovies currentMovie={movie} />
+            </DeferredHomeBlock>
+            <MovieSoundtracks movie={movie} defer />
+            <MovieSoundtrackClips movie={movie} title="Saundtrek videolar" defer />
           </div>
-          <MovieDetailForYou movieId={movie.id} />
+          <DeferredHomeBlock>
+            <MovieDetailForYou movieId={movie.id} />
+          </DeferredHomeBlock>
           </div>
         </div>
       </div>

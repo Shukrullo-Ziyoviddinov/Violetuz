@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import DeferredHomeBlock from '../../pages/DeferredHomeBlock';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useWishlist } from '../../context/WishlistContext';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
@@ -103,13 +104,13 @@ const SKELETON_COUNT = 4;
 const MovieSoundtracks = ({ movie, title, pending = false }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { getMusicByIdLocal, getArtistById, musicLoading } = useMusicApi();
+  const { getMusicByIdLocal, getArtistById, musicLoading, artistsLoading } = useMusicApi();
   const ids = useMemo(() => soundtrackIds(movie), [movie]);
   const tracks = useMemo(
     () => ids.map((id) => getMusicByIdLocal(id)).filter(Boolean),
     [ids, getMusicByIdLocal]
   );
-  const showSkeleton = pending || (ids.length > 0 && tracks.length === 0 && musicLoading);
+  const showSkeleton = pending || (ids.length > 0 && (musicLoading || artistsLoading));
   const skeletonKeys = ids.length > 0 ? ids : Array.from({ length: SKELETON_COUNT }, (_, index) => `pending-${index}`);
 
   if (!showSkeleton && tracks.length === 0) return null;
@@ -149,4 +150,14 @@ const MovieSoundtracks = ({ movie, title, pending = false }) => {
   );
 };
 
-export default MovieSoundtracks;
+const RESOURCES = ['music', 'artists'];
+
+export default function MovieSoundtracksSection({ defer = false, ...props }) {
+  if (!defer) return <MovieSoundtracks {...props} />;
+  if (!soundtrackIds(props.movie).length) return null;
+  return (
+    <DeferredHomeBlock resources={RESOURCES} placeholder={<MovieSoundtracks {...props} pending />}>
+      <MovieSoundtracks {...props} />
+    </DeferredHomeBlock>
+  );
+}
