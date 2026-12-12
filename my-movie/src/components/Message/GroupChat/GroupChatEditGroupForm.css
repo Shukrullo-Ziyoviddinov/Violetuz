@@ -56,9 +56,9 @@
   gap: 0.4rem;
   margin: 0;
   padding: 0.55rem 1rem;
-  border: none;
+  border: 1px solid #0313ea;
   border-radius: 999px;
-  background: #1d4ed8;
+  background-color: #0313ea4d;
   color: #fff;
   font: inherit;
   font-size: 0.88rem;
@@ -68,7 +68,7 @@
 }
 
 .group-chat-edit-photo-upload:hover {
-  background: #1e40af;
+  background-color: #0313ea66;
 }
 
 .group-chat-edit-photo-upload svg {
