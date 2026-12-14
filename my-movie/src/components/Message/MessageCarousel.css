@@ -32,10 +32,15 @@
   min-width: 100%;
   min-height: 100%;
   overflow: hidden;
+  isolation: isolate;
+  contain: paint;
+  clip-path: inset(0);
+  background: #0a0a0a;
 }
 
 @media (max-width: 768px) {
   .message-carousel-page {
+    background: #000;
     padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
   }
 }

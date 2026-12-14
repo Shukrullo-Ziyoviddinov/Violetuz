@@ -40,9 +40,35 @@ const MessageCarousel = ({
   const restX = (at) => -at * paneWidth();
   const minX = () => -lastIndex() * paneWidth();
 
+  const sizePages = () => {
+    const w = paneWidth();
+    const track = trackRef.current;
+    if (!track) return w;
+    const n = countRef.current;
+    track.style.width = `${n * w}px`;
+    Array.from(track.children).forEach((page) => {
+      page.style.flex = `0 0 ${w}px`;
+      page.style.width = `${w}px`;
+      page.style.minWidth = `${w}px`;
+      page.style.maxWidth = `${w}px`;
+    });
+    return w;
+  };
+
+  const revealPages = (at, neighbors) => {
+    const track = trackRef.current;
+    if (!track) return;
+    Array.from(track.children).forEach((page, i) => {
+      const show = i === at || (neighbors && Math.abs(i - at) === 1);
+      page.style.visibility = show ? 'visible' : 'hidden';
+      page.setAttribute('aria-hidden', show ? 'false' : 'true');
+    });
+  };
+
   const paintX = (x, animate) => {
     const track = trackRef.current;
     if (!track) return;
+    sizePages();
     track.style.transition = animate ? EASE : 'none';
     track.style.transform = `translate3d(${x}px, 0, 0)`;
   };
@@ -59,6 +85,7 @@ const MessageCarousel = ({
 
   useLayoutEffect(() => {
     if (dragRef.current) return;
+    revealPages(index, false);
     paintX(restX(index), true);
   }, [index]);
 
@@ -96,6 +123,7 @@ const MessageCarousel = ({
       const at = Math.max(0, Math.min(lastIndex(), next));
       stopDrag();
       onDragRef.current?.(0, false);
+      revealPages(at, false);
       if (at !== from) onIndexRef.current?.(at);
       else paintX(restX(from), true);
     };
@@ -117,7 +145,10 @@ const MessageCarousel = ({
       if (!drag.axis) {
         if (Math.abs(rawX) < LOCK && Math.abs(rawY) < LOCK) return false;
         drag.axis = Math.abs(rawX) >= Math.abs(rawY) ? 'x' : 'y';
-        if (drag.axis === 'x') onDragRef.current?.(0, true);
+        if (drag.axis === 'x') {
+          revealPages(indexRef.current, true);
+          onDragRef.current?.(0, true);
+        }
       }
       if (drag.axis !== 'x') return false;
       const now = event.timeStamp || performance.now();
