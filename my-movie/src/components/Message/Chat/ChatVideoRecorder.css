@@ -168,12 +168,6 @@
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
 }
 
-.chat-video-effects {
-  align-self: stretch;
-  width: 100%;
-  min-width: 0;
-}
-
 .chat-video.is-full .chat-video-dash {
   display: none;
 }

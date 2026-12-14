@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BeautyEffectStrip, getBeautyPresetStrip, useBeautyEngine } from '../../../features/beauty-engine';
 import { useModalHardwareBack } from '../../../useModalHardwareBack';
 import ChatVideoReview from './ChatVideoReview';
 import './ChatVideoRecorder.css';
@@ -12,18 +11,6 @@ const mimeType = () => {
   if (typeof MediaRecorder === 'undefined') return '';
   const types = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
   return types.find((type) => MediaRecorder.isTypeSupported(type)) || '';
-};
-
-const recordingStream = (camera, processedTrack) => {
-  if (!camera) return null;
-  const cameraVideo = camera.getVideoTracks?.()[0] || null;
-  const audioTracks = camera.getAudioTracks?.() || [];
-  if (!processedTrack || processedTrack === cameraVideo || processedTrack.readyState === 'ended') return camera;
-  try {
-    return new MediaStream([processedTrack, ...audioTracks]);
-  } catch {
-    return camera;
-  }
 };
 
 const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = false }) => {
@@ -45,7 +32,6 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [recording, setRecording] = useState(false);
-  const [holding, setHolding] = useState(false);
   const [flash, setFlash] = useState(false);
   const [frameRatio, setFrameRatio] = useState(() => (
     window.innerHeight > window.innerWidth ? 9 / 16 : 16 / 9
@@ -54,12 +40,6 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
   const [clip, setClip] = useState(null);
   const [cameraStream, setCameraStream] = useState(null);
   const ru = lang === 'ru';
-  const { settings, setPreset, processedStream, processedVideoTrack } = useBeautyEngine({
-    inputStream: cameraStream,
-  });
-  const processedTrackRef = useRef(null);
-  processedTrackRef.current = processedVideoTrack;
-  const presets = getBeautyPresetStrip(ru ? 'ru' : 'uz');
   phaseRef.current = phase;
 
   const { releaseHistory } = useModalHardwareBack({
@@ -155,14 +135,14 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
   useEffect(() => {
     const video = videoRef.current;
     if (!video || phase !== 'record') return undefined;
-    const next = processedStream || cameraStream || null;
+    const next = cameraStream || null;
     if (video.srcObject === next) return undefined;
     video.srcObject = next;
     if (!next) return undefined;
     const pending = video.play?.();
     pending?.catch?.(() => {});
     return undefined;
-  }, [processedStream, cameraStream, phase]);
+  }, [cameraStream, phase]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -179,7 +159,7 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
   }, []);
 
   const startRecording = () => {
-    const stream = recordingStream(streamRef.current, processedTrackRef.current);
+    const stream = streamRef.current;
     if (!stream || recorderRef.current) return;
     let recorder;
     try {
@@ -227,13 +207,11 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
     if (event.button != null && event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    setHolding(true);
     startRecording();
   };
 
   const holdEnd = (event) => {
     event.preventDefault();
-    setHolding(false);
     stopRecording(true);
   };
 
@@ -384,15 +362,6 @@ const ChatVideoRecorder = ({ lang, peerName = '', onClose, onSend, swapIn = fals
             <span className="chat-video-dash" aria-hidden="true" />
             {error ? <p className="chat-video-error">{error}</p> : null}
             <div className="chat-video-dock">
-        <div className="chat-video-effects">
-          <BeautyEffectStrip
-            effects={presets}
-            value={settings.preset}
-            onChange={setPreset}
-            locked={holding || recording}
-            ariaLabel={ru ? 'Эффекты' : 'Effektlar'}
-          />
-        </div>
         <div className="chat-video-controls">
           <button type="button" className="chat-video-side" onClick={flipCamera} disabled={recording} aria-label={ru ? 'Сменить камеру' : 'Kamerani almashtirish'}>
             <i className="fa-solid fa-camera-rotate" aria-hidden="true" />

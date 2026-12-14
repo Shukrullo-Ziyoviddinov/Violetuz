@@ -65,10 +65,20 @@ const MessageCarousel = ({
     });
   };
 
+  const restTrack = (at) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const w = sizePages();
+    track.style.transition = 'none';
+    track.style.transform = 'none';
+    track.style.marginLeft = `${-at * w}px`;
+  };
+
   const paintX = (x, animate) => {
     const track = trackRef.current;
     if (!track) return;
     sizePages();
+    track.style.marginLeft = '0';
     track.style.transition = animate ? EASE : 'none';
     track.style.transform = `translate3d(${x}px, 0, 0)`;
   };
@@ -86,7 +96,7 @@ const MessageCarousel = ({
   useLayoutEffect(() => {
     if (dragRef.current) return;
     revealPages(index, false);
-    paintX(restX(index), true);
+    restTrack(index);
   }, [index]);
 
   useEffect(() => {
@@ -94,7 +104,7 @@ const MessageCarousel = ({
     if (!view) return undefined;
     const onResize = () => {
       if (dragRef.current) return;
-      paintX(restX(indexRef.current), false);
+      restTrack(indexRef.current);
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(view);
@@ -124,8 +134,16 @@ const MessageCarousel = ({
       stopDrag();
       onDragRef.current?.(0, false);
       revealPages(at, false);
+      paintX(restX(at), true);
+      const track = trackRef.current;
+      const done = () => {
+        track?.removeEventListener('transitionend', done);
+        if (dragRef.current) return;
+        restTrack(at);
+      };
+      track?.addEventListener('transitionend', done);
+      window.setTimeout(done, 420);
       if (at !== from) onIndexRef.current?.(at);
-      else paintX(restX(from), true);
     };
 
     const bindMove = () => {
@@ -179,7 +197,6 @@ const MessageCarousel = ({
       if (dragRef.current) stopDrag();
       const point = pointOf(event);
       const track = trackRef.current;
-      if (track) track.style.transition = 'none';
       const origin = restX(indexRef.current);
       paintX(origin, false);
       dragRef.current = {
