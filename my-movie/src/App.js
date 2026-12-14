@@ -5,6 +5,8 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-route
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Navbar from './components/Navbar/Navbar';
 import NavbarMobile from './components/Navbar/NavbarMobile';
+import Sidebar from './components/Sidebar/Sidebar';
+import { SidebarProvider } from './components/Sidebar/SidebarContext';
 import Home from './pages/Home';
 import { TrailerFeedProvider } from './trailer-home-feed/TrailerFeedContext';
 import PullToRefresh from './components/PullToRefresh/PullToRefresh';
@@ -91,8 +93,10 @@ function AppShell() {
 
   return (
     <PullToRefresh>
+      <SidebarProvider>
       <div className="App">
         <Navbar />
+        <Sidebar />
         <main className="App-main">
           <Suspense fallback={<div role="status" aria-label="Yuklanmoqda" />}>
           <Routes>
@@ -135,6 +139,7 @@ function AppShell() {
         <NavbarMobile />
         <AuthModalHost />
       </div>
+      </SidebarProvider>
     </PullToRefresh>
   );
 }

@@ -57,8 +57,14 @@ body::-webkit-scrollbar {
   display: none !important;
 }
 
+:root {
+  --app-sidebar-width: 0px;
+}
+
 .App-main {
   min-height: calc(100vh - 80px);
+  margin-left: var(--app-sidebar-width, 0px);
+  transition: margin-left 0.2s ease;
 }
 
 /* Desktop: MusicMiniPlayer ko'ringanda (mobil navbar yuq, faqat mini player uchun) */
@@ -70,6 +76,7 @@ body::-webkit-scrollbar {
 
 @media (max-width: 768px) {
   .App-main {
+    margin-left: 0 !important;
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0));
   }
   /* MusicMiniPlayer + NavbarMobile ko'ringanda */

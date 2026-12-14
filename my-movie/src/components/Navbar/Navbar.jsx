@@ -5,7 +5,6 @@ import LanguageModal from './LanguageModal';
 import ChannelMoreDropdown from './ChannelMoreDropdown';
 import SearchModalBody from '../SearchModalBody/SearchModalBody';
 import { requestOpenProfileInfoMenu } from '../../profileInfoMenuBridge';
-import { requestOpenAuthModal } from '../../authModalBridge';
 import { requestOpenSearchModal } from '../../searchModalBridge';
 import { requestOpenChannelSearch } from '../../channelSearchBridge';
 import {
@@ -13,10 +12,10 @@ import {
   SEARCH_MODE_COMPOSE,
 } from '../../searchModalModes';
 import { useSearchHardwareBack } from '../../useSearchHardwareBack';
-import { useAuth } from '../../context/AuthContext';
 import { isOpenChatPath } from '../../pages/chatPath';
-import UserAvatar from '../UserAvatar/UserAvatar';
 import NotificationsBell from '../Notifications/Notifications';
+import { useSidebar } from '../Sidebar/SidebarContext';
+import { isDesktopSidebarHidden } from '../Sidebar/sidebarVisibility';
 import './Navbar.css';
 
 const MOBILE_NAV_MAX = 768;
@@ -26,14 +25,11 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const channelMatch = useMatch('/channel/:id');
-  const { isLoggedIn, profile } = useAuth();
-  const isMusicPage = location.pathname === '/music';
+  const { toggle: toggleSidebar, expanded: sidebarExpanded } = useSidebar();
+  const showSidebarToggle = !isDesktopSidebarHidden(location.pathname);
   const isFeedPage = location.pathname === '/feed';
   const isMessagesPage = location.pathname === '/messages';
   const isChatPage = isOpenChatPath(location.pathname);
-  const isMoviesPage = location.pathname === '/' || location.pathname.startsWith('/movie/');
-  const isShortsPage =
-    location.pathname === '/shorts' || location.pathname === '/music/shorts';
   const isProfilePage = location.pathname === '/profile';
   const isPublicProfilePage = location.pathname.startsWith('/user/');
   const isChannelProfile = /^\/channel\/[^/]+$/.test(location.pathname);
@@ -271,6 +267,17 @@ const Navbar = () => {
       <div className="navbar-container">
         {isChannelProfile ? <div id="navbar-channel-identity" className="navbar-channel-identity" /> : null}
         <div className="navbar-left">
+          {showSidebarToggle ? (
+            <button
+              type="button"
+              className="navbar-menu-btn navbar-desktop-only"
+              onClick={toggleSidebar}
+              aria-label={t('navbar.menu', 'Menyu')}
+              aria-expanded={sidebarExpanded}
+            >
+              <i className="fa-solid fa-bars" aria-hidden="true" />
+            </button>
+          ) : null}
           <div className="navbar-logo" onClick={() => navigate('/')}>
             <img
               src="/img/vnewlogo_preview_rev_1.png"
@@ -340,53 +347,6 @@ const Navbar = () => {
 
         <div className="navbar-right">
           <>
-          <button
-            className={`navbar-icon-btn navbar-desktop-only ${isFeedPage ? 'navbar-icon-active' : ''}`}
-            onClick={() => navigate('/feed')}
-            aria-label={t('navbar.home')}
-          >
-            <i className="fa-solid fa-house" aria-hidden="true" />
-          </button>
-
-          <button
-            className={`navbar-icon-btn navbar-desktop-only ${isShortsPage ? 'navbar-icon-active' : ''}`}
-            onClick={() => navigate('/shorts')}
-            aria-label={t('navbar.shorts')}
-          >
-            <i className="fa-solid fa-clapperboard" aria-hidden="true" />
-          </button>
-
-          <button
-            className={`navbar-icon-btn navbar-desktop-only ${isMusicPage ? 'navbar-icon-active' : ''}`}
-            onClick={() => navigate('/music')}
-            aria-label={t('navbar.music')}
-          >
-            <i className="fa-solid fa-music" aria-hidden="true" />
-          </button>
-
-          <button
-            className={`navbar-icon-btn navbar-desktop-only ${isMoviesPage ? 'navbar-icon-active' : ''}`}
-            onClick={() => navigate('/')}
-            aria-label={t('navbar.movies')}
-          >
-            <i className="fa-solid fa-film" aria-hidden="true" />
-          </button>
-
-          <button
-            className="navbar-icon-btn navbar-desktop-only"
-            onClick={() => {
-              if (isLoggedIn) navigate('/profile');
-              else requestOpenAuthModal('register');
-            }}
-            aria-label={t('navbar.profile')}
-          >
-            <UserAvatar
-              src={profile?.avatar}
-              className="navbar-user-avatar"
-              fallback={<i className="fa-solid fa-user" aria-hidden="true" />}
-            />
-          </button>
-
           <div className="navbar-language-wrapper" ref={languageWrapperRef}>
             <button
               className="navbar-language-btn"
