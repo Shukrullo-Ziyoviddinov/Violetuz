@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import './MessageCarousel.css';
 
-const LOCK = 10;
+const LOCK = 8;
 const COMMIT = 0.3;
-const FLICK = 0.45;
+const FLICK = 0.38;
 const EDGE = 0.28;
 const EASE = 'transform 0.38s cubic-bezier(0.22, 0.8, 0.24, 1)';
 
@@ -20,28 +20,64 @@ const MessageCarousel = ({
   const dragRef = useRef(null);
   const ignoreClickRef = useRef(false);
   const countRef = useRef(count);
+  const onDragRef = useRef(onDrag);
+  const onIndexRef = useRef(onIndexChange);
   indexRef.current = index;
   countRef.current = Math.max(1, count);
+  onDragRef.current = onDrag;
+  onIndexRef.current = onIndexChange;
 
   const paneWidth = () => Math.max(1, viewRef.current?.clientWidth || 1);
 
-  const paint = (at, dx, animate) => {
+  const lastIndex = () => Math.max(0, countRef.current - 1);
+
+  const minX = () => -lastIndex() * paneWidth();
+
+  const readX = () => {
+    const track = trackRef.current;
+    if (!track) return 0;
+    const raw = window.getComputedStyle(track).transform;
+    if (!raw || raw === 'none') return -(indexRef.current * paneWidth());
+    try {
+      return new DOMMatrixReadOnly(raw).m41;
+    } catch {
+      return -(indexRef.current * paneWidth());
+    }
+  };
+
+  const paintX = (x, animate) => {
     const track = trackRef.current;
     if (!track) return;
-    const x = -(at * paneWidth()) + dx;
     track.style.transition = animate ? EASE : 'none';
     track.style.transform = `translate3d(${x}px, 0, 0)`;
   };
 
+  const restX = (at) => -at * paneWidth();
+
+  const rubberX = (x) => {
+    const min = minX();
+    const max = 0;
+    if (x > max) return max + (x - max) * EDGE;
+    if (x < min) return min + (x - min) * EDGE;
+    return x;
+  };
+
+  const shiftOf = (x) => {
+    const width = paneWidth();
+    return (-x / width) - indexRef.current;
+  };
+
   useLayoutEffect(() => {
-    paint(index, 0, !dragRef.current);
+    if (dragRef.current) return;
+    paintX(restX(index), true);
   }, [index]);
 
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return undefined;
     const onResize = () => {
-      if (!dragRef.current) paint(indexRef.current, 0, false);
+      if (dragRef.current) return;
+      paintX(restX(indexRef.current), false);
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(view);
@@ -52,25 +88,42 @@ const MessageCarousel = ({
     const view = viewRef.current;
     if (!view) return undefined;
 
-    const last = () => countRef.current - 1;
+    const stopDrag = () => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      view.classList.remove('is-dragging');
+      if (view.hasPointerCapture?.(drag.id)) {
+        try {
+          view.releasePointerCapture(drag.id);
+        } catch {
+          /* capture yo‘q */
+        }
+      }
+    };
 
     const finish = (next) => {
       const from = indexRef.current;
-      const at = Math.max(0, Math.min(last(), next));
-      dragRef.current = null;
-      onDrag?.(0, false);
-      if (at !== from) onIndexChange?.(at);
-      else paint(from, 0, true);
+      const at = Math.max(0, Math.min(lastIndex(), next));
+      stopDrag();
+      onDragRef.current?.(0, false);
+      if (at !== from) onIndexRef.current?.(at);
+      else paintX(restX(from), true);
     };
 
     const onDown = (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if (event.target?.closest?.('a, input, textarea, select, button.message-icon-btn')) return;
+      const track = trackRef.current;
+      if (track) track.style.transition = 'none';
+      const origin = readX();
+      paintX(origin, false);
       dragRef.current = {
         id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        dx: 0,
+        startX: event.clientX,
+        startY: event.clientY,
+        origin,
+        x: origin,
         axis: '',
         lastX: event.clientX,
         lastT: event.timeStamp,
@@ -81,53 +134,67 @@ const MessageCarousel = ({
     const onMove = (event) => {
       const drag = dragRef.current;
       if (!drag || drag.id !== event.pointerId) return;
-      const rawX = event.clientX - drag.x;
-      const rawY = event.clientY - drag.y;
+      const rawX = event.clientX - drag.startX;
+      const rawY = event.clientY - drag.startY;
       if (!drag.axis) {
         if (Math.abs(rawX) < LOCK && Math.abs(rawY) < LOCK) return;
-        drag.axis = Math.abs(rawX) > Math.abs(rawY) ? 'x' : 'y';
+        drag.axis = Math.abs(rawX) >= Math.abs(rawY) ? 'x' : 'y';
         if (drag.axis === 'x') {
-          view.style.touchAction = 'none';
-          view.setPointerCapture?.(event.pointerId);
-          onDrag?.(0, true);
+          view.classList.add('is-dragging');
+          try {
+            view.setPointerCapture(event.pointerId);
+          } catch {
+            /* davom */
+          }
+          onDragRef.current?.(0, true);
         }
       }
       if (drag.axis !== 'x') return;
       event.preventDefault();
       const dt = event.timeStamp - drag.lastT;
-      if (dt > 0 && dt < 80) {
+      if (dt > 0 && dt < 64) {
         drag.velocity = (event.clientX - drag.lastX) / dt;
+      } else if (dt >= 64) {
+        drag.velocity = 0;
       }
       drag.lastX = event.clientX;
       drag.lastT = event.timeStamp;
-      const at = indexRef.current;
-      const edge = (at <= 0 && rawX > 0) || (at >= last() && rawX < 0);
-      const dx = edge ? rawX * EDGE : rawX;
-      drag.dx = dx;
-      paint(at, dx, false);
-      onDrag?.(-dx / paneWidth(), true);
+      const x = rubberX(drag.origin + rawX);
+      drag.x = x;
+      paintX(x, false);
+      onDragRef.current?.(shiftOf(x), true);
     };
 
     const onUp = (event) => {
       const drag = dragRef.current;
       if (!drag || drag.id !== event.pointerId) return;
-      view.style.touchAction = '';
-      if (view.hasPointerCapture?.(event.pointerId)) {
-        view.releasePointerCapture(event.pointerId);
-      }
       if (drag.axis !== 'x') {
-        dragRef.current = null;
+        stopDrag();
         return;
       }
       const width = paneWidth();
-      const ratio = drag.dx / width;
+      const x = drag.x;
+      const from = indexRef.current;
+      const moved = x - restX(from);
+      const ratio = moved / width;
       const flick = Math.abs(drag.velocity) >= FLICK;
       const far = Math.abs(ratio) >= COMMIT;
-      const dir = drag.dx < 0 ? 1 : drag.dx > 0 ? -1 : 0;
-      const flickDir = drag.velocity < 0 ? 1 : drag.velocity > 0 ? -1 : 0;
+      const dir = moved > 0 ? -1 : moved < 0 ? 1 : 0;
+      const flickDir = drag.velocity > 0 ? -1 : drag.velocity < 0 ? 1 : 0;
       const go = (far && dir) || (flick && flickDir === dir && dir);
-      ignoreClickRef.current = Math.abs(drag.dx) > LOCK;
-      finish(indexRef.current + (go ? dir : 0));
+      ignoreClickRef.current = Math.abs(moved) > LOCK;
+      finish(from + (go ? dir : 0));
+    };
+
+    const onLost = (event) => {
+      const drag = dragRef.current;
+      if (!drag || drag.id !== event.pointerId) return;
+      if (drag.axis === 'x') onUp(event);
+      else stopDrag();
+    };
+
+    const onTouchMove = (event) => {
+      if (dragRef.current?.axis === 'x') event.preventDefault();
     };
 
     const onClick = (event) => {
@@ -141,15 +208,19 @@ const MessageCarousel = ({
     view.addEventListener('pointermove', onMove, { passive: false });
     view.addEventListener('pointerup', onUp);
     view.addEventListener('pointercancel', onUp);
+    view.addEventListener('lostpointercapture', onLost);
+    view.addEventListener('touchmove', onTouchMove, { passive: false });
     view.addEventListener('click', onClick, true);
     return () => {
       view.removeEventListener('pointerdown', onDown);
       view.removeEventListener('pointermove', onMove);
       view.removeEventListener('pointerup', onUp);
       view.removeEventListener('pointercancel', onUp);
+      view.removeEventListener('lostpointercapture', onLost);
+      view.removeEventListener('touchmove', onTouchMove);
       view.removeEventListener('click', onClick, true);
     };
-  }, [onDrag, onIndexChange]);
+  }, []);
 
   const pages = React.Children.toArray(children);
 
