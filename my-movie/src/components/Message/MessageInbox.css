@@ -146,6 +146,8 @@
   flex-shrink: 0;
   align-self: flex-start;
   margin-top: 0.15rem;
+  padding-left: 0.55rem;
+  white-space: nowrap;
 }
 
 @media (max-width: 768px) {

@@ -1,11 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import './MessageCarousel.css';
 
-const LOCK = 8;
+const LOCK = 6;
 const COMMIT = 0.3;
-const FLICK = 0.38;
 const EDGE = 0.28;
 const EASE = 'transform 0.38s cubic-bezier(0.22, 0.8, 0.24, 1)';
+
+const pointOf = (event) => {
+  const touch = event.touches?.[0] || event.changedTouches?.[0];
+  if (touch) return { x: touch.clientX, y: touch.clientY };
+  return { x: event.clientX, y: event.clientY };
+};
 
 const MessageCarousel = ({
   index = 0,
@@ -28,22 +33,9 @@ const MessageCarousel = ({
   onIndexRef.current = onIndexChange;
 
   const paneWidth = () => Math.max(1, viewRef.current?.clientWidth || 1);
-
   const lastIndex = () => Math.max(0, countRef.current - 1);
-
+  const restX = (at) => -at * paneWidth();
   const minX = () => -lastIndex() * paneWidth();
-
-  const readX = () => {
-    const track = trackRef.current;
-    if (!track) return 0;
-    const raw = window.getComputedStyle(track).transform;
-    if (!raw || raw === 'none') return -(indexRef.current * paneWidth());
-    try {
-      return new DOMMatrixReadOnly(raw).m41;
-    } catch {
-      return -(indexRef.current * paneWidth());
-    }
-  };
 
   const paintX = (x, animate) => {
     const track = trackRef.current;
@@ -51,8 +43,6 @@ const MessageCarousel = ({
     track.style.transition = animate ? EASE : 'none';
     track.style.transform = `translate3d(${x}px, 0, 0)`;
   };
-
-  const restX = (at) => -at * paneWidth();
 
   const rubberX = (x) => {
     const min = minX();
@@ -62,10 +52,7 @@ const MessageCarousel = ({
     return x;
   };
 
-  const shiftOf = (x) => {
-    const width = paneWidth();
-    return (-x / width) - indexRef.current;
-  };
+  const shiftOf = (x) => (-x / paneWidth()) - indexRef.current;
 
   useLayoutEffect(() => {
     if (dragRef.current) return;
@@ -88,18 +75,17 @@ const MessageCarousel = ({
     const view = viewRef.current;
     if (!view) return undefined;
 
+    const unbindMove = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('touchend', onUp);
+      window.removeEventListener('touchcancel', onUp);
+    };
+
     const stopDrag = () => {
-      const drag = dragRef.current;
-      if (!drag) return;
       dragRef.current = null;
-      view.classList.remove('is-dragging');
-      if (view.hasPointerCapture?.(drag.id)) {
-        try {
-          view.releasePointerCapture(drag.id);
-        } catch {
-          /* capture yo‘q */
-        }
-      }
+      unbindMove();
     };
 
     const finish = (next) => {
@@ -111,90 +97,77 @@ const MessageCarousel = ({
       else paintX(restX(from), true);
     };
 
-    const onDown = (event) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      if (event.target?.closest?.('a, input, textarea, select, button.message-icon-btn')) return;
-      const track = trackRef.current;
-      if (track) track.style.transition = 'none';
-      const origin = readX();
-      paintX(origin, false);
-      dragRef.current = {
-        id: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        origin,
-        x: origin,
-        axis: '',
-        lastX: event.clientX,
-        lastT: event.timeStamp,
-        velocity: 0,
-      };
+    const bindMove = () => {
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('touchend', onUp);
+      window.addEventListener('touchcancel', onUp);
     };
 
-    const onMove = (event) => {
+    const follow = (event) => {
       const drag = dragRef.current;
-      if (!drag || drag.id !== event.pointerId) return;
-      const rawX = event.clientX - drag.startX;
-      const rawY = event.clientY - drag.startY;
+      if (!drag) return false;
+      const point = pointOf(event);
+      const rawX = point.x - drag.startX;
+      const rawY = point.y - drag.startY;
       if (!drag.axis) {
-        if (Math.abs(rawX) < LOCK && Math.abs(rawY) < LOCK) return;
+        if (Math.abs(rawX) < LOCK && Math.abs(rawY) < LOCK) return false;
         drag.axis = Math.abs(rawX) >= Math.abs(rawY) ? 'x' : 'y';
-        if (drag.axis === 'x') {
-          view.classList.add('is-dragging');
-          try {
-            view.setPointerCapture(event.pointerId);
-          } catch {
-            /* davom */
-          }
-          onDragRef.current?.(0, true);
-        }
+        if (drag.axis === 'x') onDragRef.current?.(0, true);
       }
-      if (drag.axis !== 'x') return;
-      event.preventDefault();
-      const dt = event.timeStamp - drag.lastT;
-      if (dt > 0 && dt < 64) {
-        drag.velocity = (event.clientX - drag.lastX) / dt;
-      } else if (dt >= 64) {
-        drag.velocity = 0;
-      }
-      drag.lastX = event.clientX;
-      drag.lastT = event.timeStamp;
+      if (drag.axis !== 'x') return false;
       const x = rubberX(drag.origin + rawX);
       drag.x = x;
       paintX(x, false);
       onDragRef.current?.(shiftOf(x), true);
+      return true;
+    };
+
+    const onMove = (event) => {
+      if (follow(event)) event.preventDefault();
+    };
+
+    const onTouchMove = (event) => {
+      if (follow(event)) event.preventDefault();
+    };
+
+    const onDown = (event) => {
+      if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.target?.closest?.('a, input, textarea, select, button.message-icon-btn')) return;
+      if (dragRef.current) stopDrag();
+      const point = pointOf(event);
+      const track = trackRef.current;
+      if (track) track.style.transition = 'none';
+      const origin = restX(indexRef.current);
+      paintX(origin, false);
+      dragRef.current = {
+        startX: point.x,
+        startY: point.y,
+        origin,
+        x: origin,
+        axis: '',
+      };
+      bindMove();
     };
 
     const onUp = (event) => {
       const drag = dragRef.current;
-      if (!drag || drag.id !== event.pointerId) return;
+      if (!drag) return;
+      if (event.touches && event.touches.length > 0) return;
       if (drag.axis !== 'x') {
         stopDrag();
         return;
       }
-      const width = paneWidth();
-      const x = drag.x;
+      follow(event);
       const from = indexRef.current;
-      const moved = x - restX(from);
-      const ratio = moved / width;
-      const flick = Math.abs(drag.velocity) >= FLICK;
-      const far = Math.abs(ratio) >= COMMIT;
+      const moved = drag.x - restX(from);
+      const ratio = moved / paneWidth();
       const dir = moved > 0 ? -1 : moved < 0 ? 1 : 0;
-      const flickDir = drag.velocity > 0 ? -1 : drag.velocity < 0 ? 1 : 0;
-      const go = (far && dir) || (flick && flickDir === dir && dir);
+      const go = Math.abs(ratio) >= COMMIT && dir;
       ignoreClickRef.current = Math.abs(moved) > LOCK;
       finish(from + (go ? dir : 0));
-    };
-
-    const onLost = (event) => {
-      const drag = dragRef.current;
-      if (!drag || drag.id !== event.pointerId) return;
-      if (drag.axis === 'x') onUp(event);
-      else stopDrag();
-    };
-
-    const onTouchMove = (event) => {
-      if (dragRef.current?.axis === 'x') event.preventDefault();
     };
 
     const onClick = (event) => {
@@ -205,19 +178,12 @@ const MessageCarousel = ({
     };
 
     view.addEventListener('pointerdown', onDown);
-    view.addEventListener('pointermove', onMove, { passive: false });
-    view.addEventListener('pointerup', onUp);
-    view.addEventListener('pointercancel', onUp);
-    view.addEventListener('lostpointercapture', onLost);
-    view.addEventListener('touchmove', onTouchMove, { passive: false });
+    view.addEventListener('touchstart', onDown, { passive: true });
     view.addEventListener('click', onClick, true);
     return () => {
+      stopDrag();
       view.removeEventListener('pointerdown', onDown);
-      view.removeEventListener('pointermove', onMove);
-      view.removeEventListener('pointerup', onUp);
-      view.removeEventListener('pointercancel', onUp);
-      view.removeEventListener('lostpointercapture', onLost);
-      view.removeEventListener('touchmove', onTouchMove);
+      view.removeEventListener('touchstart', onDown);
       view.removeEventListener('click', onClick, true);
     };
   }, []);
