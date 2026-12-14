@@ -24,6 +24,7 @@ const Sidebar = () => {
   const isShortsPage = pathname === '/shorts' || pathname === '/music/shorts';
   const isMusicPage = pathname === '/music';
   const isMoviesPage = pathname === '/' || pathname.startsWith('/movie/');
+  const isMessagesPage = pathname === '/messages';
   const isProfilePage = pathname === '/profile';
 
   useLayoutEffect(() => {
@@ -92,6 +93,15 @@ const Sidebar = () => {
         >
           <i className="fa-solid fa-film" aria-hidden="true" />
           <span className="sidebar-item-label">{t('navbar.movies')}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`sidebar-item${isMessagesPage ? ' sidebar-item--active' : ''}`}
+          onClick={() => navigate('/messages')}
+        >
+          <i className="fa-solid fa-comments" aria-hidden="true" />
+          <span className="sidebar-item-label">{t('navbar.messages')}</span>
         </button>
 
         <button

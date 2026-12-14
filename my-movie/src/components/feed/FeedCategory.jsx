@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import './FeedCategory.css';
@@ -29,10 +28,6 @@ const FeedCategory = ({ activeCategory, onChangeCategory }) => {
             <span>{t(category.labelKey)}</span>
           </button>
         ))}
-        <Link to="/messages" className="feed-category-messages-entry">
-          <i className="fa-solid fa-comments feed-category-messages-entry-icon" aria-hidden="true" />
-          <span>{t('feed.messages')}</span>
-        </Link>
       </ScrollTouch>
     </div>
   );
