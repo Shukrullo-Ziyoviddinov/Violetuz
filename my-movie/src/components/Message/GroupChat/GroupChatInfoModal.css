@@ -332,6 +332,41 @@
   overflow-wrap: anywhere;
 }
 
+.group-chat-info-live {
+  position: relative;
+  z-index: 1;
+  margin: 0 0.7rem 0.55rem;
+}
+
+.group-chat-info-live-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.72rem 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.group-chat-info-live-btn:hover {
+  background: #6800D6;
+}
+
+.group-chat-info-live-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+
 .group-chat-info-tools {
   position: relative;
   z-index: 1;
