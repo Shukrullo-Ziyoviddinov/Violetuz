@@ -33,6 +33,7 @@ const MessageCarousel = ({
   const onIndexRef = useRef(onIndexChange);
   const settleRef = useRef(0);
   const settlingRef = useRef(false);
+  const shownRef = useRef(index);
   indexRef.current = index;
   countRef.current = Math.max(1, count);
   onDragRef.current = onDrag;
@@ -94,6 +95,53 @@ const MessageCarousel = ({
     sizeOn();
     track.style.transition = 'none';
     track.style.transform = 'none';
+    shownRef.current = at;
+  };
+
+  const showRange = (from, to) => {
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    pagesOf().forEach((page, i) => {
+      const on = i >= lo && i <= hi;
+      page.style.display = on ? 'block' : 'none';
+      page.setAttribute('aria-hidden', on ? 'false' : 'true');
+    });
+  };
+
+  const animateTo = (from, to) => {
+    const track = trackRef.current;
+    if (!track) return;
+    if (from === to) {
+      settlingRef.current = false;
+      rest(to);
+      return;
+    }
+    settlingRef.current = true;
+    const token = ++settleRef.current;
+    const w = paneWidth();
+    const stride = strideOf(w);
+    const lo = Math.min(from, to);
+    const start = -(from - lo) * stride;
+    const dest = -(to - lo) * stride;
+    showRange(from, to);
+    sizeOn();
+    track.style.transition = 'none';
+    track.style.transform = `translate3d(${start}px, 0, 0)`;
+    void track.offsetWidth;
+    track.style.transition = EASE;
+    track.style.transform = `translate3d(${dest}px, 0, 0)`;
+    const done = () => {
+      if (token !== settleRef.current) return;
+      settlingRef.current = false;
+      rest(to);
+    };
+    const onEnd = (event) => {
+      if (event.target !== track || (event.propertyName && event.propertyName !== 'transform')) return;
+      track.removeEventListener('transitionend', onEnd);
+      done();
+    };
+    track.addEventListener('transitionend', onEnd);
+    window.setTimeout(done, 560);
   };
 
   const rubber = (at, x, w) => {
@@ -106,8 +154,15 @@ const MessageCarousel = ({
   };
 
   useLayoutEffect(() => {
-    if (dragRef.current || settlingRef.current) return;
-    rest(index);
+    if (dragRef.current) return;
+    const from = shownRef.current;
+    const to = index;
+    if (settlingRef.current) return;
+    if (from === to) {
+      rest(to);
+      return;
+    }
+    animateTo(from, to);
   }, [index]);
 
   useEffect(() => {
