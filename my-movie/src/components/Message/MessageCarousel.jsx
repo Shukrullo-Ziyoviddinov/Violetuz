@@ -8,7 +8,7 @@ const FLICK_PX = 28;
 const FLICK_MS = 280;
 const EDGE = 0.28;
 const GAP = 24;
-const EASE = 'transform 0.38s cubic-bezier(0.22, 0.8, 0.24, 1)';
+const EASE = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
 
 const pointOf = (event) => {
   const touch = event.touches?.[0] || event.changedTouches?.[0];
@@ -32,6 +32,7 @@ const MessageCarousel = ({
   const onDragRef = useRef(onDrag);
   const onIndexRef = useRef(onIndexChange);
   const settleRef = useRef(0);
+  const settlingRef = useRef(false);
   indexRef.current = index;
   countRef.current = Math.max(1, count);
   onDragRef.current = onDrag;
@@ -74,7 +75,15 @@ const MessageCarousel = ({
     const track = trackRef.current;
     if (!track) return;
     sizeOn();
-    track.style.transition = animate ? EASE : 'none';
+    if (animate) {
+      const now = track.style.transform || 'translate3d(0px, 0, 0)';
+      track.style.transition = 'none';
+      track.style.transform = now;
+      void track.offsetWidth;
+      track.style.transition = EASE;
+    } else {
+      track.style.transition = 'none';
+    }
     track.style.transform = `translate3d(${x}px, 0, 0)`;
   };
 
@@ -97,7 +106,7 @@ const MessageCarousel = ({
   };
 
   useLayoutEffect(() => {
-    if (dragRef.current) return;
+    if (dragRef.current || settlingRef.current) return;
     rest(index);
   }, [index]);
 
@@ -105,7 +114,7 @@ const MessageCarousel = ({
     const view = viewRef.current;
     if (!view) return undefined;
     const onResize = () => {
-      if (dragRef.current) return;
+      if (dragRef.current || settlingRef.current) return;
       rest(indexRef.current);
     };
     const observer = new ResizeObserver(onResize);
@@ -130,21 +139,39 @@ const MessageCarousel = ({
       unbindMove();
     };
 
-    const finish = (next) => {
+    const finish = (next, fromX) => {
       const from = indexRef.current;
       const at = Math.max(0, Math.min(lastIndex(), next));
       const w = paneWidth();
       const origin = originOf(from, w);
       const dest = origin + (at - from) * -strideOf(w);
+      const start = Number.isFinite(fromX) ? fromX : origin;
       stopDrag();
+      settlingRef.current = true;
+      showPages(from, true);
+      const track = trackRef.current;
+      if (track) {
+        sizeOn();
+        track.style.transition = 'none';
+        track.style.transform = `translate3d(${start}px, 0, 0)`;
+        void track.offsetWidth;
+        track.style.transition = EASE;
+        track.style.transform = `translate3d(${dest}px, 0, 0)`;
+      }
       onDragRef.current?.(0, false);
-      paint(dest, true);
       const token = ++settleRef.current;
       const done = () => {
-        if (token !== settleRef.current || dragRef.current) return;
+        if (token !== settleRef.current) return;
+        settlingRef.current = false;
         rest(at);
       };
-      window.setTimeout(done, 400);
+      const onEnd = (event) => {
+        if (event.target !== track || (event.propertyName && event.propertyName !== 'transform')) return;
+        track.removeEventListener('transitionend', onEnd);
+        done();
+      };
+      track?.addEventListener('transitionend', onEnd);
+      window.setTimeout(done, 560);
       if (at !== from) onIndexRef.current?.(at);
     };
 
@@ -259,7 +286,7 @@ const MessageCarousel = ({
       const quick = life <= FLICK_MS && Math.abs(moved) >= FLICK_PX;
       const go = dir && (far || flick || quick);
       ignoreClickRef.current = Math.abs(moved) > LOCK;
-      finish(from + (go ? dir : 0));
+      finish(from + (go ? dir : 0), drag.x);
     };
 
     const onClick = (event) => {
