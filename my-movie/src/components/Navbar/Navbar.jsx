@@ -273,13 +273,13 @@ const Navbar = () => {
         <div className="navbar-left">
           <div className="navbar-logo" onClick={() => navigate('/')}>
             <img
-              src="/img/newlogo_preview_rev_1.png"
+              src="/img/vnewlogo_preview_rev_1.png"
               alt="VIOLET"
               className="navbar-logo-img navbar-logo-img--desktop"
             />
             <img
-              src="/img/vlvioletplay_preview_rev_1.png"
-              alt="VL"
+              src="/img/vnewlogo_preview_rev_1.png"
+              alt="VIOLET"
               className="navbar-logo-img navbar-logo-img--mobile"
             />
           </div>
