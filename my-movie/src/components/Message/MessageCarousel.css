@@ -8,8 +8,7 @@
 .message-carousel {
   flex: 1 0 auto;
   min-height: min(70vh, 32rem);
-  overflow-x: hidden;
-  overflow-y: visible;
+  overflow: hidden;
   width: 100%;
   margin-top: 1rem;
   touch-action: pan-y;
@@ -25,8 +24,6 @@
   box-sizing: border-box;
   flex: 0 0 100%;
   width: 100%;
-  max-width: 100%;
-  min-width: 100%;
   min-height: min(70vh, 32rem);
   overflow: hidden;
   background: #0a0a0a;

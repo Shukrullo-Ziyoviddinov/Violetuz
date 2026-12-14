@@ -30,6 +30,7 @@ const MessageCarousel = ({
   const countRef = useRef(count);
   const onDragRef = useRef(onDrag);
   const onIndexRef = useRef(onIndexChange);
+  const settleRef = useRef(0);
   indexRef.current = index;
   countRef.current = Math.max(1, count);
   onDragRef.current = onDrag;
@@ -37,66 +38,64 @@ const MessageCarousel = ({
 
   const paneWidth = () => Math.max(1, viewRef.current?.clientWidth || 1);
   const lastIndex = () => Math.max(0, countRef.current - 1);
-  const restX = (at) => -at * paneWidth();
-  const minX = () => -lastIndex() * paneWidth();
 
-  const sizePages = () => {
+  const pagesOf = () => Array.from(trackRef.current?.children || []);
+
+  const showPages = (at, swipe) => {
+    pagesOf().forEach((page, i) => {
+      const on = swipe ? Math.abs(i - at) <= 1 : i === at;
+      page.style.display = on ? 'block' : 'none';
+      page.setAttribute('aria-hidden', on ? 'false' : 'true');
+    });
+  };
+
+  const sizeOn = () => {
     const w = paneWidth();
     const track = trackRef.current;
-    if (!track) return w;
-    const n = countRef.current;
+    if (!track) return { w, n: 1 };
+    const on = pagesOf().filter((page) => page.style.display !== 'none');
+    const n = Math.max(1, on.length);
     track.style.width = `${n * w}px`;
-    Array.from(track.children).forEach((page) => {
+    on.forEach((page) => {
       page.style.flex = `0 0 ${w}px`;
       page.style.width = `${w}px`;
       page.style.minWidth = `${w}px`;
       page.style.maxWidth = `${w}px`;
     });
-    return w;
+    return { w, n };
   };
 
-  const revealPages = (at, neighbors) => {
-    const track = trackRef.current;
-    if (!track) return;
-    Array.from(track.children).forEach((page, i) => {
-      const show = i === at || (neighbors && Math.abs(i - at) === 1);
-      page.style.visibility = show ? 'visible' : 'hidden';
-      page.setAttribute('aria-hidden', show ? 'false' : 'true');
-    });
-  };
+  const originOf = (at, w) => (at > 0 ? -w : 0);
 
-  const restTrack = (at) => {
+  const paint = (x, animate) => {
     const track = trackRef.current;
     if (!track) return;
-    const w = sizePages();
-    track.style.transition = 'none';
-    track.style.transform = 'none';
-    track.style.marginLeft = `${-at * w}px`;
-  };
-
-  const paintX = (x, animate) => {
-    const track = trackRef.current;
-    if (!track) return;
-    sizePages();
-    track.style.marginLeft = '0';
+    sizeOn();
     track.style.transition = animate ? EASE : 'none';
     track.style.transform = `translate3d(${x}px, 0, 0)`;
   };
 
-  const rubberX = (x) => {
-    const min = minX();
+  const rest = (at) => {
+    const track = trackRef.current;
+    if (!track) return;
+    showPages(at, false);
+    sizeOn();
+    track.style.transition = 'none';
+    track.style.transform = 'none';
+  };
+
+  const rubber = (at, x, w) => {
+    const origin = originOf(at, w);
+    const min = at < lastIndex() ? origin - w : origin;
     const max = 0;
     if (x > max) return max + (x - max) * EDGE;
     if (x < min) return min + (x - min) * EDGE;
     return x;
   };
 
-  const shiftOf = (x) => (-x / paneWidth()) - indexRef.current;
-
   useLayoutEffect(() => {
     if (dragRef.current) return;
-    revealPages(index, false);
-    restTrack(index);
+    rest(index);
   }, [index]);
 
   useEffect(() => {
@@ -104,7 +103,7 @@ const MessageCarousel = ({
     if (!view) return undefined;
     const onResize = () => {
       if (dragRef.current) return;
-      restTrack(indexRef.current);
+      rest(indexRef.current);
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(view);
@@ -131,18 +130,18 @@ const MessageCarousel = ({
     const finish = (next) => {
       const from = indexRef.current;
       const at = Math.max(0, Math.min(lastIndex(), next));
+      const w = paneWidth();
+      const origin = originOf(from, w);
+      const dest = origin + (at - from) * -w;
       stopDrag();
       onDragRef.current?.(0, false);
-      revealPages(at, false);
-      paintX(restX(at), true);
-      const track = trackRef.current;
+      paint(dest, true);
+      const token = ++settleRef.current;
       const done = () => {
-        track?.removeEventListener('transitionend', done);
-        if (dragRef.current) return;
-        restTrack(at);
+        if (token !== settleRef.current || dragRef.current) return;
+        rest(at);
       };
-      track?.addEventListener('transitionend', done);
-      window.setTimeout(done, 420);
+      window.setTimeout(done, 400);
       if (at !== from) onIndexRef.current?.(at);
     };
 
@@ -152,6 +151,14 @@ const MessageCarousel = ({
       window.addEventListener('pointerup', onUp);
       window.addEventListener('touchend', onUp);
       window.addEventListener('touchcancel', onUp);
+    };
+
+    const beginSwipe = (at) => {
+      const w = paneWidth();
+      showPages(at, true);
+      const origin = originOf(at, w);
+      paint(origin, false);
+      return origin;
     };
 
     const follow = (event) => {
@@ -164,7 +171,7 @@ const MessageCarousel = ({
         if (Math.abs(rawX) < LOCK && Math.abs(rawY) < LOCK) return false;
         drag.axis = Math.abs(rawX) >= Math.abs(rawY) ? 'x' : 'y';
         if (drag.axis === 'x') {
-          revealPages(indexRef.current, true);
+          drag.origin = beginSwipe(indexRef.current);
           onDragRef.current?.(0, true);
         }
       }
@@ -175,10 +182,11 @@ const MessageCarousel = ({
       else if (dt >= 80) drag.velocity = 0;
       drag.lastX = point.x;
       drag.lastT = now;
-      const x = rubberX(drag.origin + rawX);
+      const w = paneWidth();
+      const x = rubber(indexRef.current, drag.origin + rawX, w);
       drag.x = x;
-      paintX(x, false);
-      onDragRef.current?.(shiftOf(x), true);
+      paint(x, false);
+      onDragRef.current?.((drag.origin - x) / w, true);
       return true;
     };
 
@@ -195,10 +203,11 @@ const MessageCarousel = ({
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if (event.target?.closest?.('a, input, textarea, select, button.message-icon-btn')) return;
       if (dragRef.current) stopDrag();
+      settleRef.current += 1;
       const point = pointOf(event);
-      const track = trackRef.current;
-      const origin = restX(indexRef.current);
-      paintX(origin, false);
+      const at = indexRef.current;
+      rest(at);
+      const origin = originOf(at, paneWidth());
       dragRef.current = {
         startX: point.x,
         startY: point.y,
@@ -228,15 +237,18 @@ const MessageCarousel = ({
           && (Math.abs(rawX) >= FLICK_PX || Math.abs(vx) >= FLICK);
         if (!flickish) {
           stopDrag();
+          rest(indexRef.current);
           return;
         }
+        drag.origin = beginSwipe(indexRef.current);
         drag.axis = 'x';
-        drag.x = rubberX(drag.origin + rawX);
+        drag.x = rubber(indexRef.current, drag.origin + rawX, paneWidth());
         drag.velocity = vx;
       }
       const from = indexRef.current;
-      const moved = drag.x - restX(from);
-      const ratio = moved / paneWidth();
+      const w = paneWidth();
+      const moved = drag.x - drag.origin;
+      const ratio = moved / w;
       const dir = moved > 0 ? -1 : moved < 0 ? 1 : 0;
       const flickDir = drag.velocity > 0 ? -1 : drag.velocity < 0 ? 1 : 0;
       const far = Math.abs(ratio) >= COMMIT;
