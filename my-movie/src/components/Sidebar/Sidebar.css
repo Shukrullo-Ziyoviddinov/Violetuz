@@ -96,16 +96,25 @@
   }
 
   .sidebar-item:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: transparent;
+    color: #7f00ff;
   }
 
-  .sidebar-item--active {
-    background: rgba(255, 255, 255, 0.12);
-    font-weight: 600;
+  .sidebar-item--active,
+  .sidebar-item--active i,
+  .sidebar-item--active .sidebar-item-label {
+    background: transparent;
+    color: #7f00ff;
   }
 
-  .sidebar-item--active:hover {
-    background: rgba(255, 255, 255, 0.16);
+  .sidebar--expanded .sidebar-item--active {
+    background: #ffffff1f;
+    color: #7f00ff;
+  }
+
+  .sidebar--expanded .sidebar-item--active i,
+  .sidebar--expanded .sidebar-item--active .sidebar-item-label {
+    color: #7f00ff;
   }
 
   .sidebar-user-avatar {
