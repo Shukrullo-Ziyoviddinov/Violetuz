@@ -7,6 +7,7 @@ const FLICK = 0.32;
 const FLICK_PX = 28;
 const FLICK_MS = 280;
 const EDGE = 0.28;
+const GAP = 24;
 const EASE = 'transform 0.38s cubic-bezier(0.22, 0.8, 0.24, 1)';
 
 const pointOf = (event) => {
@@ -37,6 +38,7 @@ const MessageCarousel = ({
   onIndexRef.current = onIndexChange;
 
   const paneWidth = () => Math.max(1, viewRef.current?.clientWidth || 1);
+  const strideOf = (w) => w + GAP;
   const lastIndex = () => Math.max(0, countRef.current - 1);
 
   const pagesOf = () => Array.from(trackRef.current?.children || []);
@@ -55,7 +57,8 @@ const MessageCarousel = ({
     if (!track) return { w, n: 1 };
     const on = pagesOf().filter((page) => page.style.display !== 'none');
     const n = Math.max(1, on.length);
-    track.style.width = `${n * w}px`;
+    track.style.columnGap = `${GAP}px`;
+    track.style.width = `${n * w + Math.max(0, n - 1) * GAP}px`;
     on.forEach((page) => {
       page.style.flex = `0 0 ${w}px`;
       page.style.width = `${w}px`;
@@ -65,7 +68,7 @@ const MessageCarousel = ({
     return { w, n };
   };
 
-  const originOf = (at, w) => (at > 0 ? -w : 0);
+  const originOf = (at, w) => (at > 0 ? -strideOf(w) : 0);
 
   const paint = (x, animate) => {
     const track = trackRef.current;
@@ -86,7 +89,7 @@ const MessageCarousel = ({
 
   const rubber = (at, x, w) => {
     const origin = originOf(at, w);
-    const min = at < lastIndex() ? origin - w : origin;
+    const min = at < lastIndex() ? origin - strideOf(w) : origin;
     const max = 0;
     if (x > max) return max + (x - max) * EDGE;
     if (x < min) return min + (x - min) * EDGE;
@@ -132,7 +135,7 @@ const MessageCarousel = ({
       const at = Math.max(0, Math.min(lastIndex(), next));
       const w = paneWidth();
       const origin = originOf(from, w);
-      const dest = origin + (at - from) * -w;
+      const dest = origin + (at - from) * -strideOf(w);
       stopDrag();
       onDragRef.current?.(0, false);
       paint(dest, true);
@@ -186,7 +189,7 @@ const MessageCarousel = ({
       const x = rubber(indexRef.current, drag.origin + rawX, w);
       drag.x = x;
       paint(x, false);
-      onDragRef.current?.((drag.origin - x) / w, true);
+      onDragRef.current?.((drag.origin - x) / strideOf(w), true);
       return true;
     };
 
@@ -248,7 +251,7 @@ const MessageCarousel = ({
       const from = indexRef.current;
       const w = paneWidth();
       const moved = drag.x - drag.origin;
-      const ratio = moved / w;
+      const ratio = moved / strideOf(w);
       const dir = moved > 0 ? -1 : moved < 0 ? 1 : 0;
       const flickDir = drag.velocity > 0 ? -1 : drag.velocity < 0 ? 1 : 0;
       const far = Math.abs(ratio) >= COMMIT;
