@@ -1,8 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import './MessageCarousel.css';
 
-const LOCK = 6;
+const LOCK = 4;
 const COMMIT = 0.3;
+const FLICK = 0.32;
+const FLICK_PX = 28;
+const FLICK_MS = 280;
 const EDGE = 0.28;
 const EASE = 'transform 0.38s cubic-bezier(0.22, 0.8, 0.24, 1)';
 
@@ -117,6 +120,12 @@ const MessageCarousel = ({
         if (drag.axis === 'x') onDragRef.current?.(0, true);
       }
       if (drag.axis !== 'x') return false;
+      const now = event.timeStamp || performance.now();
+      const dt = now - drag.lastT;
+      if (dt > 0 && dt < 80) drag.velocity = (point.x - drag.lastX) / dt;
+      else if (dt >= 80) drag.velocity = 0;
+      drag.lastX = point.x;
+      drag.lastT = now;
       const x = rubberX(drag.origin + rawX);
       drag.x = x;
       paintX(x, false);
@@ -145,9 +154,13 @@ const MessageCarousel = ({
       dragRef.current = {
         startX: point.x,
         startY: point.y,
+        startT: event.timeStamp || performance.now(),
+        lastX: point.x,
+        lastT: event.timeStamp || performance.now(),
         origin,
         x: origin,
         axis: '',
+        velocity: 0,
       };
       bindMove();
     };
@@ -156,16 +169,32 @@ const MessageCarousel = ({
       const drag = dragRef.current;
       if (!drag) return;
       if (event.touches && event.touches.length > 0) return;
-      if (drag.axis !== 'x') {
-        stopDrag();
-        return;
-      }
       follow(event);
+      const point = pointOf(event);
+      const rawX = point.x - drag.startX;
+      const rawY = point.y - drag.startY;
+      const life = Math.max(1, (event.timeStamp || performance.now()) - drag.startT);
+      if (drag.axis !== 'x') {
+        const vx = rawX / life;
+        const flickish = Math.abs(rawX) >= Math.abs(rawY)
+          && (Math.abs(rawX) >= FLICK_PX || Math.abs(vx) >= FLICK);
+        if (!flickish) {
+          stopDrag();
+          return;
+        }
+        drag.axis = 'x';
+        drag.x = rubberX(drag.origin + rawX);
+        drag.velocity = vx;
+      }
       const from = indexRef.current;
       const moved = drag.x - restX(from);
       const ratio = moved / paneWidth();
       const dir = moved > 0 ? -1 : moved < 0 ? 1 : 0;
-      const go = Math.abs(ratio) >= COMMIT && dir;
+      const flickDir = drag.velocity > 0 ? -1 : drag.velocity < 0 ? 1 : 0;
+      const far = Math.abs(ratio) >= COMMIT;
+      const flick = Math.abs(drag.velocity) >= FLICK && flickDir === dir;
+      const quick = life <= FLICK_MS && Math.abs(moved) >= FLICK_PX;
+      const go = dir && (far || flick || quick);
       ignoreClickRef.current = Math.abs(moved) > LOCK;
       finish(from + (go ? dir : 0));
     };
