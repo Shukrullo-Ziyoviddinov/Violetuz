@@ -97,6 +97,7 @@ const MODAL_SELECTOR = [
   '.add-account-overlay',
   '.chanel-filter-modal',
   '.chat-mute-sheet--mobile',
+  '.post-menu-sheet',
 ].join(', ');
 
 const getMaxDrop = () =>

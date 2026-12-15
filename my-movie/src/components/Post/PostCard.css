@@ -13,16 +13,19 @@
   scroll-margin-top: 88px;
 }
 
-.channel-post-card--skeleton {
-  min-height: 220px;
-  background: linear-gradient(90deg, #171326 0%, #1e1933 50%, #171326 100%);
-  background-size: 200% 100%;
-  animation: channel-post-shimmer 1.4s ease infinite;
+.channel-post-card.is-skeleton .channel-post-body {
+  display: flex;
+  flex-direction: column;
 }
 
-@keyframes channel-post-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
+.channel-post-card.is-skeleton .channel-post-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.channel-post-card.is-skeleton .channel-post-tile {
+  cursor: default;
 }
 
 .channel-post-header {

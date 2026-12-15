@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import PostCard from './PostCard';
+import PostCardSkeleton from './PostCardSkeleton';
 import { fetchPostsByChannel } from './postsApi';
 import './ChannelPosts.css';
 
@@ -31,7 +32,7 @@ const ChannelPosts = ({ channelId, channel, focusPostId }) => {
     return (
       <div className="channel-posts" aria-busy="true">
         {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="channel-post-card channel-post-card--skeleton" />
+          <PostCardSkeleton key={index} />
         ))}
       </div>
     );
