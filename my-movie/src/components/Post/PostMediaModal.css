@@ -99,6 +99,18 @@ body:has(.post-media-modal-overlay) .watch-settings-modal {
   visibility: hidden;
 }
 
+.post-media-modal .trailer-modal-controls-overlay,
+.post-media-modal .trailer-modal-bottom-controls {
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.post-media-modal:not(.is-chrome-on) .trailer-modal-controls-overlay,
+.post-media-modal:not(.is-chrome-on) .trailer-modal-bottom-controls {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 .post-media-modal-top,
 .post-media-modal-meta,
 .post-media-modal-dots {

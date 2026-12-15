@@ -10,6 +10,7 @@ import './PostMediaModal.css';
 
 const MOBILE_BREAKPOINT = 768;
 const CLOSE_MS = 340;
+const CHROME_MS = 280;
 const SLIDE_GAP = 16;
 const SWIPE_SKIP = 'button, input, .trailer-modal-bottom-controls, .trailer-modal-progress-container, .trailer-modal-control-btn, .watch-settings-modal';
 
@@ -52,6 +53,7 @@ const PostMediaModal = ({
   const [slideWidth, setSlideWidth] = useState(0);
   const [trackReady, setTrackReady] = useState(false);
   const [heroOn, setHeroOn] = useState(() => Boolean(origin));
+  const [chromeOn, setChromeOn] = useState(false);
   const flyRef = useRef(null);
 
   const total = items.length;
@@ -75,6 +77,7 @@ const PostMediaModal = ({
     setSheetOpen(false);
     setIsClosing(false);
     setHeroOn(false);
+    setChromeOn(false);
     flyRef.current?.release();
     onClose?.();
   }, [onClose]);
@@ -83,15 +86,24 @@ const PostMediaModal = ({
     if (closingRef.current) return;
     if (!fromHardware) releaseRef.current();
     closingRef.current = true;
-    setSheetOpen(false);
-    setIsClosing(true);
-    setHeroOn(true);
-    if (flyRef.current?.close) {
-      flyRef.current.close(finishClose);
+    setChromeOn(false);
+    const beginFly = () => {
+      setSheetOpen(false);
+      setIsClosing(true);
+      setHeroOn(true);
+      if (flyRef.current?.close) {
+        flyRef.current.close(finishClose);
+        return;
+      }
+      closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
+    };
+    const wait = isVideoItem(items[safeIndex]) && chromeOn ? CHROME_MS : 0;
+    if (wait) {
+      closeTimerRef.current = window.setTimeout(beginFly, wait);
       return;
     }
-    closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
-  }, [finishClose]);
+    beginFly();
+  }, [finishClose, items, safeIndex, chromeOn]);
 
   const { releaseHistory } = useModalHardwareBack({
     historyKey: 'violetPostMediaModal',
@@ -109,6 +121,7 @@ const PostMediaModal = ({
       setSlideWidth(0);
       setDragging(false);
       setDragX(0);
+      setChromeOn(false);
       return undefined;
     }
     if (closeTimerRef.current) {
@@ -258,6 +271,7 @@ const PostMediaModal = ({
     sheetOpen && !isClosing ? 'post-media-modal--open' : '',
     isClosing ? 'post-media-modal--closing' : '',
     heroOn ? 'is-flying' : '',
+    chromeOn ? 'is-chrome-on' : '',
   ].filter(Boolean).join(' ');
 
   const flySrc = current
@@ -279,7 +293,14 @@ const PostMediaModal = ({
         postId={post?.id}
         index={safeIndex}
         stageRef={stageRef}
-        onFlying={setHeroOn}
+        onFlying={(flying) => {
+          setHeroOn(flying);
+          if (flying || closingRef.current) {
+            setChromeOn(false);
+            return;
+          }
+          window.requestAnimationFrame(() => setChromeOn(true));
+        }}
       />
       <div className={sheetClass} onClick={(event) => event.stopPropagation()}>
         <header className="post-media-modal-top">
