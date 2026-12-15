@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import LikeButton from '../../Music/LikeButton/LikeButton';
@@ -8,6 +8,7 @@ import ShortsVideoThumb from '../ShortsVideos/ShortsVideoThumb';
 import { useWishlist } from '../../context/WishlistContext';
 import { formatActionCount } from '../../utils/utils';
 import { shortsWishlistType } from '../../store/slices/wishlistUtils';
+import { useFeedShortsActive } from './FeedShortsPlayback';
 import './FeedShortsCard.css';
 
 const FeedShortsCard = ({ item }) => {
@@ -20,6 +21,12 @@ const FeedShortsCard = ({ item }) => {
   const [muted, setMuted] = useState(true);
 
   const shortsId = item.shortsId ?? item.videoId ?? item.catalogId;
+  const playbackKey = `${item.type}:${shortsId}`;
+  const { isActive, report } = useFeedShortsActive(playbackKey);
+  const onIntersectRatio = useCallback(
+    (ratio) => report(playbackKey, ratio),
+    [playbackKey, report]
+  );
   const isMusic = item.type === 'musicshorts';
   const wishlistType = item.wishlistType || shortsWishlistType(item);
   const saved = isInWishlist(shortsId, wishlistType);
@@ -127,6 +134,8 @@ const FeedShortsCard = ({ item }) => {
         <ShortsVideoThumb
           videoSrc={videoSrc}
           playWhenVisible
+          playbackActive={isActive}
+          onIntersectRatio={onIntersectRatio}
           deferMedia
           muted={muted}
           className="shorts-video-thumb feed-shorts-card-thumb"

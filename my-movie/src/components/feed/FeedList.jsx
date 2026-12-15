@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import FeedItem from './FeedItem';
+import { FeedShortsPlaybackProvider } from './FeedShortsPlayback';
 import PostCardSkeleton from '../Post/PostCardSkeleton';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
@@ -232,11 +233,13 @@ const FeedList = ({ items, loading = false, category = 'all' }) => {
   }
 
   return (
-    <div className="feed-list">
-      {visibleItems.map((item) => (
-        <FeedItem key={item.id} item={item} />
-      ))}
-    </div>
+    <FeedShortsPlaybackProvider>
+      <div className="feed-list">
+        {visibleItems.map((item) => (
+          <FeedItem key={item.id} item={item} />
+        ))}
+      </div>
+    </FeedShortsPlaybackProvider>
   );
 };
 

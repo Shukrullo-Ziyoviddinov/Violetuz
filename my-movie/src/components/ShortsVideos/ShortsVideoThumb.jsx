@@ -15,6 +15,8 @@ const ShortsVideoThumb = ({
   loading = false,
   deferMedia = false,
   playWhenVisible = false,
+  playbackActive = true,
+  onIntersectRatio,
   muted = true,
   onClick,
   onMouseEnter,
@@ -54,13 +56,18 @@ const ShortsVideoThumb = ({
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        setAutoVisible(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.35));
+        const ratio = entry?.isIntersecting ? entry.intersectionRatio || 0 : 0;
+        setAutoVisible(ratio >= 0.35);
+        onIntersectRatio?.(ratio);
       },
-      { threshold: [0, 0.25, 0.35, 0.5, 0.75, 1] }
+      { threshold: [0, 0.1, 0.2, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] }
     );
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [autoPlay, videoSrc]);
+    return () => {
+      onIntersectRatio?.(0);
+      observer.disconnect();
+    };
+  }, [autoPlay, videoSrc, onIntersectRatio]);
 
   useEffect(() => {
     if (autoPlay && visible) setKeepVideo(true);
@@ -74,7 +81,9 @@ const ShortsVideoThumb = ({
     return () => document.removeEventListener('visibilitychange', sync);
   }, [autoPlay]);
 
-  const shouldPlay = Boolean(autoPlay && visible && pageVisible && videoSrc && !failed);
+  const shouldPlay = Boolean(
+    autoPlay && playbackActive && visible && pageVisible && videoSrc && !failed
+  );
 
   useEffect(() => {
     const el = videoRef.current;
