@@ -1,3 +1,11 @@
+body:has(.post-media-modal-overlay) .movie-detail-comments-modal-overlay {
+  z-index: 100010;
+}
+
+body:has(.post-media-modal-overlay) .movie-detail-comments-modal {
+  z-index: 100011;
+}
+
 .post-media-modal-overlay {
   position: fixed;
   inset: 0;

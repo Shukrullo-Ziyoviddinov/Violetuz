@@ -260,6 +260,13 @@
   margin-top: 0.65rem;
 }
 
+.channel-post-viewer-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-shrink: 0;
+}
+
 .channel-post-stats {
   display: flex;
   align-items: center;

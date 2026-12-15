@@ -154,7 +154,21 @@ const PostActions = ({
             {formatPostViews(views, lang)}
           </span>
         </div>
-        {shareControl}
+        <div className="channel-post-viewer-end">
+          {shareControl}
+          <button
+            type="button"
+            className={`channel-post-save${saved ? ' is-active' : ''}`}
+            aria-label="Save"
+            aria-pressed={saved}
+            onClick={() => {
+              if (postId == null) return;
+              toggleWishlist(postId, 'post');
+            }}
+          >
+            <SaveIcon filled={saved} />
+          </button>
+        </div>
       </footer>
     );
   }
