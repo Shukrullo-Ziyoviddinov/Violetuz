@@ -61,19 +61,38 @@
 }
 
 .feed-shorts-card-media {
+  position: relative;
   width: 100%;
-  height: 190px;
+  height: 155px;
+  max-height: 155px;
+  min-height: 0;
   border-radius: 10px;
   overflow: hidden;
   background: #120d1c;
 }
 
 .feed-shorts-card-media .shorts-video-thumb,
-.feed-shorts-card-thumb,
-.feed-shorts-card-media video {
+.feed-shorts-card-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  aspect-ratio: auto;
+  display: block;
+  overflow: hidden;
+  cursor: inherit;
+  background: #120d1c;
+}
+
+.feed-shorts-card-media video,
+.feed-shorts-card-media .shorts-video-preview {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   display: block;
 }
 
@@ -134,11 +153,14 @@
 }
 
 .feed-shorts-comment-btn,
-.feed-shorts-views {
+.feed-shorts-views,
+.feed-shorts-card .feed-shorts-views.movie-detail-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
+  width: auto;
+  min-width: 0;
   height: 25px;
   padding: 0 0.6rem;
   border: none;
@@ -148,6 +170,7 @@
   cursor: pointer;
   font-size: 0.78rem;
   font-weight: 500;
+  flex-direction: row;
 }
 
 .feed-shorts-comment-btn svg,
@@ -180,8 +203,16 @@
   color: rgba(127, 0, 255, 1);
 }
 
-@media (max-width: 768px) {
+@media (min-width: 900px) {
   .feed-shorts-card-media {
-    height: 220px;
+    height: 105px;
+    max-height: 105px;
+  }
+}
+
+@media (max-width: 900px) and (min-width: 501px) {
+  .feed-shorts-card-media {
+    height: 105px;
+    max-height: 105px;
   }
 }
