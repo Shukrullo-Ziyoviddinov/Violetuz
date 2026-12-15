@@ -372,7 +372,7 @@ const PostMediaModal = ({
               );
             })}
           </div>
-          {total > 1 ? (
+          {total > 1 && !isVideoItem(current) ? (
             <div className="post-media-modal-dots" aria-hidden="true">
               {items.map((item, i) => (
                 <span key={`${item.url}-${i}`} className={i === safeIndex ? 'is-active' : ''} />
