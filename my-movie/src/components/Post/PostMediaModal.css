@@ -95,13 +95,6 @@ body:has(.post-media-modal-overlay) .watch-settings-modal {
   background: transparent;
 }
 
-.post-media-modal.is-flying .post-media-modal-top,
-.post-media-modal.is-flying .post-media-modal-meta,
-.post-media-modal.is-flying .post-media-modal-dots {
-  opacity: 0;
-  pointer-events: none;
-}
-
 .post-media-modal.is-flying .post-media-modal-slide > * {
   visibility: hidden;
 }
@@ -109,7 +102,20 @@ body:has(.post-media-modal-overlay) .watch-settings-modal {
 .post-media-modal-top,
 .post-media-modal-meta,
 .post-media-modal-dots {
-  transition: opacity 0.28s ease;
+  opacity: 0;
+  transition: opacity 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.post-media-modal--open .post-media-modal-top,
+.post-media-modal--open .post-media-modal-meta,
+.post-media-modal--open .post-media-modal-dots {
+  opacity: 1;
+}
+
+.post-media-modal--closing .post-media-modal-top,
+.post-media-modal--closing .post-media-modal-meta,
+.post-media-modal--closing .post-media-modal-dots {
+  opacity: 0;
 }
 
 .post-media-modal-top {
