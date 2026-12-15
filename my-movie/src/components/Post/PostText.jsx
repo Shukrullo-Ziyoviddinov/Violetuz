@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getLocalizedText } from '../../utils/utils';
 import PostTextModal from './PostTextModal';
 
-const PostText = ({ text, hasMedia = false }) => {
+const PostText = ({ text, hasMedia = false, lines }) => {
   const { t, i18n } = useTranslation();
   const lang = String(i18n.language || 'uz').slice(0, 2);
   const body = String(getLocalizedText(text, lang) || '').trim();
@@ -21,7 +21,7 @@ const PostText = ({ text, hasMedia = false }) => {
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(node);
     return () => observer?.disconnect();
-  }, [body, hasMedia]);
+  }, [body, hasMedia, lines]);
 
   if (!body) return null;
 
@@ -29,7 +29,7 @@ const PostText = ({ text, hasMedia = false }) => {
     <div className="channel-post-body">
       <p
         ref={textRef}
-        className={`channel-post-text${hasMedia ? ' channel-post-text--media' : ' channel-post-text--plain'}`}
+        className={`channel-post-text${Number(lines) === 1 ? ' channel-post-text--one' : hasMedia ? ' channel-post-text--media' : ' channel-post-text--plain'}`}
       >
         {body}
       </p>

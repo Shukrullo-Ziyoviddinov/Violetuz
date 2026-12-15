@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
+import React from 'react';
 import { formatPostDuration, getPostMediaLayout, visibleMediaCount } from './postFormat';
 
 const MediaFallback = () => (
@@ -8,29 +7,10 @@ const MediaFallback = () => (
   </span>
 );
 
-const PostMediaTile = ({ item, extraCount = 0, onEngage, previewOnly = false }) => {
-  const [playing, setPlaying] = useState(false);
+const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen }) => {
   const isVideo = item?.type === 'video';
   const preview = isVideo ? item.thumbnail || item.url : item.url;
   const showExtra = extraCount > 0;
-
-  if (!previewOnly && isVideo && playing) {
-    return (
-      <div
-        className="channel-post-tile is-video is-playing"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <VideoPlayerControls
-          src={item.url}
-          poster={item.thumbnail || ''}
-          autoPlay
-          objectFit="cover"
-          className="channel-post-player"
-          resetKey={item.url}
-        />
-      </div>
-    );
-  }
 
   const inner = (
     <>
@@ -67,17 +47,14 @@ const PostMediaTile = ({ item, extraCount = 0, onEngage, previewOnly = false }) 
     <button
       type="button"
       className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
-      onClick={() => {
-        onEngage?.();
-        if (isVideo) setPlaying(true);
-      }}
+      onClick={() => onOpen?.()}
     >
       {inner}
     </button>
   );
 };
 
-const PostMediaGrid = ({ media = [], onEngage, previewOnly = false }) => {
+const PostMediaGrid = ({ media = [], previewOnly = false, onOpen }) => {
   const items = Array.isArray(media) ? media.filter((item) => item?.url) : [];
   const layout = getPostMediaLayout(items.length);
   if (layout === 'none') return null;
@@ -93,8 +70,8 @@ const PostMediaGrid = ({ media = [], onEngage, previewOnly = false }) => {
           key={`${item.type}-${item.url}-${index}`}
           item={item}
           extraCount={index === tiles.length - 1 ? extraCount : 0}
-          onEngage={onEngage}
           previewOnly={previewOnly}
+          onOpen={previewOnly ? undefined : () => onOpen?.(index)}
         />
       ))}
     </div>

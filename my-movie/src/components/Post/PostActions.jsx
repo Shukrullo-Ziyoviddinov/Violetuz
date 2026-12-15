@@ -38,6 +38,7 @@ const PostActions = ({
   lang = 'uz',
   onReaction,
   onOpenComments,
+  layout = 'card',
 }) => {
   const { isLoggedIn } = useAuth();
   const { toggleWishlist, isInWishlist } = useWishlist();
@@ -103,21 +104,55 @@ const PostActions = ({
 
   const sharePath = getPostSharePath(channelId, postId);
 
+  const likeButton = (
+    <button
+      type="button"
+      className={`channel-post-vote${reaction === 'like' ? ' is-active' : ''}`}
+      aria-label="Like"
+      aria-pressed={reaction === 'like'}
+      disabled={pending}
+      onClick={() => sendReaction('like')}
+    >
+      <ThumbUpIcon filled={reaction === 'like'} />
+      <span>{formatCount(likes)}</span>
+    </button>
+  );
+
+  const shareControl = sharePath ? (
+    <ShareButton
+      movie={{ title: shareTitle || '' }}
+      sharePath={sharePath}
+      icon="send"
+      dropdownInPortal
+      className="channel-post-share-wrap"
+      buttonClassName="channel-post-share"
+    />
+  ) : null;
+
+  if (layout === 'viewer') {
+    return (
+      <footer className="channel-post-actions channel-post-actions--viewer">
+        <div className="channel-post-stats">
+          {likeButton}
+          <button type="button" className="channel-post-stat" onClick={onOpenComments}>
+            <i className="fa-regular fa-comment" aria-hidden="true" />
+            {formatCount(commentsCount)}
+          </button>
+          {shareControl}
+        </div>
+        <span className="channel-post-stat">
+          <i className="fa-regular fa-eye" aria-hidden="true" />
+          {formatPostViews(views, lang)}
+        </span>
+      </footer>
+    );
+  }
+
   return (
     <footer className="channel-post-actions">
       <div className="channel-post-stats">
         <div className="channel-post-votes">
-          <button
-            type="button"
-            className={`channel-post-vote${reaction === 'like' ? ' is-active' : ''}`}
-            aria-label="Like"
-            aria-pressed={reaction === 'like'}
-            disabled={pending}
-            onClick={() => sendReaction('like')}
-          >
-            <ThumbUpIcon filled={reaction === 'like'} />
-            <span>{formatCount(likes)}</span>
-          </button>
+          {likeButton}
           <button
             type="button"
             className={`channel-post-vote${reaction === 'dislike' ? ' is-active' : ''}`}
@@ -138,16 +173,7 @@ const PostActions = ({
           <i className="fa-regular fa-eye" aria-hidden="true" />
           {formatPostViews(views, lang)}
         </span>
-        {sharePath ? (
-          <ShareButton
-            movie={{ title: shareTitle || '' }}
-            sharePath={sharePath}
-            icon="send"
-            dropdownInPortal
-            className="channel-post-share-wrap"
-            buttonClassName="channel-post-share"
-          />
-        ) : null}
+        {shareControl}
       </div>
       <button
         type="button"
