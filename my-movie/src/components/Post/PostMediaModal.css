@@ -128,13 +128,51 @@ body:has(.post-media-modal-overlay) .watch-settings-modal {
   flex: 1 1 auto;
   min-height: 0;
   background: #161022;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.post-media-modal-stage.is-swipe {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.post-media-modal-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.post-media-modal-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  height: 100%;
+  will-change: transform;
+}
+
+.post-media-modal-track.is-ready {
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.post-media-modal-track.is-dragging {
+  transition: none;
+}
+
+.post-media-modal-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .post-media-modal-image,
-.post-media-modal-stage video {
+.post-media-modal-slide video {
+  max-width: 100%;
+  max-height: 100%;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -149,31 +187,6 @@ body:has(.post-media-modal-overlay) .watch-settings-modal {
 .post-media-modal-fallback {
   color: rgba(167, 139, 250, 0.7);
   font-size: 3.2rem;
-}
-
-.post-media-modal-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.post-media-modal-nav--prev {
-  left: 0.55rem;
-}
-
-.post-media-modal-nav--next {
-  right: 0.55rem;
 }
 
 .post-media-modal-dots {

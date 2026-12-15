@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
@@ -9,6 +9,8 @@ import './PostMediaModal.css';
 
 const MOBILE_BREAKPOINT = 768;
 const CLOSE_MS = 280;
+const SLIDE_GAP = 16;
+const SWIPE_SKIP = 'button, input, .trailer-modal-bottom-controls, .trailer-modal-progress-container, .trailer-modal-control-btn, .watch-settings-modal';
 
 const isVideoItem = (item) => item?.type === 'video';
 
@@ -40,6 +42,13 @@ const PostMediaModal = ({
   const closingRef = useRef(false);
   const closeTimerRef = useRef(null);
   const releaseRef = useRef(() => {});
+  const stageRef = useRef(null);
+  const dragRef = useRef(null);
+  const skipClickRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const [slideWidth, setSlideWidth] = useState(0);
+  const [trackReady, setTrackReady] = useState(false);
 
   const total = items.length;
   const safeIndex = total ? Math.min(Math.max(0, Number(index) || 0), total - 1) : 0;
@@ -84,6 +93,9 @@ const PostMediaModal = ({
       setSheetOpen(false);
       setIsClosing(false);
       closingRef.current = false;
+      setTrackReady(false);
+      setDragging(false);
+      setDragX(0);
       return undefined;
     }
     if (closeTimerRef.current) {
@@ -113,9 +125,72 @@ const PostMediaModal = ({
 
   const goTo = useCallback((next) => {
     if (!total) return;
-    const wrapped = ((next % total) + total) % total;
-    onIndexChange?.(wrapped);
+    const clamped = Math.min(Math.max(0, next), total - 1);
+    onIndexChange?.(clamped);
   }, [onIndexChange, total]);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!open || !stage) return undefined;
+    const measure = () => setSlideWidth(stage.clientWidth || 0);
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(stage);
+    const id = window.requestAnimationFrame(() => setTrackReady(true));
+    return () => {
+      observer?.disconnect();
+      window.cancelAnimationFrame(id);
+    };
+  }, [open, total]);
+
+  const onPointerDown = (event) => {
+    if (closingRef.current || total < 2) return;
+    if (event.button != null && event.button !== 0) return;
+    if (event.target?.closest?.(SWIPE_SKIP)) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (event.pointerType === 'mouse') event.preventDefault();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      x: 0,
+      raw: 0,
+      at: event.timeStamp,
+      width: stage.clientWidth || 1,
+    };
+    skipClickRef.current = false;
+    setDragging(true);
+    setDragX(0);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const raw = event.clientX - drag.startX;
+    const atStart = safeIndex === 0 && raw > 0;
+    const atEnd = safeIndex === total - 1 && raw < 0;
+    const x = atStart || atEnd ? raw * 0.32 : raw;
+    drag.raw = raw;
+    drag.x = x;
+    setDragX(x);
+  };
+
+  const onPointerUp = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    const raw = drag.raw;
+    const duration = Math.max(1, event.timeStamp - drag.at);
+    const velocity = Math.abs(raw) / duration;
+    const passed = Math.abs(raw) > drag.width * 0.18 || velocity > 0.3;
+    setDragging(false);
+    setDragX(0);
+    if (!passed) return;
+    skipClickRef.current = true;
+    if (raw < 0 && safeIndex < total - 1) onIndexChange?.(safeIndex + 1);
+    else if (raw > 0 && safeIndex > 0) onIndexChange?.(safeIndex - 1);
+  };
 
   useEffect(() => {
     if (!open || total < 2) return undefined;
@@ -178,49 +253,68 @@ const PostMediaModal = ({
           </button>
         </header>
 
-        <div className="post-media-modal-stage">
-          {isVideoItem(current) ? (
-            <VideoPlayerControls
-              key={`${current.url}-${safeIndex}`}
-              src={current.url}
-              poster={current.thumbnail || ''}
-              autoPlay
-              objectFit="contain"
-              className="post-media-modal-player"
-              resetKey={`${current.url}-${safeIndex}`}
-            />
-          ) : current.url ? (
-            <img className="post-media-modal-image" src={current.url} alt="" />
-          ) : (
-            <span className="post-media-modal-fallback" aria-hidden="true">
-              <i className="fa-regular fa-image" />
-            </span>
-          )}
-
-          {total > 1 && !isVideoItem(current) ? (
-            <>
-              <button
-                type="button"
-                className="post-media-modal-nav post-media-modal-nav--prev"
-                onClick={() => goTo(safeIndex - 1)}
-                aria-label="Previous"
-              >
-                <i className="fa-solid fa-chevron-left" />
-              </button>
-              <button
-                type="button"
-                className="post-media-modal-nav post-media-modal-nav--next"
-                onClick={() => goTo(safeIndex + 1)}
-                aria-label="Next"
-              >
-                <i className="fa-solid fa-chevron-right" />
-              </button>
-              <div className="post-media-modal-dots" aria-hidden="true">
-                {items.map((item, i) => (
-                  <span key={`${item.url}-${i}`} className={i === safeIndex ? 'is-active' : ''} />
-                ))}
-              </div>
-            </>
+        <div
+          ref={stageRef}
+          className={`post-media-modal-stage${total > 1 ? ' is-swipe' : ''}${dragging ? ' is-dragging' : ''}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onClickCapture={(event) => {
+            if (!skipClickRef.current) return;
+            skipClickRef.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          <div
+            className={`post-media-modal-track${dragging ? ' is-dragging' : ''}${trackReady ? ' is-ready' : ''}`}
+            style={{
+              gap: SLIDE_GAP,
+              transform: `translate3d(${-safeIndex * ((slideWidth || 0) + SLIDE_GAP) + dragX}px, 0, 0)`,
+            }}
+          >
+            {items.map((item, i) => {
+              const video = isVideoItem(item);
+              const active = i === safeIndex;
+              return (
+                <div
+                  key={`${item.type}-${item.url}-${i}`}
+                  className="post-media-modal-slide"
+                  style={slideWidth ? { width: slideWidth, flexBasis: slideWidth } : undefined}
+                >
+                  {video && active ? (
+                    <VideoPlayerControls
+                      src={item.url}
+                      poster={item.thumbnail || ''}
+                      autoPlay
+                      objectFit="contain"
+                      className="post-media-modal-player"
+                      resetKey={`${item.url}-${i}`}
+                    />
+                  ) : video ? (
+                    item.thumbnail ? (
+                      <img className="post-media-modal-image" src={item.thumbnail} alt="" draggable={false} />
+                    ) : (
+                      <video className="post-media-modal-image" src={item.url} muted playsInline preload="metadata" draggable={false} />
+                    )
+                  ) : item.url ? (
+                    <img className="post-media-modal-image" src={item.url} alt="" draggable={false} />
+                  ) : (
+                    <span className="post-media-modal-fallback" aria-hidden="true">
+                      <i className="fa-regular fa-image" />
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {total > 1 ? (
+            <div className="post-media-modal-dots" aria-hidden="true">
+              {items.map((item, i) => (
+                <span key={`${item.url}-${i}`} className={i === safeIndex ? 'is-active' : ''} />
+              ))}
+            </div>
           ) : null}
         </div>
 
