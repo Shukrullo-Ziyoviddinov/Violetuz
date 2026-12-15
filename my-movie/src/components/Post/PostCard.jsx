@@ -4,28 +4,36 @@ import PostActions from './PostActions';
 import PostHeader from './PostHeader';
 import PostMediaGrid from './PostMediaGrid';
 import PostText from './PostText';
+import usePostView from './usePostView';
 import './PostCard.css';
 
 const PostCard = ({ post, channel, lang }) => {
   const commentsRef = useRef(null);
+  const cardRef = useRef(null);
   const [commentsCount, setCommentsCount] = useState(Number(post?.commentsCount) || 0);
+  const { viewCount, markSeen } = usePostView(post?.id, cardRef);
 
   if (!post) return null;
 
+  const openComments = () => {
+    markSeen();
+    commentsRef.current?.openModal();
+  };
+
   return (
-    <article className="channel-post-card">
+    <article className="channel-post-card" ref={cardRef}>
       <PostHeader channel={channel} createdAt={post.createdAt} lang={lang} />
       <PostText text={post.text} />
-      <PostMediaGrid media={post.media} />
+      <PostMediaGrid media={post.media} onEngage={markSeen} />
       <PostActions
         postId={post.id}
         likes={post.likes}
         dislikes={post.dislikes}
         viewerReaction={post.viewerReaction}
         commentsCount={commentsCount}
-        views={post.views}
+        views={viewCount}
         lang={lang}
-        onOpenComments={() => commentsRef.current?.openModal()}
+        onOpenComments={openComments}
       />
       <MovieComments
         ref={commentsRef}

@@ -14,6 +14,7 @@ const VIEW_TYPES = Object.freeze([
   'trailer',
   'movieShorts',
   'musicshorts',
+  'post',
 ]);
 
 const contentViewSchema = new mongoose.Schema(

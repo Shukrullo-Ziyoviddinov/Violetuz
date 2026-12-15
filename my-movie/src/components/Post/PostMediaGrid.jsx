@@ -7,7 +7,7 @@ const MediaFallback = () => (
   </span>
 );
 
-const PostMediaTile = ({ item, extraCount = 0 }) => {
+const PostMediaTile = ({ item, extraCount = 0, onEngage }) => {
   const [playing, setPlaying] = useState(false);
   const isVideo = item?.type === 'video';
   const preview = isVideo ? item.thumbnail || item.url : item.url;
@@ -26,6 +26,7 @@ const PostMediaTile = ({ item, extraCount = 0 }) => {
       type="button"
       className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
       onClick={() => {
+        onEngage?.();
         if (isVideo) setPlaying(true);
       }}
     >
@@ -51,7 +52,7 @@ const PostMediaTile = ({ item, extraCount = 0 }) => {
   );
 };
 
-const PostMediaGrid = ({ media = [] }) => {
+const PostMediaGrid = ({ media = [], onEngage }) => {
   const items = Array.isArray(media) ? media.filter((item) => item?.url) : [];
   const layout = getPostMediaLayout(items.length);
   if (layout === 'none') return null;
@@ -67,6 +68,7 @@ const PostMediaGrid = ({ media = [] }) => {
           key={`${item.type}-${item.url}-${index}`}
           item={item}
           extraCount={index === tiles.length - 1 ? extraCount : 0}
+          onEngage={onEngage}
         />
       ))}
     </div>

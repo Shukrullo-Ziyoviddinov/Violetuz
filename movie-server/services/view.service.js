@@ -8,6 +8,7 @@ const Triller = require('../models/Triller.model');
 const ShortVideo = require('../models/ShortVideo.model');
 const MusicShort = require('../models/MusicShort.model');
 const Album = require('../models/Album.model');
+const Post = require('../posts/Post.model');
 const { badRequest, notFound } = require('../utils/errors');
 
 const TYPE_ALIASES = Object.freeze({
@@ -25,6 +26,7 @@ const TYPE_ALIASES = Object.freeze({
   movieshort: 'movieShorts',
   musicshorts: 'musicshorts',
   musicshort: 'musicshorts',
+  post: 'post',
 });
 
 const normalizeType = (raw) => {
@@ -107,6 +109,11 @@ const assertItemExists = async (type, itemId) => {
     case 'musicshorts':
       doc = useNumeric
         ? await MusicShort.findOne({ id: numericId }).select({ id: 1 }).lean()
+        : null;
+      break;
+    case 'post':
+      doc = useNumeric
+        ? await Post.findOne({ id: numericId }).select({ id: 1 }).lean()
         : null;
       break;
     case 'trailer': {
