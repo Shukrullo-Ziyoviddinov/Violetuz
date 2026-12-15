@@ -1,0 +1,205 @@
+[
+  {
+    "id": 1,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "Yangi kino kechasi! Bu hafta \"Qasos\" va \"Send Help\" filmlarini premyera qilamiz. Do‘stlaringizni xonaga taklif qiling — birga ko‘ramiz.",
+      "ru": "Новый киновечер! На этой неделе премьеры «Месть» и «Send Help». Пригласите друзей в комнату — смотрим вместе."
+    },
+    "media": [],
+    "likes": 248,
+    "commentsCount": 36,
+    "views": 1200,
+    "createdAt": "2026-12-14T09:30:00.000Z"
+  },
+  {
+    "id": 2,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "Yangi kino kechasi! Bu hafta \"Qasos\" va \"Send Help\" filmlarini premyera qilamiz.",
+      "ru": "Новый киновечер! На этой неделе премьеры «Месть» и «Send Help»."
+    },
+    "media": [
+      {
+        "type": "image",
+        "url": "/img/banner-1.png"
+      }
+    ],
+    "likes": 248,
+    "commentsCount": 36,
+    "views": 1200,
+    "createdAt": "2026-12-14T07:00:00.000Z"
+  },
+  {
+    "id": 3,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "",
+      "ru": ""
+    },
+    "media": [
+      {
+        "type": "image",
+        "url": "/img/banner-2.png"
+      }
+    ],
+    "likes": 310,
+    "commentsCount": 24,
+    "views": 2800,
+    "createdAt": "2026-12-13T18:00:00.000Z"
+  },
+  {
+    "id": 4,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "",
+      "ru": ""
+    },
+    "media": [
+      {
+        "type": "video",
+        "url": "/video/video1.mp4",
+        "thumbnail": "/img/movie-4.5-1.avif",
+        "durationSec": 192
+      }
+    ],
+    "likes": 520,
+    "commentsCount": 61,
+    "views": 4100,
+    "createdAt": "2026-12-11T15:20:00.000Z"
+  },
+  {
+    "id": 5,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "Bugun kanalimizga 20 ta yangi klip qo‘shildi. Eng ko‘p so‘ralgan qo‘shiqlar ham shu yerda. Yoqqan klipingizni do‘stlaringiz bilan birga ko‘rish uchun xonaga taklif qiling.",
+      "ru": "Сегодня на канал добавили 20 новых клипов. Самые запрашиваемые треки тоже здесь. Пригласите друзей в комнату, чтобы смотреть вместе."
+    },
+    "media": [
+      {
+        "type": "video",
+        "url": "/video/4-5video.mp4",
+        "thumbnail": "/img/movie1.jpg",
+        "durationSec": 192
+      }
+    ],
+    "likes": 412,
+    "commentsCount": 58,
+    "views": 3400,
+    "createdAt": "2026-12-14T09:30:00.000Z"
+  },
+  {
+    "id": 6,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "Ikki suratdagi kadrlar: Qasos filmidan tanlangan sahnalar.",
+      "ru": "Кадры с двух снимков: выбранные сцены из фильма «Месть»."
+    },
+    "media": [
+      {
+        "type": "image",
+        "url": "/img/movie-4.5-2.jpeg"
+      },
+      {
+        "type": "image",
+        "url": "/img/movie-4.5-3.jpg"
+      }
+    ],
+    "likes": 180,
+    "commentsCount": 24,
+    "views": 2100,
+    "createdAt": "2026-12-07T12:00:00.000Z"
+  },
+  {
+    "id": 7,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "Yangi kino kechasi! Bu hafta \"Qasos\" va \"Send Help\" filmlarini premyera qilamiz. Treyler, kadrlar va qo‘shimcha materiallar — bitta postda.",
+      "ru": "Новый киновечер! На этой неделе премьеры «Месть» и «Send Help». Трейлер, кадры и доп. материалы — в одном посте."
+    },
+    "media": [
+      {
+        "type": "video",
+        "url": "/video/mainDetailvideo.mp4",
+        "thumbnail": "/img/movie-4.5-4.webp",
+        "durationSec": 48
+      },
+      {
+        "type": "image",
+        "url": "/img/movie-4.5-5.jpg"
+      },
+      {
+        "type": "image",
+        "url": "/img/movie-4.5-6.avif"
+      },
+      {
+        "type": "image",
+        "url": "/img/banner-3.png"
+      },
+      {
+        "type": "video",
+        "url": "/video/rumovie.mp4",
+        "thumbnail": "/img/movie-4.5-7.jpg",
+        "durationSec": 75
+      },
+      {
+        "type": "image",
+        "url": "/img/banner-4.png"
+      }
+    ],
+    "likes": 248,
+    "commentsCount": 36,
+    "views": 1200,
+    "createdAt": "2026-12-14T10:00:00.000Z"
+  },
+  {
+    "id": 8,
+    "channelId": "violet-play",
+    "text": {
+      "uz": "Qasos — galereya. Eng kuchli sahnalar to‘plami.",
+      "ru": "Месть — галерея. Подборка самых сильных сцен."
+    },
+    "media": [
+      {
+        "type": "image",
+        "url": "/img/top1_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top2_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top3_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top4_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top5_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top6_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top7_preview_rev_1.png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top8_preview_rev_1 (1).png"
+      },
+      {
+        "type": "image",
+        "url": "/img/top9_preview_rev_1.png"
+      }
+    ],
+    "likes": 260,
+    "commentsCount": 19,
+    "views": 1900,
+    "createdAt": "2026-12-13T14:00:00.000Z"
+  }
+]

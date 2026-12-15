@@ -92,6 +92,7 @@ router.use('/feed', feedRoutes);
 router.use('/movies', movieSimilarRoutes);
 router.use('/movies', movieRoutes);
 router.use('/channels', channelRoutes);
+router.use('/posts', require('../posts').router);
 router.use('/actors', actorRoutes);
 router.use('/actor-page-labels', actorPageLabelRoutes);
 router.use('/banners', bannerRoutes);

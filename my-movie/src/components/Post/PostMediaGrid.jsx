@@ -1,0 +1,76 @@
+import React, { useState } from 'react';
+import { formatPostDuration, getPostMediaLayout, visibleMediaCount } from './postFormat';
+
+const MediaFallback = () => (
+  <span className="channel-post-media-fallback" aria-hidden="true">
+    <i className="fa-regular fa-image" />
+  </span>
+);
+
+const PostMediaTile = ({ item, extraCount = 0 }) => {
+  const [playing, setPlaying] = useState(false);
+  const isVideo = item?.type === 'video';
+  const preview = isVideo ? item.thumbnail || item.url : item.url;
+  const showExtra = extraCount > 0;
+
+  if (isVideo && playing) {
+    return (
+      <div className="channel-post-tile is-video is-playing">
+        <video src={item.url} poster={item.thumbnail || undefined} controls autoPlay playsInline />
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
+      onClick={() => {
+        if (isVideo) setPlaying(true);
+      }}
+    >
+      {preview ? (
+        isVideo && !item.thumbnail ? (
+          <video src={item.url} muted playsInline preload="metadata" />
+        ) : (
+          <img src={preview} alt="" />
+        )
+      ) : (
+        <MediaFallback />
+      )}
+      {isVideo && !showExtra ? (
+        <span className="channel-post-play" aria-hidden="true">
+          <i className="fa-solid fa-play" />
+        </span>
+      ) : null}
+      {isVideo && item.durationSec != null && !showExtra ? (
+        <span className="channel-post-duration">{formatPostDuration(item.durationSec)}</span>
+      ) : null}
+      {showExtra ? <span className="channel-post-extra">+{extraCount}</span> : null}
+    </button>
+  );
+};
+
+const PostMediaGrid = ({ media = [] }) => {
+  const items = Array.isArray(media) ? media.filter((item) => item?.url) : [];
+  const layout = getPostMediaLayout(items.length);
+  if (layout === 'none') return null;
+
+  const visible = visibleMediaCount(layout);
+  const tiles = items.slice(0, visible);
+  const extraCount = Math.max(0, items.length - visible);
+
+  return (
+    <div className={`channel-post-media channel-post-media--${layout}`}>
+      {tiles.map((item, index) => (
+        <PostMediaTile
+          key={`${item.type}-${item.url}-${index}`}
+          item={item}
+          extraCount={index === tiles.length - 1 ? extraCount : 0}
+        />
+      ))}
+    </div>
+  );
+};
+
+export default PostMediaGrid;

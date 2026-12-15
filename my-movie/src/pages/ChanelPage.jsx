@@ -12,6 +12,7 @@ import ChanelProfileSkeleton from '../components/Chanel/ChanelProfileSkeleton';
 import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../utils/useImageReady';
 import ChanelContent from '../components/Chanel/ChanelContent';
+import ChannelPosts from '../components/Post/ChannelPosts';
 import ChannelMoreDropdown from '../components/Navbar/ChannelMoreDropdown';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
 import ChatOpenButton from '../components/Message/Chat/ChatOpenButton';
@@ -314,14 +315,18 @@ const ChannelProfile = ({ channel, onOpenBio }) => {
           setMusicForYouIds(ids);
         }}
       />
-      <ChanelContent
-        channelId={channel.id}
-        advancedFilter={advancedFilter}
-        filter={contentFilter}
-        genreId={genreId}
-        musicForYouIds={musicForYouIds}
-        trendIds={trendIds}
-      />
+      {contentFilter === 'posts' ? (
+        <ChannelPosts channelId={channel.id} channel={channel} />
+      ) : (
+        <ChanelContent
+          channelId={channel.id}
+          advancedFilter={advancedFilter}
+          filter={contentFilter}
+          genreId={genreId}
+          musicForYouIds={musicForYouIds}
+          trendIds={trendIds}
+        />
+      )}
       <ChannelActions
         channelId={channel.id}
         channel={channel}
