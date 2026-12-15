@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { fetchChannelById } from '../../api/channelsApi';
+import MovieComments from '../MovieDetail/MovieComments';
 import PostHeader from './PostHeader';
 import PostMediaGrid from './PostMediaGrid';
+import PostMediaModal from './PostMediaModal';
 import PostText from './PostText';
+import PostCardSkeleton from './PostCardSkeleton';
 import { getPostSharePath } from './postFormat';
 import './PostCard.css';
 import './WishlistSavedPost.css';
@@ -17,28 +20,41 @@ const SaveIcon = () => (
 
 const WishlistSavedPost = ({ post, lang, onUnsave }) => {
   const navigate = useNavigate();
+  const commentsRef = useRef(null);
   const channelId = String(post?.channelId || '').trim();
   const path = getPostSharePath(channelId, post?.id);
-  const { data: channel } = useQuery({
+  const [commentsCount, setCommentsCount] = useState(Number(post?.commentsCount) || 0);
+  const [mediaIndex, setMediaIndex] = useState(null);
+  const [mediaOrigin, setMediaOrigin] = useState(null);
+  const { data: channel, isLoading } = useQuery({
     queryKey: ['channel', channelId],
     queryFn: () => fetchChannelById(channelId),
     enabled: Boolean(channelId),
   });
 
   if (!post) return null;
+  if (isLoading) return <PostCardSkeleton layout="wishlist" />;
+
+  const goToChannel = () => {
+    if (path) navigate(path);
+  };
+
+  const openComments = () => {
+    commentsRef.current?.openModal();
+  };
 
   return (
     <article
       className="channel-post-card wishlist-saved-post"
-      role="button"
-      tabIndex={0}
-      onClick={() => {
-        if (path) navigate(path);
+      onClick={(event) => {
+        if (event.target.closest('.channel-post-media, .channel-post-save')) return;
+        goToChannel();
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          if (path) navigate(path);
+          goToChannel();
         }
       }}
     >
@@ -65,7 +81,37 @@ const WishlistSavedPost = ({ post, lang, onUnsave }) => {
         text={post.text}
         hasMedia={Array.isArray(post.media) && post.media.some((item) => item?.url)}
       />
-      <PostMediaGrid media={post.media} postId={post.id} previewOnly />
+      <PostMediaGrid
+        media={post.media}
+        postId={post.id}
+        onOpen={(index, origin) => {
+          setMediaOrigin(origin || null);
+          setMediaIndex(index);
+        }}
+      />
+      <PostMediaModal
+        open={mediaIndex != null}
+        index={mediaIndex || 0}
+        media={post.media}
+        post={post}
+        channel={channel || { id: channelId, name: channelId }}
+        lang={lang}
+        commentsCount={commentsCount}
+        origin={mediaOrigin}
+        onIndexChange={setMediaIndex}
+        onOpenComments={openComments}
+        onClose={() => {
+          setMediaIndex(null);
+          setMediaOrigin(null);
+        }}
+      />
+      <MovieComments
+        ref={commentsRef}
+        movieId={post.id}
+        targetType="post"
+        modalOnly
+        onCountChange={setCommentsCount}
+      />
     </article>
   );
 };

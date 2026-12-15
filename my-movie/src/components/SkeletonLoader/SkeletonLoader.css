@@ -1980,3 +1980,10 @@
   height: 18px;
   border-radius: 6px;
 }
+
+.skeleton-loader--channel-post-save {
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  border-radius: 50%;
+}
