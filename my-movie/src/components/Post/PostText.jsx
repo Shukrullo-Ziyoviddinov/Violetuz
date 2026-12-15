@@ -1,18 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getLocalizedText } from '../../utils/utils';
+import PostTextModal from './PostTextModal';
 
-const PostText = ({ text }) => {
+const PostText = ({ text, hasMedia = false }) => {
   const { t, i18n } = useTranslation();
   const lang = String(i18n.language || 'uz').slice(0, 2);
   const body = String(getLocalizedText(text, lang) || '').trim();
   const textRef = useRef(null);
-  const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
     const node = textRef.current;
-    if (!node || expanded) return undefined;
+    if (!node) return undefined;
     const measure = () => {
       setOverflows(node.scrollHeight > node.clientHeight + 1);
     };
@@ -20,27 +21,31 @@ const PostText = ({ text }) => {
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(node);
     return () => observer?.disconnect();
-  }, [body, expanded]);
+  }, [body, hasMedia]);
 
   if (!body) return null;
 
   return (
     <div className="channel-post-body">
-      <p ref={textRef} className={`channel-post-text${expanded ? ' is-expanded' : ''}`}>
+      <p
+        ref={textRef}
+        className={`channel-post-text${hasMedia ? ' channel-post-text--media' : ' channel-post-text--plain'}`}
+      >
         {body}
       </p>
-      {!expanded && overflows ? (
+      {overflows ? (
         <button
           type="button"
           className="channel-post-more"
           onClick={(event) => {
             event.stopPropagation();
-            setExpanded(true);
+            setModalOpen(true);
           }}
         >
           {t('channel.more', 'Ko‘proq')}
         </button>
       ) : null}
+      <PostTextModal open={modalOpen} text={body} onClose={() => setModalOpen(false)} />
     </div>
   );
 };

@@ -99,15 +99,16 @@
   font-size: 0.92rem;
   line-height: 1.45;
   display: -webkit-box;
-  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.channel-post-text.is-expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-  overflow: visible;
+.channel-post-text--plain {
+  -webkit-line-clamp: 5;
+}
+
+.channel-post-text--media {
+  -webkit-line-clamp: 2;
 }
 
 .channel-post-more {

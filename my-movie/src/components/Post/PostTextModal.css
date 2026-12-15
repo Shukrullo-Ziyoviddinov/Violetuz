@@ -1,0 +1,127 @@
+.post-text-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  z-index: 99999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.post-text-modal-overlay--open {
+  opacity: 1;
+}
+
+.post-text-modal-overlay--closing {
+  opacity: 0;
+}
+
+.post-text-modal-overlay--desktop {
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.post-text-modal-sheet {
+  background: #121212;
+  border: 1px solid rgba(70, 65, 80, 0.5);
+  width: 100%;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.post-text-modal-sheet--desktop {
+  border-radius: 20px;
+  max-width: 480px;
+  max-height: 85vh;
+  animation: postTextModalIn 0.25s ease-out;
+}
+
+.post-text-modal-sheet--desktop.post-text-modal-sheet--closing {
+  animation: postTextModalOut 0.22s ease-in forwards;
+}
+
+@keyframes postTextModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes postTextModalOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.post-text-modal-sheet--mobile {
+  touch-action: none;
+  cursor: grab;
+  transform: translateY(100%);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.post-text-modal-sheet--mobile.post-text-modal-sheet--open {
+  transform: translateY(0);
+}
+
+.post-text-modal-sheet--mobile:active {
+  cursor: grabbing;
+}
+
+.post-text-modal-sheet--dragging {
+  transition: none !important;
+}
+
+.post-text-modal-sheet--closing {
+  pointer-events: none;
+}
+
+.post-text-modal-handle {
+  flex-shrink: 0;
+  width: 40px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 2px;
+  margin: 0.75rem auto 0;
+}
+
+.post-text-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 1rem 1.1rem 1.4rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.post-text-modal-copy {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

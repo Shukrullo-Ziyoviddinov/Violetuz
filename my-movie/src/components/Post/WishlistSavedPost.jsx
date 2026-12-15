@@ -61,7 +61,10 @@ const WishlistSavedPost = ({ post, lang, onUnsave }) => {
           </button>
         )}
       />
-      <PostText text={post.text} />
+      <PostText
+        text={post.text}
+        hasMedia={Array.isArray(post.media) && post.media.some((item) => item?.url)}
+      />
       <PostMediaGrid media={post.media} previewOnly />
     </article>
   );

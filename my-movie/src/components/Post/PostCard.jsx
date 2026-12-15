@@ -27,7 +27,10 @@ const PostCard = ({ post, channel, lang, highlighted = false }) => {
       id={post.id != null ? `channel-post-${post.id}` : undefined}
     >
       <PostHeader channel={channel} createdAt={post.createdAt} lang={lang} />
-      <PostText text={post.text} />
+      <PostText
+        text={post.text}
+        hasMedia={Array.isArray(post.media) && post.media.some((item) => item?.url)}
+      />
       <PostMediaGrid media={post.media} onEngage={markSeen} />
       <PostActions
         postId={post.id}
