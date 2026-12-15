@@ -106,6 +106,7 @@ const PostMediaModal = ({
       setIsClosing(false);
       closingRef.current = false;
       setTrackReady(false);
+      setSlideWidth(0);
       setDragging(false);
       setDragX(0);
       return undefined;
@@ -161,7 +162,9 @@ const PostMediaModal = ({
     measure();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(stage);
-    const id = window.requestAnimationFrame(() => setTrackReady(true));
+    const id = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => setTrackReady(true));
+    });
     return () => {
       observer?.disconnect();
       window.cancelAnimationFrame(id);
