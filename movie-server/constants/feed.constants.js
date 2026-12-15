@@ -9,6 +9,7 @@ const FEED_TYPES = Object.freeze([
   'klip',
   'konsert',
   'post',
+  'shorts',
 ]);
 
 module.exports = {

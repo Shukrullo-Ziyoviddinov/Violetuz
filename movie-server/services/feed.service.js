@@ -9,16 +9,24 @@ const {
   fetchClipsForArtist,
   fetchConcertsForArtist,
   fetchPostsForChannel,
+  loadActorsByIds,
+  fetchMovieShortsForActor,
+  fetchMovieShortsForChannel,
+  fetchMusicShortsForArtist,
+  fetchMusicShortsForChannel,
 } = require('./feed/feedQueries');
 const {
   mapMovie,
   mapMusic,
   mapClipOrConcert,
   mapPost,
+  mapMovieShort,
+  mapMusicShort,
 } = require('./feed/feedMap');
 
 const matchesCategory = (itemType, category) => {
   if (!category || category === 'all') return true;
+  if (category === 'shorts') return itemType === 'movieShorts' || itemType === 'musicshorts';
   return itemType === category;
 };
 
@@ -51,10 +59,12 @@ const buildPoolForUser = async (userId, category) => {
 
   const channelIds = follows.filter((f) => f.type === 'channel').map((f) => f.targetId);
   const artistIds = follows.filter((f) => f.type === 'artist').map((f) => f.targetId);
+  const actorIds = follows.filter((f) => f.type === 'actor').map((f) => f.targetId);
 
-  const [channelsMap, artistsMap] = await Promise.all([
+  const [channelsMap, artistsMap, actorsMap] = await Promise.all([
     loadChannelsByIds(channelIds),
     loadArtistsByIds(artistIds),
+    loadActorsByIds(actorIds),
   ]);
 
   const wantMovies = category === 'all' || category === 'movie';
@@ -62,6 +72,7 @@ const buildPoolForUser = async (userId, category) => {
   const wantKlip = category === 'all' || category === 'klip';
   const wantKonsert = category === 'all' || category === 'konsert';
   const wantPosts = category === 'all' || category === 'post';
+  const wantShorts = category === 'all' || category === 'shorts';
 
   const tasks = [];
 
@@ -81,11 +92,45 @@ const buildPoolForUser = async (userId, category) => {
         )
       );
     }
+    if (wantShorts) {
+      tasks.push(
+        fetchMovieShortsForChannel(channelId).then((rows) =>
+          rows.map((doc) => mapMovieShort(doc, null, channel)).filter(Boolean)
+        )
+      );
+      tasks.push(
+        fetchMusicShortsForChannel(channelId).then((rows) =>
+          rows.map((doc) => mapMusicShort(doc, null, channel)).filter(Boolean)
+        )
+      );
+    }
+  }
+
+  for (const actorId of actorIds) {
+    const actor = actorsMap.get(String(actorId));
+    if (!actor || !wantShorts) continue;
+    tasks.push(
+      fetchMovieShortsForActor(actorId).then((rows) =>
+        mapRowsWithChannel(rows, (doc, ch) => mapMovieShort(doc, actor, ch)).then((list) =>
+          (list || []).filter(Boolean)
+        )
+      )
+    );
   }
 
   for (const artistId of artistIds) {
     const artist = artistsMap.get(String(artistId));
     if (!artist) continue;
+
+    if (wantShorts) {
+      tasks.push(
+        fetchMusicShortsForArtist(artistId).then((rows) =>
+          mapRowsWithChannel(rows, (doc, channel) => mapMusicShort(doc, artist, channel)).then(
+            (list) => (list || []).filter(Boolean)
+          )
+        )
+      );
+    }
 
     if (wantMusic) {
       tasks.push(
@@ -114,6 +159,7 @@ const buildPoolForUser = async (userId, category) => {
   const seen = new Set();
   const pool = [];
   for (const list of chunks) {
+    if (!Array.isArray(list)) continue;
     for (const item of list) {
       if (!item?.type || item.catalogId == null) continue;
       const dedupeKey = `${item.type}:${item.catalogId}`;

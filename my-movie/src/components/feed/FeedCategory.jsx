@@ -10,6 +10,7 @@ const categories = [
   { id: 'klip', labelKey: 'feed.categories.klip', icon: 'fa-circle-play' },
   { id: 'konsert', labelKey: 'feed.categories.konsert', icon: 'fa-microphone-lines' },
   { id: 'post', labelKey: 'feed.categories.post', icon: 'fa-newspaper' },
+  { id: 'shorts', labelKey: 'feed.categories.shorts', icon: 'fa-clapperboard' },
 ];
 
 const FeedCategory = ({ activeCategory, onChangeCategory }) => {

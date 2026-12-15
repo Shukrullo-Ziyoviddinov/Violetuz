@@ -71,12 +71,13 @@ const FeedListEmpty = () => {
 };
 
 const FEED_SKELETON_KINDS = {
-  all: ['movie', 'post', 'klip', 'music', 'konsert', 'movie', 'post', 'music'],
+  all: ['movie', 'post', 'klip', 'shorts', 'music', 'konsert', 'movie', 'post'],
   movie: ['movie', 'movie', 'movie', 'movie', 'movie', 'movie'],
   music: ['music', 'music', 'music', 'music', 'music', 'music'],
   klip: ['klip', 'klip', 'klip', 'klip', 'klip', 'klip'],
   konsert: ['konsert', 'konsert', 'konsert', 'konsert', 'konsert', 'konsert'],
   post: ['post', 'post', 'post', 'post', 'post', 'post'],
+  shorts: ['shorts', 'shorts', 'shorts', 'shorts', 'shorts', 'shorts'],
 };
 
 const FeedProfileSkeleton = ({ prefix, verifiedClass }) => (
@@ -200,16 +201,20 @@ const FeedMusicCardSkeleton = () => (
 
 const FeedCardSkeleton = ({ kind }) => {
   if (kind === 'post') return <PostCardSkeleton className="feed-post-card" />;
+  if (kind === 'shorts') return <FeedVideoCardSkeleton />;
   if (kind === 'music') return <FeedMusicCardSkeleton />;
   if (kind === 'movie') return <FeedMovieCardSkeleton />;
   return <FeedVideoCardSkeleton />;
 };
 
+const matchesFeedCategory = (item, category) => {
+  if (!category || category === 'all') return true;
+  if (category === 'shorts') return item?.type === 'movieShorts' || item?.type === 'musicshorts';
+  return item?.type === category;
+};
+
 const FeedList = ({ items, loading = false, category = 'all' }) => {
-  const visibleItems =
-    !category || category === 'all'
-      ? items
-      : items.filter((item) => item?.type === category);
+  const visibleItems = items.filter((item) => matchesFeedCategory(item, category));
 
   if (loading && !visibleItems.length) {
     const kinds = FEED_SKELETON_KINDS[category] || FEED_SKELETON_KINDS.all;

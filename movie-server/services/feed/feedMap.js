@@ -134,26 +134,36 @@ const mapClipOrConcert = (doc, artist, type, channel) =>
     doc,
   });
 
-const mapMovieShort = (doc, actor) =>
-  toFeedItem({
+const mapMovieShort = (doc, actor, channel) => {
+  const useChannel = Boolean(channel?.id);
+  const ownerId = useChannel ? channel.id : actor?.id;
+  if (!doc || doc.id == null || ownerId == null) return null;
+  const videoUrl = pickLocalized(doc.video);
+  return toFeedItem({
     type: 'movieShorts',
     catalogId: doc.id,
-    ownerType: 'actor',
-    ownerId: actor.id,
-    ownerName: pickLocalized(actor.name) || 'Movie actor',
-    ownerImage: actor.image,
+    ownerType: useChannel ? 'channel' : 'actor',
+    ownerId,
+    ownerName: useChannel
+      ? channel.name || 'Kanal'
+      : pickLocalized(actor?.name) || 'Movie actor',
+    ownerImage: useChannel ? channel.avatar : actor?.image,
     title: pickLocalized(doc.description) || 'Shorts',
-    cover: FALLBACK_IMG,
+    cover: videoUrl || FALLBACK_IMG,
     extra: {
       shortsId: doc.id,
       videoId: doc.id,
-      videoUrl: pickLocalized(doc.video),
+      movieId: doc.movieId ?? null,
+      videoUrl,
       videoKind: 'Shorts',
-      wishlistType: 'shorts',
-      route: '/shorts',
+      wishlistType: 'movieShorts',
+      route: `/shorts?shortId=${doc.id}&shortsType=movieShorts&fromFeed=1`,
+      createdAt: doc.createdAt || null,
+      ...channelFields(doc, channel),
     },
     doc,
   });
+};
 
 const mapPost = (doc, channel) => {
   if (!doc || doc.id == null || !channel?.id) return null;
@@ -188,26 +198,37 @@ const mapPost = (doc, channel) => {
   });
 };
 
-const mapMusicShort = (doc, artist) =>
-  toFeedItem({
+const mapMusicShort = (doc, artist, channel) => {
+  const useChannel = Boolean(channel?.id);
+  const ownerId = useChannel ? channel.id : artist?.id;
+  if (!doc || doc.id == null || ownerId == null) return null;
+  const videoUrl = pickLocalized(doc.video);
+  return toFeedItem({
     type: 'musicshorts',
     catalogId: doc.id,
-    ownerType: 'artist',
-    ownerId: artist.id,
-    ownerName: artist.name || 'Music artist',
-    ownerImage: artist.imgArtist || artist.img,
+    ownerType: useChannel ? 'channel' : 'artist',
+    ownerId,
+    ownerName: useChannel
+      ? channel.name || 'Kanal'
+      : artist?.name || 'Music artist',
+    ownerImage: useChannel ? channel.avatar : artist?.imgArtist || artist?.img,
     title: pickLocalized(doc.description) || 'Shorts',
-    cover: FALLBACK_IMG,
+    cover: videoUrl || FALLBACK_IMG,
     extra: {
       shortsId: doc.id,
       videoId: doc.id,
-      videoUrl: pickLocalized(doc.video),
+      videoUrl,
       videoKind: 'Shorts',
-      wishlistType: 'shorts',
-      route: '/music/shorts',
+      wishlistType: 'musicshorts',
+      route: `/shorts?shortId=${doc.id}&shortsType=musicshorts&fromFeed=1`,
+      createdAt: doc.createdAt || null,
+      artistId: artist?.id || (Array.isArray(doc.artistId) ? doc.artistId[0] : doc.artistId) || '',
+      artistName: artist?.name || '',
+      ...channelFields(doc, channel),
     },
     doc,
   });
+};
 
 module.exports = {
   mapMovie,

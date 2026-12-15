@@ -97,7 +97,17 @@ const fetchMovieShortsForActor = async (actorId) => {
   return latestByAutoId(
     ShortVideo,
     { movieId: { $in: movieIds } },
-    'id movieId video description'
+    'id movieId video description channelId'
+  );
+};
+
+const fetchMovieShortsForChannel = (channelId) => {
+  const id = String(channelId || '').trim();
+  if (!id) return Promise.resolve([]);
+  return latestByAutoId(
+    ShortVideo,
+    { channelId: id },
+    'id movieId video description channelId'
   );
 };
 
@@ -122,8 +132,18 @@ const fetchMusicShortsForArtist = (artistId) =>
   latestByAutoId(
     MusicShort,
     { artistId: String(artistId) },
-    'id video description artistId musicId'
+    'id video description artistId musicId channelId type'
   );
+
+const fetchMusicShortsForChannel = (channelId) => {
+  const id = String(channelId || '').trim();
+  if (!id) return Promise.resolve([]);
+  return latestByAutoId(
+    MusicShort,
+    { channelId: id },
+    'id video description artistId musicId channelId type'
+  );
+};
 
 const fetchPostsForChannel = (channelId) => {
   const id = String(channelId || '').trim();
@@ -148,5 +168,7 @@ module.exports = {
   fetchClipsForArtist,
   fetchConcertsForArtist,
   fetchMusicShortsForArtist,
+  fetchMovieShortsForChannel,
+  fetchMusicShortsForChannel,
   fetchPostsForChannel,
 };

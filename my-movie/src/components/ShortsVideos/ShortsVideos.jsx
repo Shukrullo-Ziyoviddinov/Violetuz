@@ -185,6 +185,8 @@ const ShortsVideos = ({
   repostShortsEntries = null,
   searchShortsEntries = null,
   shortsType = null,
+  lockToOpened = false,
+  feedShort = null,
 }) => {
   const { contentLang } = useContentLanguage();
   const { isLoggedIn } = useAuth();
@@ -208,7 +210,8 @@ const ShortsVideos = ({
   );
   const isMusicShorts = variant === 'music';
   const lockedShortsEntries = searchShortsEntries?.length ? searchShortsEntries : repostShortsEntries;
-  const recoEnabled = !initialShorts && !repostIds?.length && !lockedShortsEntries?.length;
+  const recoEnabled =
+    !lockToOpened && !initialShorts && !repostIds?.length && !lockedShortsEntries?.length;
   const artistSeqList = useMemo(() => {
     if (artistSeq == null || String(artistSeq) === '') return [];
     return musicShortsCatalog.filter((item) => hasArtistId(item.artistId, artistSeq));
@@ -248,8 +251,23 @@ const ShortsVideos = ({
   const showGridSkeleton = !initialShorts && (isDataLoading || waitingForPage);
   const openedItem = useMemo(() => {
     if (playerFocus == null || String(playerFocus) === '') return null;
-    return mixedCatalog.find((item) => String(item.id) === String(playerFocus)) || null;
-  }, [playerFocus, mixedCatalog]);
+    if (shortsType) {
+      const typed = mixedCatalog.find(
+        (row) => String(row.id) === String(playerFocus) && row.type === shortsType
+      );
+      if (typed) return typed;
+    }
+    const fromCatalog = mixedCatalog.find((row) => String(row.id) === String(playerFocus));
+    if (fromCatalog) return fromCatalog;
+    if (
+      feedShort &&
+      String(feedShort.id) === String(playerFocus) &&
+      (!shortsType || feedShort.type === shortsType)
+    ) {
+      return feedShort;
+    }
+    return null;
+  }, [playerFocus, mixedCatalog, shortsType, feedShort]);
   const gridList = useMemo(() => {
     if (lockedShortsEntries?.length) {
       return buildRepostShortsList(lockedShortsEntries, movieShortsCatalog, musicShortsCatalog);
@@ -259,6 +277,10 @@ const ShortsVideos = ({
     return orderShortsByRepostIds(baseList, repostIds);
   }, [lockedShortsEntries, movieShortsCatalog, musicShortsCatalog, recoEnabled, pageList, waitingForPage, baseList, repostIds]);
   const shortsList = useMemo(() => {
+    if (lockToOpened) {
+      if (openedItem) return [openedItem];
+      return [];
+    }
     if (artistSeq) return artistSeqList;
     if (!recoEnabled) return gridList;
     if (recoList && recoList.length > 1) return recoList;
@@ -271,7 +293,7 @@ const ShortsVideos = ({
     if (recoList && recoList.length) return recoList;
     if (openedItem) return [openedItem];
     return [];
-  }, [artistSeq, artistSeqList, recoEnabled, gridList, recoList, openedItem]);
+  }, [lockToOpened, artistSeq, artistSeqList, recoEnabled, gridList, recoList, openedItem]);
   const [isMobileView, setIsMobileView] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT
   );
@@ -569,10 +591,14 @@ const ShortsVideos = ({
     };
   }, [modalOpen, activeIndex, shortsList, isLoggedIn]);
 
-  const getVideo = useCallback((item) => item.video?.[contentLang] || item.video?.uz || '', [contentLang]);
+  const getVideo = useCallback(
+    (item) => item?.video?.[contentLang] || item?.video?.uz || item?.videoUrl || '',
+    [contentLang]
+  );
 
   // Desktop: animatsiya bilan o'tish
   const desktopNavigate = useCallback((direction) => {
+    if (lockToOpened) return;
     if (slideBusyRef.current || slideState || shortsList.length < 2) return;
 
     const count = shortsList.length;
@@ -614,7 +640,7 @@ const ShortsVideos = ({
         }, SLIDE_DURATION);
       });
     });
-  }, [activeIndex, modalVideoMuted, slideState, shortsList.length, recoEnabled, artistSeqMode, loadMoreReco]);
+  }, [lockToOpened, activeIndex, modalVideoMuted, slideState, shortsList.length, recoEnabled, artistSeqMode, loadMoreReco]);
 
   useEffect(() => {
     if (!shortsList.length) return;
@@ -629,10 +655,11 @@ const ShortsVideos = ({
   goNextRef.current = goNext;
 
   const handleMobileIndexChange = useCallback((newIndex) => {
+    if (lockToOpened) return;
     if (newIndex < 0 || newIndex >= shortsList.length) return;
     if (recoEnabled && !artistSeqMode) loadMoreReco(newIndex);
     setActiveIndex(newIndex);
-  }, [shortsList.length, recoEnabled, artistSeqMode, loadMoreReco]);
+  }, [lockToOpened, shortsList.length, recoEnabled, artistSeqMode, loadMoreReco]);
 
   const handleMobileCommit = useCallback((newIndex) => {
     mobileVideoRefs.current.forEach((video, index) => {
@@ -1497,6 +1524,7 @@ const ShortsVideos = ({
               </button>
               {modalMuteButton}
             </div>
+            {lockToOpened ? null : (
             <div className="shorts-modal-nav-buttons">
               <button className="shorts-modal-nav-btn shorts-modal-nav-up" onClick={goPrev} aria-label="Oldingi">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z" /></svg>
@@ -1505,6 +1533,7 @@ const ShortsVideos = ({
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
               </button>
             </div>
+            )}
 
             {/* overflow:hidden wrapper — oldingi va keyingi video elementi saqlanadi */}
             <div

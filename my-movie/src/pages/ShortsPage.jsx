@@ -11,6 +11,7 @@ const ShortsPage = () => {
   const startIndex = searchParams.get('startIndex');
   const startIndexNum = startIndex != null ? parseInt(startIndex, 10) : null;
   const shortId = searchParams.get('shortId') || searchParams.get('id');
+  const fromFeed = searchParams.get('fromFeed') === '1';
   const artistSeq = searchParams.get('artistSeq');
   const repostIdsRaw = searchParams.get('repostIds');
   const repostIds = useMemo(() => {
@@ -24,6 +25,7 @@ const ShortsPage = () => {
   const searchShortsEntries = useMemo(() => parseRepostShortsParam(searchShortsRaw), [searchShortsRaw]);
 
   const fromHomeLink =
+    fromFeed ||
     (startIndex != null && !isNaN(startIndexNum)) ||
     (shortId != null && String(shortId) !== '') ||
     (repostIds != null && repostIds.length > 0) ||
@@ -34,6 +36,10 @@ const ShortsPage = () => {
     const returnTo = location.state?.shortsReturnTo;
     if (typeof returnTo === 'string' && returnTo) {
       navigate(returnTo, { replace: true });
+      return;
+    }
+    if (fromFeed) {
+      navigate('/feed', { replace: true });
       return;
     }
     navigate(-1);
@@ -50,6 +56,8 @@ const ShortsPage = () => {
         repostShortsEntries={repostShortsEntries}
         searchShortsEntries={searchShortsEntries}
         shortsType={searchParams.get('shortsType')}
+        lockToOpened={fromFeed}
+        feedShort={fromFeed ? location.state?.feedShort || null : null}
       />
     </div>
   );

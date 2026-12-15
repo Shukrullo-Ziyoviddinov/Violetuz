@@ -1,0 +1,187 @@
+.feed-shorts-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  padding: 0.6rem;
+  cursor: pointer;
+}
+
+.feed-shorts-card-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+  min-width: 0;
+}
+
+.feed-shorts-card-profile-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.feed-shorts-card-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  display: block;
+}
+
+.feed-shorts-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  max-width: 100%;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.feed-shorts-card-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-shorts-card-verified {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 3px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.feed-shorts-card-type {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.72rem;
+}
+
+.feed-shorts-card-media {
+  width: 100%;
+  height: 190px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #120d1c;
+}
+
+.feed-shorts-card-media .shorts-video-thumb,
+.feed-shorts-card-thumb,
+.feed-shorts-card-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.feed-shorts-card-title {
+  margin: 0.55rem 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feed-shorts-card-actions {
+  margin-top: 0.45rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.feed-shorts-card-actions-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.feed-shorts-card .shorts-modal-action-btn {
+  position: static;
+  width: auto;
+  height: 25px;
+  min-width: 0;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.75);
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.feed-shorts-card .shorts-modal-action-btn svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.feed-shorts-card .shorts-modal-action-count {
+  font-size: 0.78rem;
+}
+
+.feed-shorts-card .shorts-modal-like-btn.active {
+  color: #7f00ff;
+}
+
+.feed-shorts-comment-btn,
+.feed-shorts-views {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 25px;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.feed-shorts-comment-btn svg,
+.feed-shorts-views svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.feed-shorts-card-fav {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.feed-shorts-card-fav svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.feed-shorts-card-fav.is-active {
+  background: rgba(127, 0, 255, 0.2);
+  color: rgba(127, 0, 255, 1);
+}
+
+@media (max-width: 768px) {
+  .feed-shorts-card-media {
+    height: 220px;
+  }
+}
