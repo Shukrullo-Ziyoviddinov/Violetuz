@@ -4,11 +4,12 @@ import { useModalHardwareBack } from '../../useModalHardwareBack';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import PostActions from './PostActions';
+import PostMediaFly from './PostMediaFly';
 import PostText from './PostText';
 import './PostMediaModal.css';
 
 const MOBILE_BREAKPOINT = 768;
-const CLOSE_MS = 280;
+const CLOSE_MS = 340;
 const SLIDE_GAP = 16;
 const SWIPE_SKIP = 'button, input, .trailer-modal-bottom-controls, .trailer-modal-progress-container, .trailer-modal-control-btn, .watch-settings-modal';
 
@@ -32,6 +33,7 @@ const PostMediaModal = ({
   commentsCount = 0,
   views = 0,
   onOpenComments,
+  origin = null,
 }) => {
   const items = Array.isArray(media) ? media.filter((item) => item?.url) : [];
   const [isMobileView, setIsMobileView] = useState(
@@ -49,6 +51,8 @@ const PostMediaModal = ({
   const [dragX, setDragX] = useState(0);
   const [slideWidth, setSlideWidth] = useState(0);
   const [trackReady, setTrackReady] = useState(false);
+  const [heroOn, setHeroOn] = useState(() => Boolean(origin));
+  const flyRef = useRef(null);
 
   const total = items.length;
   const safeIndex = total ? Math.min(Math.max(0, Number(index) || 0), total - 1) : 0;
@@ -62,13 +66,16 @@ const PostMediaModal = ({
   }, []);
 
   const finishClose = useCallback(() => {
+    if (!closingRef.current) return;
+    closingRef.current = false;
     if (closeTimerRef.current) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
     setSheetOpen(false);
     setIsClosing(false);
-    closingRef.current = false;
+    setHeroOn(false);
+    flyRef.current?.release();
     onClose?.();
   }, [onClose]);
 
@@ -78,6 +85,11 @@ const PostMediaModal = ({
     closingRef.current = true;
     setSheetOpen(false);
     setIsClosing(true);
+    setHeroOn(true);
+    if (flyRef.current?.close) {
+      flyRef.current.close(finishClose);
+      return;
+    }
     closeTimerRef.current = window.setTimeout(finishClose, CLOSE_MS);
   }, [finishClose]);
 
@@ -109,6 +121,19 @@ const PostMediaModal = ({
     });
     return () => window.cancelAnimationFrame(id);
   }, [open]);
+
+  const openedFlyRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      openedFlyRef.current = false;
+      flyRef.current?.stopOpen();
+      return undefined;
+    }
+    if (!slideWidth || openedFlyRef.current) return undefined;
+    openedFlyRef.current = true;
+    flyRef.current?.open();
+    return undefined;
+  }, [open, slideWidth]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -220,7 +245,7 @@ const PostMediaModal = ({
   const overlayClass = [
     'post-media-modal-overlay',
     isMobileView ? 'post-media-modal-overlay--mobile' : 'post-media-modal-overlay--desktop',
-    sheetOpen && !isClosing ? 'post-media-modal-overlay--open' : '',
+    open && !isClosing ? 'post-media-modal-overlay--open' : '',
     isClosing ? 'post-media-modal-overlay--closing' : '',
   ].filter(Boolean).join(' ');
 
@@ -229,7 +254,12 @@ const PostMediaModal = ({
     isMobileView ? 'post-media-modal--mobile' : 'post-media-modal--desktop',
     sheetOpen && !isClosing ? 'post-media-modal--open' : '',
     isClosing ? 'post-media-modal--closing' : '',
+    heroOn ? 'is-flying' : '',
   ].filter(Boolean).join(' ');
+
+  const flySrc = current
+    ? (isVideoItem(current) ? (current.thumbnail || current.url) : current.url)
+    : '';
 
   return createPortal(
     <div
@@ -239,6 +269,15 @@ const PostMediaModal = ({
         if (event.target === event.currentTarget) closeModal();
       }}
     >
+      <PostMediaFly
+        ref={flyRef}
+        src={flySrc}
+        origin={origin}
+        postId={post?.id}
+        index={safeIndex}
+        stageRef={stageRef}
+        onFlying={setHeroOn}
+      />
       <div className={sheetClass} onClick={(event) => event.stopPropagation()}>
         <header className="post-media-modal-top">
           <button type="button" className="post-media-modal-icon" onClick={() => closeModal()} aria-label="Close">
@@ -287,7 +326,7 @@ const PostMediaModal = ({
                     <VideoPlayerControls
                       src={item.url}
                       poster={item.thumbnail || ''}
-                      autoPlay
+                      autoPlay={!heroOn && !isClosing}
                       objectFit="contain"
                       className="post-media-modal-player"
                       resetKey={`${item.url}-${i}`}

@@ -184,6 +184,14 @@
   color: inherit;
 }
 
+.channel-post-tile.is-lifted img,
+.channel-post-tile.is-lifted video,
+.channel-post-tile.is-lifted .channel-post-play,
+.channel-post-tile.is-lifted .channel-post-duration,
+.channel-post-tile.is-lifted .channel-post-extra {
+  visibility: hidden;
+}
+
 .channel-post-tile img,
 .channel-post-tile video {
   width: 100%;

@@ -13,6 +13,7 @@ const PostCard = ({ post, channel, lang, highlighted = false }) => {
   const cardRef = useRef(null);
   const [commentsCount, setCommentsCount] = useState(Number(post?.commentsCount) || 0);
   const [mediaIndex, setMediaIndex] = useState(null);
+  const [mediaOrigin, setMediaOrigin] = useState(null);
   const { viewCount, markSeen } = usePostView(post?.id, cardRef);
 
   if (!post) return null;
@@ -35,8 +36,10 @@ const PostCard = ({ post, channel, lang, highlighted = false }) => {
       />
       <PostMediaGrid
         media={post.media}
-        onOpen={(index) => {
+        postId={post.id}
+        onOpen={(index, origin) => {
           markSeen();
+          setMediaOrigin(origin || null);
           setMediaIndex(index);
         }}
       />
@@ -61,9 +64,13 @@ const PostCard = ({ post, channel, lang, highlighted = false }) => {
         lang={lang}
         commentsCount={commentsCount}
         views={viewCount}
+        origin={mediaOrigin}
         onIndexChange={setMediaIndex}
         onOpenComments={openComments}
-        onClose={() => setMediaIndex(null)}
+        onClose={() => {
+          setMediaIndex(null);
+          setMediaOrigin(null);
+        }}
       />
       <MovieComments
         ref={commentsRef}

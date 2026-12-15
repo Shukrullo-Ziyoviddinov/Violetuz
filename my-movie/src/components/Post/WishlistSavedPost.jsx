@@ -65,7 +65,7 @@ const WishlistSavedPost = ({ post, lang, onUnsave }) => {
         text={post.text}
         hasMedia={Array.isArray(post.media) && post.media.some((item) => item?.url)}
       />
-      <PostMediaGrid media={post.media} previewOnly />
+      <PostMediaGrid media={post.media} postId={post.id} previewOnly />
     </article>
   );
 };
