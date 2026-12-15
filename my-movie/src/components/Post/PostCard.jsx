@@ -29,7 +29,14 @@ const PostCard = ({ post, channel, lang, highlighted = false }) => {
       ref={cardRef}
       id={post.id != null ? `channel-post-${post.id}` : undefined}
     >
-      <PostHeader channel={channel} createdAt={post.createdAt} lang={lang} />
+      <PostHeader
+        channel={channel}
+        createdAt={post.createdAt}
+        lang={lang}
+        postId={post.id}
+        channelId={channel?.id}
+        shareTitle={post.text}
+      />
       <PostText
         text={post.text}
         hasMedia={Array.isArray(post.media) && post.media.some((item) => item?.url)}

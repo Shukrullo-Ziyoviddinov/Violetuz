@@ -1,7 +1,17 @@
 import React from 'react';
+import PostMenu from './PostMenu';
 import { formatPostTime } from './postFormat';
 
-const PostHeader = ({ channel, createdAt, lang, hideMenu = false, endSlot = null }) => {
+const PostHeader = ({
+  channel,
+  createdAt,
+  lang,
+  hideMenu = false,
+  endSlot = null,
+  postId,
+  channelId,
+  shareTitle,
+}) => {
   const name = String(channel?.name || '').trim();
   const avatar = String(channel?.avatar || '').trim();
   const initial = name ? name.slice(0, 1) : 'V';
@@ -19,9 +29,7 @@ const PostHeader = ({ channel, createdAt, lang, hideMenu = false, endSlot = null
       </div>
       {endSlot}
       {hideMenu ? null : (
-        <button type="button" className="channel-post-menu" aria-label="Post menu">
-          <i className="fa-solid fa-ellipsis" aria-hidden="true" />
-        </button>
+        <PostMenu postId={postId} channelId={channelId ?? channel?.id} shareTitle={shareTitle} />
       )}
     </header>
   );
