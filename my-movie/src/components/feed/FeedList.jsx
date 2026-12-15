@@ -206,7 +206,12 @@ const FeedCardSkeleton = ({ kind }) => {
 };
 
 const FeedList = ({ items, loading = false, category = 'all' }) => {
-  if (loading && !items.length) {
+  const visibleItems =
+    !category || category === 'all'
+      ? items
+      : items.filter((item) => item?.type === category);
+
+  if (loading && !visibleItems.length) {
     const kinds = FEED_SKELETON_KINDS[category] || FEED_SKELETON_KINDS.all;
     return (
       <div className="feed-list" aria-busy="true" aria-label="Yuklanmoqda">
@@ -217,13 +222,13 @@ const FeedList = ({ items, loading = false, category = 'all' }) => {
     );
   }
 
-  if (!items.length) {
+  if (!visibleItems.length) {
     return <FeedListEmpty />;
   }
 
   return (
     <div className="feed-list">
-      {items.map((item) => (
+      {visibleItems.map((item) => (
         <FeedItem key={item.id} item={item} />
       ))}
     </div>

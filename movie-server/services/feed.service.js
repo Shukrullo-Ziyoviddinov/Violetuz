@@ -1,5 +1,5 @@
 const Following = require('../models/Following.model');
-const { FEED_PAGE_SIZE, FEED_MAX_ITEMS } = require('../constants/feed.constants');
+const { FEED_PAGE_SIZE, FEED_MAX_ITEMS, FEED_TYPES } = require('../constants/feed.constants');
 const { attachFeedLikeCounts } = require('../utils/reactionCounts');
 const {
   loadChannelsByIds,
@@ -28,8 +28,9 @@ const mapRowsWithChannel = async (rows, mapRow) => {
 };
 
 const parseCategory = (raw) => {
-  const v = String(raw || 'all').trim().toLowerCase();
-  if (['all', 'movie', 'music', 'klip', 'konsert', 'post'].includes(v)) return v;
+  const value = Array.isArray(raw) ? raw[raw.length - 1] : raw;
+  const v = String(value || 'all').trim().toLowerCase();
+  if (v === 'all' || FEED_TYPES.includes(v)) return v;
   return 'all';
 };
 
