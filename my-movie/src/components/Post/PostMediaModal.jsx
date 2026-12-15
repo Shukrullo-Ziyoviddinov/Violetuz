@@ -5,6 +5,7 @@ import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import PostActions from './PostActions';
 import PostMediaDownload from './PostMediaDownload';
+import PostMenu from './PostMenu';
 import PostMediaFly from './PostMediaFly';
 import PostText from './PostText';
 import './PostMediaModal.css';
@@ -298,9 +299,13 @@ const PostMediaModal = ({
           </button>
           <span className="post-media-modal-count">{safeIndex + 1} / {total}</span>
           <PostMediaDownload url={current.url} postId={post?.id} index={safeIndex} />
-          <button type="button" className="post-media-modal-icon" aria-label="More">
-            <i className="fa-solid fa-ellipsis-vertical" />
-          </button>
+          <PostMenu
+            postId={post?.id}
+            channelId={channel?.id}
+            shareTitle={post?.text}
+            buttonClassName="post-media-modal-icon"
+            icon="ellipsis-vertical"
+          />
         </header>
 
         <div

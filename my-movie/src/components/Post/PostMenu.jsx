@@ -32,14 +32,22 @@ const ReportIcon = () => (
   </svg>
 );
 
-const PostMenu = ({ postId, channelId, shareTitle }) => {
+const PostMenu = ({
+  postId,
+  channelId,
+  shareTitle,
+  buttonClassName = '',
+  icon = 'ellipsis',
+}) => {
   const { t } = useTranslation();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const saved = postId != null && isInWishlist(postId, 'post');
   const sharePath = getPostSharePath(channelId, postId);
   const shareRef = useRef(null);
   const wrapRef = useRef(null);
+  const dropdownRef = useRef(null);
   const sheetRef = useRef(null);
+  const [deskPos, setDeskPos] = useState(null);
   const [open, setOpen] = useState(false);
   const [isMobileView, setIsMobileView] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT
@@ -125,8 +133,16 @@ const PostMenu = ({ postId, channelId, shareTitle }) => {
 
   useEffect(() => {
     if (!open || isMobileView) return undefined;
+    const box = wrapRef.current?.getBoundingClientRect();
+    if (box) {
+      setDeskPos({
+        top: box.bottom + 6,
+        right: Math.max(8, window.innerWidth - box.right),
+      });
+    }
     const onDoc = (event) => {
       if (wrapRef.current?.contains(event.target)) return;
+      if (dropdownRef.current?.contains(event.target)) return;
       closeMenu();
     };
     const onKey = (event) => {
@@ -245,7 +261,7 @@ const PostMenu = ({ postId, channelId, shareTitle }) => {
     <div className="channel-post-menu-wrap" ref={wrapRef}>
       <button
         type="button"
-        className="channel-post-menu"
+        className={['channel-post-menu', buttonClassName].filter(Boolean).join(' ')}
         aria-label={t('channel.moreMenu', 'Post menyusi')}
         aria-expanded={open}
         onClick={(event) => {
@@ -254,13 +270,21 @@ const PostMenu = ({ postId, channelId, shareTitle }) => {
           else setOpen(true);
         }}
       >
-        <i className="fa-solid fa-ellipsis" aria-hidden="true" />
+        <i className={`fa-solid fa-${icon === 'ellipsis-vertical' ? 'ellipsis-vertical' : 'ellipsis'}`} aria-hidden="true" />
       </button>
-      {open && !isMobileView ? (
-        <div className="post-menu-dropdown" role="presentation">
-          {items}
-        </div>
-      ) : null}
+      {open && !isMobileView
+        ? createPortal(
+          <div
+            ref={dropdownRef}
+            className="post-menu-dropdown post-menu-dropdown--portal"
+            role="presentation"
+            style={deskPos ? { top: deskPos.top, right: deskPos.right } : undefined}
+          >
+            {items}
+          </div>,
+          document.body
+        )
+        : null}
       {open && isMobileView
         ? createPortal(
           <div
