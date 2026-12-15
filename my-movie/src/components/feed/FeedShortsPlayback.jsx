@@ -2,6 +2,26 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 const MIN_RATIO = 0.35;
 const SWITCH_DELTA = 0.02;
+const MUTE_STORAGE_KEY = 'feed-shorts-muted';
+
+const readStoredMuted = () => {
+  try {
+    const raw = sessionStorage.getItem(MUTE_STORAGE_KEY);
+    if (raw === '0') return false;
+    if (raw === '1') return true;
+  } catch {
+    /* ignore */
+  }
+  return true;
+};
+
+const writeStoredMuted = (muted) => {
+  try {
+    sessionStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+};
 
 const FeedShortsPlaybackContext = createContext(null);
 
@@ -25,6 +45,15 @@ export const FeedShortsPlaybackProvider = ({ children }) => {
   const ratiosRef = useRef(new Map());
   const activeRef = useRef(null);
   const [activeKey, setActiveKey] = useState(null);
+  const [muted, setMutedState] = useState(readStoredMuted);
+
+  const setMuted = useCallback((next) => {
+    setMutedState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : Boolean(next);
+      writeStoredMuted(value);
+      return value;
+    });
+  }, []);
 
   const apply = useCallback(() => {
     const next = pickLeader(ratiosRef.current, activeRef.current);
@@ -46,7 +75,10 @@ export const FeedShortsPlaybackProvider = ({ children }) => {
     apply();
   }, [apply]);
 
-  const value = useMemo(() => ({ activeKey, report, release }), [activeKey, report, release]);
+  const value = useMemo(
+    () => ({ activeKey, report, release, muted, setMuted }),
+    [activeKey, report, release, muted, setMuted]
+  );
 
   return (
     <FeedShortsPlaybackContext.Provider value={value}>
@@ -64,11 +96,13 @@ export const useFeedShortsActive = (key) => {
   }, [ctx, key]);
 
   if (!ctx || !key) {
-    return { isActive: true, report: () => {} };
+    return { isActive: true, report: () => {}, muted: true, setMuted: () => {} };
   }
 
   return {
     isActive: ctx.activeKey === key,
     report: ctx.report,
+    muted: ctx.muted,
+    setMuted: ctx.setMuted,
   };
 };

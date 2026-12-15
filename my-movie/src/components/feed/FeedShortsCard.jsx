@@ -18,11 +18,10 @@ const FeedShortsCard = ({ item }) => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const commentsRef = useRef(null);
   const [commentsCount, setCommentsCount] = useState(0);
-  const [muted, setMuted] = useState(true);
 
   const shortsId = item.shortsId ?? item.videoId ?? item.catalogId;
   const playbackKey = `${item.type}:${shortsId}`;
-  const { isActive, report } = useFeedShortsActive(playbackKey);
+  const { isActive, report, muted, setMuted } = useFeedShortsActive(playbackKey);
   const onIntersectRatio = useCallback(
     (ratio) => report(playbackKey, ratio),
     [playbackKey, report]

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import FeedHeader from '../components/feed/FeedHeader';
 import FeedCategory from '../components/feed/FeedCategory';
 import FeedList from '../components/feed/FeedList';
+import { FeedShortsPlaybackProvider } from '../components/feed/FeedShortsPlayback';
 import { useFeedProfile } from '../context/AuthContext';
 import { useFollowingItems } from '../context/FollowingContext';
 import { getFeedHeaderFromFollowingItems } from '../store/slices/followingUtils';
@@ -86,26 +87,28 @@ const FeedPage = () => {
   }, [hasMore, loadingMore, feedLoading, fetchNextPage]);
 
   return (
-    <div className="feed-page">
-      <FeedHeader currentUser={feedProfileUser} followedPeople={headerFollowedPeople} />
-      <FeedCategory
-        activeCategory={activeCategory}
-        onChangeCategory={setActiveCategory}
-      />
-      <FeedList
-        items={feedItems}
-        loading={!authReady || feedLoading}
-        category={activeCategory}
-      />
-      {isLoggedIn && hasMore ? (
-        <div ref={sentinelRef} className="feed-page-sentinel" aria-hidden="true" />
-      ) : null}
-      {loadingMore ? (
-        <div className="feed-page-load-more" role="status" aria-label="Yuklanmoqda">
-          <span className="feed-page-load-more-arc" />
-        </div>
-      ) : null}
-    </div>
+    <FeedShortsPlaybackProvider>
+      <div className="feed-page">
+        <FeedHeader currentUser={feedProfileUser} followedPeople={headerFollowedPeople} />
+        <FeedCategory
+          activeCategory={activeCategory}
+          onChangeCategory={setActiveCategory}
+        />
+        <FeedList
+          items={feedItems}
+          loading={!authReady || feedLoading}
+          category={activeCategory}
+        />
+        {isLoggedIn && hasMore ? (
+          <div ref={sentinelRef} className="feed-page-sentinel" aria-hidden="true" />
+        ) : null}
+        {loadingMore ? (
+          <div className="feed-page-load-more" role="status" aria-label="Yuklanmoqda">
+            <span className="feed-page-load-more-arc" />
+          </div>
+        ) : null}
+      </div>
+    </FeedShortsPlaybackProvider>
   );
 };
 
