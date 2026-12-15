@@ -4,6 +4,10 @@
   border-radius: 12px;
   padding: 0.6rem;
   cursor: pointer;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .feed-shorts-card-profile {
@@ -90,6 +94,8 @@
   position: absolute;
   inset: 0;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
   object-fit: cover;
   object-position: center;

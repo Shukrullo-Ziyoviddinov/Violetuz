@@ -9,6 +9,10 @@
   align-items: flex-start;
   gap: 0.65rem;
   padding-bottom: 0.15rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .feed-header-person {

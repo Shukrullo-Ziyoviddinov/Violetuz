@@ -3,6 +3,8 @@
   background: #0a0a0a;
   padding: 1rem 0.9rem 1.4rem;
   box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 @media (max-width: 650px) {

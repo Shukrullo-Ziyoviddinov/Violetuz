@@ -3,10 +3,16 @@
   grid-template-columns: 1fr;
   gap: 0.75rem;
   align-items: start;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .feed-list > * {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .feed-list-empty {
@@ -176,16 +182,20 @@
   }
 }
 
-@media (max-width: 500px) {
+@media (max-width: 768px) {
   .feed-list {
     display: grid;
     grid-template-columns: 1fr;
+    column-count: 1;
+    column-width: auto;
     gap: 0.75rem;
   }
 
   .feed-list > * {
     display: block;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     margin-bottom: 0;
     break-inside: auto;
     -webkit-column-break-inside: auto;
