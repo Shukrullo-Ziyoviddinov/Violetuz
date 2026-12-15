@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-const MIN_RATIO = 0.35;
+const MIN_RATIO = 0.18;
 const SWITCH_DELTA = 0.02;
 const MUTE_STORAGE_KEY = 'feed-shorts-muted';
 
@@ -89,11 +89,13 @@ export const FeedShortsPlaybackProvider = ({ children }) => {
 
 export const useFeedShortsActive = (key) => {
   const ctx = useContext(FeedShortsPlaybackContext);
+  const releaseRef = useRef(ctx?.release);
+  releaseRef.current = ctx?.release;
 
   useEffect(() => {
-    if (!ctx || !key) return undefined;
-    return () => ctx.release(key);
-  }, [ctx, key]);
+    if (!key) return undefined;
+    return () => releaseRef.current?.(key);
+  }, [key]);
 
   if (!ctx || !key) {
     return { isActive: true, report: () => {}, muted: true, setMuted: () => {} };

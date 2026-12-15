@@ -25,6 +25,8 @@ const ShortsVideoThumb = ({
 }) => {
   const videoRef = useRef(null);
   const thumbRef = useRef(null);
+  const onRatioRef = useRef(onIntersectRatio);
+  onRatioRef.current = onIntersectRatio;
   const autoPlay = Boolean(playWhenVisible && !still);
   const sectionVisible = useSectionInView(thumbRef);
   const [autoVisible, setAutoVisible] = useState(false);
@@ -57,17 +59,21 @@ const ShortsVideoThumb = ({
       (entries) => {
         const entry = entries[0];
         const ratio = entry?.isIntersecting ? entry.intersectionRatio || 0 : 0;
-        setAutoVisible(ratio >= 0.35);
-        onIntersectRatio?.(ratio);
+        setAutoVisible(ratio >= 0.18);
+        onRatioRef.current?.(ratio);
       },
-      { threshold: [0, 0.1, 0.2, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] }
+      {
+        root: null,
+        rootMargin: '48px 0px',
+        threshold: [0, 0.05, 0.1, 0.18, 0.25, 0.35, 0.5, 0.65, 0.8, 1],
+      }
     );
     observer.observe(node);
     return () => {
-      onIntersectRatio?.(0);
+      onRatioRef.current?.(0);
       observer.disconnect();
     };
-  }, [autoPlay, videoSrc, onIntersectRatio]);
+  }, [autoPlay, videoSrc]);
 
   useEffect(() => {
     if (autoPlay && visible) setKeepVideo(true);
@@ -88,7 +94,6 @@ const ShortsVideoThumb = ({
   useEffect(() => {
     const el = videoRef.current;
     if (!autoPlay || !el) return undefined;
-    el.muted = muted;
     if (!shouldPlay) {
       el.pause();
       return undefined;
@@ -102,18 +107,40 @@ const ShortsVideoThumb = ({
       }
     };
     const play = () => {
+      if (!el || el.readyState < HTMLMediaElement.HAVE_METADATA) return;
       restartIfDone();
+      el.muted = muted;
       const attempt = el.play();
-      if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+      if (!attempt || typeof attempt.catch !== 'function') return;
+      attempt.catch(() => {
+        if (muted || !el) return;
+        el.muted = true;
+        const fallback = el.play();
+        if (fallback && typeof fallback.then === 'function') {
+          fallback
+            .then(() => {
+              el.muted = muted;
+            })
+            .catch(() => {});
+        }
+      });
     };
     play();
+    const retryId = window.setInterval(() => {
+      if (el.paused) play();
+    }, 280);
     const onEnded = () => {
       el.currentTime = 0;
       play();
     };
     el.addEventListener('ended', onEnded);
-    return () => el.removeEventListener('ended', onEnded);
-  }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready]);
+    el.addEventListener('canplay', play);
+    return () => {
+      window.clearInterval(retryId);
+      el.removeEventListener('ended', onEnded);
+      el.removeEventListener('canplay', play);
+    };
+  }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready, canPreload]);
 
   useEffect(() => {
     if (!canPreload || !videoSrc || ready || failed) return undefined;

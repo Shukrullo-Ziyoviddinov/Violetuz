@@ -22,9 +22,11 @@ const FeedShortsCard = ({ item }) => {
   const shortsId = item.shortsId ?? item.videoId ?? item.catalogId;
   const playbackKey = `${item.type}:${shortsId}`;
   const { isActive, report, muted, setMuted } = useFeedShortsActive(playbackKey);
+  const reportRef = useRef(report);
+  reportRef.current = report;
   const onIntersectRatio = useCallback(
-    (ratio) => report(playbackKey, ratio),
-    [playbackKey, report]
+    (ratio) => reportRef.current(playbackKey, ratio),
+    [playbackKey]
   );
   const isMusic = item.type === 'musicshorts';
   const wishlistType = item.wishlistType || shortsWishlistType(item);
