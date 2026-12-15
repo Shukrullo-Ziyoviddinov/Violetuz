@@ -1,0 +1,121 @@
+.post-media-download {
+  position: relative;
+}
+
+.post-media-download-wrap {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.post-media-download-ring {
+  position: absolute;
+  inset: -5px;
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.post-media-download-ring-track {
+  stroke: rgba(255, 255, 255, 0.28);
+}
+
+.post-media-download-ring-progress {
+  stroke: #22c55e;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.12s linear;
+}
+
+.post-media-download.is-done .post-media-download-ring-progress {
+  stroke: #22c55e;
+  transition: stroke-dashoffset 0.25s ease;
+}
+
+.post-media-download-face {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.post-media-download-icon,
+.post-media-download-check {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.post-media-download-face .post-media-download-check,
+.post-media-download-face .post-media-download-icon.is-in {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.post-media-download-check {
+  color: #22c55e;
+  animation: post-media-download-check-in 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.post-media-download-check.is-out {
+  animation: post-media-download-check-out 0.65s ease both;
+}
+
+.post-media-download-icon.is-in {
+  animation: post-media-download-icon-in 0.65s ease both;
+}
+
+.post-media-download.is-reverting .post-media-download-ring {
+  animation: post-media-download-ring-out 0.65s ease both;
+}
+
+.post-media-download.is-loading {
+  cursor: wait;
+}
+
+@keyframes post-media-download-check-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes post-media-download-check-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+@keyframes post-media-download-icon-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes post-media-download-ring-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}

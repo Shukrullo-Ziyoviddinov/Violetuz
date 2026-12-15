@@ -4,6 +4,7 @@ import { useModalHardwareBack } from '../../useModalHardwareBack';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import PostActions from './PostActions';
+import PostMediaDownload from './PostMediaDownload';
 import PostMediaFly from './PostMediaFly';
 import PostText from './PostText';
 import './PostMediaModal.css';
@@ -244,18 +245,6 @@ const PostMediaModal = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, total, safeIndex, goTo, closeModal]);
 
-  const downloadCurrent = () => {
-    if (!current?.url) return;
-    const link = document.createElement('a');
-    link.href = current.url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.download = '';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
-
   if (!open || !current) return null;
 
   const overlayClass = [
@@ -308,9 +297,7 @@ const PostMediaModal = ({
             <i className="fa-solid fa-xmark" />
           </button>
           <span className="post-media-modal-count">{safeIndex + 1} / {total}</span>
-          <button type="button" className="post-media-modal-icon" onClick={downloadCurrent} aria-label="Download">
-            <i className="fa-solid fa-download" />
-          </button>
+          <PostMediaDownload url={current.url} postId={post?.id} index={safeIndex} />
           <button type="button" className="post-media-modal-icon" aria-label="More">
             <i className="fa-solid fa-ellipsis-vertical" />
           </button>
