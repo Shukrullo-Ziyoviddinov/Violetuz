@@ -33,6 +33,7 @@ const PostActions = ({
   views = 0,
   lang = 'uz',
   onReaction,
+  onOpenComments,
 }) => {
   const { isLoggedIn } = useAuth();
   const [likes, setLikes] = useState(Number(likesProp) || 0);
@@ -121,10 +122,10 @@ const PostActions = ({
             <span>{formatCount(dislikes)}</span>
           </button>
         </div>
-        <span className="channel-post-stat">
+        <button type="button" className="channel-post-stat" onClick={onOpenComments}>
           <i className="fa-regular fa-comment" aria-hidden="true" />
           {formatCount(commentsCount)}
-        </span>
+        </button>
         <span className="channel-post-stat">
           <i className="fa-regular fa-eye" aria-hidden="true" />
           {formatPostViews(views, lang)}

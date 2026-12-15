@@ -257,8 +257,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-size: 0.86rem;
   line-height: 1;
+  cursor: pointer;
 }
 
 .channel-post-votes {

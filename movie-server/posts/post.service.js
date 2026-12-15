@@ -92,8 +92,22 @@ const getById = async (id, userId = null) => {
   return withViewer;
 };
 
+const applyPostCommentCountDelta = async (postId, delta) => {
+  const id = Number(postId);
+  const amount = Number(delta);
+  if (!Number.isInteger(id) || id <= 0 || !Number.isFinite(amount) || amount === 0) {
+    return null;
+  }
+  const post = await Post.findOne({ id });
+  if (!post) return null;
+  post.commentsCount = clampCount(clampCount(post.commentsCount) + amount);
+  await post.save();
+  return post.commentsCount;
+};
+
 module.exports = {
   listByChannelId,
   getById,
   applyPostVoteCounts,
+  applyPostCommentCountDelta,
 };

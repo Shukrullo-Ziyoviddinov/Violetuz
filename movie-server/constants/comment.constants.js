@@ -7,6 +7,7 @@ const COMMENT_TYPES = Object.freeze([
   'konsert',
   'shorts',
   'musicShorts',
+  'post',
 ]);
 
 const MAX_COMMENT_LENGTH = 2000;

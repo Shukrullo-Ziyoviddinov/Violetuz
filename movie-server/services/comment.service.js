@@ -6,6 +6,8 @@ const Clip = require('../models/Clip.model');
 const Concert = require('../models/Concert.model');
 const ShortVideo = require('../models/ShortVideo.model');
 const MusicShort = require('../models/MusicShort.model');
+const Channel = require('../models/Channel.model');
+const Post = require('../posts/Post.model');
 const { badRequest, notFound, createHttpError } = require('../utils/errors');
 const {
   COMMENT_TYPES,
@@ -239,6 +241,34 @@ const buildTargetSnapshot = async (targetType, targetId) => {
           title,
           video: doc.video || null,
           description: doc.description || null,
+        };
+      }
+      case 'post': {
+        if (numericId == null) {
+          return { ...fallback, kind: 'post', postId: targetId };
+        }
+        const doc = await Post.findOne({ id: numericId })
+          .select('id channelId text media')
+          .lean();
+        if (!doc) {
+          return { ...fallback, kind: 'post', postId: targetId, route: null };
+        }
+        const channel = doc.channelId
+          ? await Channel.findOne({ id: doc.channelId }).select('id name avatar').lean()
+          : null;
+        const firstMedia = Array.isArray(doc.media) ? doc.media[0] : null;
+        const title =
+          (doc.text && typeof doc.text === 'object'
+            ? doc.text.uz || doc.text.ru
+            : doc.text) || '';
+        return {
+          kind: 'post',
+          postId: doc.id,
+          channelId: doc.channelId || null,
+          channelName: channel?.name || null,
+          title,
+          image: firstMedia?.thumbnail || firstMedia?.url || channel?.avatar || null,
+          route: doc.channelId ? `/channel/${doc.channelId}` : null,
         };
       }
       case 'musicShorts': {
@@ -528,6 +558,11 @@ const createComment = async (userOrId, { targetType, targetId, text, parentId })
     targetSnapshot,
   });
 
+  if (type === 'post') {
+    const { applyPostCommentCountDelta } = require('../posts/post.service');
+    await applyPostCommentCountDelta(id, 1);
+  }
+
   const authorsById = new Map([[String(userId), user]]);
   return toClientComment(row.toObject ? row.toObject() : row, userId, authorsById);
 };
@@ -571,6 +606,12 @@ const deleteComment = async (userId, commentId) => {
   }
 
   await Comment.deleteMany({ _id: { $in: idsToDelete } });
+
+  if (row.targetType === 'post') {
+    const { applyPostCommentCountDelta } = require('../posts/post.service');
+    await applyPostCommentCountDelta(row.targetId, -idsToDelete.length);
+  }
+
   return {
     deletedId: String(row._id),
     deletedCount: idsToDelete.length,
@@ -614,7 +655,9 @@ const toggleLike = async (userId, commentId) => {
 
 /** Profil → komment history (faqat shu user yozganlari) */
 const listMyHistory = async (userId) => {
-  const rows = await Comment.find({ userId }).sort({ createdAt: -1 }).lean();
+  const rows = await Comment.find({ userId, targetType: { $ne: 'post' } })
+    .sort({ createdAt: -1 })
+    .lean();
   const authorsById = await loadAuthorsByIds([userId]);
   return rows.map((row) => ({
     ...toClientComment(row, userId, authorsById),
