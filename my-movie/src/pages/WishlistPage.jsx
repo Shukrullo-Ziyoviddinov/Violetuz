@@ -28,8 +28,7 @@ import { useImageReady } from '../utils/useImageReady';
 import { formatArtistNames } from '../pageMusic/useArtistCycle';
 import { useMusicMixes } from '../hooks/useMusicMixes';
 import { YourMixCard } from '../Music/YourMixes/YourMixCard';
-import { getLocalizedText } from '../utils/utils';
-import { getPostSharePath } from '../components/Post/postFormat';
+import WishlistSavedPost from '../components/Post/WishlistSavedPost';
 import './WishlistPage.css';
 import '../components/WishlistPageFilter/WishlistFilterModal.css';
 import '../components/ShortsVideos/ShortsVideos.css';
@@ -247,16 +246,11 @@ const WishlistPage = () => {
     .map((row) => {
       const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
       const media = Array.isArray(snap.media) ? snap.media : [];
-      const first = media.find((item) => item?.url || item?.thumbnail) || null;
-      const preview =
-        first?.thumbnail ||
-        (first?.type === 'video' ? '' : first?.url) ||
-        '';
       return {
         id: row.id,
         channelId: snap.channelId || '',
         text: snap.text || null,
-        preview,
+        media,
         createdAt: snap.createdAt || row.createdAt,
       };
     });
@@ -914,64 +908,15 @@ const WishlistPage = () => {
       )}
 
       {effectiveTab === 'post' && (
-        <div className="wishlist-music wishlist-music--clips">
-          <div className="wishlist-music-container">
-            <div className="wishlist-music-grid wishlist-music-grid--clips">
-              {wishlistPosts.map((item) => {
-                const title = String(getLocalizedText(item.text, contentLang) || '').trim();
-                const path = getPostSharePath(item.channelId, item.id);
-                return (
-                  <div
-                    key={`post-${item.id}`}
-                    className="wishlist-music-item wishlist-music-item--klip"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      if (path) navigate(path);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        if (path) navigate(path);
-                      }
-                    }}
-                  >
-                    <div className="wishlist-music-item-image-wrapper">
-                      {item.preview ? (
-                        <img
-                          src={item.preview}
-                          alt={title}
-                          className="wishlist-music-item-image"
-                        />
-                      ) : (
-                        <span className="wishlist-post-fallback" aria-hidden="true">
-                          <i className="fa-regular fa-image" />
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        className="wishlist-music-item-wishlist-btn active"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (item.id != null) toggleWishlist(item.id, 'post');
-                        }}
-                        aria-label="Sevimlilardan olib tashlash"
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                        </svg>
-                      </button>
-                    </div>
-                    {title ? (
-                      <div className="wishlist-music-item-info">
-                        <h3 className="wishlist-music-item-title">{title}</h3>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        <div className="wishlist-posts">
+          {wishlistPosts.map((item) => (
+            <WishlistSavedPost
+              key={`post-${item.id}`}
+              post={item}
+              lang={contentLang}
+              onUnsave={(id) => toggleWishlist(id, 'post')}
+            />
+          ))}
         </div>
       )}
     </div>

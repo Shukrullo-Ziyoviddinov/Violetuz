@@ -30,7 +30,14 @@ const PostText = ({ text }) => {
         {body}
       </p>
       {!expanded && overflows ? (
-        <button type="button" className="channel-post-more" onClick={() => setExpanded(true)}>
+        <button
+          type="button"
+          className="channel-post-more"
+          onClick={(event) => {
+            event.stopPropagation();
+            setExpanded(true);
+          }}
+        >
           {t('channel.more', 'Ko‘proq')}
         </button>
       ) : null}

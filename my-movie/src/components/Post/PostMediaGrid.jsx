@@ -7,13 +7,13 @@ const MediaFallback = () => (
   </span>
 );
 
-const PostMediaTile = ({ item, extraCount = 0, onEngage }) => {
+const PostMediaTile = ({ item, extraCount = 0, onEngage, previewOnly = false }) => {
   const [playing, setPlaying] = useState(false);
   const isVideo = item?.type === 'video';
   const preview = isVideo ? item.thumbnail || item.url : item.url;
   const showExtra = extraCount > 0;
 
-  if (isVideo && playing) {
+  if (!previewOnly && isVideo && playing) {
     return (
       <div className="channel-post-tile is-video is-playing">
         <video src={item.url} poster={item.thumbnail || undefined} controls autoPlay playsInline />
@@ -21,15 +21,8 @@ const PostMediaTile = ({ item, extraCount = 0, onEngage }) => {
     );
   }
 
-  return (
-    <button
-      type="button"
-      className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
-      onClick={() => {
-        onEngage?.();
-        if (isVideo) setPlaying(true);
-      }}
-    >
+  const inner = (
+    <>
       {preview ? (
         isVideo && !item.thumbnail ? (
           <video src={item.url} muted playsInline preload="metadata" />
@@ -48,11 +41,32 @@ const PostMediaTile = ({ item, extraCount = 0, onEngage }) => {
         <span className="channel-post-duration">{formatPostDuration(item.durationSec)}</span>
       ) : null}
       {showExtra ? <span className="channel-post-extra">+{extraCount}</span> : null}
+    </>
+  );
+
+  if (previewOnly) {
+    return (
+      <div className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}>
+        {inner}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
+      onClick={() => {
+        onEngage?.();
+        if (isVideo) setPlaying(true);
+      }}
+    >
+      {inner}
     </button>
   );
 };
 
-const PostMediaGrid = ({ media = [], onEngage }) => {
+const PostMediaGrid = ({ media = [], onEngage, previewOnly = false }) => {
   const items = Array.isArray(media) ? media.filter((item) => item?.url) : [];
   const layout = getPostMediaLayout(items.length);
   if (layout === 'none') return null;
@@ -69,6 +83,7 @@ const PostMediaGrid = ({ media = [], onEngage }) => {
           item={item}
           extraCount={index === tiles.length - 1 ? extraCount : 0}
           onEngage={onEngage}
+          previewOnly={previewOnly}
         />
       ))}
     </div>

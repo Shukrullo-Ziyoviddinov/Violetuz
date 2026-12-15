@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatPostTime } from './postFormat';
 
-const PostHeader = ({ channel, createdAt, lang }) => {
+const PostHeader = ({ channel, createdAt, lang, hideMenu = false, endSlot = null }) => {
   const name = String(channel?.name || '').trim();
   const avatar = String(channel?.avatar || '').trim();
   const initial = name ? name.slice(0, 1) : 'V';
@@ -17,9 +17,12 @@ const PostHeader = ({ channel, createdAt, lang }) => {
           <p className="channel-post-time">{formatPostTime(createdAt, lang)}</p>
         </div>
       </div>
-      <button type="button" className="channel-post-menu" aria-label="Post menu">
-        <i className="fa-solid fa-ellipsis" aria-hidden="true" />
-      </button>
+      {endSlot}
+      {hideMenu ? null : (
+        <button type="button" className="channel-post-menu" aria-label="Post menu">
+          <i className="fa-solid fa-ellipsis" aria-hidden="true" />
+        </button>
+      )}
     </header>
   );
 };
