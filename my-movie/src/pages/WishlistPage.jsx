@@ -28,6 +28,8 @@ import { useImageReady } from '../utils/useImageReady';
 import { formatArtistNames } from '../pageMusic/useArtistCycle';
 import { useMusicMixes } from '../hooks/useMusicMixes';
 import { YourMixCard } from '../Music/YourMixes/YourMixCard';
+import { getLocalizedText } from '../utils/utils';
+import { getPostSharePath } from '../components/Post/postFormat';
 import './WishlistPage.css';
 import '../components/WishlistPageFilter/WishlistFilterModal.css';
 import '../components/ShortsVideos/ShortsVideos.css';
@@ -147,6 +149,7 @@ const WishlistPage = () => {
     if (v === 'konsert' || v === 'concert') return 'konsert';
     if (v === 'triller' || v === 'trailer') return 'triller';
     if (v === 'mix') return 'mix';
+    if (v === 'post') return 'post';
     if (v === 'shorts' || v === 'movieshorts' || v === 'musicshorts') return 'shorts';
     return '';
   };
@@ -239,6 +242,25 @@ const WishlistPage = () => {
   const hasTrillers = wishlistTrillers.length > 0;
   const hasShorts = wishlistShorts.length > 0;
   const hasMixes = wishlistMixes.length > 0;
+  const wishlistPosts = wishlistItems
+    .filter((row) => normalizeType(row.type) === 'post')
+    .map((row) => {
+      const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
+      const media = Array.isArray(snap.media) ? snap.media : [];
+      const first = media.find((item) => item?.url || item?.thumbnail) || null;
+      const preview =
+        first?.thumbnail ||
+        (first?.type === 'video' ? '' : first?.url) ||
+        '';
+      return {
+        id: row.id,
+        channelId: snap.channelId || '',
+        text: snap.text || null,
+        preview,
+        createdAt: snap.createdAt || row.createdAt,
+      };
+    });
+  const hasPosts = wishlistPosts.length > 0;
   const isEmpty =
     !hasMovies &&
     !hasMusic &&
@@ -247,7 +269,8 @@ const WishlistPage = () => {
     !hasConcerts &&
     !hasTrillers &&
     !hasShorts &&
-    !hasMixes;
+    !hasMixes &&
+    !hasPosts;
   const showTabs =
     (hasMovies ? 1 : 0) +
       (hasMusic ? 1 : 0) +
@@ -256,7 +279,8 @@ const WishlistPage = () => {
       (hasConcerts ? 1 : 0) +
       (hasTrillers ? 1 : 0) +
       (hasShorts ? 1 : 0) +
-      (hasMixes ? 1 : 0) >=
+      (hasMixes ? 1 : 0) +
+      (hasPosts ? 1 : 0) >=
       2 ||
     hasMixes;
 
@@ -269,6 +293,7 @@ const WishlistPage = () => {
     if (hasConcerts) return 'konsert';
     if (hasTrillers) return 'triller';
     if (hasShorts) return 'shorts';
+    if (hasPosts) return 'post';
     return 'movie';
   };
 
@@ -333,7 +358,8 @@ const WishlistPage = () => {
     (activeTab === 'konsert' && hasConcerts) ||
     (activeTab === 'triller' && hasTrillers) ||
     (activeTab === 'shorts' && hasShorts) ||
-    (activeTab === 'mix' && hasMixes);
+    (activeTab === 'mix' && hasMixes) ||
+    (activeTab === 'post' && hasPosts);
 
   const effectiveTab = showTabs
     ? tabIsValid
@@ -353,7 +379,9 @@ const WishlistPage = () => {
               ? 'konsert'
               : hasTrillers
                 ? 'triller'
-                : 'shorts';
+                : hasShorts
+                  ? 'shorts'
+                  : 'post';
 
   const availableTabs = [];
   if (hasMovies) {
@@ -389,6 +417,12 @@ const WishlistPage = () => {
       label: t('wishlist.tabShorts', 'Shorts'),
     });
   }
+  if (hasPosts) {
+    availableTabs.push({
+      id: 'post',
+      label: t('wishlist.tabPosts', 'Post'),
+    });
+  }
 
   const openFilterModal = () => {
     setDraftTab(effectiveTab);
@@ -411,6 +445,7 @@ const WishlistPage = () => {
     triller: wishlistTrillers,
     shorts: wishlistShorts,
     mix: wishlistMixes,
+    post: wishlistPosts,
   };
 
   const visibleMixes = applyWishlistTabFilters('mix', wishlistMixes, appliedFilters);
@@ -524,6 +559,16 @@ const WishlistPage = () => {
               >
                 <span className="wishlist-tab-icon">{WishlistTabIcons.shorts}</span>
                 {t('wishlist.tabShorts', 'Shorts')}
+              </button>
+            )}
+            {hasPosts && (
+              <button
+                type="button"
+                className={`wishlist-tab ${effectiveTab === 'post' ? 'active' : ''}`}
+                onClick={() => setActiveTab('post')}
+              >
+                <span className="wishlist-tab-icon">{WishlistTabIcons.post}</span>
+                {t('wishlist.tabPosts', 'Post')}
               </button>
             )}
           </ScrollTouch>
@@ -863,6 +908,68 @@ const WishlistPage = () => {
                 </button>
               </div>
             ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {effectiveTab === 'post' && (
+        <div className="wishlist-music wishlist-music--clips">
+          <div className="wishlist-music-container">
+            <div className="wishlist-music-grid wishlist-music-grid--clips">
+              {wishlistPosts.map((item) => {
+                const title = String(getLocalizedText(item.text, contentLang) || '').trim();
+                const path = getPostSharePath(item.channelId, item.id);
+                return (
+                  <div
+                    key={`post-${item.id}`}
+                    className="wishlist-music-item wishlist-music-item--klip"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (path) navigate(path);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        if (path) navigate(path);
+                      }
+                    }}
+                  >
+                    <div className="wishlist-music-item-image-wrapper">
+                      {item.preview ? (
+                        <img
+                          src={item.preview}
+                          alt={title}
+                          className="wishlist-music-item-image"
+                        />
+                      ) : (
+                        <span className="wishlist-post-fallback" aria-hidden="true">
+                          <i className="fa-regular fa-image" />
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="wishlist-music-item-wishlist-btn active"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (item.id != null) toggleWishlist(item.id, 'post');
+                        }}
+                        aria-label="Sevimlilardan olib tashlash"
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                        </svg>
+                      </button>
+                    </div>
+                    {title ? (
+                      <div className="wishlist-music-item-info">
+                        <h3 className="wishlist-music-item-title">{title}</h3>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

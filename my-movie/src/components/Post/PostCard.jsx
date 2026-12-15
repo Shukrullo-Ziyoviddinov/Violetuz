@@ -7,7 +7,7 @@ import PostText from './PostText';
 import usePostView from './usePostView';
 import './PostCard.css';
 
-const PostCard = ({ post, channel, lang }) => {
+const PostCard = ({ post, channel, lang, highlighted = false }) => {
   const commentsRef = useRef(null);
   const cardRef = useRef(null);
   const [commentsCount, setCommentsCount] = useState(Number(post?.commentsCount) || 0);
@@ -21,12 +21,18 @@ const PostCard = ({ post, channel, lang }) => {
   };
 
   return (
-    <article className="channel-post-card" ref={cardRef}>
+    <article
+      className={`channel-post-card${highlighted ? ' is-shared-focus' : ''}`}
+      ref={cardRef}
+      id={post.id != null ? `channel-post-${post.id}` : undefined}
+    >
       <PostHeader channel={channel} createdAt={post.createdAt} lang={lang} />
       <PostText text={post.text} />
       <PostMediaGrid media={post.media} onEngage={markSeen} />
       <PostActions
         postId={post.id}
+        channelId={channel?.id}
+        shareTitle={post.text}
         likes={post.likes}
         dislikes={post.dislikes}
         viewerReaction={post.viewerReaction}

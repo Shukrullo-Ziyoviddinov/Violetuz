@@ -3,7 +3,9 @@ import { formatCount } from '../../utils/utils';
 import { useAuth } from '../../context/AuthContext';
 import { requestOpenAuthModal } from '../../authModalBridge';
 import { setReactionRequest } from '../../api/reactionApi';
-import { formatPostViews } from './postFormat';
+import { useWishlist } from '../../context/WishlistContext';
+import ShareButton from '../ShareButton/ShareButton';
+import { formatPostViews, getPostSharePath } from './postFormat';
 
 const ThumbUpIcon = ({ filled }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -18,14 +20,16 @@ const ThumbDownIcon = ({ filled }) => (
   </svg>
 );
 
-const SaveIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const SaveIcon = ({ filled }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
   </svg>
 );
 
 const PostActions = ({
   postId,
+  channelId,
+  shareTitle,
   likes: likesProp = 0,
   dislikes: dislikesProp = 0,
   viewerReaction = null,
@@ -36,6 +40,8 @@ const PostActions = ({
   onOpenComments,
 }) => {
   const { isLoggedIn } = useAuth();
+  const { toggleWishlist, isInWishlist } = useWishlist();
+  const saved = postId != null && isInWishlist(postId, 'post');
   const [likes, setLikes] = useState(Number(likesProp) || 0);
   const [dislikes, setDislikes] = useState(Number(dislikesProp) || 0);
   const [reaction, setReaction] = useState(viewerReaction === 'like' || viewerReaction === 'dislike' ? viewerReaction : 'none');
@@ -95,6 +101,8 @@ const PostActions = ({
     [isLoggedIn, pending, postId, likes, dislikes, reaction, applyServer]
   );
 
+  const sharePath = getPostSharePath(channelId, postId);
+
   return (
     <footer className="channel-post-actions">
       <div className="channel-post-stats">
@@ -130,14 +138,28 @@ const PostActions = ({
           <i className="fa-regular fa-eye" aria-hidden="true" />
           {formatPostViews(views, lang)}
         </span>
-        <button type="button" className="channel-post-share" aria-label="Share">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" aria-hidden="true">
-            <path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1.5-4.5 4.5-8.5 11-9V9z" />
-          </svg>
-        </button>
+        {sharePath ? (
+          <ShareButton
+            movie={{ title: shareTitle || '' }}
+            sharePath={sharePath}
+            icon="send"
+            dropdownInPortal
+            className="channel-post-share-wrap"
+            buttonClassName="channel-post-share"
+          />
+        ) : null}
       </div>
-      <button type="button" className="channel-post-save" aria-label="Save">
-        <SaveIcon />
+      <button
+        type="button"
+        className={`channel-post-save${saved ? ' is-active' : ''}`}
+        aria-label="Save"
+        aria-pressed={saved}
+        onClick={() => {
+          if (postId == null) return;
+          toggleWishlist(postId, 'post');
+        }}
+      >
+        <SaveIcon filled={saved} />
       </button>
     </footer>
   );

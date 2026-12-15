@@ -8,6 +8,11 @@
   box-sizing: border-box;
 }
 
+.channel-post-card.is-shared-focus {
+  border-color: rgba(167, 139, 250, 0.45);
+  scroll-margin-top: 88px;
+}
+
 .channel-post-card--skeleton {
   min-height: 220px;
   background: linear-gradient(90deg, #171326 0%, #1e1933 50%, #171326 100%);
@@ -292,7 +297,8 @@
   cursor: wait;
 }
 
-.channel-post-vote.is-active {
+.channel-post-vote.is-active,
+.channel-post-save.is-active {
   color: #a78bfa;
 }
 
@@ -323,6 +329,40 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.channel-post-share-wrap.share-button-wrapper {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: 1;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.channel-post-share.share-button {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 0.15rem;
+  backdrop-filter: none;
+}
+
+.channel-post-share.share-button:hover,
+.channel-post-share.share-button:active {
+  background: none;
+  border-color: transparent;
+  color: #fff;
+  transform: none;
+}
+
+.channel-post-share.share-button svg {
+  width: 22px;
+  height: 22px;
 }
 
 @media (max-width: 768px) {

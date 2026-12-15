@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { fetchAllChannels, fetchChannelById } from '../api/channelsApi';
 import { requestOpenChannelSearch } from '../channelSearchBridge';
 import ChanelBiografiyaModal from '../components/Chanel/ChanelBiografiyaModal';
@@ -125,9 +125,11 @@ const ChannelNavbarIdentity = ({ channel, onOpen }) => {
 
 const ChannelProfile = ({ channel, onOpenBio }) => {
   const { t, i18n } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const focusPostId = String(searchParams.get('post') || '').trim();
   const [navSlot, setNavSlot] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [contentFilter, setContentFilter] = useState('all');
+  const [contentFilter, setContentFilter] = useState(focusPostId ? 'posts' : 'all');
   const [advancedFilter, setAdvancedFilter] = useState(null);
   const [genreId, setGenreId] = useState(null);
   const [trendIds, setTrendIds] = useState(null);
@@ -151,6 +153,12 @@ const ChannelProfile = ({ channel, onOpenBio }) => {
     setNavSlot(document.getElementById('navbar-channel-identity'));
     return () => setNavSlot(null);
   }, [channel.id]);
+
+  useEffect(() => {
+    if (!focusPostId) return;
+    setAdvancedFilter(null);
+    setContentFilter('posts');
+  }, [focusPostId]);
 
   useEffect(() => () => {
     window.clearTimeout(swapTimer.current);
@@ -316,7 +324,7 @@ const ChannelProfile = ({ channel, onOpenBio }) => {
         }}
       />
       {contentFilter === 'posts' ? (
-        <ChannelPosts channelId={channel.id} channel={channel} />
+        <ChannelPosts channelId={channel.id} channel={channel} focusPostId={focusPostId} />
       ) : (
         <ChanelContent
           channelId={channel.id}

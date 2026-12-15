@@ -72,3 +72,10 @@ export const visibleMediaCount = (layout) => {
   if (layout === 'quad') return 4;
   return 0;
 };
+
+export const getPostSharePath = (channelId, postId) => {
+  const channel = String(channelId || '').trim();
+  const id = String(postId ?? '').trim();
+  if (!channel || !id) return '';
+  return `/channel/${encodeURIComponent(channel)}?post=${encodeURIComponent(id)}`;
+};

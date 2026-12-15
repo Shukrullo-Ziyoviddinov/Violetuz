@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import PostCard from './PostCard';
 import { fetchPostsByChannel } from './postsApi';
 import './ChannelPosts.css';
 
-const ChannelPosts = ({ channelId, channel }) => {
+const ChannelPosts = ({ channelId, channel, focusPostId }) => {
   const { t, i18n } = useTranslation();
   const id = String(channelId || '').trim();
   const lang = String(i18n.language || 'uz').slice(0, 2);
@@ -14,6 +14,16 @@ const ChannelPosts = ({ channelId, channel }) => {
     queryFn: () => fetchPostsByChannel(id),
     enabled: Boolean(id),
   });
+
+  useEffect(() => {
+    if (isLoading || !focusPostId) return undefined;
+    const target = document.getElementById(`channel-post-${focusPostId}`);
+    if (!target) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isLoading, focusPostId, posts]);
 
   if (!id) return null;
 
@@ -38,7 +48,13 @@ const ChannelPosts = ({ channelId, channel }) => {
   return (
     <div className="channel-posts">
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} channel={channel} lang={lang} />
+        <PostCard
+          key={post.id}
+          post={post}
+          channel={channel}
+          lang={lang}
+          highlighted={String(post.id) === String(focusPostId)}
+        />
       ))}
     </div>
   );

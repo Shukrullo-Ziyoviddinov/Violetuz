@@ -9,6 +9,7 @@ const ShortVideo = require('../models/ShortVideo.model');
 const MusicShort = require('../models/MusicShort.model');
 const Triller = require('../models/Triller.model');
 const MusicMix = require('../music-mixes/models/MusicMix.model');
+const Post = require('../posts/Post.model');
 const { normalizeMixContentType } = require('../music-mixes/contentType');
 const { badRequest, notFound } = require('../utils/errors');
 
@@ -148,6 +149,11 @@ const resolveCatalogSnapshot = async (type, itemId, userId) => {
     case 'triller':
       doc = useNumeric
         ? await Triller.findOne({ id: numericId }).lean()
+        : null;
+      break;
+    case 'post':
+      doc = useNumeric
+        ? await Post.findOne({ id: numericId }).lean()
         : null;
       break;
     default:

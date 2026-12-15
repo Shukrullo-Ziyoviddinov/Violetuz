@@ -15,6 +15,7 @@ const WISHLIST_TYPES = Object.freeze([
   'musicshorts',
   'triller',
   'mix',
+  'post',
 ]);
 
 const wishlistSchema = new mongoose.Schema(
