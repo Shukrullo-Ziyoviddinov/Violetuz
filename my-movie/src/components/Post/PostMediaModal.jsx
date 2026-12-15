@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
+import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import PostActions from './PostActions';
 import PostText from './PostText';
@@ -239,35 +240,37 @@ const PostMediaModal = ({
             onOpenComments={onOpenComments}
           />
           {total > 1 ? (
-            <div className="post-media-modal-thumbs">
-              {items.map((item, i) => {
-                const preview = thumbSrc(item);
-                const video = isVideoItem(item);
-                return (
-                  <button
-                    key={`${item.type}-${item.url}-${i}`}
-                    type="button"
-                    className={`post-media-modal-thumb${i === safeIndex ? ' is-active' : ''}${video ? ' is-video' : ''}`}
-                    onClick={() => goTo(i)}
-                    aria-label={`Media ${i + 1}`}
-                    aria-current={i === safeIndex}
-                  >
-                    {preview ? (
-                      <img src={preview} alt="" />
-                    ) : video ? (
-                      <video src={item.url} muted playsInline preload="metadata" />
-                    ) : (
-                      <i className="fa-regular fa-image" />
-                    )}
-                    {video ? (
-                      <span className="post-media-modal-thumb-play" aria-hidden="true">
-                        <i className="fa-solid fa-play" />
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
+            <ScrollTouch className="post-media-modal-thumbs">
+              <div className="post-media-modal-thumbs-row">
+                {items.map((item, i) => {
+                  const preview = thumbSrc(item);
+                  const video = isVideoItem(item);
+                  return (
+                    <button
+                      key={`${item.type}-${item.url}-${i}`}
+                      type="button"
+                      className={`post-media-modal-thumb${i === safeIndex ? ' is-active' : ''}${video ? ' is-video' : ''}`}
+                      onClick={() => goTo(i)}
+                      aria-label={`Media ${i + 1}`}
+                      aria-current={i === safeIndex}
+                    >
+                      {preview ? (
+                        <img src={preview} alt="" />
+                      ) : video ? (
+                        <video src={item.url} muted playsInline preload="metadata" />
+                      ) : (
+                        <i className="fa-regular fa-image" />
+                      )}
+                      {video ? (
+                        <span className="post-media-modal-thumb-play" aria-hidden="true">
+                          <i className="fa-solid fa-play" />
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </ScrollTouch>
           ) : null}
         </div>
       </div>

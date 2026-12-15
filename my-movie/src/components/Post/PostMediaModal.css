@@ -6,6 +6,14 @@ body:has(.post-media-modal-overlay) .movie-detail-comments-modal {
   z-index: 100011;
 }
 
+body:has(.post-media-modal-overlay) .watch-settings-modal-backdrop {
+  z-index: 100020;
+}
+
+body:has(.post-media-modal-overlay) .watch-settings-modal {
+  z-index: 100021;
+}
+
 .post-media-modal-overlay {
   position: fixed;
   inset: 0;
@@ -181,13 +189,16 @@ body:has(.post-media-modal-overlay) .movie-detail-comments-modal {
 }
 
 .post-media-modal-dots span {
-  width: 5px;
-  height: 5px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.28);
+  transition: width 0.2s ease, border-radius 0.2s ease, background 0.2s ease;
 }
 
 .post-media-modal-dots span.is-active {
+  width: 18px;
+  border-radius: 999px;
   background: #fff;
 }
 
@@ -206,16 +217,24 @@ body:has(.post-media-modal-overlay) .movie-detail-comments-modal {
 }
 
 .post-media-modal-thumbs {
-  display: flex;
-  gap: 0.45rem;
+  width: 100%;
+  max-width: 100%;
   margin-top: 0.75rem;
-  overflow: hidden;
+}
+
+.post-media-modal-thumbs-row {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  min-width: 100%;
+  justify-content: center;
 }
 
 .post-media-modal-thumb {
-  flex: 1 1 0;
-  min-width: 0;
-  aspect-ratio: 1;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  box-sizing: border-box;
   border: 2px solid transparent;
   border-radius: 10px;
   overflow: hidden;
