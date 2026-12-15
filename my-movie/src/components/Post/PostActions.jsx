@@ -134,16 +134,27 @@ const PostActions = ({
       <footer className="channel-post-actions channel-post-actions--viewer">
         <div className="channel-post-stats">
           {likeButton}
+          <button
+            type="button"
+            className={`channel-post-vote${reaction === 'dislike' ? ' is-active' : ''}`}
+            aria-label="Dislike"
+            aria-pressed={reaction === 'dislike'}
+            disabled={pending}
+            onClick={() => sendReaction('dislike')}
+          >
+            <ThumbDownIcon filled={reaction === 'dislike'} />
+            <span>{formatCount(dislikes)}</span>
+          </button>
           <button type="button" className="channel-post-stat" onClick={onOpenComments}>
             <i className="fa-regular fa-comment" aria-hidden="true" />
             {formatCount(commentsCount)}
           </button>
-          {shareControl}
+          <span className="channel-post-stat">
+            <i className="fa-regular fa-eye" aria-hidden="true" />
+            {formatPostViews(views, lang)}
+          </span>
         </div>
-        <span className="channel-post-stat">
-          <i className="fa-regular fa-eye" aria-hidden="true" />
-          {formatPostViews(views, lang)}
-        </span>
+        {shareControl}
       </footer>
     );
   }
