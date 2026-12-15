@@ -102,6 +102,30 @@
   display: block;
 }
 
+.feed-shorts-mute {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  z-index: 6;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.feed-shorts-mute svg {
+  width: 16px;
+  height: 16px;
+}
+
 .feed-shorts-card-title {
   margin: 0.55rem 0 0;
   font-size: 1rem;

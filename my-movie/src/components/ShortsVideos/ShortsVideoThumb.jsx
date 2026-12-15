@@ -14,6 +14,8 @@ const ShortsVideoThumb = ({
   still = false,
   loading = false,
   deferMedia = false,
+  playWhenVisible = false,
+  muted = true,
   onClick,
   onMouseEnter,
   onMouseLeave,
@@ -21,8 +23,15 @@ const ShortsVideoThumb = ({
 }) => {
   const videoRef = useRef(null);
   const thumbRef = useRef(null);
-  const visible = useSectionInView(thumbRef);
-  const canPreload = !deferMedia || visible;
+  const autoPlay = Boolean(playWhenVisible && !still);
+  const sectionVisible = useSectionInView(thumbRef);
+  const [autoVisible, setAutoVisible] = useState(false);
+  const [pageVisible, setPageVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState === 'visible'
+  );
+  const visible = autoPlay ? autoVisible : sectionVisible;
+  const [keepVideo, setKeepVideo] = useState(false);
+  const canPreload = autoPlay ? visible || keepVideo : !deferMedia || visible;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -30,6 +39,72 @@ const ShortsVideoThumb = ({
     setReady(false);
     setFailed(false);
   }, [videoSrc]);
+
+  useEffect(() => {
+    if (!autoPlay) return undefined;
+    const node = thumbRef.current;
+    if (!node) {
+      setAutoVisible(false);
+      return undefined;
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      setAutoVisible(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setAutoVisible(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.35));
+      },
+      { threshold: [0, 0.25, 0.35, 0.5, 0.75, 1] }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [autoPlay, videoSrc]);
+
+  useEffect(() => {
+    if (autoPlay && visible) setKeepVideo(true);
+  }, [autoPlay, visible]);
+
+  useEffect(() => {
+    if (!autoPlay) return undefined;
+    const sync = () => setPageVisible(document.visibilityState === 'visible');
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [autoPlay]);
+
+  const shouldPlay = Boolean(autoPlay && visible && pageVisible && videoSrc && !failed);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!autoPlay || !el) return undefined;
+    el.muted = muted;
+    if (!shouldPlay) {
+      el.pause();
+      return undefined;
+    }
+    const restartIfDone = () => {
+      if (
+        el.ended ||
+        (Number.isFinite(el.duration) && el.duration > 0 && el.currentTime >= el.duration - 0.08)
+      ) {
+        el.currentTime = 0;
+      }
+    };
+    const play = () => {
+      restartIfDone();
+      const attempt = el.play();
+      if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+    };
+    play();
+    const onEnded = () => {
+      el.currentTime = 0;
+      play();
+    };
+    el.addEventListener('ended', onEnded);
+    return () => el.removeEventListener('ended', onEnded);
+  }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready]);
 
   useEffect(() => {
     if (!canPreload || !videoSrc || ready || failed) return undefined;
@@ -111,7 +186,7 @@ const ShortsVideoThumb = ({
 
   return (
     <div
-      ref={deferMedia ? thumbRef : undefined}
+      ref={deferMedia || autoPlay ? thumbRef : undefined}
       className={`${className}${showSkeleton ? ' shorts-video-thumb--loading' : ''}`}
       onClick={onClick}
       onMouseEnter={onMouseEnter}
@@ -126,13 +201,13 @@ const ShortsVideoThumb = ({
         />
       )}
       </div>
-      {!failed && videoSrc && (
+      {!failed && videoSrc && (!autoPlay || canPreload) && (
         <video
           ref={videoRef}
           key={videoSrc}
           src={videoSrc}
-          muted
-          loop={!still}
+          muted={muted}
+          loop={!still && !autoPlay}
           playsInline
           preload={canPreload ? 'auto' : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}

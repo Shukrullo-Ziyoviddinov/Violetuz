@@ -17,6 +17,7 @@ const FeedShortsCard = ({ item }) => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const commentsRef = useRef(null);
   const [commentsCount, setCommentsCount] = useState(0);
+  const [muted, setMuted] = useState(true);
 
   const shortsId = item.shortsId ?? item.videoId ?? item.catalogId;
   const isMusic = item.type === 'musicshorts';
@@ -123,7 +124,37 @@ const FeedShortsCard = ({ item }) => {
       </div>
 
       <div className="feed-shorts-card-media">
-        <ShortsVideoThumb videoSrc={videoSrc} still className="shorts-video-thumb feed-shorts-card-thumb" />
+        <ShortsVideoThumb
+          videoSrc={videoSrc}
+          playWhenVisible
+          deferMedia
+          muted={muted}
+          className="shorts-video-thumb feed-shorts-card-thumb"
+        />
+        <button
+          type="button"
+          className="feed-shorts-mute"
+          onClick={(event) => {
+            event.stopPropagation();
+            setMuted((value) => !value);
+          }}
+          onMouseDown={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          aria-label={muted ? 'Ovozni yoqish' : "Ovozni o'chirish"}
+        >
+          {muted ? (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="16" y1="9" x2="22" y2="15" />
+              <line x1="22" y1="9" x2="16" y2="15" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+            </svg>
+          )}
+        </button>
       </div>
 
       {item.title ? <h3 className="feed-shorts-card-title">{item.title}</h3> : null}
