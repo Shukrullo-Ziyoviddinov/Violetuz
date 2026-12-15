@@ -54,6 +54,7 @@ const reactionTypeForFeedItem = (item) => {
 };
 
 const targetIdForFeedItem = (item) => {
+  if (item.type === 'post') return String(item.postId ?? item.catalogId);
   if (item.type === 'movie') return String(item.movieId ?? item.catalogId);
   if (item.type === 'music') return String(item.trackId ?? item.catalogId);
   if (item.type === 'klip' || item.type === 'konsert') return String(item.videoId ?? item.catalogId);

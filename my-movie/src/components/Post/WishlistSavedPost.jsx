@@ -47,7 +47,7 @@ const WishlistSavedPost = ({ post, lang, onUnsave }) => {
     <article
       className="channel-post-card wishlist-saved-post"
       onClick={(event) => {
-        if (event.target.closest('.channel-post-media, .channel-post-save')) return;
+        if (event.target.closest('.channel-post-media, .channel-post-save, .channel-post-more')) return;
         goToChannel();
       }}
       onKeyDown={(event) => {

@@ -155,6 +155,39 @@ const mapMovieShort = (doc, actor) =>
     doc,
   });
 
+const mapPost = (doc, channel) => {
+  if (!doc || doc.id == null || !channel?.id) return null;
+  const media = Array.isArray(doc?.media) ? doc.media.filter((item) => item?.url) : [];
+  const first = media[0] || null;
+  const cover =
+    first?.type === 'video' ? first.thumbnail || first.url : first?.url || '';
+  const createdAt = doc?.createdAt ? new Date(doc.createdAt).getTime() : 0;
+
+  return toFeedItem({
+    type: 'post',
+    catalogId: doc.id,
+    ownerType: 'channel',
+    ownerId: channel.id,
+    ownerName: channel.name || 'Kanal',
+    ownerImage: channel.avatar,
+    title: pickLocalized(doc.text) || 'Post',
+    cover,
+    extra: {
+      postId: doc.id,
+      text: doc.text || { uz: '', ru: '' },
+      media,
+      likes: doc.likes || 0,
+      dislikes: doc.dislikes || 0,
+      commentsCount: doc.commentsCount || 0,
+      views: doc.views || 0,
+      createdAt: doc.createdAt || null,
+      sortAt: Number.isFinite(createdAt) && createdAt > 0 ? createdAt : sortAt(doc),
+      ...channelFields(doc, channel),
+    },
+    doc,
+  });
+};
+
 const mapMusicShort = (doc, artist) =>
   toFeedItem({
     type: 'musicshorts',
@@ -182,4 +215,5 @@ module.exports = {
   mapClipOrConcert,
   mapMovieShort,
   mapMusicShort,
+  mapPost,
 };

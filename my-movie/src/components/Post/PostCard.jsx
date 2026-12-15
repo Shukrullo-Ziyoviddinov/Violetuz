@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import MovieComments from '../MovieDetail/MovieComments';
 import PostActions from './PostActions';
 import PostHeader from './PostHeader';
@@ -6,15 +7,27 @@ import PostMediaGrid from './PostMediaGrid';
 import PostMediaModal from './PostMediaModal';
 import PostText from './PostText';
 import usePostView from './usePostView';
+import { getPostSharePath } from './postFormat';
 import './PostCard.css';
 
-const PostCard = ({ post, channel, lang, highlighted = false }) => {
+const CARD_NAV_IGNORE = '.channel-post-media, .channel-post-actions, .channel-post-more, .channel-post-menu-wrap';
+
+const PostCard = ({
+  post,
+  channel,
+  lang,
+  highlighted = false,
+  className = '',
+  navigateOnBody = false,
+}) => {
+  const navigate = useNavigate();
   const commentsRef = useRef(null);
   const cardRef = useRef(null);
   const [commentsCount, setCommentsCount] = useState(Number(post?.commentsCount) || 0);
   const [mediaIndex, setMediaIndex] = useState(null);
   const [mediaOrigin, setMediaOrigin] = useState(null);
   const { viewCount, markSeen } = usePostView(post?.id, cardRef);
+  const path = getPostSharePath(channel?.id, post?.id);
 
   if (!post) return null;
 
@@ -23,11 +36,23 @@ const PostCard = ({ post, channel, lang, highlighted = false }) => {
     commentsRef.current?.openModal();
   };
 
+  const goToChannel = () => {
+    if (path) navigate(path);
+  };
+
   return (
     <article
-      className={`channel-post-card${highlighted ? ' is-shared-focus' : ''}`}
+      className={`channel-post-card${highlighted ? ' is-shared-focus' : ''}${className ? ` ${className}` : ''}`}
       ref={cardRef}
       id={post.id != null ? `channel-post-${post.id}` : undefined}
+      onClick={
+        navigateOnBody
+          ? (event) => {
+              if (event.target.closest(CARD_NAV_IGNORE)) return;
+              goToChannel();
+            }
+          : undefined
+      }
     >
       <PostHeader
         channel={channel}

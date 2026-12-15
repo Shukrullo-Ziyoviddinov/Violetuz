@@ -3,12 +3,12 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import './PostCard.css';
 import './WishlistSavedPost.css';
 
-const PostCardSkeleton = ({ layout = 'feed' }) => {
+const PostCardSkeleton = ({ layout = 'feed', className = '' }) => {
   const isWishlist = layout === 'wishlist';
 
   return (
     <article
-      className={`channel-post-card is-skeleton${isWishlist ? ' wishlist-saved-post' : ''}`}
+      className={`channel-post-card is-skeleton${isWishlist ? ' wishlist-saved-post' : ''}${className ? ` ${className}` : ''}`}
       aria-hidden="true"
     >
       <header className="channel-post-header">

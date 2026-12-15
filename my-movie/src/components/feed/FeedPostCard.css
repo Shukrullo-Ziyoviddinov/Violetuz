@@ -1,0 +1,36 @@
+.feed-post-card {
+  cursor: pointer;
+}
+
+@media (min-width: 769px) {
+  .feed-post-card {
+    padding: 0.6rem;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .feed-post-card .channel-post-avatar {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+
+  .feed-post-card .channel-post-name {
+    font-size: 0.88rem;
+  }
+
+  .feed-post-card .channel-post-time,
+  .feed-post-card .channel-post-text {
+    font-size: 0.78rem;
+  }
+
+  .feed-post-card .channel-post-media--single,
+  .feed-post-card .channel-post-media--pair,
+  .feed-post-card .channel-post-media--mosaic,
+  .feed-post-card .channel-post-media--quad {
+    aspect-ratio: auto;
+    height: 190px;
+  }
+}
+

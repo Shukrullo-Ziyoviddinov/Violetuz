@@ -2,9 +2,11 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import FeedItem from './FeedItem';
+import PostCardSkeleton from '../Post/PostCardSkeleton';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
 import './FeedList.css';
+import './FeedPostCard.css';
 
 const EMPTY_IMG_SRC = '/img/feedImg_preview_rev_2.png';
 
@@ -69,11 +71,12 @@ const FeedListEmpty = () => {
 };
 
 const FEED_SKELETON_KINDS = {
-  all: ['movie', 'klip', 'music', 'konsert', 'movie', 'music', 'klip', 'movie'],
+  all: ['movie', 'post', 'klip', 'music', 'konsert', 'movie', 'post', 'music'],
   movie: ['movie', 'movie', 'movie', 'movie', 'movie', 'movie'],
   music: ['music', 'music', 'music', 'music', 'music', 'music'],
   klip: ['klip', 'klip', 'klip', 'klip', 'klip', 'klip'],
   konsert: ['konsert', 'konsert', 'konsert', 'konsert', 'konsert', 'konsert'],
+  post: ['post', 'post', 'post', 'post', 'post', 'post'],
 };
 
 const FeedProfileSkeleton = ({ prefix, verifiedClass }) => (
@@ -196,6 +199,7 @@ const FeedMusicCardSkeleton = () => (
 );
 
 const FeedCardSkeleton = ({ kind }) => {
+  if (kind === 'post') return <PostCardSkeleton className="feed-post-card" />;
   if (kind === 'music') return <FeedMusicCardSkeleton />;
   if (kind === 'movie') return <FeedMovieCardSkeleton />;
   return <FeedVideoCardSkeleton />;

@@ -7,6 +7,7 @@ const MusicShort = require('../../models/MusicShort.model');
 const Actor = require('../../models/Actor.model');
 const Artist = require('../../models/Artist.model');
 const Channel = require('../../models/Channel.model');
+const Post = require('../../posts/Post.model');
 const { FEED_PER_TYPE_LIMIT } = require('../../constants/feed.constants');
 
 const actorIdMatchers = (rawId) => {
@@ -124,6 +125,16 @@ const fetchMusicShortsForArtist = (artistId) =>
     'id video description artistId musicId'
   );
 
+const fetchPostsForChannel = (channelId) => {
+  const id = String(channelId || '').trim();
+  if (!id) return Promise.resolve([]);
+  return latestByAutoId(
+    Post,
+    { channelId: id },
+    'id channelId text media likes dislikes commentsCount views createdAt'
+  );
+};
+
 module.exports = {
   pickLocalized,
   sortAt,
@@ -137,4 +148,5 @@ module.exports = {
   fetchClipsForArtist,
   fetchConcertsForArtist,
   fetchMusicShortsForArtist,
+  fetchPostsForChannel,
 };

@@ -8,11 +8,13 @@ const {
   fetchMusicForArtist,
   fetchClipsForArtist,
   fetchConcertsForArtist,
+  fetchPostsForChannel,
 } = require('./feed/feedQueries');
 const {
   mapMovie,
   mapMusic,
   mapClipOrConcert,
+  mapPost,
 } = require('./feed/feedMap');
 
 const matchesCategory = (itemType, category) => {
@@ -27,7 +29,7 @@ const mapRowsWithChannel = async (rows, mapRow) => {
 
 const parseCategory = (raw) => {
   const v = String(raw || 'all').trim().toLowerCase();
-  if (['all', 'movie', 'music', 'klip', 'konsert'].includes(v)) return v;
+  if (['all', 'movie', 'music', 'klip', 'konsert', 'post'].includes(v)) return v;
   return 'all';
 };
 
@@ -58,6 +60,7 @@ const buildPoolForUser = async (userId, category) => {
   const wantMusic = category === 'all' || category === 'music';
   const wantKlip = category === 'all' || category === 'klip';
   const wantKonsert = category === 'all' || category === 'konsert';
+  const wantPosts = category === 'all' || category === 'post';
 
   const tasks = [];
 
@@ -68,6 +71,13 @@ const buildPoolForUser = async (userId, category) => {
     if (wantMovies) {
       tasks.push(
         fetchMoviesForChannel(channelId).then((rows) => rows.map((doc) => mapMovie(doc, channel)))
+      );
+    }
+    if (wantPosts) {
+      tasks.push(
+        fetchPostsForChannel(channelId).then((rows) =>
+          rows.map((doc) => mapPost(doc, channel)).filter(Boolean)
+        )
       );
     }
   }
@@ -104,6 +114,7 @@ const buildPoolForUser = async (userId, category) => {
   const pool = [];
   for (const list of chunks) {
     for (const item of list) {
+      if (!item?.type || item.catalogId == null) continue;
       const dedupeKey = `${item.type}:${item.catalogId}`;
       if (seen.has(dedupeKey)) continue;
       if (!matchesCategory(item.type, category)) continue;
