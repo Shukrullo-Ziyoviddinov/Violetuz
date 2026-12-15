@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import { formatPostDuration, getPostMediaLayout, visibleMediaCount } from './postFormat';
 
 const MediaFallback = () => (
@@ -15,8 +16,18 @@ const PostMediaTile = ({ item, extraCount = 0, onEngage, previewOnly = false }) 
 
   if (!previewOnly && isVideo && playing) {
     return (
-      <div className="channel-post-tile is-video is-playing">
-        <video src={item.url} poster={item.thumbnail || undefined} controls autoPlay playsInline />
+      <div
+        className="channel-post-tile is-video is-playing"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <VideoPlayerControls
+          src={item.url}
+          poster={item.thumbnail || ''}
+          autoPlay
+          objectFit="cover"
+          className="channel-post-player"
+          resetKey={item.url}
+        />
       </div>
     );
   }
