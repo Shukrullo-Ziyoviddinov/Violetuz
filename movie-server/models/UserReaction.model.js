@@ -9,6 +9,7 @@ const REACTION_TYPES = Object.freeze([
   'triller',
   'movieTriller',
   'shorts',
+  'post',
 ]);
 
 /** Like-history ga tushadigan typelar */

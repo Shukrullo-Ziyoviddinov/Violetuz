@@ -2,13 +2,15 @@ const postService = require('./post.service');
 const { sendSuccess } = require('../utils/response');
 const { badRequest } = require('../utils/errors');
 
+const viewerId = (req) => req.authUser?._id || null;
+
 const listPosts = async (req, res) => {
   const channelId = String(req.query.channelId || '').trim();
   if (!channelId) {
     throw badRequest('channelId is required');
   }
 
-  const items = await postService.listByChannelId(channelId);
+  const items = await postService.listByChannelId(channelId, viewerId(req));
   sendSuccess(res, {
     count: items.length,
     data: items,
@@ -21,7 +23,7 @@ const getPostById = async (req, res) => {
     throw badRequest('Invalid post id');
   }
 
-  const item = await postService.getById(id);
+  const item = await postService.getById(id, viewerId(req));
   sendSuccess(res, { data: item });
 };
 

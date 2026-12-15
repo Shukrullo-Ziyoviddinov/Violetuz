@@ -282,6 +282,14 @@
   line-height: 1;
 }
 
+.channel-post-vote:disabled {
+  cursor: wait;
+}
+
+.channel-post-vote.is-active {
+  color: #a78bfa;
+}
+
 .channel-post-vote svg,
 .channel-post-share svg,
 .channel-post-save svg {

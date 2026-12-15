@@ -11,6 +11,7 @@ const Concert = require('../models/Concert.model');
 const Triller = require('../models/Triller.model');
 const ShortVideo = require('../models/ShortVideo.model');
 const MusicShort = require('../models/MusicShort.model');
+const Post = require('../posts/Post.model');
 const { badRequest, notFound } = require('../utils/errors');
 
 const stripMongoMeta = (doc) => {
@@ -173,6 +174,9 @@ const resolveSnapshot = async (type, targetId) => {
         if (!doc) doc = await MusicShort.findOne({ id: numericId }).lean();
       }
       break;
+    case 'post':
+      doc = useNumeric ? await Post.findOne({ id: numericId }).lean() : null;
+      break;
     default:
       break;
   }
@@ -222,6 +226,16 @@ const setReaction = async (userId, { id, type, value }) => {
       targetId,
     }).lean();
 
+    let targetCounts;
+    if (safeType === 'post') {
+      const { applyPostVoteCounts } = require('../posts/post.service');
+      targetCounts = await applyPostVoteCounts(
+        targetId,
+        deleted?.value || 'none',
+        'none'
+      );
+    }
+
     if (deleted?.value === 'like') {
       if (safeType === 'movie') {
         try {
@@ -248,11 +262,12 @@ const setReaction = async (userId, { id, type, value }) => {
     return {
       item: deleted ? { ...toClientItem(deleted), value: 'none' } : null,
       removed: true,
+      targetCounts,
     };
   }
 
   let previousValue = null;
-  if (tracksAffinity) {
+  if (tracksAffinity || safeType === 'post') {
     const existing = await UserReaction.findOne({
       userId,
       type: safeType,
@@ -320,7 +335,17 @@ const setReaction = async (userId, { id, type, value }) => {
     }
   }
 
-  return { item: toClientItem(row), removed: false };
+  let targetCounts;
+  if (safeType === 'post') {
+    const { applyPostVoteCounts } = require('../posts/post.service');
+    targetCounts = await applyPostVoteCounts(
+      targetId,
+      previousValue || 'none',
+      safeValue
+    );
+  }
+
+  return { item: toClientItem(row), removed: false, targetCounts };
 };
 
 /** Shorts: like on/off */
@@ -479,6 +504,8 @@ const replaceReactions = async (userId, itemsInput = []) => {
       continue;
     }
     if (safeValue === 'none') continue;
+    // Post likes are not part of catalog bulk sync (history/guest replace).
+    if (safeType === 'post') continue;
 
     const targetId = normalizeTargetId(raw.id);
     const key = `${safeType}:${targetId}`;
@@ -509,7 +536,7 @@ const replaceReactions = async (userId, itemsInput = []) => {
     }
   }
 
-  await UserReaction.deleteMany({ userId });
+  await UserReaction.deleteMany({ userId, type: { $ne: 'post' } });
   if (docs.length) {
     await UserReaction.insertMany(docs, { ordered: false });
   }

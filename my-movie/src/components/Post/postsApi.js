@@ -6,7 +6,9 @@ export const fetchPostsByChannel = async (channelId) => {
   const id = String(channelId || '').trim();
   if (!id) return [];
 
-  const res = await fetch(`${API_BASE_URL}/posts?channelId=${encodeURIComponent(id)}`);
+  const res = await fetch(`${API_BASE_URL}/posts?channelId=${encodeURIComponent(id)}`, {
+    credentials: 'include',
+  });
   if (!res.ok) {
     throw new Error(`Posts API error: ${res.status}`);
   }

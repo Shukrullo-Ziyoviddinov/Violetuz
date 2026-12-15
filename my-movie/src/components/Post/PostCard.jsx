@@ -14,8 +14,10 @@ const PostCard = ({ post, channel, lang }) => {
       <PostText text={post.text} />
       <PostMediaGrid media={post.media} />
       <PostActions
+        postId={post.id}
         likes={post.likes}
         dislikes={post.dislikes}
+        viewerReaction={post.viewerReaction}
         commentsCount={post.commentsCount}
         views={post.views}
         lang={lang}

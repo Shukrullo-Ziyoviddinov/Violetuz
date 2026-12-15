@@ -40,6 +40,7 @@ const seedPosts = async () => {
       },
       media: Array.isArray(item.media) ? item.media.map(normalizeMedia).filter((row) => row.url) : [],
       likes: Number(item.likes) || 0,
+      dislikes: Number(item.dislikes) || 0,
       commentsCount: Number(item.commentsCount) || 0,
       views: Number(item.views) || 0,
       createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
