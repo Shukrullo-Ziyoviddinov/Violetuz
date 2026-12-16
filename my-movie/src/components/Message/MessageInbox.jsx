@@ -514,27 +514,31 @@ const MessageInbox = () => {
                 ) : null}
               </span>
               <span className="message-inbox-copy">
-                <span className="message-inbox-name">{name}</span>
-                {typing ? (
-                  <span className="message-inbox-typing">{typingLabel}</span>
-                ) : (
-                  <span className="message-inbox-text">{item.text}</span>
-                )}
-              </span>
-              <span className="message-inbox-meta">
-                {item.pinned ? (
-                  <span className="message-inbox-pin" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                      <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
-                      <path d="M12 11.8V20" strokeLinecap="round" />
-                    </svg>
+                <span className="message-inbox-line">
+                  <span className="message-inbox-name">{name}</span>
+                  <span className="message-inbox-meta">
+                    {item.pinned ? (
+                      <span className="message-inbox-pin" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                          <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
+                          <path d="M12 11.8V20" strokeLinecap="round" />
+                        </svg>
+                      </span>
+                    ) : null}
+                    <span className="message-inbox-time">{formatWhen(item.createdAt, lang)}</span>
                   </span>
-                ) : null}
-                <span className="message-inbox-time">{formatWhen(item.createdAt, lang)}</span>
+                </span>
+                <span className="message-inbox-line">
+                  {typing ? (
+                    <span className="message-inbox-typing">{typingLabel}</span>
+                  ) : (
+                    <span className="message-inbox-text">{item.text}</span>
+                  )}
+                  {sendStatus ? (
+                    <span className={`message-inbox-status is-${sendStatus.kind}`}>{sendStatus.text}</span>
+                  ) : null}
+                </span>
               </span>
-              {sendStatus ? (
-                <span className={`message-inbox-status is-${sendStatus.kind}`}>{sendStatus.text}</span>
-              ) : null}
             </button>
           </li>
         );

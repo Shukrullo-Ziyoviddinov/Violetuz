@@ -31,11 +31,9 @@
 
 .message-inbox-card {
   width: 100%;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  column-gap: 0.85rem;
-  row-gap: 0.15rem;
-  align-items: start;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
   padding: 0;
   border: none;
   border-radius: 16px;
@@ -52,9 +50,7 @@
 
 .message-inbox-avatar {
   position: relative;
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  align-self: center;
+  flex-shrink: 0;
   width: 52px;
   height: 52px;
   border-radius: 50%;
@@ -113,13 +109,28 @@
 }
 
 .message-inbox-copy {
-  display: contents;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+}
+
+.message-inbox-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
 .message-inbox-name {
-  grid-column: 2;
-  grid-row: 1;
   min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
@@ -134,22 +145,15 @@
 
 .message-inbox-meta,
 .message-inbox-card > .message-inbox-time {
-  grid-column: 3;
-  grid-row: 1;
-  align-self: start;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 0.28rem;
-  margin-top: 0.15rem;
-  margin-left: 0.35rem;
 }
 
 .message-inbox-status {
-  grid-column: 3;
-  grid-row: 2;
-  justify-self: end;
-  align-self: start;
-  margin: 0 0 0 0.35rem;
+  flex-shrink: 0;
+  margin: 0;
   padding: 0;
   color: rgba(255, 255, 255, 0.62);
   font-size: 0.86rem;
@@ -180,10 +184,8 @@
 
 .message-inbox-text,
 .message-inbox-typing {
-  grid-column: 2;
-  grid-row: 2;
-  align-self: start;
   min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
