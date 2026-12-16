@@ -26,13 +26,7 @@
   border: none;
   border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(
-    145deg,
-    #4a1f78 0%,
-    #321456 38%,
-    #22103a 72%,
-    #1a0c2e 100%
-  );
+  background: #D4CEEA;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
@@ -61,7 +55,7 @@
   overflow: hidden;
   pointer-events: none;
   border: none;
-  background: linear-gradient(145deg, #4a1f78 0%, #22103a 100%);
+  background: #D4CEEA;
 }
 
 .movie-studio-card-skeleton {

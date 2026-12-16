@@ -20,7 +20,7 @@
   {
     "id": "20th-fox",
     "title": { "uz": "20th Century Fox", "ru": "20th Century Fox" },
-    "img": "/img/20th.png",
+    "img": "/img/20th studio.png",
     "filterStudio": "20th-fox"
   },
   {
@@ -32,7 +32,7 @@
   {
     "id": "pixar",
     "title": { "uz": "Pixar", "ru": "Pixar" },
-    "img": "/img/pixar.png",
+    "img": "/img/px1.png",
     "filterStudio": "pixar"
   },
   {
@@ -44,7 +44,7 @@
   {
     "id": "sony",
     "title": { "uz": "Sony", "ru": "Sony" },
-    "img": "/img/sony.svg",
+    "img": "/img/s_preview_rev_1.png",
     "filterStudio": "sony"
   },
   {
