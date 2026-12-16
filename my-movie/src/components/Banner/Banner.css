@@ -13,7 +13,7 @@
 }
 
 .manga-carousel {
-    margin-top: 3rem;
+    margin-top: 0;
     position: relative;
     width: 100%;
     height: 570px;
@@ -30,7 +30,7 @@
 
 @media (min-width: 993px) {
     .manga-carousel {
-        margin-top: 2rem;
+        margin-top: 0;
     }
 }
 
@@ -341,10 +341,7 @@
     }
 
     .manga-carousel {
-        margin-top: 2.5rem;
-    }
-    
-    .manga-carousel {
+        margin-top: 0;
         height: 560px;
     }
     .manga-image {
@@ -371,10 +368,7 @@
     }
 
     .manga-carousel {
-        margin-top: 1rem;
-    }
-    
-    .manga-carousel {
+        margin-top: 0;
         height: 500px;
     }
     .manga-image {
