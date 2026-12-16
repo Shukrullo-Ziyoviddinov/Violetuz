@@ -30,6 +30,11 @@ const studioSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    banner: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     filterStudio: {
       type: mongoose.Schema.Types.Mixed,
       required: true,

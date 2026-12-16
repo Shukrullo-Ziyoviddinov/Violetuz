@@ -15,8 +15,7 @@ import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHi
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import Filters from '../components/Filters';
 import Movies from '../components/Movies/Movies';
-import { getStudioById, movieMatchesStudio } from '../components/MovieStudio';
-import { getLocalizedText } from '../utils/utils';
+import { getStudioById, movieMatchesStudio, MovieStudioBanner } from '../components/MovieStudio';
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { useMostWatchedMovies } from '../hooks/useMostWatchedMovies';
 import { useSimilarMovies } from '../hooks/useSimilarMovies';
@@ -46,7 +45,7 @@ const filterMoviesByNavCategory = (movies, categoryConfig) => {
 };
 
 const RecommendedPage = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { categoryId, movieId, studioId } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -329,7 +328,8 @@ const RecommendedPage = () => {
         : moviesLoading || recommendationsLoading;
 
   return (
-    <div className="recommended-page">
+    <div className={`recommended-page${isStudioPage ? ' recommended-page--studio' : ''}`}>
+      {isStudioPage ? <MovieStudioBanner studio={studioConfig} /> : null}
       {isPaged && forYouError && (
         <div role="alert">
           {forYouError.status === 409 ? t('movies.recommendationsChanged', 'Tavsiyalar yangilandi.') : t('trailerFeed.error', 'Tavsiyalarni yuklab bo‘lmadi.')}
@@ -368,14 +368,8 @@ const RecommendedPage = () => {
           sectionType="all"
           limit={null}
           filteredMovies={filteredMovies}
-          hideHeader={!isTrendingPage && !isStudioPage}
-          headerTitle={
-            isStudioPage
-              ? (getLocalizedText(studioConfig?.title, i18n.language || 'uz') || studioId)
-              : isTrendingPage
-                ? t('movies.hozirTrendda', 'Hozir trendda')
-                : undefined
-          }
+          hideHeader={!isTrendingPage}
+          headerTitle={isTrendingPage ? t('movies.hozirTrendda', 'Hozir trendda') : undefined}
           isLoading={listLoading}
         />
       )}

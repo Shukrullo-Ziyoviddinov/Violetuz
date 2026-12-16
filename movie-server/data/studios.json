@@ -3,60 +3,70 @@
     "id": "disney",
     "title": { "uz": "Disney", "ru": "Disney" },
     "img": "/img/disney.jpeg",
+    "banner": "/img/studio-banner-disney.jpg",
     "filterStudio": "disney"
   },
   {
     "id": "marvel",
     "title": { "uz": "Marvel", "ru": "Marvel" },
     "img": "/img/marvel.webp",
+    "banner": "/img/studio-banner-marvel.jpg",
     "filterStudio": "marvel"
   },
   {
     "id": "netflix",
     "title": { "uz": "Netflix", "ru": "Netflix" },
     "img": "/img/netflix.com_en_netflix_life_articles_302_a6377f4ed080cae76495fc330f0f05a5",
+    "banner": "/img/studio-banner-netflix.jpg",
     "filterStudio": "netflix"
   },
   {
     "id": "20th-fox",
     "title": { "uz": "20th Century Fox", "ru": "20th Century Fox" },
     "img": "/img/20th studio.png",
+    "banner": "/img/studio-banner-20th-fox.jpg",
     "filterStudio": "20th-fox"
   },
   {
     "id": "dreamworks",
     "title": { "uz": "DreamWorks", "ru": "DreamWorks" },
     "img": "/img/dremvorks.jpg",
+    "banner": "/img/studio-banner-dreamworks.jpg",
     "filterStudio": "dreamworks"
   },
   {
     "id": "pixar",
     "title": { "uz": "Pixar", "ru": "Pixar" },
     "img": "/img/px1.png",
+    "banner": "/img/studio-banner-pixar.jpg",
     "filterStudio": "pixar"
   },
   {
     "id": "mgm",
     "title": { "uz": "MGM", "ru": "MGM" },
     "img": "/img/metro mgb.jpg",
+    "banner": "/img/studio-banner-mgm.jpg",
     "filterStudio": "mgm"
   },
   {
     "id": "sony",
     "title": { "uz": "Sony", "ru": "Sony" },
     "img": "/img/s_preview_rev_1.png",
+    "banner": "/img/studio-banner-sony.jpg",
     "filterStudio": "sony"
   },
   {
     "id": "warner-bros",
     "title": { "uz": "Warner Bros", "ru": "Warner Bros" },
     "img": "/img/worner.avif",
+    "banner": "/img/studio-banner-warner-bros.jpg",
     "filterStudio": "warner-bros"
   },
   {
     "id": "universal",
     "title": { "uz": "Universal", "ru": "Universal" },
     "img": "/img/unversal.webp",
+    "banner": "/img/studio-banner-universal.jpg",
     "filterStudio": "universal"
   }
 ]

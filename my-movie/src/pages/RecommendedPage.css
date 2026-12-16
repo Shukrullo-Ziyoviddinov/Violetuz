@@ -3,8 +3,16 @@
   margin-top: 3rem;
 }
 
+.recommended-page--studio {
+  margin-top: 0;
+}
+
 @media (max-width: 500px) {
   .recommended-page {
     margin-top: 1rem;
+  }
+
+  .recommended-page--studio {
+    margin-top: 0;
   }
 }
