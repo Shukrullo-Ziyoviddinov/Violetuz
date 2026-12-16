@@ -11,33 +11,6 @@
   padding: 0;
 }
 
-.navbar.navbar--with-categories {
-  height: auto;
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.navbar.navbar--with-categories .navbar-container {
-  height: 72px;
-  flex-shrink: 0;
-}
-
-.navbar-categories {
-  width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-
-.navbar-categories .categories {
-  margin-bottom: 0;
-  padding: 0 1.25rem 0.85rem;
-}
-
-.navbar-categories .categories-scroll-touch {
-  padding-top: 0;
-}
-
 .navbar-container {
   max-width: 1400px;
   width: 100%;
@@ -457,16 +430,6 @@
     width: 100%;
     max-width: 100%;
     gap: 0.5rem;
-  }
-
-  .navbar.navbar--with-categories .navbar-container {
-    height: 50px;
-    min-height: 50px;
-  }
-
-  .navbar-categories .categories {
-    padding: 0 1rem 0.65rem;
-    margin-bottom: 0;
   }
 
   .navbar-left {

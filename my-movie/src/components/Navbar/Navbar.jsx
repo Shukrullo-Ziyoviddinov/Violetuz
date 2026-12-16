@@ -14,7 +14,6 @@ import {
 import { useSearchHardwareBack } from '../../useSearchHardwareBack';
 import { isOpenChatPath } from '../../pages/chatPath';
 import NotificationsBell from '../Notifications/Notifications';
-import Categories from '../Categories';
 import { useSidebar } from '../Sidebar/SidebarContext';
 import { isDesktopSidebarHidden } from '../Sidebar/sidebarVisibility';
 import './Navbar.css';
@@ -28,7 +27,6 @@ const Navbar = () => {
   const channelMatch = useMatch('/channel/:id');
   const { toggle: toggleSidebar, expanded: sidebarExpanded } = useSidebar();
   const showSidebarToggle = !isDesktopSidebarHidden(location.pathname);
-  const isHomePage = location.pathname === '/';
   const isFeedPage = location.pathname === '/feed';
   const isMessagesPage = location.pathname === '/messages';
   const isChatPage = isOpenChatPath(location.pathname);
@@ -265,7 +263,7 @@ const Navbar = () => {
 
   return (
     <>
-    <nav className={`navbar${isHomePage ? ' navbar--with-categories' : ''}${isProfilePage ? ' navbar--profile-page' : ''}${isFeedPage ? ' navbar--feed-page' : ''}${isChannelProfile ? ' navbar--channel-profile' : ''}${hideTopNavbarOnMobile ? ' navbar--hide-mobile-top' : ''}`}>
+    <nav className={`navbar${isProfilePage ? ' navbar--profile-page' : ''}${isFeedPage ? ' navbar--feed-page' : ''}${isChannelProfile ? ' navbar--channel-profile' : ''}${hideTopNavbarOnMobile ? ' navbar--hide-mobile-top' : ''}`}>
       <div className="navbar-container">
         {isChannelProfile ? <div id="navbar-channel-identity" className="navbar-channel-identity" /> : null}
         <div className="navbar-left">
@@ -412,11 +410,6 @@ const Navbar = () => {
           </div>
         )}
       </div>
-      {isHomePage ? (
-        <div className="navbar-categories">
-          <Categories />
-        </div>
-      ) : null}
     </nav>
 
     {showSearchModal && (
