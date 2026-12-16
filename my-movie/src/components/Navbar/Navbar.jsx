@@ -37,6 +37,7 @@ const Navbar = () => {
   const isMusicDetailPage = /^\/music\/\d+$/.test(location.pathname);
   const isVideoDetailPage = /^\/music\/video\/[^/]+$/.test(location.pathname);
   const isMusicAlbumDetailPage = /^\/music\/album\/[^/]+$/.test(location.pathname);
+  const isStudioPage = location.pathname.startsWith('/studio/');
   const hideTopNavbarOnMobile =
     isMovieDetailPage ||
     isMusicDetailPage ||
@@ -44,7 +45,8 @@ const Navbar = () => {
     isMusicAlbumDetailPage ||
     isPublicProfilePage ||
     isMessagesPage ||
-    isChatPage;
+    isChatPage ||
+    isStudioPage;
   const [searchQuery, setSearchQuery] = useState('');
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
