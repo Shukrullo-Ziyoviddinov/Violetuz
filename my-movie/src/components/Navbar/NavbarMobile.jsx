@@ -253,6 +253,16 @@ const NavbarMobile = () => {
         </button>
 
         <button
+          type="button"
+          className={`navbar-mobile-item ${showSearch ? 'navbar-mobile-item-active' : ''}`}
+          onClick={openSearchBrowse}
+          aria-label={t('navbar.mobileSearch')}
+        >
+          <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+          <span>{t('navbar.mobileSearch')}</span>
+        </button>
+
+        <button
           className={`navbar-mobile-item ${isMoviesActive ? 'navbar-mobile-item-active' : ''}`}
           onClick={() => navigate('/')}
           aria-label={t('navbar.mobileMovies')}

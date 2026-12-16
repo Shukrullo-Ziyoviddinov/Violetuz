@@ -94,8 +94,9 @@
 
 .message-inbox-badge {
   position: absolute;
-  top: -4px;
-  left: -4px;
+  z-index: 3;
+  top: 0;
+  left: 0;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
@@ -106,6 +107,8 @@
   font-weight: 700;
   line-height: 20px;
   text-align: center;
+  box-shadow: 0 0 0 2px #0a0a0a;
+  pointer-events: none;
 }
 
 .message-inbox-copy {
@@ -202,7 +205,8 @@
 }
 
 @media (max-width: 768px) {
-  .message-inbox-avatar .chat-header-dot {
+  .message-inbox-avatar .chat-header-dot,
+  .message-inbox-badge {
     box-shadow: 0 0 0 2px #000;
   }
 }
