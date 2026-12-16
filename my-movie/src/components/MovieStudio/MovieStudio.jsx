@@ -52,7 +52,7 @@ const MovieStudio = () => {
                   className="movie-studio-card movie-studio-card--skeleton"
                 >
                   <SkeletonLoader
-                    variant="categories-item"
+                    variant="movie-studio-card"
                     className="movie-studio-card-skeleton"
                     width="100%"
                     height="100%"
