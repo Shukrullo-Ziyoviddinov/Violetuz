@@ -3,27 +3,14 @@
   margin: 0;
   padding: 0;
   line-height: 0;
-  overflow: hidden;
 }
 
 .movie-studio-banner-img {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 280px;
-  object-fit: cover;
-  object-position: center;
+  object-fit: contain;
+  object-position: center top;
   pointer-events: none;
-}
-
-@media (max-width: 768px) {
-  .movie-studio-banner-img {
-    max-height: 180px;
-  }
-}
-
-@media (max-width: 470px) {
-  .movie-studio-banner-img {
-    max-height: 140px;
-  }
+  vertical-align: bottom;
 }
