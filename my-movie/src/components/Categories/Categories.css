@@ -47,18 +47,20 @@
 
 .categories-item--skeleton {
   position: relative;
+  display: inline-flex;
+  align-items: center;
   overflow: hidden;
-  padding: 0;
   border: none;
   background: transparent;
   pointer-events: none;
+  cursor: default;
 }
 
 .categories-item-skeleton {
   display: block;
   width: 100% !important;
-  height: 100% !important;
-  border-radius: 25px !important;
+  height: 1rem !important;
+  border-radius: 4px !important;
 }
 
 .categories-empty {

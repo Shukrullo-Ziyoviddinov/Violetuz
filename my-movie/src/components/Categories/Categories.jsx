@@ -8,7 +8,7 @@ import { getLocalizedText } from '../../utils/utils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import './Categories.css';
 
-const CATEGORY_SKELETON_WIDTHS = [120, 100, 90, 110, 100, 80, 100, 110, 90];
+const CATEGORY_SKELETON_WIDTHS = [88, 72, 64, 80, 70, 56, 74, 82, 60];
 
 const Categories = () => {
   const { i18n } = useTranslation();
@@ -51,13 +51,13 @@ const Categories = () => {
                 <span
                   key={`category-skeleton-${index}`}
                   className="categories-item categories-item--skeleton"
-                  style={{ width, height: 44 }}
+                  style={{ width }}
                 >
                   <SkeletonLoader
                     variant="categories-item"
                     className="categories-item-skeleton"
                     width="100%"
-                    height="100%"
+                    height="1rem"
                   />
                 </span>
               ))

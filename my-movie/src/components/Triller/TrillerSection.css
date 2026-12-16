@@ -49,3 +49,9 @@
     font-size: 1.5rem;
   }
 }
+
+@media (max-width: 500px) {
+  .triller-section-title {
+    font-size: 1.2rem;
+  }
+}

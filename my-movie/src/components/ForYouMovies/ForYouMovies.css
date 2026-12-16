@@ -38,6 +38,12 @@
   }
 
   .for-you-title {
-    font-size: 1.35rem;
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 500px) {
+  .for-you-title {
+    font-size: 1.2rem;
   }
 }

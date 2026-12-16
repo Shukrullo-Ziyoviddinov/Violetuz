@@ -102,11 +102,11 @@
   }
 }
 
-/* Categories chip */
+/* Categories text chip (fon/border yo‘q) */
 .skeleton-loader--categories-item {
   flex-shrink: 0;
-  height: 44px;
-  border-radius: 999px;
+  height: 1rem;
+  border-radius: 4px;
 }
 
 /* Shorts video thumb — above .shorts-video-thumb-shield (z-index: 2) */
