@@ -50,6 +50,7 @@ export const resolveRecommendationCategoryKey = ({
   sectionCategoryNames = [],
 } = {}) => {
   if (String(pathname).startsWith('/similar-movies')) return null;
+  if (String(pathname).startsWith('/studio/')) return null;
   if (categoryId === 'topRated') return null;
   // /recommended — bo‘lim filteri emas (categoryName "movies" olib tashlangan)
   if (pathname === '/recommended') return null;

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "disney",
+    "title": { "uz": "Disney", "ru": "Disney" },
+    "img": "/img/disney.jpeg",
+    "filterStudio": "disney"
+  },
+  {
+    "id": "marvel",
+    "title": { "uz": "Marvel", "ru": "Marvel" },
+    "img": "/img/marvel.webp",
+    "filterStudio": "marvel"
+  },
+  {
+    "id": "netflix",
+    "title": { "uz": "Netflix", "ru": "Netflix" },
+    "img": "/img/netflix.com_en_netflix_life_articles_302_a6377f4ed080cae76495fc330f0f05a5",
+    "filterStudio": "netflix"
+  },
+  {
+    "id": "20th-fox",
+    "title": { "uz": "20th Century Fox", "ru": "20th Century Fox" },
+    "img": "/img/20th.png",
+    "filterStudio": "20th-fox"
+  },
+  {
+    "id": "dreamworks",
+    "title": { "uz": "DreamWorks", "ru": "DreamWorks" },
+    "img": "/img/dremvorks.jpg",
+    "filterStudio": "dreamworks"
+  },
+  {
+    "id": "pixar",
+    "title": { "uz": "Pixar", "ru": "Pixar" },
+    "img": "/img/pixar.png",
+    "filterStudio": "pixar"
+  },
+  {
+    "id": "mgm",
+    "title": { "uz": "MGM", "ru": "MGM" },
+    "img": "/img/metro mgb.jpg",
+    "filterStudio": "mgm"
+  },
+  {
+    "id": "sony",
+    "title": { "uz": "Sony", "ru": "Sony" },
+    "img": "/img/sony.svg",
+    "filterStudio": "sony"
+  },
+  {
+    "id": "warner-bros",
+    "title": { "uz": "Warner Bros", "ru": "Warner Bros" },
+    "img": "/img/worner.avif",
+    "filterStudio": "warner-bros"
+  },
+  {
+    "id": "universal",
+    "title": { "uz": "Universal", "ru": "Universal" },
+    "img": "/img/unversal.webp",
+    "filterStudio": "universal"
+  }
+]

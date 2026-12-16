@@ -4,7 +4,7 @@ const { badRequest, notFound } = require('../utils/errors');
 const homeCardFields = {
   id: 1, title: 1, titleImg: 1, homeImg: 1, category: 1, categoryName: 1,
   rating: 1, ratingImdb: 1, ratingKinopoisk: 1, ratingNetflix: 1,
-  ageRestriction: 1, specs: 1, filterGenre: 1, filterCountry: 1,
+  ageRestriction: 1, specs: 1, filterGenre: 1, filterCountry: 1, movieStudios: 1,
 };
 
 const stripMongoId = (doc) => {

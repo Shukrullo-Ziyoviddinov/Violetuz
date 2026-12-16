@@ -103,6 +103,7 @@ function AppShell() {
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />
             <Route path="/category/:categoryId" element={<RecommendedPage />} />
+            <Route path="/studio/:studioId" element={<RecommendedPage />} />
             <Route path="/similar-movies/:movieId" element={<RecommendedPage />} />
             <Route path="/movie/:id" element={<MovieDetail />} />
             <Route path="/movie/:id/trailer" element={<TrailerPage />} />

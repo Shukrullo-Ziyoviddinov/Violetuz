@@ -138,6 +138,9 @@
       1102,
       1103,
       401
+    ],
+    "movieStudios": [
+      "universal"
     ]
   },
   {
@@ -265,7 +268,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 8003,
@@ -391,7 +397,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 8004,
@@ -517,6 +526,9 @@
     "franchiseMovieIds": [
       8001,
       8005
+    ],
+    "movieStudios": [
+      "sony"
     ]
   },
   {
@@ -639,6 +651,9 @@
     "franchiseMovieIds": [
       8001,
       8004
+    ],
+    "movieStudios": [
+      "netflix"
     ]
   },
   {
@@ -763,7 +778,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 8006,
@@ -887,7 +905,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 11001,
@@ -1021,6 +1042,9 @@
       1102,
       1103,
       401
+    ],
+    "movieStudios": [
+      "disney"
     ]
   },
   {
@@ -1140,7 +1164,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 11003,
@@ -1263,7 +1290,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "disney"
+    ]
   },
   {
     "id": 11004,
@@ -1386,7 +1416,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 11005,
@@ -1507,7 +1540,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm",
+      "warner-bros"
+    ]
   },
   {
     "id": 11006,
@@ -1631,7 +1668,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 11007,
@@ -1750,7 +1790,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 4001,
@@ -1874,7 +1917,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "disney"
+    ]
   },
   {
     "id": 4002,
@@ -1998,7 +2044,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "pixar",
+      "disney"
+    ]
   },
   {
     "id": 4003,
@@ -2121,7 +2171,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "dreamworks"
+    ]
   },
   {
     "id": 4004,
@@ -2244,7 +2297,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "dreamworks"
+    ]
   },
   {
     "id": 4005,
@@ -2367,7 +2423,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "dreamworks"
+    ]
   },
   {
     "id": 4006,
@@ -2492,7 +2551,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "pixar",
+      "disney"
+    ]
   },
   {
     "id": 4007,
@@ -2621,7 +2684,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "pixar",
+      "disney"
+    ]
   },
   {
     "id": 4008,
@@ -2750,7 +2817,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "pixar",
+      "disney"
+    ]
   },
   {
     "id": 10001,
@@ -2873,7 +2944,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 10002,
@@ -2996,7 +3070,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 10003,
@@ -3119,7 +3196,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 10004,
@@ -3242,7 +3322,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 10005,
@@ -3365,7 +3448,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 10006,
@@ -3489,7 +3575,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 10007,
@@ -3612,7 +3701,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 90001,
@@ -3737,7 +3829,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "pixar",
+      "disney"
+    ]
   },
   {
     "id": 90002,
@@ -3862,7 +3958,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 90003,
@@ -3985,7 +4084,10 @@
         "kor"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "20th-fox"
+    ]
   },
   {
     "id": 90004,
@@ -4108,7 +4210,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "disney"
+    ]
   },
   {
     "id": 90005,
@@ -4231,7 +4336,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "marvel"
+    ]
   },
   {
     "id": 90006,
@@ -4354,7 +4462,10 @@
         "jpn"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 90007,
@@ -4477,7 +4588,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "disney"
+    ]
   },
   {
     "id": 9001,
@@ -4596,7 +4710,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 9002,
@@ -4715,7 +4832,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 9003,
@@ -4839,7 +4959,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 9004,
@@ -4958,7 +5081,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 9005,
@@ -5082,7 +5208,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 9006,
@@ -5206,7 +5335,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 9007,
@@ -5330,7 +5462,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 2001,
@@ -5469,6 +5604,10 @@
       1102,
       1103,
       401
+    ],
+    "movieStudios": [
+      "pixar",
+      "disney"
     ]
   },
   {
@@ -5593,7 +5732,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 2003,
@@ -5717,7 +5859,10 @@
         "chi"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "20th-fox"
+    ]
   },
   {
     "id": 2004,
@@ -5841,7 +5986,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "pixar",
+      "disney"
+    ]
   },
   {
     "id": 2005,
@@ -5965,7 +6114,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 2006,
@@ -6089,7 +6241,11 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "marvel",
+      "sony"
+    ]
   },
   {
     "id": 2007,
@@ -6213,7 +6369,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "disney"
+    ]
   },
   {
     "id": 2008,
@@ -6337,7 +6496,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 2009,
@@ -6461,7 +6623,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 2010,
@@ -6585,7 +6750,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 1001,
@@ -6743,7 +6911,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 1002,
@@ -6890,7 +7061,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 1003,
@@ -7036,7 +7210,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 1004,
@@ -7181,7 +7358,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 1005,
@@ -7326,7 +7506,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 1006,
@@ -7471,7 +7654,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 1007,
@@ -7618,7 +7804,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 1008,
@@ -7761,7 +7950,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 1,
@@ -8059,7 +8251,10 @@
         }
       }
     ],
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 2,
@@ -8345,7 +8540,10 @@
         }
       }
     ],
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 3,
@@ -8628,7 +8826,10 @@
         }
       }
     ],
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 4,
@@ -8752,7 +8953,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 5,
@@ -8874,7 +9078,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 6,
@@ -8996,7 +9203,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 7,
@@ -9117,7 +9327,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 8,
@@ -9238,7 +9451,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 9,
@@ -9359,7 +9575,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 10,
@@ -9480,7 +9699,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 11,
@@ -9602,7 +9824,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 12,
@@ -9724,7 +9949,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 13,
@@ -9846,7 +10074,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 14,
@@ -9945,7 +10176,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 16,
@@ -10067,7 +10301,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 17,
@@ -10184,7 +10421,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 18,
@@ -10306,7 +10546,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 19,
@@ -10410,7 +10653,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 20,
@@ -10532,7 +10778,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 21,
@@ -10654,7 +10903,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 22,
@@ -10758,7 +11010,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 23,
@@ -10880,7 +11135,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 24,
@@ -10984,7 +11242,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 25,
@@ -11106,7 +11367,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 26,
@@ -11210,7 +11474,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 27,
@@ -11314,7 +11581,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 28,
@@ -11436,7 +11706,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 29,
@@ -11540,7 +11813,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 31,
@@ -11662,7 +11938,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 32,
@@ -11766,7 +12045,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 33,
@@ -11888,7 +12170,10 @@
         "uz"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 13001,
@@ -12007,7 +12292,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 13002,
@@ -12130,7 +12418,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 13003,
@@ -12253,7 +12544,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 13004,
@@ -12376,7 +12670,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 13005,
@@ -12499,7 +12796,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 13006,
@@ -12612,7 +12912,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 13001,
@@ -12731,7 +13034,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 12001,
@@ -12854,7 +13160,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "20th-fox"
+    ]
   },
   {
     "id": 12002,
@@ -12973,7 +13282,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 12003,
@@ -13096,7 +13408,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 12004,
@@ -13215,7 +13530,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "20th-fox"
+    ]
   },
   {
     "id": 12005,
@@ -13338,7 +13656,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 12006,
@@ -13461,7 +13782,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 12001,
@@ -13584,7 +13908,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "20th-fox"
+    ]
   },
   {
     "id": 6001,
@@ -13708,7 +14035,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 6002,
@@ -13821,7 +14151,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 6003,
@@ -13946,7 +14279,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 6004,
@@ -14070,7 +14406,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 6005,
@@ -14198,7 +14537,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 6006,
@@ -14322,7 +14664,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 6007,
@@ -14446,7 +14791,10 @@
         "rus"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 5001,
@@ -14656,7 +15004,10 @@
         }
       }
     ],
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 5002,
@@ -14846,7 +15197,10 @@
         "tur"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 5003,
@@ -14983,7 +15337,10 @@
         "tur"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 5004,
@@ -15138,7 +15495,10 @@
         "tur"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 5005,
@@ -15289,7 +15649,10 @@
         "tur"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 5006,
@@ -15440,7 +15803,10 @@
         "tur"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "mgm"
+    ]
   },
   {
     "id": 5007,
@@ -15591,7 +15957,10 @@
         "tur"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 7001,
@@ -15781,7 +16150,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 7002,
@@ -16010,7 +16382,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 7003,
@@ -16174,7 +16549,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 7004,
@@ -16364,7 +16742,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 7005,
@@ -16541,7 +16922,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 7006,
@@ -16731,7 +17115,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 7007,
@@ -16921,7 +17308,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 14001,
@@ -17040,7 +17430,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 14002,
@@ -17159,7 +17552,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 14003,
@@ -17277,7 +17673,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 14004,
@@ -17396,7 +17795,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 14005,
@@ -17514,7 +17916,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 14006,
@@ -17632,7 +18037,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 14007,
@@ -17751,7 +18159,10 @@
         "uzb"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 3001,
@@ -17874,7 +18285,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 3002,
@@ -17998,7 +18412,10 @@
         "tam"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 3003,
@@ -18115,7 +18532,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 3004,
@@ -18234,7 +18654,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "universal"
+    ]
   },
   {
     "id": 3005,
@@ -18357,7 +18780,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 3006,
@@ -18480,7 +18906,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   },
   {
     "id": 3007,
@@ -18599,7 +19028,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "warner-bros"
+    ]
   },
   {
     "id": 3008,
@@ -18722,7 +19154,10 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "sony"
+    ]
   },
   {
     "id": 3009,
@@ -18845,6 +19280,9 @@
         "eng"
       ]
     },
-    "franchiseMovieIds": []
+    "franchiseMovieIds": [],
+    "movieStudios": [
+      "netflix"
+    ]
   }
 ]

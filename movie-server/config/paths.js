@@ -17,6 +17,7 @@ module.exports = {
   BANNERS_JSON: path.join(ROOT, 'data', 'banners.json'),
   GENRES_JSON: path.join(ROOT, 'data', 'genres.json'),
   CATEGORIES_JSON: path.join(ROOT, 'data', 'categories.json'),
+  STUDIOS_JSON: path.join(ROOT, 'data', 'studios.json'),
   ADS_JSON: path.join(ROOT, 'data', 'ads.json'),
   SHORTS_VIDEOS_JSON: path.join(ROOT, 'data', 'shortsVideos.json'),
   TRILLERS_JSON: path.join(ROOT, 'data', 'triller.json'),

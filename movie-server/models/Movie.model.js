@@ -200,6 +200,11 @@ const movieSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    /** Studio filter slug’lari: disney, marvel, netflix, 20th-fox, … */
+    movieStudios: {
+      type: [String],
+      default: [],
+    },
     like: {
       type: String,
       trim: true,

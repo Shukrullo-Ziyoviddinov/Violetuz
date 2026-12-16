@@ -425,6 +425,30 @@ const validateNavCategoryListQuery = (req, _res, next) => {
   next();
 };
 
+const validateStudioIdParam = (req, _res, next) => {
+  const studioId = String(req.params.id || '').trim();
+  if (!studioId) {
+    return next(badRequest('Invalid studio id. It is required.'));
+  }
+
+  req.params.id = studioId;
+  next();
+};
+
+const validateStudioListQuery = (req, _res, next) => {
+  const { search } = req.query;
+
+  if (search != null && !String(search).trim()) {
+    return next(badRequest('search query cannot be empty.'));
+  }
+
+  if (search != null) {
+    req.query.search = String(search).trim();
+  }
+
+  next();
+};
+
 const validateActorPageLabelIdParam = (req, _res, next) => {
   const labelId = String(req.params.id || '').trim();
   if (!labelId) {
@@ -728,6 +752,8 @@ module.exports = {
   validateGenreListQuery,
   validateNavCategoryIdParam,
   validateNavCategoryListQuery,
+  validateStudioIdParam,
+  validateStudioListQuery,
   validateActorPageLabelIdParam,
   validateAdIdParam,
   validateAdListQuery,

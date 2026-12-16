@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { getTopRatedMovies } from '../components/TopRatedContent/TopRatedContent';
 import { useMoviesApi } from '../context/MoviesApiContext';
 import { useAppSelector } from '../store/hooks';
@@ -9,10 +10,13 @@ import {
   fetchViewerCategoryRecommendations,
   resolveRecommendationCategoryKey,
 } from '../api/recommendationsApi';
+import { fetchAllStudios } from '../api/studiosApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import Filters from '../components/Filters';
 import Movies from '../components/Movies/Movies';
+import { getStudioById, movieMatchesStudio } from '../components/MovieStudio';
+import { getLocalizedText } from '../utils/utils';
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { useMostWatchedMovies } from '../hooks/useMostWatchedMovies';
 import { useSimilarMovies } from '../hooks/useSimilarMovies';
@@ -42,11 +46,22 @@ const filterMoviesByNavCategory = (movies, categoryConfig) => {
 };
 
 const RecommendedPage = () => {
-  const { t } = useTranslation();
-  const { categoryId, movieId } = useParams();
+  const { t, i18n } = useTranslation();
+  const { categoryId, movieId, studioId } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const genreFromUrl = searchParams.get('genre');
+  const isStudioPage = Boolean(studioId);
+  const studiosQuery = useQuery({
+    queryKey: ['studios'],
+    queryFn: fetchAllStudios,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    enabled: isStudioPage,
+  });
+  const studioConfig = isStudioPage
+    ? getStudioById(studiosQuery.data, studioId)
+    : null;
   const { allMovies, allGenres, getCategoryById, moviesLoading, sections } = useMoviesApi();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
@@ -147,6 +162,11 @@ const RecommendedPage = () => {
     // Similar — faqat server cache API (front filter yo'q)
     if (isSimilarMoviesPage) return similarApiMovies;
     if (isTrendingPage) return trendingMovies;
+    if (isStudioPage) {
+      return allMovies.filter((movie) =>
+        movieMatchesStudio(movie, studioId, studioConfig)
+      );
+    }
     if (genreFromUrl || useAllMoviesForGenre) return allMovies;
     if (categoryId === 'topRated') return getTopRatedMovies(allMovies);
     if (isNavCategory) return filterMoviesByNavCategory(allMovies, navCategory);
@@ -165,9 +185,12 @@ const RecommendedPage = () => {
     genreFromUrl,
     isNavCategory,
     isSimilarMoviesPage,
+    isStudioPage,
     isTrendingPage,
     navCategory,
     similarApiMovies,
+    studioConfig,
+    studioId,
     trendingMovies,
     useAllMoviesForGenre,
   ]);
@@ -345,8 +368,14 @@ const RecommendedPage = () => {
           sectionType="all"
           limit={null}
           filteredMovies={filteredMovies}
-          hideHeader={!isTrendingPage}
-          headerTitle={isTrendingPage ? t('movies.hozirTrendda', 'Hozir trendda') : undefined}
+          hideHeader={!isTrendingPage && !isStudioPage}
+          headerTitle={
+            isStudioPage
+              ? (getLocalizedText(studioConfig?.title, i18n.language || 'uz') || studioId)
+              : isTrendingPage
+                ? t('movies.hozirTrendda', 'Hozir trendda')
+                : undefined
+          }
           isLoading={listLoading}
         />
       )}

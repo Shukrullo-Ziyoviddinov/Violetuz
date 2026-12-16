@@ -18,6 +18,7 @@
     "seed:banners": "node seeds/seedBanners.js",
     "seed:genres": "node seeds/seedGenres.js",
     "seed:categories": "node seeds/seedCategories.js",
+    "seed:studios": "node seeds/seedStudios.js",
     "seed:ads": "node seeds/seedAds.js",
     "seed:shorts": "node seeds/seedShortVideos.js",
     "seed:trillers": "node seeds/seedTrillers.js",

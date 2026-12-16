@@ -5,6 +5,7 @@ import Banner from '../components/Banner/Banner';
 import VideoBanner from '../components/VideoBanner';
 import HomeShorts from '../components/HomeShorts/HomeShorts';
 import Categories from '../components/Categories';
+import MovieStudio from '../components/MovieStudio';
 import Movies from '../components/Movies/Movies';
 import PagedCategoryRow from '../components/Movies/PagedCategoryRow';
 import TopRatedContent from '../components/TopRatedContent/TopRatedContent';
@@ -59,6 +60,7 @@ const Home = () => {
     <div className="home">
       <Banner />
       <Categories />
+      <MovieStudio />
       <ForYouMovies />
       <HomeTrailerRows>
       {showHomeMovieSkeletons
