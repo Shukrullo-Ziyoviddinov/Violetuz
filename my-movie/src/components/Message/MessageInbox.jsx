@@ -486,7 +486,17 @@ const MessageInbox = () => {
                   <span className="message-inbox-text">{item.text}</span>
                 )}
               </span>
-              <span className="message-inbox-time">{formatWhen(item.createdAt, lang)}</span>
+              <span className="message-inbox-meta">
+                {item.pinned ? (
+                  <span className="message-inbox-pin" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <path d="M9 4.2h6l-.8 5.2 2.6 2.4H7.2L9.8 9.4 9 4.2Z" strokeLinejoin="round" />
+                      <path d="M12 11.8V20" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                ) : null}
+                <span className="message-inbox-time">{formatWhen(item.createdAt, lang)}</span>
+              </span>
             </button>
           </li>
         );

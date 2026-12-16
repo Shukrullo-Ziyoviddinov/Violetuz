@@ -129,6 +129,29 @@
   line-height: 1.3;
 }
 
+.message-inbox-meta {
+  flex-shrink: 0;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.15rem;
+  margin-left: 0.35rem;
+}
+
+.message-inbox-pin {
+  display: inline-flex;
+  width: 11px;
+  height: 11px;
+  color: #7A39EA;
+}
+
+.message-inbox-pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .message-inbox-text,
 .message-inbox-typing {
   overflow: hidden;
@@ -143,10 +166,6 @@
 }
 
 .message-inbox-time {
-  flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 0.15rem;
-  margin-left: 0.35rem;
   white-space: nowrap;
 }
 
