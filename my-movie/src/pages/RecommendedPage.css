@@ -8,8 +8,8 @@
 }
 
 @media (max-width: 768px) {
-  .recommended-page--studio {
-    margin-top: 0.7rem;
+  .recommended-page--studio .movies {
+    margin-top: 0.75rem;
   }
 }
 
@@ -19,6 +19,6 @@
   }
 
   .recommended-page--studio {
-    margin-top: 0.7rem;
+    margin-top: 0;
   }
 }
