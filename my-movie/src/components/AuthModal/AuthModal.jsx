@@ -427,7 +427,7 @@ const AuthModal = ({
       <div className={`auth-modal-card${step === 'avatar' ? ' auth-modal-card--avatar' : ''}`}>
         <div className="auth-modal-logo">
           <img
-            src="/img/vl logo_preview_rev_1.png"
+            src="/img/vnewlogo_preview_rev_1.png"
             alt="Violet"
             className="auth-modal-logo-img"
           />
