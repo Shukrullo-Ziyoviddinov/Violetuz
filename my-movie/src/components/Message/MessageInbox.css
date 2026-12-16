@@ -31,9 +31,11 @@
 
 .message-inbox-card {
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 0.85rem;
+  row-gap: 0.15rem;
+  align-items: start;
   padding: 0;
   border: none;
   border-radius: 16px;
@@ -50,10 +52,12 @@
 
 .message-inbox-avatar {
   position: relative;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -109,7 +113,8 @@
 }
 
 .message-inbox-copy {
-  flex: 1;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -129,9 +134,11 @@
   line-height: 1.3;
 }
 
-.message-inbox-meta {
-  flex-shrink: 0;
-  align-self: flex-start;
+.message-inbox-meta,
+.message-inbox-card > .message-inbox-time {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 0.28rem;
@@ -139,11 +146,32 @@
   margin-left: 0.35rem;
 }
 
+.message-inbox-status {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
+  align-self: start;
+  margin: 0 0 0 0.35rem;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.message-inbox-status.is-read {
+  color: #2ee6c7;
+}
+
+.message-inbox-status.is-fail {
+  color: #ff6b6b;
+}
+
 .message-inbox-pin {
+  color: #7a39ea;
   display: inline-flex;
-  width: 11px;
-  height: 11px;
-  color: #7A39EA;
+  height: 17px;
+  width: 17px;
 }
 
 .message-inbox-pin svg {

@@ -351,6 +351,8 @@ const toInboxCard = (conversation, peer, last, unread, meId, flags = {}) => ({
   unread: Number(unread) || 0,
   pinned: (conversation.pinnedFor || []).some((id) => normalizeId(id) === meId),
   blockedByMe: flags.blockedByMe === true,
+  lastMine: Boolean(last?.senderId) && normalizeId(last.senderId) === meId,
+  readAt: last?.readAt || null,
 });
 
 const listInbox = async (meId) => {
@@ -397,7 +399,7 @@ const listInbox = async (meId) => {
             { $match: { hiddenFor: { $nin: [meOid] } } },
             { $sort: { createdAt: -1, _id: -1 } },
             { $limit: 1 },
-            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, groupShare: 1, createdAt: 1 } },
+            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, groupShare: 1, createdAt: 1, senderId: 1, readAt: 1 } },
           ],
           as: 'last',
         },

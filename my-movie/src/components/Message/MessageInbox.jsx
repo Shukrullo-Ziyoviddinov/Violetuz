@@ -71,6 +71,20 @@ const peerIdsOf = (rows) => {
   return ids;
 };
 
+const inboxSendCopy = (lang) => (lang === 'ru'
+  ? { sending: 'Отправляется', failed: 'Не отправлено', delivered: 'Доставлено', read: 'Прочитано' }
+  : { sending: 'Yuborilmoqda', failed: 'Yuborilmadi', delivered: 'Yetkazildi', read: 'O‘qildi' });
+
+const inboxStatusOf = (item, lang) => {
+  if (!item?.lastMine) return null;
+  const copy = inboxSendCopy(lang);
+  const status = String(item.lastStatus || '');
+  if (status === 'sending') return { text: copy.sending, kind: 'send' };
+  if (status === 'failed') return { text: copy.failed, kind: 'fail' };
+  if (item.readAt) return { text: copy.read, kind: 'read' };
+  return { text: copy.delivered, kind: 'sent' };
+};
+
 const previewOf = (item) => {
   if (item?.sticker) return 'Stiker';
   if (item?.gif) return 'GIF';
@@ -102,6 +116,9 @@ const applyLiveInbox = (rows, item, meId) => {
     text: previewOf(item) || row.text,
     createdAt: item.createdAt || row.createdAt,
     unread: fromPeer ? (Number(row.unread) || 0) + 1 : Number(row.unread) || 0,
+    lastMine: Boolean(me) && sender === me,
+    readAt: fromPeer ? null : (item.readAt || null),
+    lastStatus: String(item.status || ''),
   };
   return {
     rows: sortInbox(list.map((entry, i) => (i === index ? next : entry))),
@@ -352,6 +369,23 @@ const MessageInbox = () => {
       onBlock: () => {
         load();
       },
+      onRead: (item) => {
+        const reader = String(item?.userId || '').trim().toLowerCase();
+        const readAt = item?.readAt || null;
+        if (!reader || !readAt) return;
+        setItems((current) => {
+          let hit = false;
+          const next = current.map((row) => {
+            const id = String(row?.peer?.id || '').trim().toLowerCase();
+            if (id !== reader || !row.lastMine) return row;
+            hit = true;
+            return { ...row, readAt, lastStatus: '' };
+          });
+          if (!hit) return current;
+          rememberInbox(meId, next);
+          return next;
+        });
+      },
     });
     return () => {
       close();
@@ -440,6 +474,7 @@ const MessageInbox = () => {
         const peerId = String(item.peer?.id || '').trim().toLowerCase();
         const typing = typingIds[peerId] === true;
         const typingLabel = lang === 'ru' ? 'Печатает...' : 'Yozmoqda...';
+        const sendStatus = typing ? null : inboxStatusOf(item, lang);
         return (
           <li key={item.id}>
             <button
@@ -497,6 +532,9 @@ const MessageInbox = () => {
                 ) : null}
                 <span className="message-inbox-time">{formatWhen(item.createdAt, lang)}</span>
               </span>
+              {sendStatus ? (
+                <span className={`message-inbox-status is-${sendStatus.kind}`}>{sendStatus.text}</span>
+              ) : null}
             </button>
           </li>
         );
