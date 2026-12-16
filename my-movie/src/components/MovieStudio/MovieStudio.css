@@ -23,23 +23,27 @@
   width: 176px;
   height: 100px;
   padding: 0;
-  border: 1px solid rgba(127, 0, 255, 0.35);
+  border: none;
   border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(160deg, #2a1442 0%, #16081f 55%, #0e0614 100%);
+  background: linear-gradient(
+    145deg,
+    #4a1f78 0%,
+    #321456 38%,
+    #22103a 72%,
+    #1a0c2e 100%
+  );
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .movie-studio-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(127, 0, 255, 0.7);
-  box-shadow: 0 8px 22px rgba(127, 0, 255, 0.22);
+  box-shadow: 0 8px 22px rgba(127, 0, 255, 0.28);
 }
 
 .movie-studio-card--active {
-  border-color: #7F00FF;
   box-shadow: 0 0 0 2px rgba(127, 0, 255, 0.55);
 }
 
@@ -56,8 +60,8 @@
   position: relative;
   overflow: hidden;
   pointer-events: none;
-  border-color: rgba(127, 0, 255, 0.25);
-  background: linear-gradient(160deg, #2a1442 0%, #16081f 100%);
+  border: none;
+  background: linear-gradient(145deg, #4a1f78 0%, #22103a 100%);
 }
 
 .movie-studio-card-skeleton {
