@@ -73,13 +73,13 @@
   }
 
   .categories-item {
-    font-size: 0.8rem;
+    font-size: 1rem;
     padding: 0.3rem 0.5rem;
   }
 }
 
 @media (max-width: 470px) {
   .categories {
-    margin-bottom: 0.45rem;
+    margin-bottom: 0;
   }
 }

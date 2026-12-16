@@ -26,7 +26,7 @@
   border: none;
   border-radius: 12px;
   overflow: hidden;
-  background: #2E2548;
+  background: #14101F;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
@@ -55,7 +55,7 @@
   overflow: hidden;
   pointer-events: none;
   border: none;
-  background: #2E2548;
+  background: #14101F;
 }
 
 .movie-studio-card-skeleton {
