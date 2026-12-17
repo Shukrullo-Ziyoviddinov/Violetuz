@@ -287,7 +287,10 @@ const pinText = (row) => {
   if (kind === 'gif') return 'GIF';
   if (kind === 'sticker') return 'Stiker';
   if (kind === 'anim') return 'Animatsiya';
-  if (kind === 'movie' || kind === 'clip') return contentSharePinText(row?.contentShare) || (kind === 'clip' ? 'Klip' : 'Kino');
+  if (kind === 'movie' || kind === 'clip' || kind === 'concert') {
+    return contentSharePinText(row?.contentShare)
+      || (kind === 'concert' ? 'Konsert' : kind === 'clip' ? 'Klip' : 'Kino');
+  }
   return contentSharePreview(row?.contentShare) || String(row?.groupShare?.name || row?.text || '');
 };
 

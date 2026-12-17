@@ -2,8 +2,10 @@
 
 const Movie = require('../../models/Movie.model');
 const Clip = require('../../models/Clip.model');
+const Concert = require('../../models/Concert.model');
 const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
+const { snapshotConcert, CONCERT_SELECT } = require('./kinds/concert');
 
 const idsOf = (rows, kind) => {
   const ids = [];
@@ -68,10 +70,22 @@ const loadClips = async (ids) => {
   return byId;
 };
 
+const loadConcerts = async (ids) => {
+  const concerts = await Concert.find({ id: { $in: ids } }).select(CONCERT_SELECT).lean();
+  const names = await loadArtistNames(concerts);
+  const byId = new Map();
+  for (const concert of concerts) {
+    const snap = snapshotConcert(concert, names);
+    if (snap) byId.set(String(snap.id), snap);
+  }
+  return byId;
+};
+
 const hydrateContentShares = async (rows) => {
   const list = Array.isArray(rows) ? rows : [];
   const withMovies = await paintKind(list, 'movie', loadMovies);
-  return paintKind(withMovies, 'clip', loadClips);
+  const withClips = await paintKind(withMovies, 'clip', loadClips);
+  return paintKind(withClips, 'concert', loadConcerts);
 };
 
 module.exports = {

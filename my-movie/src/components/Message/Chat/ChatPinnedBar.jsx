@@ -16,6 +16,7 @@ const captionOf = (item, lang) => {
   if (item?.kind === 'note') return ru ? 'Видеосообщение' : 'Video xabar';
   if (item?.kind === 'movie') return ru ? 'Кино' : 'Kino';
   if (item?.kind === 'clip') return ru ? 'Клип' : 'Klip';
+  if (item?.kind === 'concert') return ru ? 'Концерт' : 'Konsert';
   return String(item?.text || '').replace(/\s+/g, ' ').trim();
 };
 
@@ -36,7 +37,7 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   const isAnim = Boolean(current.animationId || current.kind === 'anim');
   const isSticker = Boolean(current.sticker || current.kind === 'sticker');
   const isEmoji = !isAnim && !isSticker && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
-  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note' || current.kind === 'movie' || current.kind === 'clip';
+  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note' || current.kind === 'movie' || current.kind === 'clip' || current.kind === 'concert';
   const side = isShot || isAnim || isSticker || isEmoji;
   const label = lang === 'ru' ? 'Закреплённое сообщение' : 'Qadalgan xabar';
   const text = captionOf(current, lang);

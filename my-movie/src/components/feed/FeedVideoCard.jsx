@@ -147,7 +147,13 @@ const FeedVideoCard = ({ item }) => {
               </button>
               <ShareButton
                 movie={{ id: item.videoId, title: item.title || '' }}
-                contentKind={!isShorts && wishlistType !== 'konsert' ? 'clip' : ''}
+                contentKind={
+                  isShorts
+                    ? ''
+                    : (wishlistType === 'konsert' || item.type === 'konsert' || item.type === 'concert')
+                      ? 'concert'
+                      : 'clip'
+                }
                 sharePath={videoRoute}
                 icon="send"
                 dropdownInPortal
