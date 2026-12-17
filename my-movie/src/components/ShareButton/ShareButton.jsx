@@ -156,7 +156,7 @@ const ShareButton = forwardRef(({
   const movieId = movie?.id ?? movie?.movieId;
   const shareKind = String(contentKind || '').trim();
   const canShareContent = isLoggedIn
-    && (shareKind === 'movie' || shareKind === 'clip' || shareKind === 'concert' || shareKind === 'music' || shareKind === 'album' || shareKind === 'musicMix')
+    && (shareKind === 'movie' || shareKind === 'clip' || shareKind === 'concert' || shareKind === 'music' || shareKind === 'album' || shareKind === 'musicMix' || shareKind === 'clipMix')
     && movieId != null
     && movieId !== '';
   const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people));
@@ -166,7 +166,7 @@ const ShareButton = forwardRef(({
     ? (ids) => shareContentToPeople({
       kind: shareKind,
       id: movieId,
-      ...(shareKind === 'musicMix' && movie?.genre ? { genre: movie.genre } : {}),
+      ...((shareKind === 'musicMix' || shareKind === 'clipMix') && movie?.genre ? { genre: movie.genre } : {}),
     }, ids)
     : null);
   const queryNeedle = userQuery.trim().toLowerCase();

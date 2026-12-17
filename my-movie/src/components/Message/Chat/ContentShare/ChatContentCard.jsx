@@ -5,6 +5,7 @@ import ChatConcertShareCard from './ChatConcertShareCard';
 import ChatMusicShareCard from './ChatMusicShareCard';
 import ChatAlbumShareCard from './ChatAlbumShareCard';
 import ChatMusicMixShareCard from './ChatMusicMixShareCard';
+import ChatClipMixShareCard from './ChatClipMixShareCard';
 
 const ChatContentCard = ({ card, lang = 'uz' }) => {
   const kind = String(card?.kind || '').trim();
@@ -14,6 +15,7 @@ const ChatContentCard = ({ card, lang = 'uz' }) => {
   if (kind === 'music') return <ChatMusicShareCard card={card} lang={lang} />;
   if (kind === 'album') return <ChatAlbumShareCard card={card} lang={lang} />;
   if (kind === 'musicMix') return <ChatMusicMixShareCard card={card} lang={lang} />;
+  if (kind === 'clipMix') return <ChatClipMixShareCard card={card} lang={lang} />;
   return null;
 };
 

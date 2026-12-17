@@ -7,8 +7,9 @@ const { resolveConcertShare } = require('./kinds/concert');
 const { resolveMusicShare } = require('./kinds/music');
 const { resolveAlbumShare } = require('./kinds/album');
 const { resolveMusicMixShare } = require('./kinds/musicMix');
+const { resolveClipMixShare } = require('./kinds/clipMix');
 
-const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'musicMix', 'album', 'clip', 'shorts', 'concert'];
+const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'musicMix', 'clipMix', 'album', 'clip', 'shorts', 'concert'];
 
 const locOut = (value, max) => {
   const uz = String(value?.uz || '').trim().slice(0, max);
@@ -57,7 +58,7 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix') return kind;
+  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
   return '';
 };
 
@@ -68,7 +69,7 @@ const contentSharePinText = (card) => {
   if (kind === 'concert') return 'Konsert';
   if (kind === 'music') return 'Musiqa';
   if (kind === 'album') return 'Albom';
-  if (kind === 'musicMix') return 'Mix';
+  if (kind === 'musicMix' || kind === 'clipMix') return 'Mix';
   return '';
 };
 
@@ -92,6 +93,7 @@ const resolveContentShare = async (raw, userId) => {
   const kind = rawKind === 'konsert' ? 'concert'
     : rawKind === 'klip' ? 'clip'
     : rawKind === 'albom' ? 'album'
+    : rawKind === 'clipmix' || rawKind === 'klipmix' ? 'clipMix'
     : rawKind === 'musicmix' || rawKind === 'mix' ? 'musicMix'
     : rawKind;
   if (!kind) return null;
@@ -101,6 +103,7 @@ const resolveContentShare = async (raw, userId) => {
   if (kind === 'music') return resolveMusicShare(raw);
   if (kind === 'album') return resolveAlbumShare(raw);
   if (kind === 'musicMix') return resolveMusicMixShare(raw, userId);
+  if (kind === 'clipMix') return resolveClipMixShare(raw, userId);
   if (CONTENT_SHARE_KINDS.includes(kind)) throw badRequest('Hozircha yuborilmaydi');
   throw badRequest('Kontent noto‘g‘ri');
 };

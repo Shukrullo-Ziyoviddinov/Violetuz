@@ -86,6 +86,17 @@ const MusicMixMoreSheet = ({
     await shareContentToPeople({ kind: 'musicMix', id: token, genre: mixGenre }, ids);
   }, [activeToken, mixGenre, mixType]);
 
+  const sendClipMixToPeople = useCallback(async (ids) => {
+    if (mixType !== 'klip') throw new Error('Mix yuborilmadi');
+    let token = String(activeToken || '').trim();
+    if (!token) {
+      const data = await createMixShare({ genre: mixGenre, contentType: 'klip' });
+      token = String(data?.token || '').trim();
+    }
+    if (!token) throw new Error('Mix yuborilmadi');
+    await shareContentToPeople({ kind: 'clipMix', id: token, genre: mixGenre }, ids);
+  }, [activeToken, mixGenre, mixType]);
+
   useEffect(() => {
     if (!open) {
       setShareMeta(null);
@@ -365,13 +376,25 @@ const MusicMixMoreSheet = ({
               {canShare ? (
                 <ShareButton
                   movie={{
-                    id: mixType === 'music' ? (activeToken || mixGenre) : leadId,
+                    id: activeToken || mixGenre,
                     title,
                     img: coverImg,
                     genre: mixGenre,
                   }}
-                  contentKind={mixType === 'music' && (activeToken || mixGenre) ? 'musicMix' : ''}
-                  onSendPeople={mixType === 'music' ? sendMixToPeople : undefined}
+                  contentKind={
+                    mixType === 'music' && (activeToken || mixGenre)
+                      ? 'musicMix'
+                      : mixType === 'klip' && (activeToken || mixGenre)
+                        ? 'clipMix'
+                        : ''
+                  }
+                  onSendPeople={
+                    mixType === 'music'
+                      ? sendMixToPeople
+                      : mixType === 'klip'
+                        ? sendClipMixToPeople
+                        : undefined
+                  }
                   sharePath={sharePath}
                   absoluteUrl={shareCardUrl || undefined}
                   dropdownInPortal

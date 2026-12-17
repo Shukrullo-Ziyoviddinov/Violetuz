@@ -40,7 +40,8 @@ const ChatMusicMixShareCard = ({ card, lang = 'uz' }) => {
     try {
       const data = await fetchMixShare(token);
       const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
-      if (!data || !tracks.length) {
+      const type = String(data?.contentType || 'music').trim().toLowerCase();
+      if (!data || !tracks.length || type === 'klip' || type === 'clip') {
         setExpiredOpen(true);
         return;
       }
