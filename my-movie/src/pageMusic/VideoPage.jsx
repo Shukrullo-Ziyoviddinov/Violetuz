@@ -35,6 +35,7 @@ import { fetchChannelById } from '../api/channelsApi';
 import { useIsFollowing } from '../context/FollowingContext';
 import { useMusicMixes } from '../hooks/useMusicMixes';
 import { useSharedMix } from '../hooks/useSharedMix';
+import ChatMusicMixExpiredModal from '../components/Message/Chat/ContentShare/ChatMusicMixExpiredModal';
 import MusicDetailMixList from '../Music/YourMixes/MusicDetailMixList';
 import MusicDetailMixSheet, { useNarrowLayout } from '../Music/YourMixes/MusicDetailMixSheet';
 import { mixSectionLabel } from '../Music/YourMixes/mixSectionLabel';
@@ -83,7 +84,7 @@ const VideoPage = () => {
   const [searchParams] = useSearchParams();
   const mixShareTokenRaw = String(searchParams.get('ms') || '').trim();
   const mixGenreParamRaw = searchParams.get('mix') || '';
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const {
     allClips,
@@ -145,6 +146,8 @@ const VideoPage = () => {
     error: shareError,
     expired: shareExpired,
   } = useSharedMix({ token: mixShareToken, enabled: Boolean(mixShareToken) });
+  const mixNoticeLang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
+  const [mixExpiredOpen, setMixExpiredOpen] = useState(false);
   const { mixes, isLoading: mixesLoading } = useMusicMixes({
     enabled: Boolean(mixGenreParam) && !mixShareToken,
   });
@@ -477,6 +480,11 @@ const VideoPage = () => {
   }, [mixGenreParam, mixShareToken]);
 
   useEffect(() => {
+    if (!mixShareToken || shareLoading) return;
+    if (shareExpired || shareError) setMixExpiredOpen(true);
+  }, [mixShareToken, shareLoading, shareExpired, shareError]);
+
+  useEffect(() => {
     if (!isSharedMix || shareLoading || !sharedMix) return;
     const type = String(sharedMix.contentType || 'music').trim().toLowerCase();
     if (type === 'klip' || type === 'clip') return;
@@ -626,16 +634,11 @@ const VideoPage = () => {
       aria-busy={showHeroDataSkeleton || undefined}
     >
       <div className="video-detail-container">
-        {isSharedMix && shareExpired ? (
-          <div className="mix-share-guest-banner" role="alert">
-            <p>
-              {t(
-                'music.mixShareExpired',
-                'Bu mix havolasining muddati tugagan. Egasi qayta ulashishi mumkin.'
-              )}
-            </p>
-          </div>
-        ) : null}
+        <ChatMusicMixExpiredModal
+          open={mixExpiredOpen}
+          lang={mixNoticeLang}
+          onClose={() => setMixExpiredOpen(false)}
+        />
         <div className="video-detail-layout">
           <div
             className="video-detail-pin"

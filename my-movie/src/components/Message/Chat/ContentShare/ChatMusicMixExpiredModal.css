@@ -1,0 +1,63 @@
+.chat-music-mix-expired {
+  position: fixed;
+  inset: 0;
+  z-index: 99980;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.chat-music-mix-expired.is-open {
+  opacity: 1;
+}
+
+.chat-music-mix-expired-card {
+  width: min(100%, 360px);
+  padding: 1.2rem 1.15rem 1.05rem;
+  border-radius: 18px;
+  background: #161616;
+  color: #fff;
+  box-sizing: border-box;
+  transform: scale(0.92);
+  transition: transform 0.22s ease;
+}
+
+.chat-music-mix-expired.is-open .chat-music-mix-expired-card {
+  transform: scale(1);
+}
+
+.chat-music-mix-expired-card p {
+  margin: 0 0 1rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.chat-music-mix-expired-hop {
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 999px;
+  background: #7F00FF;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chat-music-mix-expired-hop:hover {
+  background: #6800D6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-music-mix-expired,
+  .chat-music-mix-expired-card {
+    transition: none;
+  }
+}

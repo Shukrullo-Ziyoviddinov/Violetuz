@@ -47,7 +47,7 @@ const musicMixWeights = {
    * Share snapshot TTL (ms). Muddat o'tgach GET 404.
    * Qabul qiluvchi bazasiga yozilmaydi — faqat o'qish.
    */
-  shareTtlMs: 90 * 24 * 60 * 60 * 1000,
+  shareTtlMs: 60 * 1000,
 };
 
 module.exports = {

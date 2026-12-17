@@ -31,7 +31,11 @@ const resolveCoverImg = async (contentId, contentType) => {
 const loadOwnerLiveTracks = async (share) => {
   if (!share?.ownerUserId || !share.genre) return null;
   const minMixSize = Math.max(1, Number(musicMixWeights.minMixSize) || 4);
-  const query = { userId: share.ownerUserId, genre: share.genre };
+  const genre = String(share.genre || '').trim();
+  const query = {
+    userId: share.ownerUserId,
+    genre: { $regex: `^${genre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+  };
   if (share.contentType === 'klip') {
     query.contentType = 'klip';
   } else {
@@ -77,14 +81,10 @@ const getMixShareByToken = async (token, opts = {}) => {
     return refreshed || { ...share, ...live, expired: false };
   }
 
-  const touched = await refreshMixShareDocument(share.token, {
-    coverImg: resolveMediaUrl(share.coverImg),
-  });
-  if (touched) return touched;
-  return {
-    ...share,
-    coverImg: resolveMediaUrl(share.coverImg),
-  };
+  if (allowExpired) {
+    return { ...share, expired: true };
+  }
+  throw notFound('share topilmadi yoki o‘chirilgan');
 };
 
 module.exports = {

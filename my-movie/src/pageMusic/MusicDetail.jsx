@@ -27,6 +27,7 @@ import {
 import { wishlistTypeToContentType } from '../api/musicRecommendationsApi';
 import { useMusicMixes } from '../hooks/useMusicMixes';
 import { useSharedMix } from '../hooks/useSharedMix';
+import ChatMusicMixExpiredModal from '../components/Message/Chat/ContentShare/ChatMusicMixExpiredModal';
 import MusicDetailMixList from '../Music/YourMixes/MusicDetailMixList';
 import MusicDetailMixSheet, { useNarrowLayout } from '../Music/YourMixes/MusicDetailMixSheet';
 import { mixSectionLabel } from '../Music/YourMixes/mixSectionLabel';
@@ -231,7 +232,7 @@ const MusicDetailTrendCard = ({
 };
 
 const MusicDetail = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -273,6 +274,8 @@ const MusicDetail = () => {
     error: shareError,
     expired: shareExpired,
   } = useSharedMix({ token: mixShareToken, enabled: Boolean(mixShareToken) });
+  const mixNoticeLang = String(i18n.language || '').startsWith('ru') ? 'ru' : 'uz';
+  const [mixExpiredOpen, setMixExpiredOpen] = useState(false);
   const { mixes, isLoading: mixesLoading } = useMusicMixes({
     enabled: Boolean(mixGenreParam) && !mixShareToken,
   });
@@ -547,6 +550,11 @@ const MusicDetail = () => {
     setMixRepeat(false);
     setMixShuffle(false);
   }, [mixGenreParam, mixShareToken]);
+
+  useEffect(() => {
+    if (!mixShareToken || shareLoading) return;
+    if (shareExpired || shareError) setMixExpiredOpen(true);
+  }, [mixShareToken, shareLoading, shareExpired, shareError]);
 
   useEffect(() => {
     if (!isSharedMix || !sharedMix) return undefined;
@@ -875,16 +883,11 @@ const MusicDetail = () => {
   return (
     <div className="music-detail" aria-busy={pageBusy}>
       <div className="music-detail-container">
-        {isSharedMix && shareExpired ? (
-          <div className="mix-share-guest-banner" role="alert">
-            <p>
-              {t(
-                'music.mixShareExpired',
-                'Bu mix havolasining muddati tugagan. Egasi qayta ulashishi mumkin.'
-              )}
-            </p>
-          </div>
-        ) : null}
+        <ChatMusicMixExpiredModal
+          open={mixExpiredOpen}
+          lang={mixNoticeLang}
+          onClose={() => setMixExpiredOpen(false)}
+        />
         <div className="music-detail-layout">
           <div className="music-detail-left-scroll">
             <div className="music-detail-top" style={topStyle}>

@@ -12,6 +12,11 @@
   cursor: pointer;
 }
 
+.chat-music-mix-share.is-checking {
+  pointer-events: none;
+  opacity: 0.85;
+}
+
 @media (max-width: 768px) {
   .chat-item .chat-block.is-content-share:has(.chat-music-mix-share),
   .group-msg .chat-block.is-content-share:has(.chat-music-mix-share),
