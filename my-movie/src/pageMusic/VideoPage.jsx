@@ -745,7 +745,13 @@ const VideoPage = () => {
                       <span>Yuklab olish</span>
                     </button>
                     <div className="video-detail-share-wrap">
-                      <ShareButton movie={video} dropdownInPortal label="Ulashish" />
+                      <ShareButton
+                        movie={video}
+                        contentKind={isConcertVideo ? '' : 'clip'}
+                        sharePath={`/music/video/${video.id}`}
+                        dropdownInPortal
+                        label="Ulashish"
+                      />
                     </div>
                     <button
                       type="button"

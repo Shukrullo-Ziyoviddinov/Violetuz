@@ -73,7 +73,7 @@ import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
-import { pinDraftOf, sharePosterOf, quoteVideoOf } from '../Chat/chatPinDraft';
+import { pinDraftOf, sharePosterOf, quoteVideoOf, isShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
@@ -1470,15 +1470,15 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
     const moviePoster = sharePosterOf(item.contentShare);
-    const shareTitle = String(item.contentShare?.kind || '').trim() === 'movie'
-      ? (lang === 'ru' ? 'Кино' : 'Kino')
+    const shareTitle = isShareQuote(item.contentShare)
+      ? shareLabelOf(item.contentShare, lang)
       : String(item.groupShare?.name || '').trim();
     const text = String(item.text || '').trim()
       || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '')
       || (item.voice?.duration ? 'Ovozli xabar' : '')
       || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')
-      || (clips.length || video || moviePoster ? (lang === 'ru' ? 'Видео' : 'Video') : '')
-      || shareTitle;
+      || shareTitle
+      || (clips.length || video || moviePoster ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
@@ -1608,7 +1608,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       quoteSticker: item.replyTo?.sticker || '',
       quoteVideo: quoteVideoOf(quoted, item.replyTo),
       quotePhotos: (() => {
-        if (sharePosterOf(quoted?.contentShare) || quoted?.contentShare?.kind === 'movie') return [];
+        if (sharePosterOf(quoted?.contentShare) || isShareQuote(quoted?.contentShare)) return [];
         const list = quoted?.photoLocal?.length ? quoted.photoLocal : quoted?.photos;
         const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
         if (shots.length) return shots;

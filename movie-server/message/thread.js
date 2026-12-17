@@ -287,7 +287,7 @@ const pinText = (row) => {
   if (kind === 'gif') return 'GIF';
   if (kind === 'sticker') return 'Stiker';
   if (kind === 'anim') return 'Animatsiya';
-  if (kind === 'movie') return contentSharePinText(row?.contentShare) || 'Kino';
+  if (kind === 'movie' || kind === 'clip') return contentSharePinText(row?.contentShare) || (kind === 'clip' ? 'Klip' : 'Kino');
   return contentSharePreview(row?.contentShare) || String(row?.groupShare?.name || row?.text || '');
 };
 

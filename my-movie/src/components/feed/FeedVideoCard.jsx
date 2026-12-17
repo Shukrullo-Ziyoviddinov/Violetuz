@@ -146,7 +146,8 @@ const FeedVideoCard = ({ item }) => {
                 <span className="feed-video-comment-count">{formatActionCount(commentsCount)}</span>
               </button>
               <ShareButton
-                movie={{ title: item.title || '' }}
+                movie={{ id: item.videoId, title: item.title || '' }}
+                contentKind={!isShorts && wishlistType !== 'konsert' ? 'clip' : ''}
                 sharePath={videoRoute}
                 icon="send"
                 dropdownInPortal

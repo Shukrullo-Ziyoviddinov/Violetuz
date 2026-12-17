@@ -39,7 +39,7 @@ import ChatClipViewer from './ChatClipViewer';
 import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
-import { pinDraftOf, sharePosterOf, quoteVideoOf } from './chatPinDraft';
+import { pinDraftOf, sharePosterOf, quoteVideoOf, isShareQuote, shareLabelOf } from './chatPinDraft';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, resumeClipJobs, savedClipKey } from './chatClipSend';
 import { deliverChatPhotos, retryChatPhoto, resumePhotoJobs } from './chatPhotoSend';
@@ -1237,10 +1237,15 @@ const Chat = ({ userId }) => {
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
     const moviePoster = sharePosterOf(item.contentShare);
-    const shareTitle = String(item.contentShare?.kind || '').trim() === 'movie'
-      ? (lang === 'ru' ? 'Кино' : 'Kino')
+    const shareTitle = isShareQuote(item.contentShare)
+      ? shareLabelOf(item.contentShare, lang)
       : String(item.groupShare?.name || '').trim();
-    const text = String(item.text || '').trim() || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '') || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video || moviePoster ? (lang === 'ru' ? 'Видео' : 'Video') : '') || shareTitle;
+    const text = String(item.text || '').trim()
+      || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '')
+      || (item.voice?.duration ? 'Ovozli xabar' : '')
+      || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')
+      || shareTitle
+      || (clips.length || video || moviePoster ? (lang === 'ru' ? 'Видео' : 'Video') : '');
     if (!text) return null;
     return {
       id: item.id,
@@ -1399,7 +1404,7 @@ const Chat = ({ userId }) => {
       quoteVideo: quoteVideoOf(messages.find((row) => sameId(row.id, item.replyTo?.id)), item.replyTo),
       quotePhotos: (() => {
         const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
-        if (sharePosterOf(source?.contentShare) || source?.contentShare?.kind === 'movie') return [];
+        if (sharePosterOf(source?.contentShare) || isShareQuote(source?.contentShare)) return [];
         const list = source?.photoLocal?.length ? source.photoLocal : source?.photos;
         const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
         if (shots.length) return shots;

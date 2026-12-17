@@ -153,12 +153,16 @@ const ShareButton = forwardRef(({
   ];
 
   const movieId = movie?.id ?? movie?.movieId;
-  const canShareContent = isLoggedIn && String(contentKind || '').trim() === 'movie' && movieId != null && movieId !== '';
+  const shareKind = String(contentKind || '').trim();
+  const canShareContent = isLoggedIn
+    && (shareKind === 'movie' || shareKind === 'clip')
+    && movieId != null
+    && movieId !== '';
   const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people && !onSendPeople));
   const sharePeople = (Array.isArray(people) ? people : canShareContent ? rosterPeople : [])
     .filter((person) => person?.id && person?.name);
   const sendPeople = onSendPeople || (canShareContent
-    ? (ids) => shareContentToPeople({ kind: 'movie', id: movieId }, ids)
+    ? (ids) => shareContentToPeople({ kind: shareKind, id: movieId }, ids)
     : null);
   const queryNeedle = userQuery.trim().toLowerCase();
   const matchesShareQuery = (row) => {

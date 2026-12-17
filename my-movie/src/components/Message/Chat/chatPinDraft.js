@@ -13,6 +13,21 @@ export const sharePosterOf = (card) => {
   return stored(poster?.uz) || stored(poster?.ru);
 };
 
+export const shareKindOf = (card) => String(card?.kind || '').trim();
+
+export const isShareQuote = (card) => {
+  const kind = shareKindOf(card);
+  return kind === 'movie' || kind === 'clip';
+};
+
+export const shareLabelOf = (card, lang = 'uz') => {
+  const ru = lang === 'ru';
+  const kind = shareKindOf(card);
+  if (kind === 'movie') return ru ? 'Кино' : 'Kino';
+  if (kind === 'clip') return ru ? 'Клип' : 'Klip';
+  return '';
+};
+
 export const quoteVideoOf = (source, replyTo) => {
   const live = source?.video;
   if (live?.url || live?.still || live?.poster) return live;
@@ -45,8 +60,12 @@ export const pinDraftOf = (item, lang = 'uz') => {
               ? { kind: 'sticker', text: ru ? 'Стикер' : 'Stiker' }
               : item.animationId
                 ? { kind: 'anim', text: ru ? 'Анимация' : 'Animatsiya' }
-                : String(item.contentShare?.kind || '').trim() === 'movie'
-                  ? { kind: 'movie', ...(moviePoster ? { media: moviePoster } : {}), text: ru ? 'Кино' : 'Kino' }
+                : isShareQuote(item.contentShare)
+                  ? {
+                    kind: shareKindOf(item.contentShare),
+                    ...(moviePoster ? { media: moviePoster } : {}),
+                    text: shareLabelOf(item.contentShare, lang),
+                  }
                   : { kind: 'text', text: String(item.text || '') };
   return {
     id: item.id,

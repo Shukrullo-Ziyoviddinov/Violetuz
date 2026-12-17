@@ -6,7 +6,7 @@ import GroupChatReactionChips from './GroupChatReactionChips';
 import { beginChatHoldPress } from '../Chat/chatHoldPress';
 import useChatReactionPop from '../Chat/useChatReactionPop';
 import { clipCards } from '../Chat/ChatClipFan';
-import { sharePosterOf, quoteVideoOf } from '../Chat/chatPinDraft';
+import { sharePosterOf, quoteVideoOf, isShareQuote } from '../Chat/chatPinDraft';
 import { groupVoiceFetchUrl } from '../../../api/groupsApi';
 import './GroupChatThread.css';
 
@@ -309,7 +309,7 @@ const GroupChatThread = ({
                   quoteSticker={item.replyTo?.sticker || ''}
                   quoteVideo={quoteVideoOf(quoted, item.replyTo)}
                   quotePhotos={(() => {
-                    if (sharePosterOf(quoted?.contentShare) || quoted?.contentShare?.kind === 'movie') return [];
+                    if (sharePosterOf(quoted?.contentShare) || isShareQuote(quoted?.contentShare)) return [];
                     const list = quoted?.photoLocal?.length ? quoted.photoLocal : quoted?.photos;
                     const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
                     if (shots.length) return shots;
