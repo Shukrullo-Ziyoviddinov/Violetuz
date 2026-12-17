@@ -316,7 +316,11 @@ const GroupChatThread = ({
                     const one = String(item.replyTo?.photo || '').trim();
                     return one ? [one] : [];
                   })()}
-                  quoteClips={clipCards(quoted?.clips || item.replyTo?.clips)}
+                  quoteClips={
+                    sharePosterOf(quoted?.contentShare) || isShareQuote(quoted?.contentShare)
+                      ? []
+                      : clipCards(quoted?.clips || item.replyTo?.clips)
+                  }
                   status={status}
                 />
               </ChatReplySwipe>

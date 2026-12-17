@@ -320,7 +320,11 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                   const one = String(item.replyTo?.photo || '').trim();
                   return one ? [one] : [];
                 })()}
-                quoteClips={clipCards(messages.find((row) => sameId(row.id, item.replyTo?.id))?.clips || item.replyTo?.clips)}
+                quoteClips={(() => {
+                  const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
+                  if (sharePosterOf(source?.contentShare) || isShareQuote(source?.contentShare)) return [];
+                  return clipCards(source?.clips || item.replyTo?.clips);
+                })()}
                 status={item.video?.url && (item.uploading || item.failed) ? null : (mine
                   ? <ChatSendStatus item={item} lang={lang} onRetry={onRetry} peer={peer} pinned={pinned} />
                   : (clock || pinned ? <p className="chat-send-status is-in">{pinned ? pinMark : null}{clock}</p> : null))}

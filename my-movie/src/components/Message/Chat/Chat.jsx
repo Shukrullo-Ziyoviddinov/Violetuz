@@ -1411,7 +1411,11 @@ const Chat = ({ userId }) => {
         const one = String(item.replyTo?.photo || '').trim();
         return one ? [one] : [];
       })(),
-      quoteClips: clipCards(messages.find((row) => sameId(row.id, item.replyTo?.id))?.clips || item.replyTo?.clips),
+      quoteClips: (() => {
+        const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
+        if (sharePosterOf(source?.contentShare) || isShareQuote(source?.contentShare)) return [];
+        return clipCards(source?.clips || item.replyTo?.clips);
+      })(),
       anchor,
       quoteSenderId: item.replyTo?.senderId || '',
       pinned: pins.some((pin) => sameId(pin.id, item.id)),
