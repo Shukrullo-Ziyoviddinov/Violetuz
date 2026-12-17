@@ -67,7 +67,8 @@
 .group-msg:has(.chat-block.is-sticker) .group-reacts,
 .group-msg:has(.chat-block.is-video) .group-reacts,
 .group-msg:has(.chat-block.is-photos) .group-reacts,
-.group-msg:has(.chat-block.is-clips) .group-reacts {
+.group-msg:has(.chat-block.is-clips) .group-reacts,
+.group-msg:has(.chat-block.is-content-share) .group-reacts {
   margin-top: 1px;
 }
 
@@ -91,7 +92,8 @@
 .group-msg:has(.chat-block.is-video.has-status) .group-msg-avatar,
 .group-msg:has(.chat-block.is-emoji.has-status) .group-msg-avatar,
 .group-msg:has(.chat-block.is-sticker.has-status) .group-msg-avatar,
-.group-msg:has(.chat-block.is-anim.has-status) .group-msg-avatar {
+.group-msg:has(.chat-block.is-anim.has-status) .group-msg-avatar,
+.group-msg:has(.chat-block.is-content-share.has-status) .group-msg-avatar {
   margin-bottom: 1.05rem;
 }
 

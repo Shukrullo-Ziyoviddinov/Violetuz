@@ -270,7 +270,8 @@
 .chat-item:has(.chat-block.is-gif) .chat-reacts,
 .chat-item:has(.chat-block.is-video) .chat-reacts,
 .chat-item:has(.chat-block.is-photos) .chat-reacts,
-.chat-item:has(.chat-block.is-clips) .chat-reacts {
+.chat-item:has(.chat-block.is-clips) .chat-reacts,
+.chat-item:has(.chat-block.is-content-share) .chat-reacts {
   margin-top: 1px;
 }
 

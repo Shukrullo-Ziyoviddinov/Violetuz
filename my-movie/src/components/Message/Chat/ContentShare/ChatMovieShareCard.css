@@ -17,6 +17,12 @@
   align-self: flex-end;
 }
 
+.chat-block.is-content-share .chat-block-main {
+  display: flow-root;
+  width: 100%;
+  max-width: 100%;
+}
+
 .chat-movie-share {
   width: 100%;
   min-width: 0;
