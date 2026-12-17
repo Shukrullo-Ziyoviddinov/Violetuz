@@ -1037,7 +1037,12 @@ const MusicDetail = () => {
                     </svg>
                   </button>
                   <div className="music-detail-share-wrap">
-                    <ShareButton movie={music} dropdownInPortal />
+                    <ShareButton
+                      movie={music}
+                      contentKind="music"
+                      sharePath={`/music/${music.id}`}
+                      dropdownInPortal
+                    />
                   </div>
                   <Repost
                     className="music-detail-action-btn"

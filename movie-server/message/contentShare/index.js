@@ -4,6 +4,7 @@ const { badRequest } = require('../../utils/errors');
 const { resolveMovieShare } = require('./kinds/movie');
 const { resolveClipShare } = require('./kinds/clip');
 const { resolveConcertShare } = require('./kinds/concert');
+const { resolveMusicShare } = require('./kinds/music');
 
 const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'clip', 'shorts', 'concert'];
 
@@ -49,7 +50,7 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'clip' || kind === 'concert') return kind;
+  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music') return kind;
   return '';
 };
 
@@ -58,6 +59,7 @@ const contentSharePinText = (card) => {
   if (kind === 'movie') return 'Kino';
   if (kind === 'clip') return 'Klip';
   if (kind === 'concert') return 'Konsert';
+  if (kind === 'music') return 'Musiqa';
   return '';
 };
 
@@ -83,6 +85,7 @@ const resolveContentShare = async (raw) => {
   if (kind === 'movie') return resolveMovieShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
   if (kind === 'concert') return resolveConcertShare(raw);
+  if (kind === 'music') return resolveMusicShare(raw);
   if (CONTENT_SHARE_KINDS.includes(kind)) throw badRequest('Hozircha yuborilmaydi');
   throw badRequest('Kontent noto‘g‘ri');
 };

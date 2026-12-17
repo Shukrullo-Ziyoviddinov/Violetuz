@@ -1,0 +1,98 @@
+.chat-item .chat-block.is-content-share:has(.chat-music-share),
+.group-msg .chat-block.is-content-share:has(.chat-music-share),
+.chat-hold-bubble .chat-block.is-content-share:has(.chat-music-share),
+.chat-hold-bubble .chat-block.has-status.is-content-share:has(.chat-music-share) {
+  width: min(176px, 72vw);
+  max-width: 100%;
+}
+
+.chat-music-share {
+  width: min(176px, 72vw);
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.chat-music-share-face {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.15;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chat-music-share-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chat-music-share-wish {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.7);
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.chat-music-share-wish.is-on {
+  color: #7f00ff;
+}
+
+.chat-music-share-play {
+  position: absolute;
+  bottom: 0.45rem;
+  right: 0.45rem;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(127, 0, 255, 0.9);
+  border-radius: 50%;
+  color: #fff;
+  z-index: 2;
+}
+
+.chat-music-share-copy {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.6rem 2.4rem 0.45rem 0.5rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
+  z-index: 1;
+}
+
+.chat-music-share-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-music-share-meta {
+  margin: 0.12rem 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
