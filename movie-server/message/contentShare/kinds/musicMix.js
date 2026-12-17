@@ -22,7 +22,7 @@ const mixTitleOf = (genre) => {
 const snapshotMusicMix = (share) => {
   const token = String(share?.token || '').trim();
   const type = normalizeMixContentType(share?.contentType);
-  const leadId = String(share?.leadId || '').trim();
+  const leadId = String(share?.leadId || share?.tracks?.[0]?.contentId || '').trim();
   const genre = String(share?.genre || '').trim();
   if (!token || type !== 'music' || !leadId || !genre) return null;
   const path = `/music/${leadId}?ms=${encodeURIComponent(token)}`.slice(0, 180);
@@ -58,12 +58,17 @@ const resolveMusicMixShare = async (raw, userId) => {
   if (card) return card;
 
   if (!userId || !genre) throw notFound('Mix topilmadi');
-  const created = await createUserMixShare({
-    userId,
-    contentType: 'music',
-    genre,
-  });
-  card = cardFromCreated(created);
+  try {
+    const created = await createUserMixShare({
+      userId,
+      contentType: 'music',
+      genre,
+    });
+    card = cardFromCreated(created);
+  } catch (err) {
+    if (err?.status) throw err;
+    throw notFound('Mix topilmadi');
+  }
   if (!card) throw badRequest('Mix yuborilmaydi');
   return card;
 };

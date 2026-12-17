@@ -56,7 +56,10 @@ const createUserMixShare = async (input) => {
   if (!userId) throw badRequest('user kerak');
   if (!genre) throw badRequest('genre kerak');
 
-  const query = { userId, genre };
+  const query = {
+    userId,
+    genre: { $regex: `^${genre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+  };
   if (contentType === 'klip') {
     query.contentType = 'klip';
   } else {

@@ -71,6 +71,7 @@ const ShareButton = forwardRef(({
   const [sheetPx, setSheetPx] = useState(null);
   const [picked, setPicked] = useState([]);
   const [sendingPeople, setSendingPeople] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [userQuery, setUserQuery] = useState('');
   const [userHits, setUserHits] = useState([]);
   const [userLookupDone, setUserLookupDone] = useState(false);
@@ -158,7 +159,7 @@ const ShareButton = forwardRef(({
     && (shareKind === 'movie' || shareKind === 'clip' || shareKind === 'concert' || shareKind === 'music' || shareKind === 'album' || shareKind === 'musicMix')
     && movieId != null
     && movieId !== '';
-  const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people && !onSendPeople));
+  const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people));
   const sharePeople = (Array.isArray(people) ? people : canShareContent ? rosterPeople : [])
     .filter((person) => person?.id && person?.name);
   const sendPeople = onSendPeople || (canShareContent
@@ -244,11 +245,13 @@ const ShareButton = forwardRef(({
   const sendToPeople = async () => {
     if (!picked.length || sendingPeople || !sendPeople) return;
     setSendingPeople(true);
+    setSendError('');
     try {
       await sendPeople(picked);
       closeModal();
-    } catch {
+    } catch (err) {
       setSendingPeople(false);
+      setSendError(String(err?.message || '').trim() || (String(i18n.language || '').startsWith('ru') ? 'Не отправлено' : 'Yuborilmadi'));
     }
   };
 
@@ -706,6 +709,7 @@ const ShareButton = forwardRef(({
         )}
         {sendPeople ? (
           <div className="share-modal-send">
+            {sendError ? <p className="share-modal-send-error">{sendError}</p> : null}
             <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
               {sendLabel}
             </button>

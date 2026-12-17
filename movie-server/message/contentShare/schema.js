@@ -11,7 +11,7 @@ const posterLoc = () => ({
 });
 
 const contentShareFields = () => ({
-  kind: { type: String, trim: true, maxlength: 16, default: '' },
+  kind: { type: String, trim: true, maxlength: 24, default: '' },
   id: { type: String, trim: true, maxlength: 64, default: '' },
   path: { type: String, trim: true, maxlength: 180, default: '' },
   title: loc(),

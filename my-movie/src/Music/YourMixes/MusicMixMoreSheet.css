@@ -15,6 +15,10 @@ body.music-mix-more-open {
   transition: opacity 480ms ease;
 }
 
+body:has(.share-modal-overlay) .music-mix-more-overlay {
+  pointer-events: none;
+}
+
 .music-mix-more-overlay.is-open,
 .music-mix-more-overlay.is-closing {
   opacity: 1;

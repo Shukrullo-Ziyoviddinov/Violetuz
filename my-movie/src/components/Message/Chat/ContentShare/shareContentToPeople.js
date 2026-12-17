@@ -10,10 +10,12 @@ export const shareContentToPeople = async (contentShare, keys) => {
   if (!list.length) throw new Error('Xabar yuborilmadi');
   const genre = String(contentShare?.genre || '').trim();
   const payload = { kind, id, ...(genre ? { genre } : {}) };
-  await Promise.all(list.map((key) => {
+  const jobs = list.flatMap((key) => {
     const target = shareTargetOf(key);
-    if (!target.id) throw new Error('Xabar yuborilmadi');
-    if (target.kind === 'group') return sendGroupMessageRequest(target.id, { contentShare: payload });
-    return sendChatContentShare(target.id, payload);
-  }));
+    if (!target.id || target.kind === 'channel') return [];
+    if (target.kind === 'group') return [sendGroupMessageRequest(target.id, { contentShare: payload })];
+    return [sendChatContentShare(target.id, payload)];
+  });
+  if (!jobs.length) throw new Error('Xabar yuborilmadi');
+  await Promise.all(jobs);
 };

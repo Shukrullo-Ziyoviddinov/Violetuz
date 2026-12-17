@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ShareButton from '../../components/ShareButton/ShareButton';
 import { createMixShare } from '../../api/musicMixApi';
+import { shareContentToPeople } from '../../components/Message/Chat/ContentShare/shareContentToPeople';
 import { resolveApiBaseUrl } from '../../api/apiBase';
 import { useAuth } from '../../context/AuthContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -73,6 +74,17 @@ const MusicMixMoreSheet = ({
   const shareCardUrl = activeToken
     ? `${resolveApiBaseUrl()}/music/mixes/share/${encodeURIComponent(activeToken)}/card`
     : '';
+
+  const sendMixToPeople = useCallback(async (ids) => {
+    if (mixType !== 'music') throw new Error('Mix yuborilmadi');
+    let token = String(activeToken || '').trim();
+    if (!token) {
+      const data = await createMixShare({ genre: mixGenre, contentType: 'music' });
+      token = String(data?.token || '').trim();
+    }
+    if (!token) throw new Error('Mix yuborilmadi');
+    await shareContentToPeople({ kind: 'musicMix', id: token, genre: mixGenre }, ids);
+  }, [activeToken, mixGenre, mixType]);
 
   useEffect(() => {
     if (!open) {
@@ -359,6 +371,7 @@ const MusicMixMoreSheet = ({
                     genre: mixGenre,
                   }}
                   contentKind={mixType === 'music' && (activeToken || mixGenre) ? 'musicMix' : ''}
+                  onSendPeople={mixType === 'music' ? sendMixToPeople : undefined}
                   sharePath={sharePath}
                   absoluteUrl={shareCardUrl || undefined}
                   dropdownInPortal
