@@ -1,7 +1,20 @@
-.chat-block.is-content-share {
-  max-width: min(176px, 72vw);
+.chat-item .chat-block.is-content-share,
+.chat-item .chat-block.is-content-share.is-mine,
+.group-msg .chat-block.is-content-share,
+.group-msg .chat-block.is-content-share.is-mine {
+  align-self: flex-start;
+  width: min(176px, 72vw);
+  max-width: 100%;
   padding: 0;
+  overflow: visible;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
+}
+
+.chat-item.is-mine .chat-block.is-content-share,
+.group-msg.is-mine .chat-block.is-content-share {
+  align-self: flex-end;
 }
 
 .chat-movie-share {
