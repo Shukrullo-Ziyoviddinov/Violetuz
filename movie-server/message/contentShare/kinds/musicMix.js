@@ -1,6 +1,7 @@
 'use strict';
 
 const Music = require('../../../models/Music.model');
+const { MusicMix } = require('../../../music-mixes/models');
 const { badRequest, notFound } = require('../../../utils/errors');
 const { normalizeMixContentType } = require('../../../music-mixes/contentType');
 const { findMixShareByToken } = require('../../../music-mixes/repositories/mixShare.repository');
@@ -44,26 +45,43 @@ const mixTitleOf = (genre) => {
   };
 };
 
-const trackIdsOf = (share) => {
+const idsFromRows = (rows, leadId) => {
   const ids = [];
   const seen = new Set();
-  const tracks = Array.isArray(share?.tracks) ? share.tracks : [];
-  for (const row of tracks) {
+  for (const row of Array.isArray(rows) ? rows : []) {
     const n = Number(row?.contentId);
     if (!Number.isInteger(n) || n <= 0 || seen.has(n)) continue;
     seen.add(n);
     ids.push(n);
-    if (ids.length >= 12) break;
   }
   if (!ids.length) {
-    const n = Number(share?.leadId);
+    const n = Number(leadId);
     if (Number.isInteger(n) && n > 0) ids.push(n);
   }
   return ids;
 };
 
+const trackIdsOf = (share) => idsFromRows(share?.tracks, share?.leadId);
+
+const liveMixTrackIds = async (share) => {
+  const userId = share?.ownerUserId;
+  const genre = String(share?.genre || '').trim();
+  if (!userId || !genre) return trackIdsOf(share);
+  const query = {
+    userId,
+    genre: { $regex: `^${genre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+    $or: [{ contentType: 'music' }, { contentType: { $exists: false } }],
+  };
+  const rows = await MusicMix.find(query)
+    .select({ contentId: 1, position: 1, _id: 0 })
+    .sort({ position: 1 })
+    .lean();
+  const ids = idsFromRows(rows, share?.leadId);
+  return ids.length ? ids : trackIdsOf(share);
+};
+
 const loadCoverImgs = async (share) => {
-  const ids = trackIdsOf(share);
+  const ids = await liveMixTrackIds(share);
   if (!ids.length) return uniqueCovers([posterSrcOf(share)]);
   const rows = await Music.find({ id: { $in: ids } }).select('id img').lean();
   const byId = new Map();
@@ -158,5 +176,6 @@ module.exports = {
   snapshotMusicMix,
   resolveMusicMixShare,
   trackIdsOf,
+  idsFromRows,
   uniqueCovers,
 };

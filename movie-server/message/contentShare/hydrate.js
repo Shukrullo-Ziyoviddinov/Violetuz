@@ -5,14 +5,14 @@ const Clip = require('../../models/Clip.model');
 const Concert = require('../../models/Concert.model');
 const Music = require('../../models/Music.model');
 const Album = require('../../models/Album.model');
-const { MusicMixShare } = require('../../music-mixes/models');
+const { MusicMix, MusicMixShare } = require('../../music-mixes/models');
 const { normalizeMixContentType } = require('../../music-mixes/contentType');
 const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
 const { snapshotAlbum, ALBUM_SELECT, loadAlbumArtistNames } = require('./kinds/album');
-const { snapshotMusicMix, trackIdsOf } = require('./kinds/musicMix');
+const { snapshotMusicMix, trackIdsOf, idsFromRows } = require('./kinds/musicMix');
 
 const idsOf = (rows, kind) => {
   const ids = [];
@@ -124,12 +124,34 @@ const loadAlbums = async (ids) => {
   return byId;
 };
 
+const mixCoverKey = (userId, contentType, genre) => (
+  `${String(userId || '')}:${normalizeMixContentType(contentType)}:${String(genre || '').trim().toLowerCase()}`
+);
+
 const loadMusicMixes = async (tokens) => {
   const shares = await MusicMixShare.find({ token: { $in: tokens } }).lean();
+  const ownerIds = [...new Set(shares.map((share) => share.ownerUserId).filter(Boolean))];
+  const mixRows = ownerIds.length
+    ? await MusicMix.find({
+      userId: { $in: ownerIds },
+      $or: [{ contentType: 'music' }, { contentType: { $exists: false } }],
+    }).select({ userId: 1, genre: 1, contentType: 1, contentId: 1, position: 1 }).sort({ position: 1 }).lean()
+    : [];
+  const mixByKey = new Map();
+  for (const row of mixRows) {
+    const key = mixCoverKey(row.userId, row.contentType, row.genre);
+    if (!mixByKey.has(key)) mixByKey.set(key, []);
+    mixByKey.get(key).push(row);
+  }
+  const idsOfShare = (share) => {
+    const live = mixByKey.get(mixCoverKey(share.ownerUserId, share.contentType, share.genre)) || [];
+    const ids = idsFromRows(live.length ? live : share.tracks, share.leadId);
+    return ids.length ? ids : trackIdsOf(share);
+  };
   const allIds = [];
   const seenIds = new Set();
   for (const share of shares) {
-    for (const id of trackIdsOf(share)) {
+    for (const id of idsOfShare(share)) {
       if (seenIds.has(id)) continue;
       seenIds.add(id);
       allIds.push(id);
@@ -148,7 +170,7 @@ const loadMusicMixes = async (tokens) => {
     if (normalizeMixContentType(share?.contentType) !== 'music') continue;
     const covers = [];
     const seenImg = new Set();
-    for (const id of trackIdsOf(share)) {
+    for (const id of idsOfShare(share)) {
       const img = imgById.get(String(id));
       if (!img || seenImg.has(img)) continue;
       seenImg.add(img);
@@ -160,7 +182,7 @@ const loadMusicMixes = async (tokens) => {
       covers,
       img: covers[0] || '',
       coverImg: covers[0] || share.coverImg,
-      trackCount: Array.isArray(share.tracks) ? share.tracks.length : 0,
+      trackCount: idsOfShare(share).length || (Array.isArray(share.tracks) ? share.tracks.length : 0),
     });
     if (snap) byId.set(String(snap.id), snap);
   }

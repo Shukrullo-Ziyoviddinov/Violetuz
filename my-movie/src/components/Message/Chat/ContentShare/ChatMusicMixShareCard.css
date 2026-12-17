@@ -12,6 +12,16 @@
   cursor: pointer;
 }
 
+@media (max-width: 768px) {
+  .chat-item .chat-block.is-content-share:has(.chat-music-mix-share),
+  .group-msg .chat-block.is-content-share:has(.chat-music-mix-share),
+  .chat-hold-bubble .chat-block.is-content-share:has(.chat-music-mix-share),
+  .chat-hold-bubble .chat-block.has-status.is-content-share:has(.chat-music-mix-share),
+  .chat-music-mix-share {
+    width: min(200px, 78vw);
+  }
+}
+
 .chat-music-mix-share-cover {
   position: relative;
   width: 100%;
