@@ -13,6 +13,7 @@ export const beginChatHoldPress = (event, { item, mine, quote, onHold }) => {
       ? block.querySelector('.chat-emoji-still, .chat-emoji-solo, .chat-block-text')
       : null;
     const rect = (glyph || block).getBoundingClientRect();
+    window.dispatchEvent(new Event('violet-chat-hold-open'));
     onHold?.({
       item,
       mine,

@@ -60,6 +60,10 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
 
   const onPointerMove = (event) => {
     if (!startRef.current || event.pointerId !== startRef.current.id) return;
+    if (document.querySelector('.chat-hold')) {
+      finish(event, false);
+      return;
+    }
     if (event.pointerType !== 'touch' && !(event.buttons & 1)) {
       finish(event, false);
       return;
@@ -92,30 +96,33 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
 
   const onPointerDown = (event) => {
     if (event.button != null && event.button !== 0) return;
+    if (document.querySelector('.chat-hold')) return;
     stopListen();
     startRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
     lockedRef.current = '';
     dxRef.current = 0;
     armedRef.current = false;
+    const cap = { capture: true };
     const up = (ev) => finish(ev, true);
     const cancel = (ev) => finish(ev, false);
-    const touchEnd = () => finish({ pointerId: startRef.current?.id }, true);
-    const touchCancel = () => finish({ pointerId: startRef.current?.id }, false);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('touchend', touchEnd);
-    window.addEventListener('touchcancel', touchCancel);
+    window.addEventListener('pointermove', onPointerMove, cap);
+    window.addEventListener('pointerup', up, cap);
+    window.addEventListener('pointercancel', cancel, cap);
     unbindRef.current = () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('touchend', touchEnd);
-      window.removeEventListener('touchcancel', touchCancel);
+      window.removeEventListener('pointermove', onPointerMove, cap);
+      window.removeEventListener('pointerup', up, cap);
+      window.removeEventListener('pointercancel', cancel, cap);
     };
   };
 
-  useEffect(() => () => stopListen(), []);
+  useEffect(() => {
+    const abort = () => finish(null, false);
+    window.addEventListener('violet-chat-hold-open', abort);
+    return () => {
+      window.removeEventListener('violet-chat-hold-open', abort);
+      stopListen();
+    };
+  }, []);
 
   const progress = Math.min(1, Math.abs(dx) / TRIGGER);
 

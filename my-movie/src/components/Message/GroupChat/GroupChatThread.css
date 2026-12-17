@@ -24,6 +24,7 @@
 .group-msg.is-held,
 .group-msg.is-shattering {
   visibility: hidden;
+  pointer-events: none;
 }
 
 .group-msg.is-mine {

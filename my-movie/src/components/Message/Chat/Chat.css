@@ -248,6 +248,7 @@
 .chat-item.is-held,
 .chat-item.is-shattering {
   visibility: hidden;
+  pointer-events: none;
 }
 
 .chat-item.is-mine {
@@ -1603,9 +1604,9 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
   max-width: min(78vw, 22rem);
 }
 
-.chat-hold-bubble .chat-block:not(.is-gif),
-.chat-hold-bubble .chat-block.has-status:not(.is-gif),
-.chat-hold-bubble .chat-block.has-quote:not(.is-gif) {
+.chat-hold-bubble .chat-block:not(.is-gif):not(.is-photos):not(.is-clips):not(.is-video):not(.is-content-share):not(.is-sticker),
+.chat-hold-bubble .chat-block.has-status:not(.is-gif):not(.is-photos):not(.is-clips):not(.is-video):not(.is-content-share):not(.is-sticker),
+.chat-hold-bubble .chat-block.has-quote:not(.is-gif):not(.is-photos):not(.is-clips):not(.is-video):not(.is-content-share):not(.is-sticker) {
   width: max-content;
   max-width: min(78vw, 22rem);
 }
