@@ -12,7 +12,7 @@ const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
 const { snapshotAlbum, ALBUM_SELECT, loadAlbumArtistNames } = require('./kinds/album');
-const { snapshotMusicMix } = require('./kinds/musicMix');
+const { snapshotMusicMix, trackIdsOf } = require('./kinds/musicMix');
 
 const idsOf = (rows, kind) => {
   const ids = [];
@@ -126,30 +126,41 @@ const loadAlbums = async (ids) => {
 
 const loadMusicMixes = async (tokens) => {
   const shares = await MusicMixShare.find({ token: { $in: tokens } }).lean();
-  const leadIds = [];
-  const seenLeads = new Set();
+  const allIds = [];
+  const seenIds = new Set();
   for (const share of shares) {
-    const n = Number(share?.leadId);
-    if (!Number.isInteger(n) || n <= 0 || seenLeads.has(n)) continue;
-    seenLeads.add(n);
-    leadIds.push(n);
+    for (const id of trackIdsOf(share)) {
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      allIds.push(id);
+    }
   }
-  const tracks = leadIds.length
-    ? await Music.find({ id: { $in: leadIds } }).select('id img').lean()
+  const tracks = allIds.length
+    ? await Music.find({ id: { $in: allIds } }).select('id img').lean()
     : [];
-  const imgByLead = new Map();
+  const imgById = new Map();
   for (const track of tracks) {
     const img = String(track?.img || '').trim();
-    if (img) imgByLead.set(String(track.id), img);
+    if (img) imgById.set(String(track.id), img);
   }
   const byId = new Map();
   for (const share of shares) {
     if (normalizeMixContentType(share?.contentType) !== 'music') continue;
-    const img = imgByLead.get(String(share.leadId || '')) || '';
+    const covers = [];
+    const seenImg = new Set();
+    for (const id of trackIdsOf(share)) {
+      const img = imgById.get(String(id));
+      if (!img || seenImg.has(img)) continue;
+      seenImg.add(img);
+      covers.push(img);
+      if (covers.length >= 4) break;
+    }
     const snap = snapshotMusicMix({
       ...share,
-      img,
-      coverImg: img || share.coverImg,
+      covers,
+      img: covers[0] || '',
+      coverImg: covers[0] || share.coverImg,
+      trackCount: Array.isArray(share.tracks) ? share.tracks.length : 0,
     });
     if (snap) byId.set(String(snap.id), snap);
   }

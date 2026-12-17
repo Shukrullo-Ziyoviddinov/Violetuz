@@ -107,6 +107,7 @@ const createUserMixShare = async (input) => {
     leadId: share.leadId,
     coverImg: share.coverImg || '',
     trackCount: share.tracks.length,
+    tracks: share.tracks,
     expiresAt: share.expiresAt,
   };
 };

@@ -32,8 +32,13 @@ const toClientContentShare = (row) => {
     title,
     poster: locOut(card?.poster, 500) || { uz: '', ru: '' },
     meta: locOut(card?.meta, 160) || { uz: '', ru: '' },
+    covers: (Array.isArray(card?.covers) ? card.covers : [])
+      .map((src) => String(src || '').trim().slice(0, 500))
+      .filter(Boolean)
+      .slice(0, 4),
     ...(Number.isFinite(age) ? { age } : {}),
     ...(Number.isFinite(rating) ? { rating } : {}),
+    ...(Number.isFinite(Number(card?.count)) && Number(card.count) > 0 ? { count: Number(card.count) } : {}),
     badge: String(card.badge || '').trim().slice(0, 12),
   };
 };

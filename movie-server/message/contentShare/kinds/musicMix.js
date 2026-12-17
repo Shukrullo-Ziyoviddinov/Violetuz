@@ -7,17 +7,24 @@ const { findMixShareByToken } = require('../../../music-mixes/repositories/mixSh
 const { createUserMixShare } = require('../../../music-mixes/services/createMixShare.service');
 
 const POSTER_MAX = 500;
+const COVER_LIMIT = 4;
 
 const locStr = (value, max) => {
   const text = String(value || '').trim().slice(0, max);
   return { uz: text, ru: text };
 };
 
-const catalogImgOf = async (leadId) => {
-  const idNum = Number(String(leadId || '').trim());
-  if (!Number.isInteger(idNum) || idNum <= 0) return '';
-  const row = await Music.findOne({ id: idNum }).select({ img: 1, _id: 0 }).lean();
-  return String(row?.img || '').trim();
+const uniqueCovers = (imgs) => {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(imgs) ? imgs : []) {
+    const img = String(raw || '').trim().slice(0, POSTER_MAX);
+    if (!img || seen.has(img)) continue;
+    seen.add(img);
+    out.push(img);
+    if (out.length >= COVER_LIMIT) break;
+  }
+  return out;
 };
 
 const posterSrcOf = (share) => {
@@ -37,30 +44,76 @@ const mixTitleOf = (genre) => {
   };
 };
 
+const trackIdsOf = (share) => {
+  const ids = [];
+  const seen = new Set();
+  const tracks = Array.isArray(share?.tracks) ? share.tracks : [];
+  for (const row of tracks) {
+    const n = Number(row?.contentId);
+    if (!Number.isInteger(n) || n <= 0 || seen.has(n)) continue;
+    seen.add(n);
+    ids.push(n);
+    if (ids.length >= 12) break;
+  }
+  if (!ids.length) {
+    const n = Number(share?.leadId);
+    if (Number.isInteger(n) && n > 0) ids.push(n);
+  }
+  return ids;
+};
+
+const loadCoverImgs = async (share) => {
+  const ids = trackIdsOf(share);
+  if (!ids.length) return uniqueCovers([posterSrcOf(share)]);
+  const rows = await Music.find({ id: { $in: ids } }).select('id img').lean();
+  const byId = new Map();
+  for (const row of rows) {
+    const img = String(row?.img || '').trim();
+    if (img) byId.set(String(row.id), img);
+  }
+  const ordered = [];
+  for (const id of ids) {
+    const img = byId.get(String(id));
+    if (img) ordered.push(img);
+  }
+  const covers = uniqueCovers(ordered);
+  if (covers.length) return covers;
+  return uniqueCovers([posterSrcOf(share)]);
+};
+
 const snapshotMusicMix = (share) => {
   const token = String(share?.token || '').trim();
   const type = normalizeMixContentType(share?.contentType);
   const leadId = String(share?.leadId || share?.tracks?.[0]?.contentId || '').trim();
   const genre = String(share?.genre || '').trim();
   if (!token || type !== 'music' || !leadId || !genre) return null;
+  const covers = uniqueCovers(share?.covers).length
+    ? uniqueCovers(share.covers)
+    : uniqueCovers([posterSrcOf(share)]);
   const path = `/music/${leadId}?ms=${encodeURIComponent(token)}`.slice(0, 180);
+  const count = Number(share?.trackCount ?? share?.tracks?.length);
   return {
     kind: 'musicMix',
     id: token.slice(0, 64),
     path,
     title: mixTitleOf(genre),
-    poster: locStr(posterSrcOf(share), POSTER_MAX),
+    poster: locStr(covers[0] || '', POSTER_MAX),
     meta: locStr(genre, 160),
+    covers,
+    ...(Number.isFinite(count) && count > 0 ? { count } : {}),
+    badge: 'Mix',
   };
 };
 
 const cardFromShare = async (share) => {
   if (!share) return null;
-  const img = await catalogImgOf(share.leadId || share.tracks?.[0]?.contentId);
+  const covers = await loadCoverImgs(share);
   return snapshotMusicMix({
     ...share,
-    img,
-    coverImg: img || share.coverImg,
+    covers,
+    img: covers[0] || '',
+    coverImg: covers[0] || share.coverImg,
+    trackCount: share.trackCount ?? share.tracks?.length,
   });
 };
 
@@ -90,6 +143,8 @@ const resolveMusicMixShare = async (raw, userId) => {
       leadId: created?.leadId,
       genre: created?.genre,
       coverImg: created?.coverImg,
+      tracks: created?.tracks,
+      trackCount: created?.trackCount,
     });
   } catch (err) {
     if (err?.status) throw err;
@@ -102,4 +157,6 @@ const resolveMusicMixShare = async (raw, userId) => {
 module.exports = {
   snapshotMusicMix,
   resolveMusicMixShare,
+  trackIdsOf,
+  uniqueCovers,
 };

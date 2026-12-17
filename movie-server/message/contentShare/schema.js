@@ -17,6 +17,8 @@ const contentShareFields = () => ({
   title: loc(),
   poster: posterLoc(),
   meta: loc(),
+  covers: { type: [String], default: [] },
+  count: { type: Number, default: null },
   age: { type: Number, default: null },
   rating: { type: Number, default: null },
   badge: { type: String, trim: true, maxlength: 12, default: '' },
