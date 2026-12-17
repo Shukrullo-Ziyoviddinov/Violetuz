@@ -162,7 +162,11 @@ const ShareButton = forwardRef(({
   const sharePeople = (Array.isArray(people) ? people : canShareContent ? rosterPeople : [])
     .filter((person) => person?.id && person?.name);
   const sendPeople = onSendPeople || (canShareContent
-    ? (ids) => shareContentToPeople({ kind: shareKind, id: movieId }, ids)
+    ? (ids) => shareContentToPeople({
+      kind: shareKind,
+      id: movieId,
+      ...(shareKind === 'musicMix' && movie?.genre ? { genre: movie.genre } : {}),
+    }, ids)
     : null);
   const queryNeedle = userQuery.trim().toLowerCase();
   const matchesShareQuery = (row) => {

@@ -8,7 +8,8 @@ export const shareContentToPeople = async (contentShare, keys) => {
   if (!kind || !id) throw new Error('Xabar yuborilmadi');
   const list = (Array.isArray(keys) ? keys : []).map((key) => String(key || '').trim()).filter(Boolean);
   if (!list.length) throw new Error('Xabar yuborilmadi');
-  const payload = { kind, id };
+  const genre = String(contentShare?.genre || '').trim();
+  const payload = { kind, id, ...(genre ? { genre } : {}) };
   await Promise.all(list.map((key) => {
     const target = shareTargetOf(key);
     if (!target.id) throw new Error('Xabar yuborilmadi');

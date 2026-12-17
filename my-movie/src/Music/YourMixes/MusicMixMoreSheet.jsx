@@ -276,7 +276,7 @@ const MusicMixMoreSheet = ({
   if ((!open && !closing && !present) || typeof document === 'undefined') return null;
 
   const panelStyle = dragY != null ? { transform: `translateY(${dragY}px)` } : undefined;
-  const shareReady = Boolean(sharePath);
+  const shareReady = Boolean(sharePath) || (canShare && mixType === 'music' && Boolean(mixGenre));
   // Desktop center panel opacity 0→1 (~480ms): API tez bo'lsa loading ko'rinmasdan o'tib ketardi.
   // Modal ochilishi tugaguncha yuklanmoqda qoladi.
   // Mehmon: share yo'q — faqat Saqlash (entered dan keyin).
@@ -352,8 +352,13 @@ const MusicMixMoreSheet = ({
             <>
               {canShare ? (
                 <ShareButton
-                  movie={{ id: mixType === 'music' ? activeToken : leadId, title, img: coverImg }}
-                  contentKind={mixType === 'music' && activeToken ? 'musicMix' : ''}
+                  movie={{
+                    id: mixType === 'music' ? (activeToken || mixGenre) : leadId,
+                    title,
+                    img: coverImg,
+                    genre: mixGenre,
+                  }}
+                  contentKind={mixType === 'music' && (activeToken || mixGenre) ? 'musicMix' : ''}
                   sharePath={sharePath}
                   absoluteUrl={shareCardUrl || undefined}
                   dropdownInPortal

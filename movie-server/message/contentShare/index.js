@@ -80,7 +80,7 @@ const paintMovieReply = (reply, source) => {
   };
 };
 
-const resolveContentShare = async (raw) => {
+const resolveContentShare = async (raw, userId) => {
   if (raw == null || raw === false) return null;
   if (typeof raw !== 'object') throw badRequest('Kontent noto‘g‘ri');
   const rawKind = String(raw.kind || '').trim().toLowerCase();
@@ -91,7 +91,7 @@ const resolveContentShare = async (raw) => {
   if (kind === 'concert') return resolveConcertShare(raw);
   if (kind === 'music') return resolveMusicShare(raw);
   if (kind === 'album') return resolveAlbumShare(raw);
-  if (kind === 'musicMix') return resolveMusicMixShare(raw);
+  if (kind === 'musicMix') return resolveMusicMixShare(raw, userId);
   if (CONTENT_SHARE_KINDS.includes(kind)) throw badRequest('Hozircha yuborilmaydi');
   throw badRequest('Kontent noto‘g‘ri');
 };

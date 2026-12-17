@@ -2,7 +2,8 @@
 
 const { badRequest, notFound } = require('../../../utils/errors');
 const { normalizeMixContentType } = require('../../../music-mixes/contentType');
-const { getMixShareByToken } = require('../../../music-mixes/services/getMixShare.service');
+const { findMixShareByToken } = require('../../../music-mixes/repositories/mixShare.repository');
+const { createUserMixShare } = require('../../../music-mixes/services/createMixShare.service');
 
 const locStr = (value, max) => {
   const text = String(value || '').trim().slice(0, max);
@@ -35,15 +36,34 @@ const snapshotMusicMix = (share) => {
   };
 };
 
-const resolveMusicMixShare = async (raw) => {
+const cardFromCreated = (created) => snapshotMusicMix({
+  token: created?.token,
+  contentType: 'music',
+  leadId: created?.leadId,
+  genre: created?.genre,
+  coverImg: created?.coverImg,
+});
+
+const resolveMusicMixShare = async (raw, userId) => {
   const token = String(raw?.id || raw?.token || '').trim();
-  if (!token) throw badRequest('Mix noto‘g‘ri');
-  const share = await getMixShareByToken(token);
-  if (!share || share.expired) throw notFound('Mix topilmadi');
-  if (normalizeMixContentType(share.contentType) !== 'music') {
+  const genre = String(raw?.genre || '').trim();
+  if (!token && !genre) throw badRequest('Mix noto‘g‘ri');
+
+  let share = token ? await findMixShareByToken(token) : null;
+  if (share?.expired) share = null;
+  if (share && normalizeMixContentType(share.contentType) !== 'music') {
     throw badRequest('Hozircha yuborilmaydi');
   }
-  const card = snapshotMusicMix(share);
+  let card = snapshotMusicMix(share);
+  if (card) return card;
+
+  if (!userId || !genre) throw notFound('Mix topilmadi');
+  const created = await createUserMixShare({
+    userId,
+    contentType: 'music',
+    genre,
+  });
+  card = cardFromCreated(created);
   if (!card) throw badRequest('Mix yuborilmaydi');
   return card;
 };

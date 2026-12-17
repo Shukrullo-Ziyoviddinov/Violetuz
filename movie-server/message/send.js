@@ -217,7 +217,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     : await resolveGroupShare(rawGroupShare);
   const contentShare = clips || photos || video || voice || gif || animationId || sticker || groupShare
     ? null
-    : await resolveContentShare(rawContentShare);
+    : await resolveContentShare(rawContentShare, me);
   const hasMedia = Boolean(clips || photos || video || voice || gif || animationId || sticker || groupShare || contentShare);
   const rawBody = String(rawText || '').trim();
   const text = hasMedia ? (rawBody ? cleanText(rawText) : '') : cleanText(rawText);

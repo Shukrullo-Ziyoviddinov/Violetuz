@@ -555,7 +555,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     : await resolveGroupShare(payload.groupShare);
   const contentShare = clips || photos || video || voice || animationId || gif || sticker || groupShare
     ? null
-    : await resolveContentShare(payload.contentShare);
+    : await resolveContentShare(payload.contentShare, me);
   const hasMedia = Boolean(clips || photos || video || voice || animationId || gif || sticker || groupShare || contentShare);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
