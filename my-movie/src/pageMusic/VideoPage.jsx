@@ -132,8 +132,11 @@ const VideoPage = () => {
     [allClips, allConcerts]
   );
 
-  const video = allVideoData.find((v) => matchId(v.id, id));
-  const isConcertVideo = String(video?.type || '').toLowerCase() === 'konsert' || String(video?.type || '').toLowerCase() === 'concert';
+  const concertHit = (Array.isArray(allConcerts) ? allConcerts : []).find((row) => matchId(row.id, id));
+  const clipHit = (Array.isArray(allClips) ? allClips : []).find((row) => matchId(row.id, id));
+  const isConcertVideo = Boolean(concertHit);
+  const video = (isConcertVideo ? concertHit : clipHit) || concertHit || clipHit
+    || allVideoData.find((row) => matchId(row.id, id));
   const mixShareToken = isConcertVideo ? '' : mixShareTokenRaw;
   const mixGenreParam = isConcertVideo ? '' : mixGenreParamRaw;
   const {

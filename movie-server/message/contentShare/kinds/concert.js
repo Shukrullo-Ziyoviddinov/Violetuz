@@ -1,8 +1,8 @@
 'use strict';
 
 const Concert = require('../../../models/Concert.model');
+const Artist = require('../../../models/Artist.model');
 const { badRequest, notFound } = require('../../../utils/errors');
-const { loadArtistNames } = require('./clip');
 
 const CONCERT_SELECT = 'id title img artistId';
 
@@ -33,12 +33,37 @@ const snapshotConcert = (concert, namesById = new Map()) => {
   };
 };
 
+const loadConcertArtistNames = async (concerts) => {
+  const ids = [];
+  const seen = new Set();
+  for (const row of Array.isArray(concerts) ? concerts : []) {
+    const list = Array.isArray(row?.artistId)
+      ? row.artistId
+      : String(row?.artistId || '').trim() ? [row.artistId] : [];
+    for (const item of list) {
+      const id = String(item || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  if (!ids.length) return new Map();
+  const rows = await Artist.find({ id: { $in: ids } }).select('id name').lean();
+  const map = new Map();
+  for (const row of rows) {
+    const id = String(row?.id || '').trim();
+    const name = String(row?.name || '').trim();
+    if (id && name) map.set(id, name);
+  }
+  return map;
+};
+
 const resolveConcertShare = async (raw) => {
   const numericId = Number(raw?.id);
   if (!Number.isInteger(numericId) || numericId <= 0) throw badRequest('Konsert noto‘g‘ri');
   const concert = await Concert.findOne({ id: numericId }).select(CONCERT_SELECT).lean();
   if (!concert) throw notFound('Konsert topilmadi');
-  const names = await loadArtistNames([concert]);
+  const names = await loadConcertArtistNames([concert]);
   const card = snapshotConcert(concert, names);
   if (!card) throw badRequest('Konsert yuborilmaydi');
   return card;

@@ -77,7 +77,8 @@ const paintMovieReply = (reply, source) => {
 const resolveContentShare = async (raw) => {
   if (raw == null || raw === false) return null;
   if (typeof raw !== 'object') throw badRequest('Kontent noto‘g‘ri');
-  const kind = String(raw.kind || '').trim();
+  const rawKind = String(raw.kind || '').trim().toLowerCase();
+  const kind = rawKind === 'konsert' ? 'concert' : rawKind === 'klip' ? 'clip' : rawKind;
   if (!kind) return null;
   if (kind === 'movie') return resolveMovieShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
