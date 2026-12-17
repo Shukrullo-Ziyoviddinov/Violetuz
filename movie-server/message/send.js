@@ -9,6 +9,7 @@ const { clipsOf, clipList } = require('./clips');
 const { queueLinkPreview } = require('./link');
 const { R2_PUBLIC_URL } = require('../config/env');
 const { resolveGroupShare } = require('../groups/services/group.shareCard');
+const { resolveContentShare } = require('./contentShare');
 
 /**
  * Xabarni saqlaydi, keyin ikkala ochiq sahifaga yuboradi.
@@ -21,8 +22,11 @@ const loadReply = async (conversationId, rawReply) => {
   const source = await ChatMessage.findOne({
     _id: replyId,
     conversationId,
-  }).select('senderId text animated animationId gif sticker video voice photos clips').lean();
-  const sourceText = clip(source?.text, 2000) || (source?.sticker ? 'Stiker' : source?.gif ? 'GIF' : source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
+  }).select('senderId text animated animationId gif sticker video voice photos clips groupShare contentShare').lean();
+  const sourceText = clip(source?.text, 2000)
+    || clip(source?.groupShare?.name, 80)
+    || clip(source?.contentShare?.title?.uz || source?.contentShare?.title?.ru, 160)
+    || (source?.sticker ? 'Stiker' : source?.gif ? 'GIF' : source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
   const sourceGif = gifOf(source?.gif);
@@ -183,7 +187,7 @@ const videoOf = (raw) => {
   };
 };
 
-const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null, rawSticker = '', rawGroupShare = null) => {
+const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimated = false, rawAnimationId = '', rawGif = '', rawVideo = null, rawPhotos = null, rawClips = null, rawVoice = null, rawSticker = '', rawGroupShare = null, rawContentShare = null) => {
   const me = String(meId || '').trim().toLowerCase();
   const peer = String(peerId || '').trim().toLowerCase();
   if (!isUserId(me)) throw badRequest('Hisob topilmadi');
@@ -200,7 +204,10 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   const groupShare = clips || photos || video || voice || gif || animationId || sticker
     ? null
     : await resolveGroupShare(rawGroupShare);
-  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId || sticker || groupShare);
+  const contentShare = clips || photos || video || voice || gif || animationId || sticker || groupShare
+    ? null
+    : await resolveContentShare(rawContentShare);
+  const hasMedia = Boolean(clips || photos || video || voice || gif || animationId || sticker || groupShare || contentShare);
   const rawBody = String(rawText || '').trim();
   const text = hasMedia ? (rawBody ? cleanText(rawText) : '') : cleanText(rawText);
   const animated = Boolean(animationId) || (rawAnimated === true && text.length <= 32 && !/\p{L}/u.test(text));
@@ -220,6 +227,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
     ...(video ? { video } : {}),
     ...(voice ? { voice } : {}),
     ...(groupShare ? { groupShare } : {}),
+    ...(contentShare ? { contentShare } : {}),
     ...(replyTo ? { replyTo } : {}),
   });
   if (replyTo && !clip(row.replyTo?.text, 2000)) {
@@ -236,7 +244,7 @@ const sendChatMessage = async (meId, peerId, rawText, rawReply = null, rawAnimat
   } catch (_err) {
     // Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi.
   }
-  if (!groupShare) queueLinkPreview(row);
+  if (!groupShare && !contentShare) queueLinkPreview(row);
   return toLiveMessage(item);
 };
 

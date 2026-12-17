@@ -1,0 +1,27 @@
+'use strict';
+
+const loc = () => ({
+  uz: { type: String, trim: true, maxlength: 160, default: '' },
+  ru: { type: String, trim: true, maxlength: 160, default: '' },
+});
+
+const posterLoc = () => ({
+  uz: { type: String, trim: true, maxlength: 500, default: '' },
+  ru: { type: String, trim: true, maxlength: 500, default: '' },
+});
+
+const contentShareFields = () => ({
+  kind: { type: String, trim: true, maxlength: 16, default: '' },
+  id: { type: String, trim: true, maxlength: 64, default: '' },
+  path: { type: String, trim: true, maxlength: 180, default: '' },
+  title: loc(),
+  poster: posterLoc(),
+  meta: loc(),
+  age: { type: Number, default: null },
+  rating: { type: Number, default: null },
+  badge: { type: String, trim: true, maxlength: 12, default: '' },
+});
+
+module.exports = {
+  contentShareFields,
+};

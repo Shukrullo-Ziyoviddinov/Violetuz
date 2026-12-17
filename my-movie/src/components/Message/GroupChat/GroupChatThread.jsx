@@ -213,6 +213,7 @@ const GroupChatThread = ({
           || item.animationId
           || item.animated
           || item.groupShare?.slug
+          || item.contentShare?.kind
           || text
         );
         if (!hasBubble) return null;
@@ -280,6 +281,7 @@ const GroupChatThread = ({
                   onOpenClip={(index, origin) => onOpenClip?.(item, index, origin)}
                   link={item.link}
                   groupShare={item.groupShare}
+                  contentShare={item.contentShare}
                   onOpenLinkImage={(url, origin) => onOpenLinkImage?.(url, origin)}
                   photoCaching={item.photoCaching === true}
                   video={video?.url ? {

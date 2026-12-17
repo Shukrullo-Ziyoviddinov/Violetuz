@@ -1,4 +1,4 @@
-import { sendChatMessage, sendChatClips, sendChatGroupShare } from '../../../api/messagesApi';
+import { sendChatMessage, sendChatClips, sendChatGroupShare, sendChatContentShare } from '../../../api/messagesApi';
 import { sendGroupMessageRequest, sendGroupVoiceRequest } from '../../../api/groupsApi';
 import { sendVoiceMessage } from './Microphone/voiceApi';
 import { chatGifUrls, gifId } from './chatGifs';
@@ -6,8 +6,11 @@ import { stickerId } from './chatStickers';
 import { readChatVoiceFile } from './chatVideoFile';
 
 export const GROUP_SHARE_PREFIX = 'g:';
+export const CHANNEL_SHARE_PREFIX = 'c:';
 
 export const groupSharePickId = (id) => `${GROUP_SHARE_PREFIX}${String(id || '').trim()}`;
+
+export const channelSharePickId = (id) => `${CHANNEL_SHARE_PREFIX}${String(id || '').trim()}`;
 
 /** Avval 1:1 chatlar, keyin guruh a’zolari, keyin guruhlar. */
 export const sharePeopleList = ({
@@ -41,16 +44,42 @@ export const sharePeopleList = ({
       kind: 'user',
     });
   };
+  const pushChannel = (row) => {
+    const id = String(row?.id || '').trim();
+    const name = String(row?.name || '').trim();
+    if (!id || !name) return;
+    push({
+      id: channelSharePickId(id),
+      name,
+      avatar: String(row.avatar || '').trim(),
+      username: String(row.username || '').trim(),
+      kind: 'channel',
+    });
+  };
   (Array.isArray(inbox) ? inbox : []).forEach((row) => {
     const peer = row?.peer || row;
     const kind = String(peer?.kind || '').trim();
-    if (!peer?.id || kind === 'channel' || kind === 'group') return;
+    if (!peer?.id) return;
+    if (kind === 'group') return;
+    if (kind === 'channel') {
+      pushChannel(peer);
+      return;
+    }
     pushUser(peer);
   });
   (Array.isArray(members) ? members : []).forEach((row) => pushUser(row));
   (Array.isArray(following) ? following : []).forEach((row) => {
-    if (row?.type !== 'user' || row.id == null) return;
     const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
+    if (row?.type === 'channel' && row.id != null) {
+      pushChannel({
+        id: row.id,
+        name: snap.name || row.name,
+        avatar: snap.avatar || row.avatar,
+        username: snap.username || row.username,
+      });
+      return;
+    }
+    if (row?.type !== 'user' || row.id == null) return;
     pushUser({
       id: row.id,
       name: snap.name || row.name,
@@ -78,10 +107,13 @@ const remoteHttp = (value) => {
   return url && /^https?:\/\//i.test(url) ? url : '';
 };
 
-const shareTargetOf = (key) => {
+export const shareTargetOf = (key) => {
   const raw = String(key || '').trim();
   if (raw.startsWith(GROUP_SHARE_PREFIX)) {
     return { kind: 'group', id: raw.slice(GROUP_SHARE_PREFIX.length) };
+  }
+  if (raw.startsWith(CHANNEL_SHARE_PREFIX)) {
+    return { kind: 'channel', id: raw.slice(CHANNEL_SHARE_PREFIX.length) };
   }
   return { kind: 'user', id: raw };
 };
@@ -122,6 +154,7 @@ const sendToUser = (id, item, media) => {
     });
   }
   if (media.groupShare) return sendChatGroupShare(id, media.groupShare);
+  if (media.contentShare) return sendChatContentShare(id, media.contentShare);
   if (media.voiceBlob && isWavBlob(media.voiceBlob)) {
     return sendVoiceMessage(id, media.voiceBlob, voiceDraftId());
   }
@@ -160,6 +193,7 @@ const sendToGroup = (id, item, media) => {
     });
   }
   if (media.groupShare) return sendGroupMessageRequest(id, { groupShare: media.groupShare });
+  if (media.contentShare) return sendGroupMessageRequest(id, { contentShare: media.contentShare });
   if (media.voiceBlob && isWavBlob(media.voiceBlob)) {
     return sendGroupVoiceRequest(id, media.voiceBlob, voiceDraftId());
   }
@@ -200,6 +234,9 @@ export const forwardHoldItem = async (item, keys) => {
       memberCount: Number(item.groupShare.memberCount) || 0,
     }
     : null;
+  const contentShare = item.contentShare?.kind && item.contentShare?.id
+    ? { kind: String(item.contentShare.kind).trim(), id: String(item.contentShare.id).trim() }
+    : null;
   const voiceUrl = remoteHttp(item.voice?.url);
   let voiceBlob = item.voice?.blob || null;
   if (!voiceUrl && !voiceBlob && item.voice?.duration) {
@@ -217,6 +254,7 @@ export const forwardHoldItem = async (item, keys) => {
     voiceUrl,
     voiceBlob,
     groupShare,
+    contentShare,
   };
   const hasPayload = Boolean(
     media.photos.length
@@ -228,6 +266,7 @@ export const forwardHoldItem = async (item, keys) => {
     || media.voiceUrl
     || (media.voiceBlob && isWavBlob(media.voiceBlob))
     || media.groupShare
+    || media.contentShare
     || media.text
   );
   if (!hasPayload) throw new Error('Xabar yuborilmadi');

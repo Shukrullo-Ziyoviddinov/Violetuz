@@ -12,6 +12,8 @@ const { ALLOWED_ORIGINS, R2_PUBLIC_URL } = require('../../config/env');
 const { inspectLink, toClientLink } = require('../../message/link/parse');
 const { fetchPreview } = require('../../message/link/fetchPreview');
 const { resolveGroupShare, toClientGroupShare } = require('./group.shareCard');
+const { resolveContentShare, toClientContentShare, contentSharePreview } = require('../../message/contentShare');
+const { hydrateContentShares } = require('../../message/contentShare/hydrate');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
 const TEXT_MAX = 2000;
@@ -255,9 +257,10 @@ const loadReply = async (groupId, rawReply) => {
   const source = await GroupMessage.findOne({
     _id: replyId,
     groupId,
-  }).select('senderId text animated animationId gif sticker voice photos clips video groupShare').lean();
+  }).select('senderId text animated animationId gif sticker voice photos clips video groupShare contentShare').lean();
   const sourceText = String(source?.text || '').trim()
     || String(source?.groupShare?.name || '').trim()
+    || contentSharePreview(source?.contentShare)
     || (source?.sticker ? 'Stiker' : '')
     || (source?.gif ? 'GIF' : '')
     || (source?.voice?.duration ? 'Ovozli xabar' : '')
@@ -318,6 +321,7 @@ const skipLinkMedia = (row) => Boolean(
   || (Array.isArray(row?.clips) && row.clips.length)
   || row?.video?.url
   || row?.groupShare?.slug
+  || row?.contentShare?.kind
 );
 
 const linkOf = (row) => {
@@ -373,6 +377,7 @@ const toClientMessage = (row, viewerId = '') => {
     text: String(row.text || ''),
     ...(link ? { link } : {}),
     ...(toClientGroupShare(row) ? { groupShare: toClientGroupShare(row) } : {}),
+    ...(toClientContentShare(row) ? { contentShare: toClientContentShare(row) } : {}),
     animated: row.animated === true || Boolean(row.animationId),
     ...(row.animationId ? { animationId: String(row.animationId) } : {}),
     ...(row.gif ? { gif: String(row.gif) } : {}),
@@ -500,7 +505,8 @@ const listGroupMessages = async (userId, groupId) => {
       }
     }
   }
-  return attachSenders(rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean));
+  const items = await attachSenders(rows.reverse().map((row) => toClientMessage(row, me)).filter(Boolean));
+  return hydrateContentShares(items);
 };
 
 const sendGroupMessage = async (userId, groupId, payload = {}) => {
@@ -529,7 +535,10 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
   const groupShare = clips || photos || video || voice || animationId || gif || sticker
     ? null
     : await resolveGroupShare(payload.groupShare);
-  const hasMedia = Boolean(clips || photos || video || voice || animationId || gif || sticker || groupShare);
+  const contentShare = clips || photos || video || voice || animationId || gif || sticker || groupShare
+    ? null
+    : await resolveContentShare(payload.contentShare);
+  const hasMedia = Boolean(clips || photos || video || voice || animationId || gif || sticker || groupShare || contentShare);
   const text = hasMedia
     ? cleanText(payload.text || '', { allowEmpty: true })
     : cleanText(payload.text);
@@ -556,6 +565,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
     ...(video ? { video } : {}),
     ...(voice ? { voice } : {}),
     ...(groupShare ? { groupShare } : {}),
+    ...(contentShare ? { contentShare } : {}),
     ...(replyTo ? { replyTo } : {}),
   });
 
@@ -568,7 +578,7 @@ const sendGroupMessage = async (userId, groupId, payload = {}) => {
       /* Saqlangan xabar qoladi. Ochiq sahifa keyin o‘qib oladi. */
     }
   }
-  if (!groupShare) queueGroupLinkPreview(row, members);
+  if (!groupShare && !contentShare) queueGroupLinkPreview(row, members);
   return item;
 };
 
@@ -655,7 +665,7 @@ const editGroupMessage = async (userId, groupId, messageId, rawText) => {
   const { me, groupId: gid, members, row, group } = await loadGroupMessage(userId, groupId, messageId);
   assertCanWrite(group, me);
   if (String(row.senderId || '').trim().toLowerCase() !== me) throw notFound('Xabar topilmadi');
-  if (row.gif || row.sticker || row.animationId || row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration || row.groupShare?.slug) {
+  if (row.gif || row.sticker || row.animationId || row.photos?.length || row.clips?.length || row.video?.url || row.voice?.duration || row.groupShare?.slug || row.contentShare?.kind) {
     throw badRequest('Bu xabarni tahrirlab bo‘lmaydi');
   }
   const text = cleanText(rawText);

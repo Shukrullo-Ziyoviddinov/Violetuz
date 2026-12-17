@@ -141,6 +141,9 @@ const upsertMessage = (current, item) => {
     ...(item.groupShare || current[index].groupShare ? {
       groupShare: item.groupShare || current[index].groupShare,
     } : {}),
+    ...(item.contentShare || current[index].contentShare ? {
+      contentShare: item.contentShare || current[index].contentShare,
+    } : {}),
   };
   return next;
 };
@@ -1232,7 +1235,16 @@ const Chat = ({ userId }) => {
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
-    const text = String(item.text || '').trim() || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '') || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+    const shareTitle = (() => {
+      const title = item.contentShare?.title;
+      if (typeof title === 'string' && title.trim()) return title.trim();
+      if (title && typeof title === 'object') {
+        const pick = lang === 'ru' ? (title.ru || title.uz) : (title.uz || title.ru);
+        if (pick) return String(pick).trim();
+      }
+      return String(item.groupShare?.name || '').trim();
+    })();
+    const text = String(item.text || '').trim() || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '') || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '') || shareTitle;
     if (!text) return null;
     return {
       id: item.id,
@@ -1381,6 +1393,7 @@ const Chat = ({ userId }) => {
       clips: Array.isArray(item.clips) ? item.clips : [],
       link: item.link || null,
       groupShare: item.groupShare || null,
+      contentShare: item.contentShare || null,
       video: item.video?.url ? item.video : null,
       voice: item.voice,
       voiceId: item.id,
@@ -1430,6 +1443,7 @@ const Chat = ({ userId }) => {
       photos,
       text: String(live?.text || held?.text || '').trim(),
       groupShare: live?.groupShare || held?.groupShare || null,
+      contentShare: live?.contentShare || held?.contentShare || null,
     }, ids);
   };
 
@@ -1529,6 +1543,18 @@ const Chat = ({ userId }) => {
               ? { kind: 'sticker', text: ru ? 'Стикер' : 'Stiker' }
             : item.animationId
               ? { kind: 'anim', text: ru ? 'Анимация' : 'Animatsiya' }
+              : (source?.contentShare || item.contentShare)
+                ? {
+                  kind: 'text',
+                  text: String(
+                    (source?.contentShare || item.contentShare)?.title?.uz
+                    || (source?.contentShare || item.contentShare)?.title?.ru
+                    || (source?.contentShare || item.contentShare)?.title
+                    || item.text
+                    || source?.text
+                    || ''
+                  ),
+                }
               : { kind: 'text', text: String(item.text || source?.text || '') };
     const next = {
       id: item.id,

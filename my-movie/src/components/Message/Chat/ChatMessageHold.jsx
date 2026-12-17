@@ -31,6 +31,7 @@ const mediaMessage = (message) => Boolean(
   || message?.animationId
   || message?.animated
   || message?.groupShare?.slug
+  || message?.contentShare?.kind
   || emojiOnlyCount(message?.text)
 );
 
@@ -48,7 +49,8 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
     && !message.voice
     && !message.animationId
     && message.animated !== true
-    && !message.groupShare?.slug;
+    && !message.groupShare?.slug
+    && !message.contentShare?.kind;
   const canEdit = mine && textOnly;
   const canCopy = textOnly;
   const shareSocial = Boolean(
@@ -312,6 +314,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
             clips={message.clips}
             link={message.link}
             groupShare={message.groupShare}
+            contentShare={message.contentShare}
             video={message.video?.url ? message.video : null}
             voice={message.voice}
             voiceId={message.voiceId || message.id}

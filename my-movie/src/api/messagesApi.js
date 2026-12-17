@@ -135,6 +135,16 @@ export const sendChatGroupShare = async (userId, groupShare) => {
   return parseJson(response);
 };
 
+export const sendChatContentShare = async (userId, contentShare) => {
+  const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: '', contentShare }),
+  });
+  return parseJson(response);
+};
+
 export const sendChatClips = async (userId, clips) => {
   const list = (Array.isArray(clips) ? clips : [])
     .map((item) => ({

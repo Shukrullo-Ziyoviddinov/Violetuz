@@ -116,6 +116,7 @@ const chatMessageSchema = new mongoose.Schema(
       avatar: { type: String, trim: true, maxlength: 500, default: '' },
       memberCount: { type: Number, min: 0, max: 100000, default: 0 },
     },
+    contentShare: require('../contentShare/schema').contentShareFields(),
     readAt: {
       type: Date,
       default: null,

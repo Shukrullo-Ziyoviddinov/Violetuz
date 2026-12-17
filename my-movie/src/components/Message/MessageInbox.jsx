@@ -88,6 +88,11 @@ const inboxStatusOf = (item, lang) => {
 const previewOf = (item) => {
   if (item?.sticker) return 'Stiker';
   if (item?.gif) return 'GIF';
+  if (item?.contentShare?.title) {
+    const title = item.contentShare.title;
+    const name = typeof title === 'string' ? title : (title.uz || title.ru);
+    if (name) return String(name);
+  }
   if (item?.text) return String(item.text);
   if (item?.voice?.duration) return 'Ovozli xabar';
   if (item?.photos?.length) return 'Rasm';

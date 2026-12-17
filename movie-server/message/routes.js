@@ -214,7 +214,8 @@ router.post('/with/:userId', asyncHandler(async (req, res) => {
     req.body?.clips,
     req.body?.voice,
     req.body?.sticker,
-    req.body?.groupShare
+    req.body?.groupShare,
+    req.body?.contentShare
   );
   return sendSuccess(res, { data: message }, 201);
 }));

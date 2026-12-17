@@ -8,7 +8,7 @@ const { badRequest, notFound } = require('../utils/errors');
 
 const normalizeId = (value) => String(value || '').trim().toLowerCase();
 
-const isPlain = (row) => !row?.voice?.duration && !row?.gif && !row?.sticker && !row?.animationId && row?.animated !== true && !row?.photos?.length && !row?.groupShare?.slug;
+const isPlain = (row) => !row?.voice?.duration && !row?.gif && !row?.sticker && !row?.animationId && row?.animated !== true && !row?.photos?.length && !row?.groupShare?.slug && !row?.contentShare?.kind;
 
 const plainQuotesOf = (messageId) => ({
   'replyTo.messageId': { $regex: `^${messageId}$`, $options: 'i' },

@@ -9,6 +9,9 @@ import UserSearchResults from '../UserSearchResults/UserSearchResults';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import { fetchUserLookup } from '../../api/userLookupApi';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
+import { useAuth } from '../../context/AuthContext';
+import useShareRoster from '../Message/Chat/ContentShare/useShareRoster';
+import { shareContentToPeople } from '../Message/Chat/ContentShare/shareContentToPeople';
 import './ShareButton.css';
 
 const MOBILE_BREAKPOINT = 768;
@@ -47,10 +50,12 @@ const ShareButton = forwardRef(({
   absoluteUrl = null, // ixtiyoriy: to'liq URL (OG card va h.k.)
   people = null,
   onSendPeople = null,
+  contentKind = '',
   hideSocial = false,
   hideTrigger = false,
 }, ref) => {
   const { t, i18n } = useTranslation();
+  const { isLoggedIn } = useAuth();
   const { contentLang } = useContentLanguage();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -147,7 +152,14 @@ const ShareButton = forwardRef(({
     },
   ];
 
-  const sharePeople = (Array.isArray(people) ? people : []).filter((person) => person?.id && person?.name);
+  const movieId = movie?.id ?? movie?.movieId;
+  const canShareContent = isLoggedIn && String(contentKind || '').trim() === 'movie' && movieId != null && movieId !== '';
+  const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people && !onSendPeople));
+  const sharePeople = (Array.isArray(people) ? people : canShareContent ? rosterPeople : [])
+    .filter((person) => person?.id && person?.name);
+  const sendPeople = onSendPeople || (canShareContent
+    ? (ids) => shareContentToPeople({ kind: 'movie', id: movieId }, ids)
+    : null);
   const queryNeedle = userQuery.trim().toLowerCase();
   const matchesShareQuery = (row) => {
     if (!queryNeedle) return false;
@@ -222,10 +234,10 @@ const ShareButton = forwardRef(({
   };
 
   const sendToPeople = async () => {
-    if (!picked.length || sendingPeople || !onSendPeople) return;
+    if (!picked.length || sendingPeople || !sendPeople) return;
     setSendingPeople(true);
     try {
-      await onSendPeople(picked);
+      await sendPeople(picked);
       closeModal();
     } catch {
       setSendingPeople(false);
@@ -578,7 +590,7 @@ const ShareButton = forwardRef(({
     else setIsOpen(true);
   };
 
-  if (!hideTrigger && !movie && !sharePeople.length && !onSendPeople) return null;
+  if (!hideTrigger && !movie && !sharePeople.length && !sendPeople) return null;
 
   const sendLabel = String(i18n.language || '').startsWith('ru') ? 'Отправить' : 'Yuborish';
 
@@ -662,8 +674,8 @@ const ShareButton = forwardRef(({
           )}
         </div>
       ) : null}
-      {hideSocial && !(picked.length && onSendPeople) ? null : (
-      <div className={`share-modal-dock${picked.length && onSendPeople ? ' is-send' : ''}${hideSocial ? ' is-people-only' : ''}`}>
+      {hideSocial && !(picked.length && sendPeople) ? null : (
+      <div className={`share-modal-dock${picked.length && sendPeople ? ' is-send' : ''}${hideSocial ? ' is-people-only' : ''}`}>
         {hideSocial ? null : (
         <div
           className="share-modal-nav"
@@ -684,7 +696,7 @@ const ShareButton = forwardRef(({
           </ScrollTouch>
         </div>
         )}
-        {onSendPeople ? (
+        {sendPeople ? (
           <div className="share-modal-send">
             <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
               {sendLabel}

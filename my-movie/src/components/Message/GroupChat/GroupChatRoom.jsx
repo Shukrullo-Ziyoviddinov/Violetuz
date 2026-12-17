@@ -1469,11 +1469,21 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
+    const shareTitle = (() => {
+      const title = item.contentShare?.title;
+      if (typeof title === 'string' && title.trim()) return title.trim();
+      if (title && typeof title === 'object') {
+        const pick = lang === 'ru' ? (title.ru || title.uz) : (title.uz || title.ru);
+        if (pick) return String(pick).trim();
+      }
+      return String(item.groupShare?.name || '').trim();
+    })();
     const text = String(item.text || '').trim()
       || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '')
       || (item.voice?.duration ? 'Ovozli xabar' : '')
       || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')
-      || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '');
+      || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '')
+      || shareTitle;
     if (!text) return null;
     return {
       id: item.id,
@@ -1590,6 +1600,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       clips: Array.isArray(item.clips) ? item.clips : [],
       link: item.link || null,
       groupShare: item.groupShare || null,
+      contentShare: item.contentShare || null,
       video: item.video?.url ? item.video : null,
       voice: item.voice,
       voiceId: item.voiceMessageId || item.id,
@@ -1642,6 +1653,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       photos,
       text: String(live?.text || held?.text || '').trim(),
       groupShare: live?.groupShare || held?.groupShare || null,
+      contentShare: live?.contentShare || held?.contentShare || null,
     }, ids);
   };
 

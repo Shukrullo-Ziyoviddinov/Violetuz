@@ -17,6 +17,7 @@ const skipMedia = (row) => Boolean(
   || (Array.isArray(row?.clips) && row.clips.length)
   || row?.video?.url
   || row?.groupShare?.slug
+  || row?.contentShare?.kind
 );
 
 const fillLinkPreview = async (row) => {

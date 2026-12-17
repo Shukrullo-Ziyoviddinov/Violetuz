@@ -141,7 +141,8 @@ const FeedMovieCard = ({ item }) => {
             <span className="feed-movie-comment-count">{formatActionCount(commentsCount)}</span>
           </button>
           <ShareButton
-            movie={{ title: item.title || '' }}
+            movie={{ id: item.movieId, title: item.title || '' }}
+            contentKind="movie"
             sharePath={movieRoute}
             icon="send"
             dropdownInPortal

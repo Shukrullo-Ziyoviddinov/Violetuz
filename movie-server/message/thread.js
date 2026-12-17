@@ -9,6 +9,8 @@ const { badRequest, notFound } = require('../utils/errors');
 const { clipList } = require('./clips');
 const { toClientLink } = require('./link/parse');
 const { toClientGroupShare } = require('../groups/services/group.shareCard');
+const { toClientContentShare, contentSharePreview } = require('./contentShare');
+const { hydrateContentShares } = require('./contentShare/hydrate');
 const { publishRead } = require('./live');
 const { blockRelation, blockMapFor } = require('./block');
 
@@ -105,6 +107,7 @@ const toClientMessage = (row) => ({
   readAt: row.readAt || null,
   ...(toClientLink(row.link) ? { link: toClientLink(row.link) } : {}),
   ...(toClientGroupShare(row) ? { groupShare: toClientGroupShare(row) } : {}),
+  ...(toClientContentShare(row) ? { contentShare: toClientContentShare(row) } : {}),
   replyTo: toReply(row.replyTo),
   reactions: (row.reactions || []).map((item) => ({
     userId: String(item.userId || ''),
@@ -189,7 +192,7 @@ const listMessages = async (conversationId, meId) => {
   })
     .sort({ createdAt: -1, _id: -1 })
     .limit(50)
-    .select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice link groupShare createdAt readAt replyTo reactions')
+    .select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice link groupShare contentShare createdAt readAt replyTo reactions')
     .lean();
   const replyIds = [...new Set(rows
     .map((row) => String(row.replyTo?.messageId || '').trim())
@@ -209,7 +212,7 @@ const listMessages = async (conversationId, meId) => {
       });
     }
   }
-  return rows.reverse().map(toClientMessage);
+  return hydrateContentShares(rows.reverse().map(toClientMessage));
 };
 
 const markThreadRead = async (meId, conversationId) => {
@@ -257,7 +260,7 @@ const pinText = (row) => {
   if (kind === 'gif') return 'GIF';
   if (kind === 'sticker') return 'Stiker';
   if (kind === 'anim') return 'Animatsiya';
-  return String(row?.text || '');
+  return contentSharePreview(row?.contentShare) || String(row?.groupShare?.name || row?.text || '');
 };
 
 const toPin = (row, meId) => ({
@@ -278,7 +281,7 @@ const listPins = async (conversationId, meId) => {
     conversationId,
     hiddenFor: { $nin: asUserKeys(meId) },
     'pinnedFor.userId': { $in: asUserKeys(meId) },
-  }).select('text voice photos clips video animated animationId gif sticker pinnedFor').lean();
+  }).select('text voice photos clips video animated animationId gif sticker groupShare contentShare pinnedFor').lean();
   return rows
     .map((row) => toPin(row, meId))
     .filter((item) => item.at)
@@ -317,8 +320,8 @@ const openThread = async (meId, peerId) => {
     const extra = await ChatMessage.find({
       _id: { $in: missing },
       hiddenFor: { $nin: asUserKeys(me) },
-    }).select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice link groupShare createdAt readAt replyTo reactions').lean();
-    messages.push(...extra.map(toClientMessage));
+    }).select('conversationId senderId recipientId text animated animationId gif sticker photos clips video voice link groupShare contentShare createdAt readAt replyTo reactions').lean();
+    messages.push(...await hydrateContentShares(extra.map(toClientMessage)));
   }
   const readAt = await markThreadRead(me, conversation?._id);
   if (readAt) publishRead(peer, { userId: me, readAt });
@@ -339,7 +342,8 @@ const inboxPreviewText = (last) => String(
       ? 'GIF'
       : last?.groupShare?.name
         ? last.groupShare.name
-        : last?.text
+        : contentSharePreview(last?.contentShare)
+          || last?.text
           || (last?.voice?.duration ? 'Ovozli xabar' : last?.photos?.length ? 'Rasm' : last?.clips?.length ? 'Video' : last?.video?.url ? 'Video xabar' : '')
 );
 
@@ -399,7 +403,7 @@ const listInbox = async (meId) => {
             { $match: { hiddenFor: { $nin: [meOid] } } },
             { $sort: { createdAt: -1, _id: -1 } },
             { $limit: 1 },
-            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, groupShare: 1, createdAt: 1, senderId: 1, readAt: 1 } },
+            { $project: { text: 1, voice: 1, photos: 1, clips: 1, gif: 1, sticker: 1, video: 1, groupShare: 1, contentShare: 1, createdAt: 1, senderId: 1, readAt: 1 } },
           ],
           as: 'last',
         },

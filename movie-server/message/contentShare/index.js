@@ -1,0 +1,60 @@
+'use strict';
+
+const { badRequest } = require('../../utils/errors');
+const { resolveMovieShare } = require('./kinds/movie');
+
+const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'clip', 'shorts', 'concert'];
+
+const locOut = (value, max) => {
+  const uz = String(value?.uz || '').trim().slice(0, max);
+  const ru = String(value?.ru || '').trim().slice(0, max);
+  if (!uz && !ru) return null;
+  return { uz, ru };
+};
+
+const toClientContentShare = (row) => {
+  const card = row?.contentShare;
+  const kind = String(card?.kind || '').trim();
+  const id = String(card?.id || '').trim();
+  const title = locOut(card?.title, 160);
+  if (!kind || !id || !title) return null;
+  const age = card?.age == null || card.age === '' ? null : Number(card.age);
+  const rating = card?.rating == null || card.rating === '' ? null : Number(card.rating);
+  return {
+    kind,
+    id,
+    path: String(card.path || '').trim().slice(0, 180),
+    title,
+    poster: locOut(card?.poster, 500) || { uz: '', ru: '' },
+    meta: locOut(card?.meta, 160) || { uz: '', ru: '' },
+    ...(Number.isFinite(age) ? { age } : {}),
+    ...(Number.isFinite(rating) ? { rating } : {}),
+    badge: String(card.badge || '').trim().slice(0, 12),
+  };
+};
+
+const contentSharePreview = (card) => {
+  const title = card?.title;
+  if (typeof title === 'string') return String(title).trim();
+  return String(title?.uz || title?.ru || '').trim();
+};
+
+const resolveContentShare = async (raw) => {
+  if (raw == null || raw === false) return null;
+  if (typeof raw !== 'object') throw badRequest('Kontent noto‘g‘ri');
+  const kind = String(raw.kind || '').trim();
+  if (!kind) return null;
+  if (kind === 'movie') return resolveMovieShare(raw);
+  if (CONTENT_SHARE_KINDS.includes(kind)) throw badRequest('Hozircha yuborilmaydi');
+  throw badRequest('Kontent noto‘g‘ri');
+};
+
+const hasContentShare = (row) => Boolean(toClientContentShare(row)?.kind);
+
+module.exports = {
+  CONTENT_SHARE_KINDS,
+  resolveContentShare,
+  toClientContentShare,
+  contentSharePreview,
+  hasContentShare,
+};

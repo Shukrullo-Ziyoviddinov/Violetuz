@@ -1929,6 +1929,7 @@ const MovieDetailContent = ({ id }) => {
                   />
                   <ShareButton
                     movie={movie}
+                    contentKind="movie"
                     icon="send"
                     dropdownInPortal
                     label={i18n.language === 'uz' ? 'Ulashish' : 'Поделиться'}
