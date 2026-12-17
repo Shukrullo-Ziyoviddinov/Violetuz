@@ -207,7 +207,11 @@ export const shatterElement = (bubble, fine = false) => {
   const visual = visualOf(bubble);
   const rect = visual.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return null;
-  if (visual.classList?.contains('is-photos') || visual.classList?.contains('is-clips')) return shatterPhotos(visual, rect, fine === true);
+  if (
+    visual.classList?.contains('is-photos')
+    || visual.classList?.contains('is-clips')
+    || visual.classList?.contains('is-content-share')
+  ) return shatterPhotos(visual, rect, fine === true);
   const kind = kindOf(visual);
   const shot = snapshot(visual, rect.width, rect.height, kind);
   if (!shot) return null;

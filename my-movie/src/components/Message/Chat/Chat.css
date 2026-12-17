@@ -1615,7 +1615,9 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
 .chat-hold-bubble .chat-block.is-photos,
 .chat-hold-bubble .chat-block.is-photos.is-mine,
 .chat-hold-bubble .chat-block.is-clips,
-.chat-hold-bubble .chat-block.is-clips.is-mine {
+.chat-hold-bubble .chat-block.is-clips.is-mine,
+.chat-hold-bubble .chat-block.is-content-share,
+.chat-hold-bubble .chat-block.is-content-share.is-mine {
   background: transparent;
   padding: 0;
   overflow: visible;
@@ -1623,6 +1625,13 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
   box-shadow: none;
   width: max-content;
   max-width: 100%;
+}
+
+.chat-hold.is-burst .movies-item-wishlist-btn,
+.chat-item.is-shattering .movies-item-wishlist-btn,
+.group-msg.is-shattering .movies-item-wishlist-btn {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .chat-hold-menu button {

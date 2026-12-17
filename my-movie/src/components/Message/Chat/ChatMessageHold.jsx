@@ -249,13 +249,15 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
     closingRef.current = true;
     shownRef.current = false;
     setShown(false);
-    setBursting(true);
     const bubble = stageRef.current?.querySelector('.chat-hold-bubble');
     if (!bubble || reducedMotion()) {
+      setBursting(true);
       done?.();
       return;
     }
     burstLayerRef.current = shatterElement(bubble);
+    bubble.style.visibility = 'hidden';
+    setBursting(true);
     window.setTimeout(() => done?.(), SHATTER_MS);
   };
 
