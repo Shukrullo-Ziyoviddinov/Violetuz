@@ -84,7 +84,11 @@ const resolveContentShare = async (raw, userId) => {
   if (raw == null || raw === false) return null;
   if (typeof raw !== 'object') throw badRequest('Kontent noto‘g‘ri');
   const rawKind = String(raw.kind || '').trim().toLowerCase();
-  const kind = rawKind === 'konsert' ? 'concert' : rawKind === 'klip' ? 'clip' : rawKind === 'albom' ? 'album' : rawKind;
+  const kind = rawKind === 'konsert' ? 'concert'
+    : rawKind === 'klip' ? 'clip'
+    : rawKind === 'albom' ? 'album'
+    : rawKind === 'musicmix' || rawKind === 'mix' ? 'musicMix'
+    : rawKind;
   if (!kind) return null;
   if (kind === 'movie') return resolveMovieShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
