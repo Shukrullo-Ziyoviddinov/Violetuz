@@ -6,8 +6,9 @@ const { resolveClipShare } = require('./kinds/clip');
 const { resolveConcertShare } = require('./kinds/concert');
 const { resolveMusicShare } = require('./kinds/music');
 const { resolveAlbumShare } = require('./kinds/album');
+const { resolveMusicMixShare } = require('./kinds/musicMix');
 
-const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'album', 'clip', 'shorts', 'concert'];
+const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'musicMix', 'album', 'clip', 'shorts', 'concert'];
 
 const locOut = (value, max) => {
   const uz = String(value?.uz || '').trim().slice(0, max);
@@ -51,7 +52,7 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album') return kind;
+  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix') return kind;
   return '';
 };
 
@@ -62,6 +63,7 @@ const contentSharePinText = (card) => {
   if (kind === 'concert') return 'Konsert';
   if (kind === 'music') return 'Musiqa';
   if (kind === 'album') return 'Albom';
+  if (kind === 'musicMix') return 'Mix';
   return '';
 };
 
@@ -89,6 +91,7 @@ const resolveContentShare = async (raw) => {
   if (kind === 'concert') return resolveConcertShare(raw);
   if (kind === 'music') return resolveMusicShare(raw);
   if (kind === 'album') return resolveAlbumShare(raw);
+  if (kind === 'musicMix') return resolveMusicMixShare(raw);
   if (CONTENT_SHARE_KINDS.includes(kind)) throw badRequest('Hozircha yuborilmaydi');
   throw badRequest('Kontent noto‘g‘ri');
 };

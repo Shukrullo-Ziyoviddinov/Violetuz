@@ -287,9 +287,9 @@ const pinText = (row) => {
   if (kind === 'gif') return 'GIF';
   if (kind === 'sticker') return 'Stiker';
   if (kind === 'anim') return 'Animatsiya';
-  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album') {
+  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix') {
     return contentSharePinText(row?.contentShare)
-      || (kind === 'album' ? 'Albom' : kind === 'music' ? 'Musiqa' : kind === 'concert' ? 'Konsert' : kind === 'clip' ? 'Klip' : 'Kino');
+      || (kind === 'musicMix' ? 'Mix' : kind === 'album' ? 'Albom' : kind === 'music' ? 'Musiqa' : kind === 'concert' ? 'Konsert' : kind === 'clip' ? 'Klip' : 'Kino');
   }
   return contentSharePreview(row?.contentShare) || String(row?.groupShare?.name || row?.text || '');
 };

@@ -352,7 +352,8 @@ const MusicMixMoreSheet = ({
             <>
               {canShare ? (
                 <ShareButton
-                  movie={{ id: leadId, title, img: coverImg }}
+                  movie={{ id: mixType === 'music' ? activeToken : leadId, title, img: coverImg }}
+                  contentKind={mixType === 'music' && activeToken ? 'musicMix' : ''}
                   sharePath={sharePath}
                   absoluteUrl={shareCardUrl || undefined}
                   dropdownInPortal

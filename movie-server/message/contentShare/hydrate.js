@@ -5,11 +5,14 @@ const Clip = require('../../models/Clip.model');
 const Concert = require('../../models/Concert.model');
 const Music = require('../../models/Music.model');
 const Album = require('../../models/Album.model');
+const { MusicMixShare } = require('../../music-mixes/models');
+const { normalizeMixContentType } = require('../../music-mixes/contentType');
 const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
 const { snapshotAlbum, ALBUM_SELECT, loadAlbumArtistNames } = require('./kinds/album');
+const { snapshotMusicMix } = require('./kinds/musicMix');
 
 const idsOf = (rows, kind) => {
   const ids = [];
@@ -25,6 +28,20 @@ const idsOf = (rows, kind) => {
   return ids;
 };
 
+const tokensOf = (rows, kind) => {
+  const ids = [];
+  const seen = new Set();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const card = row?.contentShare;
+    if (String(card?.kind || '') !== kind) continue;
+    const id = String(card?.id || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+};
+
 const mergeLive = (card, live) => {
   if (!live) return card;
   return {
@@ -36,8 +53,8 @@ const mergeLive = (card, live) => {
   };
 };
 
-const paintKind = async (list, kind, load) => {
-  const ids = idsOf(list, kind);
+const paintKind = async (list, kind, load, { tokens = false } = {}) => {
+  const ids = tokens ? tokensOf(list, kind) : idsOf(list, kind);
   if (!ids.length) return list;
   try {
     const byId = await load(ids);
@@ -107,13 +124,25 @@ const loadAlbums = async (ids) => {
   return byId;
 };
 
+const loadMusicMixes = async (tokens) => {
+  const shares = await MusicMixShare.find({ token: { $in: tokens } }).lean();
+  const byId = new Map();
+  for (const share of shares) {
+    if (normalizeMixContentType(share?.contentType) !== 'music') continue;
+    const snap = snapshotMusicMix(share);
+    if (snap) byId.set(String(snap.id), snap);
+  }
+  return byId;
+};
+
 const hydrateContentShares = async (rows) => {
   const list = Array.isArray(rows) ? rows : [];
   const withMovies = await paintKind(list, 'movie', loadMovies);
   const withClips = await paintKind(withMovies, 'clip', loadClips);
   const withConcerts = await paintKind(withClips, 'concert', loadConcerts);
   const withTracks = await paintKind(withConcerts, 'music', loadTracks);
-  return paintKind(withTracks, 'album', loadAlbums);
+  const withAlbums = await paintKind(withTracks, 'album', loadAlbums);
+  return paintKind(withAlbums, 'musicMix', loadMusicMixes, { tokens: true });
 };
 
 module.exports = {

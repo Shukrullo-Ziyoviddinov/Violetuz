@@ -17,7 +17,7 @@ export const shareKindOf = (card) => String(card?.kind || '').trim();
 
 export const isShareQuote = (card) => {
   const kind = shareKindOf(card);
-  return kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album';
+  return kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix';
 };
 
 export const isWideShareQuote = (card) => {
@@ -38,6 +38,7 @@ export const shareLabelOf = (card, lang = 'uz') => {
   if (kind === 'concert') return ru ? 'Концерт' : 'Konsert';
   if (kind === 'music') return ru ? 'Музыка' : 'Musiqa';
   if (kind === 'album') return ru ? 'Альбом' : 'Albom';
+  if (kind === 'musicMix') return ru ? 'Микс' : 'Mix';
   return '';
 };
 
