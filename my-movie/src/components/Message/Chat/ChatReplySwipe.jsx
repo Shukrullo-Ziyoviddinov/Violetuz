@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const TRIGGER = 72;
 const MAX = 96;
@@ -18,17 +18,32 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
   const lockedRef = useRef('');
   const dxRef = useRef(0);
   const armedRef = useRef(false);
+  const nodeRef = useRef(null);
+  const onReplyRef = useRef(onReply);
+  const unbindRef = useRef(() => {});
+  onReplyRef.current = onReply;
 
-  const progress = Math.min(1, Math.abs(dx) / TRIGGER);
+  const stopListen = () => {
+    unbindRef.current();
+    unbindRef.current = () => {};
+  };
 
   const finish = (event, commit) => {
-    if (!startRef.current || event.pointerId !== startRef.current.id) return;
+    if (!startRef.current) return;
+    if (event && event.pointerId != null && event.pointerId !== startRef.current.id) return;
     const filled = Math.abs(dxRef.current) >= TRIGGER;
     const swiped = lockedRef.current === 'x';
+    const id = startRef.current.id;
     startRef.current = null;
     lockedRef.current = '';
     dxRef.current = 0;
     armedRef.current = false;
+    stopListen();
+    try {
+      nodeRef.current?.releasePointerCapture?.(id);
+    } catch {
+      /* allaqachon qo‘yib yuborilgan */
+    }
     setDragging(false);
     setDx(0);
     if (swiped) {
@@ -40,30 +55,26 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
       window.addEventListener('click', swallow, true);
       window.setTimeout(() => window.removeEventListener('click', swallow, true), 400);
     }
-    if (commit && filled) onReply?.();
-  };
-
-  const onPointerDown = (event) => {
-    if (event.button != null && event.button !== 0) return;
-    startRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    lockedRef.current = '';
-    dxRef.current = 0;
-    armedRef.current = false;
+    if (commit && filled) onReplyRef.current?.();
   };
 
   const onPointerMove = (event) => {
     if (!startRef.current || event.pointerId !== startRef.current.id) return;
+    if (event.pointerType !== 'touch' && !(event.buttons & 1)) {
+      finish(event, false);
+      return;
+    }
     const rawX = event.clientX - startRef.current.x;
     const rawY = event.clientY - startRef.current.y;
     if (!lockedRef.current) {
       if (Math.abs(rawX) < 8 && Math.abs(rawY) < 8) return;
       lockedRef.current = Math.abs(rawX) > Math.abs(rawY) ? 'x' : 'y';
       if (lockedRef.current === 'y') {
-        startRef.current = null;
+        finish(event, false);
         return;
       }
       setDragging(true);
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      nodeRef.current?.setPointerCapture?.(event.pointerId);
     }
     if (lockedRef.current !== 'x') return;
     const directed = mine ? Math.min(0, rawX) : Math.max(0, rawX);
@@ -79,13 +90,35 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
     }
   };
 
+  const onPointerDown = (event) => {
+    if (event.button != null && event.button !== 0) return;
+    stopListen();
+    startRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    lockedRef.current = '';
+    dxRef.current = 0;
+    armedRef.current = false;
+    const up = (ev) => finish(ev, true);
+    const cancel = (ev) => finish(ev, false);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    unbindRef.current = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  };
+
+  useEffect(() => () => stopListen(), []);
+
+  const progress = Math.min(1, Math.abs(dx) / TRIGGER);
+
   return (
     <div
+      ref={nodeRef}
       className={`chat-swipe${mine ? ' is-mine' : ''}${dragging ? ' is-dragging' : ''}`}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={(event) => finish(event, true)}
-      onPointerCancel={(event) => finish(event, false)}
+      onLostPointerCapture={(event) => finish(event, false)}
     >
       <span className="chat-reply-cue" style={{ opacity: progress }} aria-hidden="true">
         <svg className="chat-reply-ring" viewBox="0 0 36 36">
