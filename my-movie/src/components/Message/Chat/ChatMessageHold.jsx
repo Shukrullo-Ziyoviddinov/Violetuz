@@ -339,7 +339,7 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
             quoteAnimated={message.quoteAnimated === true}
             quoteAnimationId={message.quoteAnimationId || ''}
             quoteGif={message.quoteGif || ''}
-            quoteVideo={message.quoteVideo?.url ? message.quoteVideo : null}
+            quoteVideo={message.quoteVideo?.url || message.quoteVideo?.poster || message.quoteVideo?.still ? message.quoteVideo : null}
             quotePhotos={message.quotePhotos}
             quoteClips={message.quoteClips}
           />

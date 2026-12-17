@@ -73,7 +73,7 @@ import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
-import { pinDraftOf, sharePosterOf, quoteVideoOf, isShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
+import { pinDraftOf, sharePosterOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
@@ -1486,7 +1486,11 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       text,
       ...(photo ? { photo } : {}),
       ...(clips.length ? { clips } : {}),
-      ...(video && !clips.length ? { video } : moviePoster && !clips.length ? { video: { poster: moviePoster } } : {}),
+      ...(video && !clips.length
+        ? { video: isWideShareQuote(item.contentShare) ? { ...video, wide: true } : video }
+        : moviePoster && !clips.length
+          ? { video: { poster: moviePoster, ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}) } }
+          : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
       ...(item.sticker ? { sticker: item.sticker } : {}),

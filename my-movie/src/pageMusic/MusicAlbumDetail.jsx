@@ -749,7 +749,12 @@ const MusicAlbumDetail = () => {
                     </button>
                   )}
                   <div className="music-detail-share-wrap">
-                    <ShareButton movie={album} dropdownInPortal />
+                    <ShareButton
+                      movie={album}
+                      contentKind="album"
+                      sharePath={`/music/album/${album.id}`}
+                      dropdownInPortal
+                    />
                   </div>
                   {isAlbumPlaying && (
                     <AudioVisualizerCanvas

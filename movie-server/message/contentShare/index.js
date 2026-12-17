@@ -5,8 +5,9 @@ const { resolveMovieShare } = require('./kinds/movie');
 const { resolveClipShare } = require('./kinds/clip');
 const { resolveConcertShare } = require('./kinds/concert');
 const { resolveMusicShare } = require('./kinds/music');
+const { resolveAlbumShare } = require('./kinds/album');
 
-const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'clip', 'shorts', 'concert'];
+const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'album', 'clip', 'shorts', 'concert'];
 
 const locOut = (value, max) => {
   const uz = String(value?.uz || '').trim().slice(0, max);
@@ -50,7 +51,7 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music') return kind;
+  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album') return kind;
   return '';
 };
 
@@ -60,6 +61,7 @@ const contentSharePinText = (card) => {
   if (kind === 'clip') return 'Klip';
   if (kind === 'concert') return 'Konsert';
   if (kind === 'music') return 'Musiqa';
+  if (kind === 'album') return 'Albom';
   return '';
 };
 
@@ -80,12 +82,13 @@ const resolveContentShare = async (raw) => {
   if (raw == null || raw === false) return null;
   if (typeof raw !== 'object') throw badRequest('Kontent noto‘g‘ri');
   const rawKind = String(raw.kind || '').trim().toLowerCase();
-  const kind = rawKind === 'konsert' ? 'concert' : rawKind === 'klip' ? 'clip' : rawKind;
+  const kind = rawKind === 'konsert' ? 'concert' : rawKind === 'klip' ? 'clip' : rawKind === 'albom' ? 'album' : rawKind;
   if (!kind) return null;
   if (kind === 'movie') return resolveMovieShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
   if (kind === 'concert') return resolveConcertShare(raw);
   if (kind === 'music') return resolveMusicShare(raw);
+  if (kind === 'album') return resolveAlbumShare(raw);
   if (CONTENT_SHARE_KINDS.includes(kind)) throw badRequest('Hozircha yuborilmaydi');
   throw badRequest('Kontent noto‘g‘ri');
 };

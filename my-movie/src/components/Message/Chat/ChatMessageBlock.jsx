@@ -104,7 +104,7 @@ const ChatReplyVideo = ({ video, draft = false }) => {
   }, [image, source]);
 
   return (
-    <span className={`chat-reply-video${draft ? ' is-draft' : ''}`}>
+    <span className={`chat-reply-video${draft ? ' is-draft' : ''}${video?.wide ? ' is-wide' : ''}`}>
       {image ? <img src={image} alt="" /> : source ? <video ref={nodeRef} src={source} muted playsInline preload="auto" /> : null}
     </span>
   );

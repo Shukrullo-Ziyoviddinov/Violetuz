@@ -968,6 +968,26 @@ input.chat-reply-draft-text {
   border-radius: 10px;
 }
 
+.chat-reply-video.is-wide {
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+  height: 54px;
+  min-height: 54px;
+  max-height: 54px;
+  border-radius: 8px;
+}
+
+.chat-reply-video.is-wide.is-draft {
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  border-radius: 6px;
+}
+
 .chat-emoji-solo {
   position: relative;
   display: inline-block;

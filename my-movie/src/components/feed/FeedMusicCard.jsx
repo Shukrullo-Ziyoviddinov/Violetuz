@@ -136,8 +136,11 @@ const FeedMusicCard = ({ item }) => {
             />
           </div>
           <ShareButton
-            movie={{ id: item.trackId, title: item.trackTitle || item.title || '' }}
-            contentKind={item.trackId != null ? 'music' : ''}
+            movie={{
+              id: item.trackId != null ? item.trackId : item.albumId,
+              title: item.trackTitle || item.title || '',
+            }}
+            contentKind={item.trackId != null ? 'music' : item.albumId != null ? 'album' : ''}
             sharePath={sharePath}
             icon="send"
             dropdownInPortal
