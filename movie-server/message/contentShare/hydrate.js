@@ -126,10 +126,31 @@ const loadAlbums = async (ids) => {
 
 const loadMusicMixes = async (tokens) => {
   const shares = await MusicMixShare.find({ token: { $in: tokens } }).lean();
+  const leadIds = [];
+  const seenLeads = new Set();
+  for (const share of shares) {
+    const n = Number(share?.leadId);
+    if (!Number.isInteger(n) || n <= 0 || seenLeads.has(n)) continue;
+    seenLeads.add(n);
+    leadIds.push(n);
+  }
+  const tracks = leadIds.length
+    ? await Music.find({ id: { $in: leadIds } }).select('id img').lean()
+    : [];
+  const imgByLead = new Map();
+  for (const track of tracks) {
+    const img = String(track?.img || '').trim();
+    if (img) imgByLead.set(String(track.id), img);
+  }
   const byId = new Map();
   for (const share of shares) {
     if (normalizeMixContentType(share?.contentType) !== 'music') continue;
-    const snap = snapshotMusicMix(share);
+    const img = imgByLead.get(String(share.leadId || '')) || '';
+    const snap = snapshotMusicMix({
+      ...share,
+      img,
+      coverImg: img || share.coverImg,
+    });
     if (snap) byId.set(String(snap.id), snap);
   }
   return byId;

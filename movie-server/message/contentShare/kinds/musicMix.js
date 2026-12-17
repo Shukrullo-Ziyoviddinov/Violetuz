@@ -1,13 +1,31 @@
 'use strict';
 
+const Music = require('../../../models/Music.model');
 const { badRequest, notFound } = require('../../../utils/errors');
 const { normalizeMixContentType } = require('../../../music-mixes/contentType');
 const { findMixShareByToken } = require('../../../music-mixes/repositories/mixShare.repository');
 const { createUserMixShare } = require('../../../music-mixes/services/createMixShare.service');
 
+const POSTER_MAX = 500;
+
 const locStr = (value, max) => {
   const text = String(value || '').trim().slice(0, max);
   return { uz: text, ru: text };
+};
+
+const catalogImgOf = async (leadId) => {
+  const idNum = Number(String(leadId || '').trim());
+  if (!Number.isInteger(idNum) || idNum <= 0) return '';
+  const row = await Music.findOne({ id: idNum }).select({ img: 1, _id: 0 }).lean();
+  return String(row?.img || '').trim();
+};
+
+const posterSrcOf = (share) => {
+  const catalog = String(share?.img || '').trim();
+  if (catalog) return catalog.slice(0, POSTER_MAX);
+  const cover = String(share?.coverImg || '').trim();
+  if (cover && cover.length <= POSTER_MAX) return cover;
+  return '';
 };
 
 const mixTitleOf = (genre) => {
@@ -31,18 +49,20 @@ const snapshotMusicMix = (share) => {
     id: token.slice(0, 64),
     path,
     title: mixTitleOf(genre),
-    poster: locStr(share?.coverImg, 500),
+    poster: locStr(posterSrcOf(share), POSTER_MAX),
     meta: locStr(genre, 160),
   };
 };
 
-const cardFromCreated = (created) => snapshotMusicMix({
-  token: created?.token,
-  contentType: 'music',
-  leadId: created?.leadId,
-  genre: created?.genre,
-  coverImg: created?.coverImg,
-});
+const cardFromShare = async (share) => {
+  if (!share) return null;
+  const img = await catalogImgOf(share.leadId || share.tracks?.[0]?.contentId);
+  return snapshotMusicMix({
+    ...share,
+    img,
+    coverImg: img || share.coverImg,
+  });
+};
 
 const resolveMusicMixShare = async (raw, userId) => {
   const token = String(raw?.id || raw?.token || '').trim();
@@ -54,7 +74,7 @@ const resolveMusicMixShare = async (raw, userId) => {
   if (share && normalizeMixContentType(share.contentType) !== 'music') {
     throw badRequest('Hozircha yuborilmaydi');
   }
-  let card = snapshotMusicMix(share);
+  let card = await cardFromShare(share);
   if (card) return card;
 
   if (!userId || !genre) throw notFound('Mix topilmadi');
@@ -64,7 +84,13 @@ const resolveMusicMixShare = async (raw, userId) => {
       contentType: 'music',
       genre,
     });
-    card = cardFromCreated(created);
+    card = await cardFromShare({
+      token: created?.token,
+      contentType: 'music',
+      leadId: created?.leadId,
+      genre: created?.genre,
+      coverImg: created?.coverImg,
+    });
   } catch (err) {
     if (err?.status) throw err;
     throw notFound('Mix topilmadi');
