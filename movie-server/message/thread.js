@@ -9,7 +9,7 @@ const { badRequest, notFound } = require('../utils/errors');
 const { clipList } = require('./clips');
 const { toClientLink } = require('./link/parse');
 const { toClientGroupShare } = require('../groups/services/group.shareCard');
-const { toClientContentShare, contentSharePreview } = require('./contentShare');
+const { toClientContentShare, contentSharePreview, contentSharePoster, contentSharePinKind, contentSharePinText, paintMovieReply } = require('./contentShare');
 const { hydrateContentShares } = require('./contentShare/hydrate');
 const { publishRead } = require('./live');
 const { blockRelation, blockMapFor } = require('./block');
@@ -56,10 +56,27 @@ const toPublicPeer = (user, options = {}) => {
   };
 };
 
+const replyVideoOf = (value) => {
+  const url = String(value?.video?.url || '').trim();
+  const poster = String(value?.video?.poster || value?.video?.still || '').trim();
+  if (!url && !poster) return {};
+  return {
+    video: {
+      ...(url ? {
+        url,
+        duration: Number(value.video.duration) || 0,
+        start: Number(value.video.start) || 0,
+      } : {}),
+      ...(poster ? { poster } : {}),
+    },
+  };
+};
+
 const toReply = (value) => {
   const text = String(value?.text || '').trim();
   if (!text) return null;
   const clips = clipList(value);
+  const photo = String(value.photo || '').trim();
   return {
     id: String(value.messageId || value.id || ''),
     senderId: String(value.senderId || ''),
@@ -68,6 +85,8 @@ const toReply = (value) => {
     ...(value.animationId ? { animationId: String(value.animationId) } : {}),
     ...(value.gif ? { gif: String(value.gif) } : {}),
     ...(value.sticker ? { sticker: String(value.sticker) } : {}),
+    ...(photo ? { photo } : {}),
+    ...replyVideoOf(value),
     ...(clips.length ? { clips } : {}),
   };
 };
@@ -198,7 +217,7 @@ const listMessages = async (conversationId, meId) => {
     .map((row) => String(row.replyTo?.messageId || '').trim())
     .filter((id) => isUserId(id)))];
   if (replyIds.length) {
-    const alive = await ChatMessage.find({ _id: { $in: replyIds } }).select('_id').lean();
+    const alive = await ChatMessage.find({ _id: { $in: replyIds } }).select('_id contentShare').lean();
     const aliveIds = new Set(alive.map((row) => String(row._id).toLowerCase()));
     const missing = replyIds.filter((id) => !aliveIds.has(id.toLowerCase()));
     if (missing.length) {
@@ -211,6 +230,12 @@ const listMessages = async (conversationId, meId) => {
         if (quotedId && !aliveIds.has(quotedId)) row.replyTo = undefined;
       });
     }
+    const sources = new Map(alive.map((row) => [String(row._id).toLowerCase(), row]));
+    rows.forEach((row) => {
+      const quotedId = String(row.replyTo?.messageId || '').trim().toLowerCase();
+      if (!quotedId || !row.replyTo) return;
+      row.replyTo = paintMovieReply(row.replyTo, sources.get(quotedId));
+    });
   }
   return hydrateContentShares(rows.reverse().map(toClientMessage));
 };
@@ -238,7 +263,8 @@ const firstFilled = (list, pick) => (Array.isArray(list) ? list : [])
 
 const pinPreview = (row) => firstFilled(row?.photos, (item) => item?.url || item)
   || firstFilled(row?.clips, (item) => item?.poster)
-  || String(row?.video?.poster || '').trim();
+  || String(row?.video?.poster || '').trim()
+  || contentSharePoster(row?.contentShare);
 
 const pinKind = (row) => {
   if (firstFilled(row?.photos, (item) => item?.url || item)) return 'photo';
@@ -248,6 +274,7 @@ const pinKind = (row) => {
   if (row?.gif) return 'gif';
   if (row?.sticker) return 'sticker';
   if (row?.animationId) return 'anim';
+  if (contentSharePinKind(row?.contentShare)) return contentSharePinKind(row.contentShare);
   return 'text';
 };
 
@@ -260,6 +287,7 @@ const pinText = (row) => {
   if (kind === 'gif') return 'GIF';
   if (kind === 'sticker') return 'Stiker';
   if (kind === 'anim') return 'Animatsiya';
+  if (kind === 'movie') return contentSharePinText(row?.contentShare) || 'Kino';
   return contentSharePreview(row?.contentShare) || String(row?.groupShare?.name || row?.text || '');
 };
 

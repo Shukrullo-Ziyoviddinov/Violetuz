@@ -39,6 +39,7 @@ import ChatClipViewer from './ChatClipViewer';
 import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
+import { pinDraftOf, sharePosterOf, quoteVideoOf } from './chatPinDraft';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, resumeClipJobs, savedClipKey } from './chatClipSend';
 import { deliverChatPhotos, retryChatPhoto, resumePhotoJobs } from './chatPhotoSend';
@@ -1235,16 +1236,11 @@ const Chat = ({ userId }) => {
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
-    const shareTitle = (() => {
-      const title = item.contentShare?.title;
-      if (typeof title === 'string' && title.trim()) return title.trim();
-      if (title && typeof title === 'object') {
-        const pick = lang === 'ru' ? (title.ru || title.uz) : (title.uz || title.ru);
-        if (pick) return String(pick).trim();
-      }
-      return String(item.groupShare?.name || '').trim();
-    })();
-    const text = String(item.text || '').trim() || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '') || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '') || shareTitle;
+    const moviePoster = sharePosterOf(item.contentShare);
+    const shareTitle = String(item.contentShare?.kind || '').trim() === 'movie'
+      ? (lang === 'ru' ? 'Кино' : 'Kino')
+      : String(item.groupShare?.name || '').trim();
+    const text = String(item.text || '').trim() || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '') || (item.voice?.duration ? 'Ovozli xabar' : '') || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '') || (clips.length || video || moviePoster ? (lang === 'ru' ? 'Видео' : 'Video') : '') || shareTitle;
     if (!text) return null;
     return {
       id: item.id,
@@ -1252,7 +1248,7 @@ const Chat = ({ userId }) => {
       text,
       ...(photo ? { photo } : {}),
       ...(clips.length ? { clips } : {}),
-      ...(video && !clips.length ? { video } : {}),
+      ...(video && !clips.length ? { video } : moviePoster && !clips.length ? { video: { poster: moviePoster } } : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
       ...(item.sticker ? { sticker: item.sticker } : {}),
@@ -1400,9 +1396,10 @@ const Chat = ({ userId }) => {
       quoteAnimated: item.replyTo?.animated === true,
       quoteAnimationId: item.replyTo?.animationId || '',
       quoteGif: item.replyTo?.gif || '',
-      quoteVideo: messages.find((row) => sameId(row.id, item.replyTo?.id))?.video || item.replyTo?.video || null,
+      quoteVideo: quoteVideoOf(messages.find((row) => sameId(row.id, item.replyTo?.id)), item.replyTo),
       quotePhotos: (() => {
         const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
+        if (sharePosterOf(source?.contentShare) || source?.contentShare?.kind === 'movie') return [];
         const list = source?.photoLocal?.length ? source.photoLocal : source?.photos;
         const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
         if (shots.length) return shots;
@@ -1516,57 +1513,17 @@ const Chat = ({ userId }) => {
     const item = hold;
     if (!item?.id || pinBusy) return;
     const previous = pins;
-    const source = messages.find((row) => sameId(row.id, item.id));
-    const stored = (value) => {
-      const url = String(value || '').trim();
-      return url && !url.startsWith('blob:') ? url : '';
-    };
-    const firstStored = (list, pick) => (Array.isArray(list) ? list : [])
-      .map((entry) => stored(pick(entry)))
-      .find(Boolean) || '';
-    const photos = source?.photos?.length ? source.photos : item.photos;
-    const clips = source?.clips?.length ? source.clips : item.clips;
-    const video = source?.video?.poster || source?.video?.url || source?.video?.still ? source.video : item.video;
-    const photo = firstStored(photos, (entry) => entry);
-    const poster = firstStored(clips, (entry) => entry?.poster);
-    const note = stored(video?.poster) || String(video?.still || '').trim();
-    const ru = lang === 'ru';
-    const draft = photo
-      ? { kind: 'photo', media: photo, text: ru ? 'Фото' : 'Rasm' }
-      : poster
-        ? { kind: 'video', media: poster, text: ru ? 'Видео' : 'Video' }
-        : (note || video?.url)
-          ? { kind: 'note', ...(note ? { media: note } : {}), text: ru ? 'Видеосообщение' : 'Video xabar' }
-          : (source?.voice?.duration || item.voice?.duration)
-            ? { kind: 'voice', text: ru ? 'Голосовое сообщение' : 'Ovozli xabar' }
-            : (source?.sticker || item.sticker)
-              ? { kind: 'sticker', text: ru ? 'Стикер' : 'Stiker' }
-            : item.animationId
-              ? { kind: 'anim', text: ru ? 'Анимация' : 'Animatsiya' }
-              : (source?.contentShare || item.contentShare)
-                ? {
-                  kind: 'text',
-                  text: String(
-                    (source?.contentShare || item.contentShare)?.title?.uz
-                    || (source?.contentShare || item.contentShare)?.title?.ru
-                    || (source?.contentShare || item.contentShare)?.title
-                    || item.text
-                    || source?.text
-                    || ''
-                  ),
-                }
-              : { kind: 'text', text: String(item.text || source?.text || '') };
-    const next = {
+    const source = messages.find((row) => sameId(row.id, item.id)) || pending.find((row) => sameId(row.id, item.id));
+    const next = pinDraftOf({
+      ...item,
+      ...source,
       id: item.id,
-      kind: draft.kind,
-      text: draft.text,
-      animated: item.animated === true,
-      ...(item.animationId ? { animationId: item.animationId } : {}),
-      ...(item.gif ? { gif: item.gif } : {}),
-      ...(item.sticker ? { sticker: item.sticker } : {}),
-      ...(draft.media ? { media: draft.media } : {}),
-      at: new Date().toISOString(),
-    };
+      photos: source?.photos?.length ? source.photos : item.photos,
+      clips: source?.clips?.length ? source.clips : item.clips,
+      video: source?.video?.poster || source?.video?.url || source?.video?.still ? source.video : item.video,
+      contentShare: source?.contentShare || item.contentShare,
+    }, lang);
+    if (!next) return;
     setPins((current) => [next, ...current.filter((row) => !sameId(row.id, next.id))]
       .sort((left, right) => new Date(right.at || 0) - new Date(left.at || 0)));
     setPinOpen(false);

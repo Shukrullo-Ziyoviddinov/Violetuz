@@ -39,6 +39,32 @@ const contentSharePreview = (card) => {
   return String(title?.uz || title?.ru || '').trim();
 };
 
+const contentSharePoster = (card) => {
+  const poster = card?.poster;
+  if (typeof poster === 'string') return String(poster).trim();
+  return String(poster?.uz || poster?.ru || '').trim();
+};
+
+const contentSharePinKind = (card) => {
+  const kind = String(card?.kind || '').trim();
+  return kind === 'movie' ? 'movie' : '';
+};
+
+const contentSharePinText = (card) => (contentSharePinKind(card) === 'movie' ? 'Kino' : '');
+
+const paintMovieReply = (reply, source) => {
+  if (!reply) return reply;
+  const card = source?.contentShare;
+  if (!contentSharePinKind(card)) return reply;
+  const poster = contentSharePoster(card);
+  const text = contentSharePinText(card) || reply.text;
+  return {
+    ...reply,
+    ...(text ? { text } : {}),
+    ...(poster ? { video: { ...(reply.video && reply.video.url ? reply.video : {}), poster } } : {}),
+  };
+};
+
 const resolveContentShare = async (raw) => {
   if (raw == null || raw === false) return null;
   if (typeof raw !== 'object') throw badRequest('Kontent noto‘g‘ri');
@@ -56,5 +82,9 @@ module.exports = {
   resolveContentShare,
   toClientContentShare,
   contentSharePreview,
+  contentSharePoster,
+  contentSharePinKind,
+  contentSharePinText,
+  paintMovieReply,
   hasContentShare,
 };

@@ -22,6 +22,9 @@ const toLiveReply = (value) => {
       height: Math.round(Number(item?.height) || 0),
     }))
     .filter((item) => item.url && item.poster);
+  const photo = String(value.photo || '').trim();
+  const videoUrl = String(value.video?.url || '').trim();
+  const videoPoster = String(value.video?.poster || value.video?.still || '').trim();
   return {
     id: String(value.messageId || value.id || ''),
     senderId: String(value.senderId || ''),
@@ -30,6 +33,17 @@ const toLiveReply = (value) => {
     ...(value.animationId ? { animationId: String(value.animationId) } : {}),
     ...(value.gif ? { gif: String(value.gif) } : {}),
     ...(value.sticker ? { sticker: String(value.sticker) } : {}),
+    ...(photo ? { photo } : {}),
+    ...(videoUrl || videoPoster ? {
+      video: {
+        ...(videoUrl ? {
+          url: videoUrl,
+          duration: Number(value.video.duration) || 0,
+          start: Number(value.video.start) || 0,
+        } : {}),
+        ...(videoPoster ? { poster: videoPoster } : {}),
+      },
+    } : {}),
     ...(clips.length ? { clips } : {}),
   };
 };

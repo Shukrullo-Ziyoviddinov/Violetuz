@@ -5,6 +5,7 @@ import { clipCards } from './ChatClipFan';
 import ChatReplySwipe from './ChatReplySwipe';
 import ChatReactionChips from './ChatReactionChips';
 import { beginChatHoldPress } from './chatHoldPress';
+import { sharePosterOf, quoteVideoOf } from './chatPinDraft';
 import useChatReactionPop from './useChatReactionPop';
 
 const clockIcon = (
@@ -309,9 +310,10 @@ const ChatThread = ({ messages, selfId, notice, typing, lang, onRetry, onReply, 
                 quoteAnimationId={item.replyTo?.animationId || ''}
                 quoteGif={item.replyTo?.gif || ''}
                 quoteSticker={item.replyTo?.sticker || ''}
-                quoteVideo={messages.find((row) => sameId(row.id, item.replyTo?.id))?.video || item.replyTo?.video || null}
+                quoteVideo={quoteVideoOf(messages.find((row) => sameId(row.id, item.replyTo?.id)), item.replyTo)}
                 quotePhotos={(() => {
                   const source = messages.find((row) => sameId(row.id, item.replyTo?.id));
+                  if (sharePosterOf(source?.contentShare) || source?.contentShare?.kind === 'movie') return [];
                   const list = source?.photoLocal?.length ? source.photoLocal : source?.photos;
                   const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
                   if (shots.length) return shots;

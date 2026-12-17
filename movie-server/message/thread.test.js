@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { pairKeyFor, cleanText, toPublicPeer, toClientMessage, inboxPreviewText } = require('./thread');
+const { pairKeyFor, cleanText, toPublicPeer, toClientMessage, inboxPreviewText, pinKind, pinText, pinPreview } = require('./thread');
 
 test('bir xil juftlik harf katta-kichigida ham bitta suhbat kaliti', () => {
   const left = '6a6826b38e66e2b6f64b25ac';
@@ -60,4 +60,17 @@ test('inbox preview matni oxirgi xabar turiga qarab', () => {
   assert.equal(inboxPreviewText({ groupShare: { name: 'Kino' } }), 'Kino');
   assert.equal(inboxPreviewText({ contentShare: { title: { uz: 'Dune', ru: 'Дюна' } } }), 'Dune');
   assert.equal(inboxPreviewText({}), '');
+});
+
+test('kino qadash rasm/video kabi poster va Kino turi', () => {
+  const row = {
+    contentShare: {
+      kind: 'movie',
+      title: { uz: 'Dune', ru: 'Дюна' },
+      poster: { uz: 'https://cdn.example/dune.jpg', ru: '' },
+    },
+  };
+  assert.equal(pinKind(row), 'movie');
+  assert.equal(pinText(row), 'Kino');
+  assert.equal(pinPreview(row), 'https://cdn.example/dune.jpg');
 });

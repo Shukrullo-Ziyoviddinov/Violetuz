@@ -9,7 +9,7 @@ const { clipsOf, clipList } = require('./clips');
 const { queueLinkPreview } = require('./link');
 const { R2_PUBLIC_URL } = require('../config/env');
 const { resolveGroupShare } = require('../groups/services/group.shareCard');
-const { resolveContentShare } = require('./contentShare');
+const { resolveContentShare, contentSharePoster, contentSharePinText } = require('./contentShare');
 
 /**
  * Xabarni saqlaydi, keyin ikkala ochiq sahifaga yuboradi.
@@ -23,9 +23,10 @@ const loadReply = async (conversationId, rawReply) => {
     _id: replyId,
     conversationId,
   }).select('senderId text animated animationId gif sticker video voice photos clips groupShare contentShare').lean();
+  const sharePoster = contentSharePoster(source?.contentShare);
   const sourceText = clip(source?.text, 2000)
     || clip(source?.groupShare?.name, 80)
-    || clip(source?.contentShare?.title?.uz || source?.contentShare?.title?.ru, 160)
+    || clip(contentSharePinText(source?.contentShare), 160)
     || (source?.sticker ? 'Stiker' : source?.gif ? 'GIF' : source?.voice?.duration ? 'Ovozli xabar' : source?.photos?.length ? 'Rasm' : source?.clips?.length || source?.video?.url ? 'Video' : '');
   if (!sourceText) return null;
   const sourceAnimationId = animationIdOf(source?.animationId);
@@ -37,6 +38,7 @@ const loadReply = async (conversationId, rawReply) => {
     width: item.width,
     height: item.height,
   }));
+  const photo = clip((Array.isArray(source?.photos) ? source.photos : []).map((item) => item?.url || item).find(Boolean), 500);
   return {
     messageId: String(source._id),
     senderId: String(source.senderId || ''),
@@ -45,6 +47,15 @@ const loadReply = async (conversationId, rawReply) => {
     ...(sourceAnimationId ? { animationId: sourceAnimationId } : {}),
     ...(sourceGif ? { gif: sourceGif } : {}),
     ...(sourceSticker ? { sticker: sourceSticker } : {}),
+    ...(photo ? { photo } : {}),
+    ...(source.video?.url ? {
+      video: {
+        url: String(source.video.url),
+        duration: Number(source.video.duration) || 0,
+        start: Number(source.video.start) || 0,
+        ...(source.video.poster ? { poster: String(source.video.poster) } : {}),
+      },
+    } : sharePoster ? { video: { poster: sharePoster } } : {}),
     ...(sourceClips.length ? { clips: sourceClips } : {}),
   };
 };

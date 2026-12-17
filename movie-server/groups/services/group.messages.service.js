@@ -12,7 +12,7 @@ const { ALLOWED_ORIGINS, R2_PUBLIC_URL } = require('../../config/env');
 const { inspectLink, toClientLink } = require('../../message/link/parse');
 const { fetchPreview } = require('../../message/link/fetchPreview');
 const { resolveGroupShare, toClientGroupShare } = require('./group.shareCard');
-const { resolveContentShare, toClientContentShare, contentSharePreview } = require('../../message/contentShare');
+const { resolveContentShare, toClientContentShare, contentSharePoster, contentSharePinText, paintMovieReply } = require('../../message/contentShare');
 const { hydrateContentShares } = require('../../message/contentShare/hydrate');
 
 const USER_ID_RE = /^[a-f0-9]{24}$/i;
@@ -238,16 +238,21 @@ const toReply = (value) => {
     ...(value.sticker ? { sticker: String(value.sticker) } : {}),
     ...(String(value.photo || '').trim() ? { photo: String(value.photo).trim() } : {}),
     ...(clips.length ? { clips } : {}),
-    ...(value.video?.url ? {
-      video: {
-        url: String(value.video.url),
-        duration: Number(value.video.duration) || 0,
-        start: Number(value.video.start) || 0,
-        ...(value.video.poster || value.video.still
-          ? { poster: String(value.video.poster || value.video.still) }
-          : {}),
-      },
-    } : {}),
+    ...(() => {
+      const url = String(value.video?.url || '').trim();
+      const poster = String(value.video?.poster || value.video?.still || '').trim();
+      if (!url && !poster) return {};
+      return {
+        video: {
+          ...(url ? {
+            url,
+            duration: Number(value.video.duration) || 0,
+            start: Number(value.video.start) || 0,
+          } : {}),
+          ...(poster ? { poster } : {}),
+        },
+      };
+    })(),
   };
 };
 
@@ -260,7 +265,7 @@ const loadReply = async (groupId, rawReply) => {
   }).select('senderId text animated animationId gif sticker voice photos clips video groupShare contentShare').lean();
   const sourceText = String(source?.text || '').trim()
     || String(source?.groupShare?.name || '').trim()
-    || contentSharePreview(source?.contentShare)
+    || contentSharePinText(source?.contentShare)
     || (source?.sticker ? 'Stiker' : '')
     || (source?.gif ? 'GIF' : '')
     || (source?.voice?.duration ? 'Ovozli xabar' : '')
@@ -272,6 +277,7 @@ const loadReply = async (groupId, rawReply) => {
   const sourceSticker = stickerOf(source?.sticker);
   const sourceClips = clipList(source);
   const photo = String((Array.isArray(source?.photos) ? source.photos : []).find(Boolean) || '').trim();
+  const sharePoster = contentSharePoster(source?.contentShare);
   return {
     messageId: String(source._id),
     senderId: String(source.senderId || ''),
@@ -289,7 +295,7 @@ const loadReply = async (groupId, rawReply) => {
         start: Number(source.video.start) || 0,
         ...(source.video.poster ? { poster: String(source.video.poster) } : {}),
       },
-    } : {}),
+    } : sharePoster ? { video: { poster: sharePoster } } : {}),
   };
 };
 
@@ -490,6 +496,18 @@ const listGroupMessages = async (userId, groupId) => {
     .sort({ createdAt: -1 })
     .limit(LIST_LIMIT)
     .lean();
+  const replyIds = [...new Set(rows
+    .map((row) => String(row.replyTo?.messageId || '').trim())
+    .filter((id) => USER_ID_RE.test(id)))];
+  if (replyIds.length) {
+    const quoted = await GroupMessage.find({ _id: { $in: replyIds }, groupId: id }).select('_id contentShare').lean();
+    const sources = new Map(quoted.map((row) => [String(row._id).toLowerCase(), row]));
+    rows.forEach((row) => {
+      const quotedId = String(row.replyTo?.messageId || '').trim().toLowerCase();
+      if (!quotedId || !row.replyTo) return;
+      row.replyTo = paintMovieReply(row.replyTo, sources.get(quotedId));
+    });
+  }
   if (joined) {
     await markGroupRead(me, id);
     const now = new Date();

@@ -73,7 +73,7 @@ import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
-import { pinDraftOf } from '../Chat/chatPinDraft';
+import { pinDraftOf, sharePosterOf, quoteVideoOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
@@ -1469,20 +1469,15 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
-    const shareTitle = (() => {
-      const title = item.contentShare?.title;
-      if (typeof title === 'string' && title.trim()) return title.trim();
-      if (title && typeof title === 'object') {
-        const pick = lang === 'ru' ? (title.ru || title.uz) : (title.uz || title.ru);
-        if (pick) return String(pick).trim();
-      }
-      return String(item.groupShare?.name || '').trim();
-    })();
+    const moviePoster = sharePosterOf(item.contentShare);
+    const shareTitle = String(item.contentShare?.kind || '').trim() === 'movie'
+      ? (lang === 'ru' ? 'Кино' : 'Kino')
+      : String(item.groupShare?.name || '').trim();
     const text = String(item.text || '').trim()
       || (item.sticker ? (lang === 'ru' ? 'Стикер' : 'Stiker') : '')
       || (item.voice?.duration ? 'Ovozli xabar' : '')
       || (photo ? (lang === 'ru' ? 'Фото' : 'Rasm') : '')
-      || (clips.length || video ? (lang === 'ru' ? 'Видео' : 'Video') : '')
+      || (clips.length || video || moviePoster ? (lang === 'ru' ? 'Видео' : 'Video') : '')
       || shareTitle;
     if (!text) return null;
     return {
@@ -1491,7 +1486,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       text,
       ...(photo ? { photo } : {}),
       ...(clips.length ? { clips } : {}),
-      ...(video && !clips.length ? { video } : {}),
+      ...(video && !clips.length ? { video } : moviePoster && !clips.length ? { video: { poster: moviePoster } } : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
       ...(item.sticker ? { sticker: item.sticker } : {}),
@@ -1611,8 +1606,9 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       quoteAnimationId: item.replyTo?.animationId || '',
       quoteGif: item.replyTo?.gif || '',
       quoteSticker: item.replyTo?.sticker || '',
-      quoteVideo: quoted?.video || null,
+      quoteVideo: quoteVideoOf(quoted, item.replyTo),
       quotePhotos: (() => {
+        if (sharePosterOf(quoted?.contentShare) || quoted?.contentShare?.kind === 'movie') return [];
         const list = quoted?.photoLocal?.length ? quoted.photoLocal : quoted?.photos;
         const shots = (Array.isArray(list) ? list : []).map((url) => String(url || '').trim()).filter(Boolean);
         if (shots.length) return shots;
