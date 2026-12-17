@@ -140,7 +140,42 @@ const kindOf = (visual) => {
   return 'text';
 };
 
-const shatterPhotos = (visual, rect, fine = false) => {
+const flyShard = (bit, dx, dy, rot) => {
+  const duration = SHATTER_MS - Math.round(Math.random() * 160);
+  bit.animate(
+    [
+      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.34}px, ${dy * 0.34}px) rotate(${rot * 0.35}deg) scale(0.94)`, opacity: 1, offset: 0.42 },
+      { transform: `translate(${dx}px, ${dy + 16}px) rotate(${rot}deg) scale(0.45)`, opacity: 0 },
+    ],
+    { duration, easing: 'cubic-bezier(0.33, 0.15, 0.28, 1)', fill: 'forwards' }
+  );
+};
+
+const whenPainted = (layer, onReady) => {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    requestAnimationFrame(() => onReady?.());
+  };
+  window.setTimeout(go, 280);
+  const imgs = [...layer.querySelectorAll('img')];
+  if (!imgs.length) {
+    go();
+    return;
+  }
+  Promise.all(imgs.map((img) => {
+    if (img.complete && img.naturalWidth) return Promise.resolve();
+    if (typeof img.decode === 'function') return img.decode().catch(() => {});
+    return new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    });
+  })).then(go);
+};
+
+const shatterPhotos = (visual, rect, fine = false, onReady) => {
   const cell = fine ? 5 : 8;
   const maxPieces = fine ? 340 : 180;
   let cols = Math.max(fine ? 14 : 10, Math.ceil(rect.width / cell));
@@ -157,6 +192,7 @@ const shatterPhotos = (visual, rect, fine = false) => {
   layer.className = 'chat-hold-burst';
   const cx = rect.width / 2;
   const cy = rect.height / 2;
+  const bits = [];
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const bit = document.createElement('span');
@@ -184,25 +220,23 @@ const shatterPhotos = (visual, rect, fine = false) => {
       vx /= len;
       vy /= len;
       const speed = 118 + Math.random() * 84;
-      const dx = vx * speed + (Math.random() - 0.5) * 36;
-      const dy = vy * speed + (Math.random() - 0.45) * 52;
-      const rot = (Math.random() - 0.5) * 120;
-      const duration = SHATTER_MS - Math.round(Math.random() * 160);
-      bit.animate(
-        [
-          { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 },
-          { transform: `translate(${dx * 0.34}px, ${dy * 0.34}px) rotate(${rot * 0.35}deg) scale(0.94)`, opacity: 1, offset: 0.42 },
-          { transform: `translate(${dx}px, ${dy + 16}px) rotate(${rot}deg) scale(0.45)`, opacity: 0 },
-        ],
-        { duration, easing: 'cubic-bezier(0.33, 0.15, 0.28, 1)', fill: 'forwards' }
-      );
+      bits.push({
+        bit,
+        dx: vx * speed + (Math.random() - 0.5) * 36,
+        dy: vy * speed + (Math.random() - 0.45) * 52,
+        rot: (Math.random() - 0.5) * 120,
+      });
     }
   }
   document.body.appendChild(layer);
+  whenPainted(layer, () => {
+        bits.forEach((item) => flyShard(item.bit, item.dx, item.dy, item.rot));
+    onReady?.();
+  });
   return layer;
 };
 
-export const shatterElement = (bubble, fine = false) => {
+export const shatterElement = (bubble, fine = false, onReady) => {
   if (!bubble) return null;
   const visual = visualOf(bubble);
   const rect = visual.getBoundingClientRect();
@@ -211,7 +245,7 @@ export const shatterElement = (bubble, fine = false) => {
     visual.classList?.contains('is-photos')
     || visual.classList?.contains('is-clips')
     || visual.classList?.contains('is-content-share')
-  ) return shatterPhotos(visual, rect, fine === true);
+  ) return shatterPhotos(visual, rect, fine === true, onReady);
   const kind = kindOf(visual);
   const shot = snapshot(visual, rect.width, rect.height, kind);
   if (!shot) return null;
@@ -316,9 +350,17 @@ export const shatterElement = (bubble, fine = false) => {
   }
   };
   const svg = visual.querySelector('svg');
-  if (svg) drawSvg(svg, ctx, visual.getBoundingClientRect()).then(spawn);
-  else spawn();
-  if (!svg && !layer.childElementCount) return null;
+  if (svg) {
+    document.body.appendChild(layer);
+    drawSvg(svg, ctx, visual.getBoundingClientRect()).then(() => {
+      spawn();
+      onReady?.();
+    });
+    return layer;
+  }
+  spawn();
+  if (!layer.childElementCount) return null;
   document.body.appendChild(layer);
+  onReady?.();
   return layer;
 };

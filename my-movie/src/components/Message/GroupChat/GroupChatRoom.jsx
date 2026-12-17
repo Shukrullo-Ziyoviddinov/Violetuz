@@ -547,16 +547,16 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const row = threadRef.current?.querySelector(`[data-message-id="${escaped}"]`)
       || document.querySelector(`[data-message-id="${escaped}"]`);
     const block = row?.querySelector('.chat-block') || row;
-    const layer = block ? shatterElement(block) : null;
+    const layer = block ? shatterElement(block, false, () => {
+      row.classList.add('is-shattering');
+      window.setTimeout(() => {
+        layer.remove();
+        finish();
+      }, SHATTER_MS);
+    }) : null;
     if (!row || !layer) {
       finish();
-      return;
     }
-    row.classList.add('is-shattering');
-    window.setTimeout(() => {
-      layer.remove();
-      finish();
-    }, SHATTER_MS);
   };
 
   useEffect(() => {

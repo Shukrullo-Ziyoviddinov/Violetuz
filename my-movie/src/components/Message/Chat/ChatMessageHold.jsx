@@ -247,18 +247,27 @@ const ChatMessageHold = forwardRef(({ message, anchor, lang, peerName = '', self
       return;
     }
     closingRef.current = true;
-    shownRef.current = false;
-    setShown(false);
     const bubble = stageRef.current?.querySelector('.chat-hold-bubble');
     if (!bubble || reducedMotion()) {
+      shownRef.current = false;
+      setShown(false);
       setBursting(true);
       done?.();
       return;
     }
-    burstLayerRef.current = shatterElement(bubble);
-    bubble.style.visibility = 'hidden';
-    setBursting(true);
-    window.setTimeout(() => done?.(), SHATTER_MS);
+    burstLayerRef.current = shatterElement(bubble, false, () => {
+      shownRef.current = false;
+      setShown(false);
+      bubble.style.visibility = 'hidden';
+      setBursting(true);
+      window.setTimeout(() => done?.(), SHATTER_MS);
+    });
+    if (!burstLayerRef.current) {
+      shownRef.current = false;
+      setShown(false);
+      setBursting(true);
+      done?.();
+    }
   };
 
   useEffect(() => () => burstLayerRef.current?.remove(), []);

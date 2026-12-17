@@ -1012,16 +1012,16 @@ const Chat = ({ userId }) => {
     }
     const row = document.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`);
     const block = row?.querySelector('.chat-block') || row;
-    const layer = block ? shatterElement(block) : null;
+    const layer = block ? shatterElement(block, false, () => {
+      row.classList.add('is-shattering');
+      window.setTimeout(() => {
+        layer.remove();
+        finish();
+      }, SHATTER_MS);
+    }) : null;
     if (!row || !layer) {
       finish();
-      return;
     }
-    row.classList.add('is-shattering');
-    window.setTimeout(() => {
-      layer.remove();
-      finish();
-    }, SHATTER_MS);
   };
 
   useEffect(() => {

@@ -1627,13 +1627,6 @@ html:has(.anim-emoji-modal) .chat-composer-cam {
   max-width: 100%;
 }
 
-.chat-hold.is-burst .movies-item-wishlist-btn,
-.chat-item.is-shattering .movies-item-wishlist-btn,
-.group-msg.is-shattering .movies-item-wishlist-btn {
-  visibility: hidden;
-  opacity: 0;
-}
-
 .chat-hold-menu button {
   display: flex;
   align-items: center;
