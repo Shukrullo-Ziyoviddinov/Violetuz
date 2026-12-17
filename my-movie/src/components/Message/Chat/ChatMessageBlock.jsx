@@ -72,11 +72,23 @@ const LoopEmoji = ({ text }) => {
   return <img className="chat-anim" src={emojiMotion(motionId)} alt={text} draggable="false" />;
 };
 
+const mixCoverList = (video) => {
+  const list = (Array.isArray(video?.covers) ? video.covers : [])
+    .map((src) => String(src || '').trim())
+    .filter(Boolean)
+    .slice(0, 4);
+  if (list.length) return list;
+  const poster = String(video?.poster || '').trim();
+  return poster ? [poster] : [];
+};
+
 const ChatReplyVideo = ({ video, draft = false }) => {
   const nodeRef = useRef(null);
   const still = String(video?.still || '').trim();
   const remote = String(video?.playback || video?.url || '').trim();
   const poster = String(video?.poster || '').trim();
+  const mix = video?.mix === 'klip' || video?.mix === 'clip' ? 'klip' : video?.mix === 'music' ? 'music' : '';
+  const mixCovers = mix ? mixCoverList(video) : [];
   const image = still || (!remote ? poster : '');
   const source = !remote || remote.startsWith('blob:') || remote.includes('#')
     ? remote
@@ -102,6 +114,20 @@ const ChatReplyVideo = ({ video, draft = false }) => {
       node.pause();
     };
   }, [image, source]);
+
+  if (mixCovers.length) {
+    const count = Math.max(mixCovers.length, 1);
+    return (
+      <span
+        className={`chat-reply-video is-wide is-mix is-mix-${mix}${draft ? ' is-draft' : ''} chat-reply-mix--${count}`}
+        style={{ '--mix-cover-count': count }}
+      >
+        {mixCovers.map((src, index) => (
+          <img key={`${src}-${index}`} src={src} alt="" style={{ '--mix-cover-index': index }} />
+        ))}
+      </span>
+    );
+  }
 
   return (
     <span className={`chat-reply-video${draft ? ' is-draft' : ''}${video?.wide ? ' is-wide' : ''}`}>
@@ -166,7 +192,7 @@ const ChatMessageBlock = ({
   const mineContentShare = Boolean(contentShare?.kind)
     && !mineGroupShare && !voice?.duration && !mineSticker && !mineGif && !mineVideo && !minePhotos && !mineClips;
   const quoteClipList = (Array.isArray(quoteClips) ? quoteClips : []).filter((item) => item?.poster || item?.url);
-  const quoteVideoOn = !quoteClipList.length && Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster);
+  const quoteVideoOn = !quoteClipList.length && Boolean(quoteVideo?.url || quoteVideo?.still || quoteVideo?.poster || (Array.isArray(quoteVideo?.covers) && quoteVideo.covers.length));
   const quotePhotoList = quoteClipList.length ? [] : (Array.isArray(quotePhotos) ? quotePhotos : []).map((item) => String(item || '').trim()).filter(Boolean);
   const quoteGifOn = Boolean(quoteGif) && !quoteVideoOn && !quotePhotoList.length && !quoteClipList.length;
   const quoteStickerOn = Boolean(quoteSticker) && !quoteGifOn && !quoteVideoOn && !quotePhotoList.length && !quoteClipList.length;

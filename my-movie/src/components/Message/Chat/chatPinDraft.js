@@ -22,7 +22,31 @@ export const isShareQuote = (card) => {
 
 export const isWideShareQuote = (card) => {
   const kind = shareKindOf(card);
-  return kind === 'clip' || kind === 'concert';
+  return kind === 'clip' || kind === 'concert' || kind === 'musicMix' || kind === 'clipMix';
+};
+
+export const mixQuoteOf = (card) => {
+  const kind = shareKindOf(card);
+  if (kind === 'clipMix') return 'klip';
+  if (kind === 'musicMix') return 'music';
+  return '';
+};
+
+export const shareCoversOf = (card) => {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(card?.covers) ? card.covers : []) {
+    const src = stored(raw);
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    out.push(src);
+    if (out.length >= 4) break;
+  }
+  if (!out.length) {
+    const poster = sharePosterOf(card);
+    if (poster) out.push(poster);
+  }
+  return out;
 };
 
 const withWideQuote = (video, wide) => {
@@ -43,14 +67,34 @@ export const shareLabelOf = (card, lang = 'uz') => {
 };
 
 export const quoteVideoOf = (source, replyTo) => {
-  const wide = isWideShareQuote(source?.contentShare) || replyTo?.video?.wide === true;
+  const card = source?.contentShare;
+  const mix = mixQuoteOf(card) || (replyTo?.video?.mix === 'klip' || replyTo?.video?.mix === 'clip' ? 'klip' : replyTo?.video?.mix === 'music' ? 'music' : '');
+  const covers = shareCoversOf(card);
+  const fromReply = (Array.isArray(replyTo?.video?.covers) ? replyTo.video.covers : [])
+    .map((src) => stored(src))
+    .filter(Boolean)
+    .slice(0, 4);
+  const imgs = covers.length ? covers : fromReply;
+  const wide = isWideShareQuote(card) || replyTo?.video?.wide === true || Boolean(mix);
+  const paint = (video) => {
+    const next = withWideQuote(video, wide);
+    if (!mix && !imgs.length) return next;
+    return {
+      ...next,
+      ...(imgs.length ? { covers: imgs } : {}),
+      ...(mix ? { mix } : {}),
+    };
+  };
   const live = source?.video;
-  if (live?.url || live?.still || live?.poster) return withWideQuote(live, wide);
-  if (replyTo?.video?.url || replyTo?.video?.still || replyTo?.video?.poster) {
-    return withWideQuote(replyTo.video, wide);
+  if (live?.url || live?.still || live?.poster) return paint(live);
+  if (replyTo?.video?.url || replyTo?.video?.still || replyTo?.video?.poster || imgs.length) {
+    const fallback = replyTo?.video && (replyTo.video.url || replyTo.video.still || replyTo.video.poster)
+      ? replyTo.video
+      : { poster: imgs[0] || sharePosterOf(card) };
+    return paint(fallback);
   }
-  const poster = sharePosterOf(source?.contentShare);
-  return poster ? withWideQuote({ poster }, wide) : null;
+  const poster = sharePosterOf(card) || imgs[0] || '';
+  return poster ? paint({ poster }) : null;
 };
 
 export const pinDraftOf = (item, lang = 'uz') => {

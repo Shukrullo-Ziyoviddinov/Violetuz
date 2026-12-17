@@ -233,7 +233,7 @@ const ChatComposer = ({ lang, onSend, onSendAnimation, onSendGif, onSendSticker,
                 <span className="chat-reply-video is-draft">
                   <img src={reply.clips[0].poster || reply.clips[0].url} alt="" />
                 </span>
-              ) : reply.video?.url || reply.video?.poster || reply.video?.still ? (
+              ) : reply.video?.url || reply.video?.poster || reply.video?.still || reply.video?.covers?.length ? (
                 <ChatReplyVideo video={reply.video} draft />
               ) : reply.photo ? (
                 <span className="chat-reply-video is-draft">

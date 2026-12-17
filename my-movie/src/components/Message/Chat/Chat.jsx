@@ -39,7 +39,7 @@ import ChatClipViewer from './ChatClipViewer';
 import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
-import { pinDraftOf, sharePosterOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from './chatPinDraft';
+import { pinDraftOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from './chatPinDraft';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, resumeClipJobs, savedClipKey } from './chatClipSend';
 import { deliverChatPhotos, retryChatPhoto, resumePhotoJobs } from './chatPhotoSend';
@@ -1237,6 +1237,8 @@ const Chat = ({ userId }) => {
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
     const moviePoster = sharePosterOf(item.contentShare);
+    const mixKind = mixQuoteOf(item.contentShare);
+    const mixCovers = shareCoversOf(item.contentShare);
     const shareTitle = isShareQuote(item.contentShare)
       ? shareLabelOf(item.contentShare, lang)
       : String(item.groupShare?.name || '').trim();
@@ -1255,8 +1257,12 @@ const Chat = ({ userId }) => {
       ...(clips.length ? { clips } : {}),
       ...(video && !clips.length
         ? { video: isWideShareQuote(item.contentShare) ? { ...video, wide: true } : video }
-        : moviePoster && !clips.length
-          ? { video: { poster: moviePoster, ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}) } }
+        : (moviePoster || mixCovers.length) && !clips.length
+          ? { video: {
+            poster: moviePoster || mixCovers[0],
+            ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}),
+            ...(mixKind ? { mix: mixKind, covers: mixCovers } : {}),
+          } }
           : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),

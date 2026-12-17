@@ -988,6 +988,107 @@ input.chat-reply-draft-text {
   border-radius: 6px;
 }
 
+.chat-reply-video.is-mix {
+  position: relative;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chat-reply-video.is-mix img {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 4px;
+  left: 0;
+  z-index: calc(8 - var(--mix-cover-index));
+  box-shadow: 4px 0 8px rgba(0, 0, 0, 0.5);
+}
+
+.chat-reply-video.is-mix.chat-reply-mix--1 img {
+  width: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--2 img {
+  width: 72%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--2 img:nth-child(2) {
+  left: 28%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--3 img {
+  width: 61%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--3 img:nth-child(2) {
+  left: 22%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--3 img:nth-child(3) {
+  left: 39%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--4 img {
+  width: 48%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--4 img:nth-child(2) {
+  left: 22%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--4 img:nth-child(3) {
+  left: 39%;
+}
+
+.chat-reply-video.is-mix-music.chat-reply-mix--4 img:nth-child(4) {
+  left: 52%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--2 img:nth-child(1) {
+  width: 78%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--2 img:nth-child(2) {
+  left: 22%;
+  width: 78%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--3 img:nth-child(1) {
+  width: 70%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--3 img:nth-child(2) {
+  left: 38%;
+  width: 50%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--3 img:nth-child(3) {
+  left: 68%;
+  width: 32%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--4 img:nth-child(1) {
+  width: 50%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--4 img:nth-child(2) {
+  left: 28%;
+  width: 36%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--4 img:nth-child(3) {
+  left: 50%;
+  width: 28%;
+}
+
+.chat-reply-video.is-mix-klip.chat-reply-mix--4 img:nth-child(4) {
+  left: 78%;
+  width: 22%;
+}
+
 .chat-emoji-solo {
   position: relative;
   display: inline-block;

@@ -73,7 +73,7 @@ import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
-import { pinDraftOf, sharePosterOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
+import { pinDraftOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
@@ -1470,6 +1470,8 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
     const moviePoster = sharePosterOf(item.contentShare);
+    const mixKind = mixQuoteOf(item.contentShare);
+    const mixCovers = shareCoversOf(item.contentShare);
     const shareTitle = isShareQuote(item.contentShare)
       ? shareLabelOf(item.contentShare, lang)
       : String(item.groupShare?.name || '').trim();
@@ -1488,8 +1490,12 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       ...(clips.length ? { clips } : {}),
       ...(video && !clips.length
         ? { video: isWideShareQuote(item.contentShare) ? { ...video, wide: true } : video }
-        : moviePoster && !clips.length
-          ? { video: { poster: moviePoster, ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}) } }
+        : (moviePoster || mixCovers.length) && !clips.length
+          ? { video: {
+            poster: moviePoster || mixCovers[0],
+            ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}),
+            ...(mixKind ? { mix: mixKind, covers: mixCovers } : {}),
+          } }
           : {}),
       ...(item.animationId ? { animationId: item.animationId } : {}),
       ...(item.gif ? { gif: item.gif } : {}),
