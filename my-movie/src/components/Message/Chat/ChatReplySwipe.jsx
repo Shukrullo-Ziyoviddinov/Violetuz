@@ -99,13 +99,19 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
     armedRef.current = false;
     const up = (ev) => finish(ev, true);
     const cancel = (ev) => finish(ev, false);
+    const touchEnd = () => finish({ pointerId: startRef.current?.id }, true);
+    const touchCancel = () => finish({ pointerId: startRef.current?.id }, false);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
+    window.addEventListener('touchend', touchEnd);
+    window.addEventListener('touchcancel', touchCancel);
     unbindRef.current = () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('touchend', touchEnd);
+      window.removeEventListener('touchcancel', touchCancel);
     };
   };
 
@@ -118,7 +124,6 @@ const ChatReplySwipe = ({ mine, onReply, children }) => {
       ref={nodeRef}
       className={`chat-swipe${mine ? ' is-mine' : ''}${dragging ? ' is-dragging' : ''}`}
       onPointerDown={onPointerDown}
-      onLostPointerCapture={(event) => finish(event, false)}
     >
       <span className="chat-reply-cue" style={{ opacity: progress }} aria-hidden="true">
         <svg className="chat-reply-ring" viewBox="0 0 36 36">
