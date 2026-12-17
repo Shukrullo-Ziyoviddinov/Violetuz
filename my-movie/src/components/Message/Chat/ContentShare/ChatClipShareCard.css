@@ -1,17 +1,21 @@
-.chat-block.is-content-share:has(.chat-clip-share) {
+.chat-item .chat-block.is-content-share:has(.chat-clip-share),
+.group-msg .chat-block.is-content-share:has(.chat-clip-share),
+.chat-hold-bubble .chat-block.is-content-share:has(.chat-clip-share),
+.chat-hold-bubble .chat-block.has-status.is-content-share:has(.chat-clip-share) {
   width: min(220px, 78vw);
+  max-width: 100%;
 }
 
 .chat-clip-share {
-  width: 100%;
-  min-width: 0;
+  width: min(220px, 78vw);
+  max-width: 100%;
   cursor: pointer;
 }
 
 .chat-clip-share-face {
   position: relative;
   width: 100%;
-  padding-top: 56.25%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.08);
