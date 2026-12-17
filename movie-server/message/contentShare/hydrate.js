@@ -6,7 +6,7 @@ const Concert = require('../../models/Concert.model');
 const Music = require('../../models/Music.model');
 const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
-const { snapshotConcert, CONCERT_SELECT } = require('./kinds/concert');
+const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
 
 const idsOf = (rows, kind) => {
@@ -74,7 +74,7 @@ const loadClips = async (ids) => {
 
 const loadConcerts = async (ids) => {
   const concerts = await Concert.find({ id: { $in: ids } }).select(CONCERT_SELECT).lean();
-  const names = await loadArtistNames(concerts);
+  const names = await loadConcertArtistNames(concerts);
   const byId = new Map();
   for (const concert of concerts) {
     const snap = snapshotConcert(concert, names);

@@ -26,7 +26,8 @@ const TaronaShareLauncher = ({ item, launchKey }) => {
   return (
     <div ref={hostRef} className="voice-search-tarona-share-host" aria-hidden="true">
       <ShareButton
-        movie={{ title: item.title }}
+        movie={{ id: item.id, title: item.title }}
+        contentKind={item.id != null ? 'music' : ''}
         sharePath={`/music/${item.id}`}
         dropdownInPortal
         icon="send"

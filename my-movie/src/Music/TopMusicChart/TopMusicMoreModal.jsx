@@ -220,6 +220,7 @@ const TopMusicMoreModal = ({
       <div className="top-music-more-share-wrap">
         <ShareButton
           movie={shareMovie}
+          contentKind={musicId != null ? 'music' : ''}
           sharePath={sharePath}
           dropdownInPortal
           icon="send"

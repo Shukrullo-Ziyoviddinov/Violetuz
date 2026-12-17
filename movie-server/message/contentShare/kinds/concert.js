@@ -73,4 +73,5 @@ module.exports = {
   snapshotConcert,
   resolveConcertShare,
   CONCERT_SELECT,
+  loadConcertArtistNames,
 };
