@@ -89,27 +89,6 @@
   left: 52%;
 }
 
-.chat-music-mix-share-wish {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(0, 0, 0, 0.7);
-  border: none;
-  border-radius: 50%;
-  color: #fff;
-  cursor: pointer;
-  z-index: 12;
-}
-
-.chat-music-mix-share-wish.is-on {
-  color: #7f00ff;
-}
-
 .chat-music-mix-share-badge {
   position: absolute;
   right: 0.45rem;
