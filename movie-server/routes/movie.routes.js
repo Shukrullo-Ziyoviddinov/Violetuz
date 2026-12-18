@@ -18,6 +18,7 @@ router.get(
 router.get('/top-rated', asyncHandler(movieController.getTopRatedMovies));
 router.get('/:id/cast-counts', validateMovieIdParam, asyncHandler(movieController.getMovieCastCounts));
 router.get('/:id/soundtracks', validateMovieIdParam, asyncHandler(movieController.getMovieSoundtracks));
+router.get('/:id/episodes', validateMovieIdParam, asyncHandler(movieController.getMovieEpisodes));
 router.get('/:id', optionalAuth, validateMovieIdParam, asyncHandler(movieController.getMovieById));
 router.get('/', validateMovieListQuery, asyncHandler(movieController.getMovies));
 

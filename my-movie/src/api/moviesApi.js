@@ -73,10 +73,23 @@ export const fetchMoviesByCategory = async (categoryName) => {
   return normalizeMoviesPayload(data);
 };
 
-export const fetchMovieById = async (id, signal) => {
-  const data = await fetchJson(`${API_BASE_URL}/movies/${id}`, signal);
+export const fetchMovieById = async (id, signal, { view } = {}) => {
+  const query = view ? `?${new URLSearchParams({ view })}` : '';
+  const data = await fetchJson(`${API_BASE_URL}/movies/${id}${query}`, signal);
   return isMovieLike(data?.data) ? data.data : null;
 };
+
+export async function fetchMovieEpisodeWindow(movieId, season, lang, { offset, limit, version, signal }) {
+  const query = new URLSearchParams({ season: String(season), lang, offset: String(offset), limit: String(limit) });
+  if (version) query.set('version', version);
+  const result = await fetchJson(`${API_BASE_URL}/movies/${encodeURIComponent(movieId)}/episodes?${query}`, signal);
+  const page = result?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset) ||
+      !Number.isSafeInteger(page.total) || typeof page.hasMore !== 'boolean' || typeof page.version !== 'string') {
+    throw new Error('Invalid episode window');
+  }
+  return page;
+}
 
 export const fetchMovieCastCounts = async (id, signal) => {
   const result = await fetchJson(`${API_BASE_URL}/movies/${id}/cast-counts`, signal);

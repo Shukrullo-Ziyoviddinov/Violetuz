@@ -22,6 +22,7 @@ const HorizontalScroll = ({
   requireNearEndInteraction = false,
   pendingSlots = 0,
   onVisibleSlots,
+  wheelScroll = false,
 }) => {
   const wrapperRef = useRef(null);
   const trackRef = useRef(null);
@@ -41,6 +42,7 @@ const HorizontalScroll = ({
   const requestedEndRef = useRef(0);
   const visibleSlotsRef = useRef(onVisibleSlots);
   const pendingSlotsRef = useRef(pendingSlots);
+  const wheelHandlerRef = useRef(null);
   visibleSlotsRef.current = onVisibleSlots;
   pendingSlotsRef.current = pendingSlots;
   const flightRef = useRef(null);
@@ -249,6 +251,33 @@ const HorizontalScroll = ({
     applyTransform(translateX.current);
     void trackRef.current.offsetHeight;
   };
+
+  wheelHandlerRef.current = (event) => {
+    if (event.ctrlKey || isDraggingRef.current) return;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!delta || getMaxScroll() <= 0) return;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? wrapperRef.current.clientWidth : 1;
+    if (animTimerRef.current || glidingRef.current) syncTranslateFromDOM();
+    const next = Math.max(-getMaxScroll(), Math.min(0, translateX.current - delta * scale));
+    if (next === translateX.current) return;
+    event.preventDefault();
+    cancelMotion();
+    flightRef.current = null;
+    setMotionClass(false);
+    nearEndInteractionRef.current = true;
+    trackRef.current.style.transition = 'none';
+    updateTranslate(next);
+    checkScrollability();
+    notifyIndexChange();
+  };
+
+  useEffect(() => {
+    const viewport = wrapperRef.current;
+    if (!wheelScroll || !viewport) return undefined;
+    const handleWheel = (event) => wheelHandlerRef.current?.(event);
+    viewport.addEventListener('wheel', handleWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', handleWheel);
+  }, [wheelScroll]);
 
   useEffect(() => {
     const runCheck = () => {

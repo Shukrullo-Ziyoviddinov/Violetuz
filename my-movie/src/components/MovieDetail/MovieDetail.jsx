@@ -17,6 +17,7 @@ import SimilarMovies from './SimilarMovies';
 import MovieSoundtracks from './MovieSoundtracks';
 import MovieSoundtrackClips from './MovieSoundtrackClips';
 import MovieDetailForYou from './MovieDetailForYou';
+import MovieDetailEpisodes from './MovieDetailEpisodes';
 import { MovieDetailRows } from './MovieDetailRows';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import ChanelDetailProfile from '../Chanel/ChanelDetailProfile';
@@ -199,33 +200,14 @@ const episodeHasLang = (ep, lang) => {
   return typeof src === 'string' && src.trim() !== '' && src !== 'none';
 };
 
-/** Mavsumda shu til videolari bormi */
-const seasonHasLang = (season, lang) =>
-  (season?.episodes || []).some((ep) => episodeHasLang(ep, lang));
+const seasonEpisodeCount = (season, lang) =>
+  season?.episodeCounts?.[lang] ?? (season?.episodes || []).filter((ep) => episodeHasLang(ep, lang)).length;
 
-/**
- * Qisim raqami FAQAT tanlangan til bo‘yicha 1..N.
- * UZ va RU alohida ketma-ketlik — bir-biriga qo‘shilmaydi.
- */
-const buildGlobalEpisodeNumbers = (seasons, lang) => {
-  const map = new Map();
-  let n = 0;
-  const sorted = [...(seasons || [])]
-    .filter((season) => seasonHasLang(season, lang))
-    .sort((a, b) => (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0));
-
-  sorted.forEach((season) => {
-    (season.episodes || []).forEach((ep, epIndex) => {
-      if (!episodeHasLang(ep, lang)) return;
-      n += 1;
-      map.set(`${lang}:${season.seasonNumber}:${epIndex}`, n);
-    });
-  });
-  return map;
-};
+/** Mavsumda shu til videosi bormi */
+const seasonHasLang = (season, lang) => seasonEpisodeCount(season, lang) > 0;
 
 /** Season episode thumb — global qisim + video daqiqasi (metadata) */
-const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen }) => {
+const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen, nodeRef }) => {
   const videoRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -258,6 +240,8 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen }) =>
           setDurationMin(Math.max(1, Math.round(el.duration / 60)));
         }
         setReady(true);
+      } else {
+        setFailed(true);
       }
     }, 20000);
     return () => {
@@ -287,7 +271,7 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen }) =>
   };
 
   const showSkeleton = Boolean(videoSrc) && !ready && !failed;
-  const showDurationSkeleton = Boolean(videoSrc) && !failed && durationMin == null;
+  const showDurationSkeleton = Boolean(videoSrc) && !ready && !failed && durationMin == null;
   const partLabel =
     lang === 'ru' ? `${episodeNumber} серия` : `${episodeNumber} qisim`;
   const durationLabel =
@@ -299,6 +283,7 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen }) =>
 
   return (
     <div
+      ref={nodeRef}
       className={`movie-detail-episode-item${showSkeleton ? ' movie-detail-episode-item--loading' : ''}`}
       onClick={() => onOpen?.(videoSrc)}
       onMouseEnter={(e) => {
@@ -310,7 +295,7 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen }) =>
         const v = e.currentTarget.querySelector('video');
         if (v) {
           v.pause();
-          v.currentTime = 0;
+          if (v.readyState >= HTMLMediaElement.HAVE_METADATA) v.currentTime = 0;
         }
       }}
       aria-busy={showSkeleton || undefined}
@@ -627,7 +612,7 @@ const MovieDetailContent = ({ id }) => {
 
   const movieQuery = useQuery({
     queryKey: ['movie-detail', movieId],
-    queryFn: ({ signal }) => fetchMovieByIdRemote(movieId, signal),
+    queryFn: ({ signal }) => fetchMovieByIdRemote(movieId, signal, { view: 'detail' }),
     enabled: validMovieId,
     staleTime: 30_000,
     retry: (failureCount, error) => error.status !== 404 && failureCount < 1,
@@ -2012,7 +1997,6 @@ const MovieDetailContent = ({ id }) => {
                   seasonHasLang(s, seasonsLang)
                 );
                 const showSeasonsChromeSkeleton = selectedSeason == null;
-                const episodeNumbers = buildGlobalEpisodeNumbers(movie.seasons, seasonsLang);
                 return (
                 <div className="movie-detail-seasons">
                   <div className="movie-detail-seasons-header">
@@ -2099,36 +2083,20 @@ const MovieDetailContent = ({ id }) => {
                         ))}
                       </div>
                     ) : (
-                      <DeferredHomeBlock>
-                        {seasonsForLang
-                          .filter((s) => s.seasonNumber === selectedSeason)
+                      seasonsForLang
+                        .filter((s) => s.seasonNumber === selectedSeason)
                         .map((season) => (
-                          <ScrollTouch
-                            key={`${seasonsLang}-${season.seasonNumber}`}
-                            className="movie-detail-episodes-scroll"
-                          >
-                            {(season.episodes || []).map((ep, epIndex) => {
-                              if (!episodeHasLang(ep, seasonsLang)) return null;
-                              const videoSrc = ep[seasonsLang];
-                              const episodeNumber =
-                                episodeNumbers.get(
-                                  `${seasonsLang}:${season.seasonNumber}:${epIndex}`
-                                ) ?? epIndex + 1;
-                              return (
-                                <SeasonEpisodeThumb
-                                  key={`${seasonsLang}-${season.seasonNumber}-${epIndex}-${videoSrc}`}
-                                  videoSrc={videoSrc}
-                                  episodeNumber={episodeNumber}
-                                  lang={i18n.language === 'ru' ? 'ru' : 'uz'}
-                                  onOpen={(src) => {
-                                    setSelectedVideoUrl(src);
-                                  }}
-                                />
-                              );
-                            })}
-                          </ScrollTouch>
-                        ))}
-                      </DeferredHomeBlock>
+                          <MovieDetailEpisodes
+                            key={`${movie.id}:${seasonsLang}:${season.seasonNumber}:${seasonEpisodeCount(season, seasonsLang)}`}
+                            movieId={movie.id}
+                            seasonNumber={season.seasonNumber}
+                            videoLang={seasonsLang}
+                            labelLang={i18n.language === 'ru' ? 'ru' : 'uz'}
+                            total={seasonEpisodeCount(season, seasonsLang)}
+                            EpisodeThumb={SeasonEpisodeThumb}
+                            onOpen={setSelectedVideoUrl}
+                          />
+                        ))
                     )}
                   </div>
                 </div>

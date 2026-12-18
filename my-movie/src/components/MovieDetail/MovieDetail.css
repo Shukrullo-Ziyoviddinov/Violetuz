@@ -1270,6 +1270,15 @@
   width: 100%;
 }
 
+.movie-detail-episodes-scroll .horizontal-scroll-track {
+  gap: 0.6rem;
+  padding: 0;
+}
+
+.movie-detail-episodes-scroll .horizontal-scroll-btn {
+  display: none !important;
+}
+
 .movie-detail-episode-item {
   flex-shrink: 0;
   width: 160px;

@@ -51,7 +51,7 @@ test('opens the selected movie without downloading the catalog and activates sim
   global.fetch = jest.fn(async (url) => ({
     ok: true,
     json: async () => ({
-      data: { id: Number(url.split('/').pop()), title: { uz: url }, categoryName: 'movies', homeImg: { uz: '/poster.jpg' } },
+      data: { id: Number(url.split('?')[0].split('/').pop()), title: { uz: url }, categoryName: 'movies', homeImg: { uz: '/poster.jpg' } },
     }),
   }));
   const client = new QueryClient();
@@ -65,8 +65,8 @@ test('opens the selected movie without downloading the catalog and activates sim
   );
   const view = render(page());
   try {
-    await waitFor(() => expect(screen.getByTestId('player').textContent).toBe('/api/movies/12'));
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/movies/12']);
+    await waitFor(() => expect(screen.getByTestId('player').textContent).toBe('/api/movies/12?view=detail'));
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/movies/12?view=detail']);
     expect(screen.queryByTestId('similar')).toBeNull();
     expect(screen.queryByTestId('recommendations')).toBeNull();
     const recommendationsPlaceholder = screen.getByTestId('recommendations-placeholder');
@@ -82,9 +82,9 @@ test('opens the selected movie without downloading the catalog and activates sim
 
     mockMovieId = '24';
     view.rerender(page());
-    expect(screen.queryByText('/api/movies/12')).toBeNull();
-    await waitFor(() => expect(screen.getByTestId('player').textContent).toBe('/api/movies/24'));
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/movies/12', '/api/movies/24']);
+    expect(screen.queryByText('/api/movies/12?view=detail')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('player').textContent).toBe('/api/movies/24?view=detail'));
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/movies/12?view=detail', '/api/movies/24?view=detail']);
     expect(screen.queryByTestId('similar')).toBeNull();
     expect(screen.queryByTestId('recommendations')).toBeNull();
   } finally {

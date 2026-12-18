@@ -4,6 +4,7 @@ const { attachDocLikeCounts } = require('../utils/reactionCounts');
 const { badRequest } = require('../utils/errors');
 const { getTopRatedMovieWindow } = require('../services/topRatedMovies.service');
 const { getMovieSoundtrackWindow } = require('../services/movieSoundtracks.service');
+const { summarizeMovieSeasons, getMovieEpisodeWindow } = require('../services/movieEpisodes.service');
 
 const getMovies = async (req, res) => {
   const { categoryName, search, view, ids } = req.query;
@@ -17,7 +18,10 @@ const getMovies = async (req, res) => {
 const getMovieById = async (req, res) => {
   const movie = await movieService.getById(req.params.id);
   const data = await attachDocLikeCounts('movie', movie, req.authUser?._id);
-  sendSuccess(res, { data });
+  const detail = req.query?.view === 'detail'
+    ? { ...data, seasons: summarizeMovieSeasons(data.seasons) }
+    : data;
+  sendSuccess(res, { data: detail });
 };
 
 const getMovieCastCounts = async (req, res) => {
@@ -27,6 +31,11 @@ const getMovieCastCounts = async (req, res) => {
 
 const getMovieSoundtracks = async (req, res) => {
   const data = await getMovieSoundtrackWindow(req.params.id, req.query);
+  return sendSuccess(res, { data });
+};
+
+const getMovieEpisodes = async (req, res) => {
+  const data = await getMovieEpisodeWindow(req.params.id, req.query);
   return sendSuccess(res, { data });
 };
 const getMoviesByCategory = async (req, res) => {
@@ -56,6 +65,7 @@ module.exports = {
   getMovieById,
   getMovieCastCounts,
   getMovieSoundtracks,
+  getMovieEpisodes,
   getMoviesByCategory,
   getTopRatedMovies,
 };

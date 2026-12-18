@@ -126,6 +126,23 @@ test('reserved slots allow a jump to the end and drain the demand without anothe
   jest.useRealTimers();
 });
 
+test('opt-in wheel scrolling reveals pending slots while other carousels keep their usual behavior', () => {
+  const report = jest.fn();
+  const row = (wheelScroll) => (
+    <HorizontalScroll wheelScroll={wheelScroll} pendingSlots={6} onVisibleSlots={report}>
+      {Array.from({ length: 8 }, (_, index) => <div key={index}>{index}</div>)}
+    </HorizontalScroll>
+  );
+  const view = render(row(false));
+  const { viewport, track } = layout(view);
+  fireEvent.wheel(viewport, { deltaY: 180 });
+  expect(report).not.toHaveBeenCalled();
+  view.rerender(row(true));
+  fireEvent.wheel(viewport, { deltaY: 180 });
+  expect(track.style.transform).toContain('-180px');
+  expect(report).toHaveBeenLastCalledWith(2);
+});
+
 test('a fling aimed past the old end continues when the next cards arrive', () => {
   const view = render(
     <HorizontalScroll>
