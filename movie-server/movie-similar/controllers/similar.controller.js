@@ -9,10 +9,24 @@
 'use strict';
 
 const asyncHandler = require('../../middleware/asyncHandler');
+const crypto = require('crypto');
+const { badRequest, createHttpError } = require('../../utils/errors');
 const { sendSuccess } = require('../../utils/response');
 const { similarityWeights } = require('../config/similarityWeights');
 const { toMovieId } = require('../repositories/catalog.read');
-const { listSimilarWithMovies } = require('../repositories/similarCache.repository');
+const { listSimilarWithMovies, listSimilarCacheRows, hydrateSimilarRows } = require('../repositories/similarCache.repository');
+
+const toCards = (rows) => rows.filter((row) => row.movie).map((row) => ({
+  ...row.movie,
+  similarMeta: { position: row.position, layer: row.layer, score: row.score },
+}));
+
+const FILTER_FIELDS = {
+  _id: 0, id: 1, category: 1, filterCountry: 1, filterGenre: 1, ageRestriction: 1, rating: 1,
+};
+const CARD_FIELDS = {
+  ...FILTER_FIELDS, title: 1, homeImg: 1, specs: 1, categoryName: 1,
+};
 
 const getSimilarMovies = asyncHandler(async (req, res) => {
   const movieId = toMovieId(req.params.movieId);
@@ -25,20 +39,35 @@ const getSimilarMovies = asyncHandler(async (req, res) => {
   const queryLimit = Number(req.query.limit);
   const limit =
     Number.isFinite(queryLimit) && queryLimit > 0
-      ? Math.min(Math.floor(queryLimit), 100)
+      ? Math.max(1, Math.min(Math.floor(queryLimit), 100))
       : similarityWeights.limit;
 
+  if (req.query.view === 'filters') {
+    const ranked = await listSimilarCacheRows(movieId, { limit: 100 });
+    const movies = (await hydrateSimilarRows(ranked, FILTER_FIELDS)).map((row) => row.movie).filter(Boolean);
+    return sendSuccess(res, { data: { movies } });
+  }
+
+  if (req.query.offset != null) {
+    const offset = Number(req.query.offset);
+    if (!Number.isSafeInteger(offset) || offset < 0) throw badRequest('Invalid similar movie offset');
+    const ranked = await listSimilarCacheRows(movieId, { limit: 100 });
+    const version = crypto.createHash('sha256')
+      .update(JSON.stringify(ranked.map(({ similarMovieId, position, layer, score }) => [similarMovieId, position, layer, score])))
+      .digest('hex');
+    if (req.query.version && req.query.version !== version) {
+      throw createHttpError(409, 'Similar movies changed');
+    }
+    const window = ranked.slice(offset, offset + limit);
+    const movies = toCards(await hydrateSimilarRows(window, CARD_FIELDS));
+    const nextOffset = offset + window.length;
+    return sendSuccess(res, {
+      data: { movieId, movies, total: ranked.length, version, nextOffset, hasMore: nextOffset < ranked.length },
+    });
+  }
+
   const rows = await listSimilarWithMovies(movieId, { limit });
-  const movies = rows
-    .filter((row) => row.movie)
-    .map((row) => ({
-      ...row.movie,
-      similarMeta: {
-        position: row.position,
-        layer: row.layer,
-        score: row.score,
-      },
-    }));
+  const movies = toCards(rows);
 
   return sendSuccess(res, {
     data: {

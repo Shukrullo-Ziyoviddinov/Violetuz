@@ -1,9 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
-import { useMovieDetailSimilarMovies } from '../../hooks/useSimilarMovies';
+import { usePagedSimilarMovies } from '../../hooks/useSimilarMovies';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import ShowMoreButton, { DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
 import { useMovieDetailRow } from './MovieDetailRows';
@@ -13,7 +16,7 @@ import { formatMovieRating } from '../Rating/CalculateRating';
 import './SimilarMovies.css';
 
 /** Poster thumb — faqat real item; rasm tayyor bo‘lguncha shu wrapper ichida loader */
-const SimilarMovieItem = ({ movie, contentLang, getMovieTitle, onOpen, isInWishlist, toggleWishlist, t }) => {
+const SimilarMovieItem = ({ movie, contentLang, getMovieTitle, onOpen, isInWishlist, toggleWishlist, t, nodeRef }) => {
   const imgSrc = movie.homeImg
     ? movie.homeImg[contentLang] || movie.homeImg.uz || movie.homeImg.ru || ''
     : '';
@@ -37,6 +40,7 @@ const SimilarMovieItem = ({ movie, contentLang, getMovieTitle, onOpen, isInWishl
 
   return (
     <div
+      ref={nodeRef}
       className={`similar-movies-item${showImgSkeleton ? ' similar-movies-item--loading' : ''}`}
       onClick={() => !showImgSkeleton && onOpen?.(movie.id)}
       aria-busy={showImgSkeleton || undefined}
@@ -148,8 +152,8 @@ const SimilarMovieItem = ({ movie, contentLang, getMovieTitle, onOpen, isInWishl
   );
 };
 
-const SimilarMovieSkeletonItem = () => (
-  <div className="similar-movies-item similar-movies-item--skeleton" aria-hidden="true">
+const SimilarMovieSkeletonItem = ({ nodeRef }) => (
+  <div ref={nodeRef} className="similar-movies-item similar-movies-item--skeleton" aria-hidden="true">
     <div className="similar-movies-item-image-wrapper">
       <SkeletonLoader
         variant="similar-movies-image"
@@ -183,22 +187,26 @@ const SimilarMovies = ({ currentMovie }) => {
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const movieId = currentMovie?.id;
-  const { movies: similarMovies, isLoading } = useMovieDetailSimilarMovies(movieId);
-
-  const skeletonItems = useMemo(
-    () =>
-      Array.from({ length: DEFAULT_LIMIT }, (_, index) => ({
-        id: `similar-movie-skeleton-${index}`,
-        _skeleton: true,
-      })),
-    []
-  );
-
-  const showSectionSkeleton = !currentMovie || isLoading;
-  const ownedMovies = useMovieDetailRow('similar', similarMovies, DEFAULT_LIMIT);
-  const displayMovies = showSectionSkeleton
-    ? skeletonItems
-    : ownedMovies;
+  const sectionRef = useRef(null);
+  const gridRef = useRef(null);
+  const itemRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  const count = useVisibleCount(gridRef, itemRef);
+  const getLimit = useCallback(() => Math.min(count, DEFAULT_LIMIT), [count]);
+  const { items, lastPage, hasLoaded, hasMore, isFetchingNextPage, fetchNextPage, error, refresh } =
+    usePagedSimilarMovies({ movieId, enabled: visible && count > 0, getLimit });
+  const ownedMovies = useMovieDetailRow('similar', items, DEFAULT_LIMIT);
+  const showSectionSkeleton = !currentMovie || (!hasLoaded && !error);
+  const remaining = Number.isSafeInteger(lastPage?.total)
+    ? Math.max(0, lastPage.total - lastPage.nextOffset)
+    : DEFAULT_LIMIT;
+  const pendingSlots = showSectionSkeleton
+    ? currentMovie && !count ? 1 : DEFAULT_LIMIT
+    : hasMore ? Math.min(remaining, DEFAULT_LIMIT - ownedMovies.length) : 0;
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: visible && hasMore && !error && !isFetchingNextPage && !showSectionSkeleton && pendingSlots > 0,
+    onLoadMore: (slots) => fetchNextPage(Math.min(slots, DEFAULT_LIMIT - ownedMovies.length)),
+  });
 
   const getMovieTitle = (movie) => {
     if (movie.title && typeof movie.title === 'object') {
@@ -212,7 +220,7 @@ const SimilarMovies = ({ currentMovie }) => {
   };
 
   /* Yuklanish tugagach o‘xshash yo‘q — yashirish; loader paytida null emas */
-  if (!showSectionSkeleton && ownedMovies.length === 0) {
+  if (!showSectionSkeleton && !error && !hasMore && ownedMovies.length === 0) {
     return null;
   }
 
@@ -220,6 +228,7 @@ const SimilarMovies = ({ currentMovie }) => {
 
   return (
     <div
+      ref={sectionRef}
       className={`similar-movies${showSectionSkeleton ? ' similar-movies--skeleton' : ''}`}
       aria-busy={showSectionSkeleton || undefined}
     >
@@ -236,13 +245,12 @@ const SimilarMovies = ({ currentMovie }) => {
         )}
         {!showSectionSkeleton && <ShowMoreButton to={moreToPath} />}
       </div>
-      <HorizontalScroll scrollAmount={300}>
-        {displayMovies.map((movie) =>
-          movie._skeleton ? (
-            <SimilarMovieSkeletonItem key={movie.id} />
-          ) : (
+      <div ref={gridRef}>
+        <HorizontalScroll scrollAmount={300} pendingSlots={pendingSlots} onVisibleSlots={notifyNearEnd}>
+          {ownedMovies.map((movie, index) => (
             <SimilarMovieItem
               key={movie.id}
+              nodeRef={index === 0 ? itemRef : undefined}
               movie={movie}
               contentLang={contentLang}
               getMovieTitle={getMovieTitle}
@@ -251,9 +259,14 @@ const SimilarMovies = ({ currentMovie }) => {
               toggleWishlist={toggleWishlist}
               t={t}
             />
-          )
-        )}
-      </HorizontalScroll>
+          ))}
+          {Array.from({ length: pendingSlots }, (_, index) => (
+            <SimilarMovieSkeletonItem key={`similar-pending-${index}`}
+              nodeRef={!ownedMovies.length && index === 0 ? itemRef : undefined} />
+          ))}
+        </HorizontalScroll>
+      </div>
+      {error && <button type="button" onClick={refresh}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
     </div>
   );
 };

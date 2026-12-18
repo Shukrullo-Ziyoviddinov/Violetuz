@@ -19,7 +19,7 @@ export const MoviesApiProvider = ({ children }) => {
   const home = resources?.home === true;
   const wants = (key) => resources?.keys.includes(key);
   const onDemand = resources?.onDemand ?? home;
-  const movieDetail = resources?.movieDetail === true;
+  const movieDetail = resources?.movieDetail === true || resources?.similarPage === true;
   const fullCatalog = !onDemand || wants('movieCatalog');
   const useHomeCards = home && !fullCatalog;
   const moviesQuery = useQuery({

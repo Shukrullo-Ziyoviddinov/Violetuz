@@ -76,11 +76,11 @@ const listAllCatalogMovies = async () =>
  * @param {Array<string|number>} movieIds
  * @returns {Promise<object[]>}
  */
-const findCatalogMoviesByIds = async (movieIds) => {
+const findCatalogMoviesByIds = async (movieIds, projection = SIMILAR_CATALOG_SELECT) => {
   const ids = uniqueMovieIds(movieIds);
   if (!ids.length) return [];
   const rows = await Movie.find({ id: { $in: ids } })
-    .select(SIMILAR_CATALOG_SELECT)
+    .select(projection)
     .lean();
   const byId = new Map(rows.map((row) => [Number(row.id), row]));
   return ids.map((id) => byId.get(id)).filter(Boolean);

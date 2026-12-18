@@ -136,9 +136,13 @@ const listSimilarCacheRows = async (movieId, options = {}) => {
  */
 const listSimilarWithMovies = async (movieId, options = {}) => {
   const rows = await listSimilarCacheRows(movieId, options);
+  return hydrateSimilarRows(rows);
+};
+
+const hydrateSimilarRows = async (rows, projection) => {
   if (!rows.length) return [];
 
-  const catalog = await findCatalogMoviesByIds(rows.map((r) => r.similarMovieId));
+  const catalog = await findCatalogMoviesByIds(rows.map((r) => r.similarMovieId), projection);
   const byId = new Map(catalog.map((m) => [Number(m.id), m]));
 
   return rows.map((row) => ({
@@ -162,5 +166,6 @@ module.exports = {
   replaceSimilarForMovie,
   listSimilarCacheRows,
   listSimilarWithMovies,
+  hydrateSimilarRows,
   clearSimilarForMovie,
 };

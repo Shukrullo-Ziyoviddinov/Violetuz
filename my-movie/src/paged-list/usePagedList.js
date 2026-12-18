@@ -69,6 +69,7 @@ export function usePagedList({
 
   return {
     items,
+    lastPage: query.data?.pages?.[query.data.pages.length - 1],
     hasMore: Boolean(query.hasNextPage),
     isLoading: query.isLoading,
     hasLoaded: Boolean(query.data),

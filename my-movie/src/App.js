@@ -32,6 +32,7 @@ import './App.css';
 
 const FeedPage = lazy(() => import('./pages/feedPage'));
 const RecommendedPage = lazy(() => import('./pages/RecommendedPage'));
+const SimilarMoviesPage = lazy(() => import('./pages/SimilarMoviesPage'));
 const TrailerRecommendedPage = lazy(() => import('./trailer-home-feed/TrailerRecommendedPage'));
 const TrillerRecommendedPage = lazy(() => import('./components/Triller/TrillerRecommendedPage'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
@@ -104,7 +105,7 @@ function AppShell() {
             <Route path="/feed" element={<FeedPage />} />
             <Route path="/category/:categoryId" element={<RecommendedPage />} />
             <Route path="/studio/:studioId" element={<RecommendedPage />} />
-            <Route path="/similar-movies/:movieId" element={<RecommendedPage />} />
+            <Route path="/similar-movies/:movieId" element={<SimilarMoviesPage />} />
             <Route path="/movie/:id" element={<MovieDetail />} />
             <Route path="/movie/:id/trailer" element={<TrailerPage />} />
             <Route path="/triller" element={<TrillerPage />} />
@@ -149,7 +150,8 @@ function CatalogProviders() {
   const { pathname, key } = useLocation();
   const home = pathname === '/';
   const movieDetail = /^\/movie\/[^/]+\/?$/i.test(pathname);
-  const onDemand = home || movieDetail;
+  const similarPage = /^\/similar-movies\/[^/]+\/?$/i.test(pathname);
+  const onDemand = home || movieDetail || similarPage;
   const [demand, setDemand] = useState(null);
   const request = useCallback((keys) => {
     if (!onDemand) return;
@@ -161,7 +163,7 @@ function CatalogProviders() {
   }, [onDemand, key]);
   const keys = demand?.routeKey === key ? demand.keys : [];
   return (
-    <HomeResourcesContext.Provider value={{ home, movieDetail, onDemand, request, keys }}>
+    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, onDemand, request, keys }}>
       <MoviesApiProvider>
         <ActorsApiProvider>
           <MusicApiProvider>

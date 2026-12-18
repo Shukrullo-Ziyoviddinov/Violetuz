@@ -1,20 +1,16 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { fetchSimilarMovies } from '../api/movieSimilarApi';
+import { useEffect, useId, useState } from 'react';
+import { fetchSimilarMovies, fetchSimilarMovieWindow } from '../api/movieSimilarApi';
+import { usePagedList } from '../paged-list/usePagedList';
 
-export function useMovieDetailSimilarMovies(movieId, { enabled = true } = {}) {
-  const id = String(movieId ?? '').trim();
-  const query = useQuery({
-    queryKey: ['movie-detail-similar', id],
-    queryFn: ({ signal }) => fetchSimilarMovies(id, { signal }),
-    enabled: enabled && Boolean(id),
-    staleTime: 60_000,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: 1,
+export function usePagedSimilarMovies({ movieId, enabled, getLimit, scope = 'detail' }) {
+  const visitId = useId();
+  return usePagedList({
+    queryKey: ['similar-movies-window', scope, String(movieId ?? ''), visitId],
+    enabled: Boolean(movieId && enabled),
+    getLimit,
+    staleTime: Infinity,
+    fetchPage: (options) => fetchSimilarMovieWindow(movieId, options),
   });
-  return { movies: query.data ?? [], isLoading: query.isPending && Boolean(id) };
 }
 
 /**
