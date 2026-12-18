@@ -1,28 +1,11 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import DeferredHomeBlock from '../../pages/DeferredHomeBlock';
-import { useMusicApi } from '../../context/MusicApiContext';
 import { useWishlist } from '../../context/WishlistContext';
-import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
-import { formatArtistNames } from '../../pageMusic/useArtistCycle';
+import MovieSoundtrackRow from './MovieSoundtrackRow';
 import './MovieSoundtrackClips.css';
-
-const clipIds = (movie) => {
-  const list = movie?.movieSauntrikVideo;
-  if (!Array.isArray(list)) return [];
-  const seen = new Set();
-  const ids = [];
-  for (const raw of list) {
-    const id = Number(raw);
-    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
-};
 
 const clipTitle = (clip) => {
   const title = clip?.title;
@@ -36,7 +19,7 @@ const videoKind = (item) => {
   return type === 'konsert' || type === 'concert' ? 'konsert' : 'klip';
 };
 
-const SoundtrackClipCard = ({ clip, artistName, onOpen }) => {
+const SoundtrackClipCard = ({ clip, artistName, onOpen, nodeRef }) => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const imgSrc = typeof clip.img === 'string' ? clip.img : '';
   const { imgRef, onLoad, onError, failed } = useImageReady(imgSrc);
@@ -52,6 +35,7 @@ const SoundtrackClipCard = ({ clip, artistName, onOpen }) => {
 
   return (
     <div
+      ref={nodeRef}
       className="movie-soundtrack-clip-card"
       onClick={open}
       role="link"
@@ -93,8 +77,8 @@ const SoundtrackClipCard = ({ clip, artistName, onOpen }) => {
  * Kino videolari. movieSauntrikVideo dagi id ni klip yoki konsert katalogidan o‘qiydi.
  * Id ikkalasida ham bo‘lsa tushib qoladi. Tartib massiv tartibi. Algoritm yo‘q.
  */
-const SoundtrackClipCardSkeleton = () => (
-  <div className="movie-soundtrack-clip-card movie-soundtrack-clip-card--skeleton" aria-hidden="true">
+const SoundtrackClipCardSkeleton = ({ nodeRef }) => (
+  <div ref={nodeRef} className="movie-soundtrack-clip-card movie-soundtrack-clip-card--skeleton" aria-hidden="true">
     <div className="movie-soundtrack-clip-cover">
       <SkeletonLoader variant="movie-soundtrack-clip-cover" />
       <span className="movie-soundtrack-clip-save movie-soundtrack-clip-save--skeleton">
@@ -111,70 +95,18 @@ const SoundtrackClipCardSkeleton = () => (
   </div>
 );
 
-const SKELETON_COUNT = 4;
-
-const MovieSoundtrackClips = ({ movie, title, pending = false }) => {
+export default function MovieSoundtrackClips({ movie, title, pending = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { getClipByIdLocal, getConcertByIdLocal, getArtistById, clipsLoading, concertsLoading, artistsLoading } = useMusicApi();
-  const ids = useMemo(() => clipIds(movie), [movie]);
-  const clips = useMemo(
-    () => ids.map((id) => {
-      const clip = getClipByIdLocal(id);
-      const concert = getConcertByIdLocal(id);
-      if (clip && concert) return null;
-      return clip || concert || null;
-    }).filter(Boolean),
-    [ids, getClipByIdLocal, getConcertByIdLocal]
-  );
-  const showSkeleton = pending || (ids.length > 0 && (clipsLoading || concertsLoading || artistsLoading));
-  const skeletonKeys = ids.length > 0 ? ids : Array.from({ length: SKELETON_COUNT }, (_, index) => `pending-${index}`);
-
-  if (!showSkeleton && clips.length === 0) return null;
-
   const heading = title || t('detail.movieSoundtrackClips', 'Saundtrek videolar');
   const openClip = (id) => navigate(`/music/video/${id}`);
-
-  if (showSkeleton) {
-    return (
-      <section className="movie-soundtrack-clips movie-soundtrack-clips--skeleton" aria-busy="true" aria-label={heading}>
-        <h2 className="movie-soundtrack-clips-title movie-soundtrack-clips-title--skeleton">
-          <SkeletonLoader variant="movie-soundtrack-clips-title" />
-        </h2>
-        <HorizontalScroll>
-          {skeletonKeys.map((id) => (
-            <SoundtrackClipCardSkeleton key={id} />
-          ))}
-        </HorizontalScroll>
-      </section>
-    );
-  }
-
   return (
-    <section className="movie-soundtrack-clips" aria-label={heading}>
-      <h2 className="movie-soundtrack-clips-title">{heading}</h2>
-      <HorizontalScroll>
-        {clips.map((clip) => (
-          <SoundtrackClipCard
-            key={clip.id}
-            clip={clip}
-            artistName={formatArtistNames(clip.artistId, getArtistById)}
-            onOpen={openClip}
-          />
-        ))}
-      </HorizontalScroll>
-    </section>
-  );
-};
-
-const RESOURCES = ['clips', 'concerts', 'artists'];
-
-export default function MovieSoundtrackClipsSection({ defer = false, ...props }) {
-  if (!defer) return <MovieSoundtrackClips {...props} />;
-  if (!clipIds(props.movie).length) return null;
-  return (
-    <DeferredHomeBlock resources={RESOURCES} placeholder={<MovieSoundtrackClips {...props} pending />}>
-      <MovieSoundtrackClips {...props} />
-    </DeferredHomeBlock>
+    <MovieSoundtrackRow movie={movie} kind="video" pending={pending} heading={heading}
+      className="movie-soundtrack-clips" titleVariant="movie-soundtrack-clips-title"
+      CardSkeleton={SoundtrackClipCardSkeleton}
+      renderCard={(clip, nodeRef) => (
+        <SoundtrackClipCard key={clip.id} clip={clip} artistName={clip.artistName} onOpen={openClip} nodeRef={nodeRef} />
+      )}
+    />
   );
 }

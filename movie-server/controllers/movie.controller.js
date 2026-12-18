@@ -3,6 +3,7 @@ const { sendSuccess } = require('../utils/response');
 const { attachDocLikeCounts } = require('../utils/reactionCounts');
 const { badRequest } = require('../utils/errors');
 const { getTopRatedMovieWindow } = require('../services/topRatedMovies.service');
+const { getMovieSoundtrackWindow } = require('../services/movieSoundtracks.service');
 
 const getMovies = async (req, res) => {
   const { categoryName, search, view, ids } = req.query;
@@ -24,6 +25,10 @@ const getMovieCastCounts = async (req, res) => {
   return sendSuccess(res, { data });
 };
 
+const getMovieSoundtracks = async (req, res) => {
+  const data = await getMovieSoundtrackWindow(req.params.id, req.query);
+  return sendSuccess(res, { data });
+};
 const getMoviesByCategory = async (req, res) => {
   const movies = await movieService.getByCategory(req.params.categoryName);
   sendSuccess(res, {
@@ -50,6 +55,7 @@ module.exports = {
   getMovies,
   getMovieById,
   getMovieCastCounts,
+  getMovieSoundtracks,
   getMoviesByCategory,
   getTopRatedMovies,
 };

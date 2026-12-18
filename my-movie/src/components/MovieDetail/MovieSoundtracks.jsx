@@ -1,28 +1,11 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import DeferredHomeBlock from '../../pages/DeferredHomeBlock';
-import { useMusicApi } from '../../context/MusicApiContext';
 import { useWishlist } from '../../context/WishlistContext';
-import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
-import { formatArtistNames } from '../../pageMusic/useArtistCycle';
+import MovieSoundtrackRow from './MovieSoundtrackRow';
 import './MovieSoundtracks.css';
-
-const soundtrackIds = (movie) => {
-  const list = movie?.movieSauntrik;
-  if (!Array.isArray(list)) return [];
-  const seen = new Set();
-  const ids = [];
-  for (const raw of list) {
-    const id = Number(raw);
-    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
-};
 
 const trackTitle = (track) => {
   const title = track?.title;
@@ -31,7 +14,7 @@ const trackTitle = (track) => {
   return String(title);
 };
 
-const SoundtrackCard = ({ track, artistName, onOpen }) => {
+const SoundtrackCard = ({ track, artistName, onOpen, nodeRef }) => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const imgSrc = typeof track.img === 'string' ? track.img : '';
   const { imgRef, onLoad, onError, failed } = useImageReady(imgSrc);
@@ -45,7 +28,7 @@ const SoundtrackCard = ({ track, artistName, onOpen }) => {
   };
 
   return (
-    <div className="movie-soundtrack-card" onClick={open} role="link" tabIndex={0} onKeyDown={(event) => {
+    <div ref={nodeRef} className="movie-soundtrack-card" onClick={open} role="link" tabIndex={0} onKeyDown={(event) => {
       if (event.key === 'Enter') open();
     }}>
       <div className="movie-soundtrack-cover">
@@ -81,8 +64,8 @@ const SoundtrackCard = ({ track, artistName, onOpen }) => {
  * Kino saundtreklari. movieSauntrik dagi id larni musiqa katalogidan o‘qiydi.
  * Tartib massiv tartibi. Algoritm yo‘q.
  */
-const SoundtrackCardSkeleton = () => (
-  <div className="movie-soundtrack-card movie-soundtrack-card--skeleton" aria-hidden="true">
+const SoundtrackCardSkeleton = ({ nodeRef }) => (
+  <div ref={nodeRef} className="movie-soundtrack-card movie-soundtrack-card--skeleton" aria-hidden="true">
     <div className="movie-soundtrack-cover">
       <SkeletonLoader variant="movie-soundtrack-cover" />
       <span className="movie-soundtrack-save movie-soundtrack-save--skeleton">
@@ -99,65 +82,18 @@ const SoundtrackCardSkeleton = () => (
   </div>
 );
 
-const SKELETON_COUNT = 4;
-
-const MovieSoundtracks = ({ movie, title, pending = false }) => {
+export default function MovieSoundtracks({ movie, title, pending = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { getMusicByIdLocal, getArtistById, musicLoading, artistsLoading } = useMusicApi();
-  const ids = useMemo(() => soundtrackIds(movie), [movie]);
-  const tracks = useMemo(
-    () => ids.map((id) => getMusicByIdLocal(id)).filter(Boolean),
-    [ids, getMusicByIdLocal]
-  );
-  const showSkeleton = pending || (ids.length > 0 && (musicLoading || artistsLoading));
-  const skeletonKeys = ids.length > 0 ? ids : Array.from({ length: SKELETON_COUNT }, (_, index) => `pending-${index}`);
-
-  if (!showSkeleton && tracks.length === 0) return null;
-
   const heading = title || t('detail.movieSoundtracks', 'Saundtrek');
   const openTrack = (id) => navigate(`/music/${id}`);
-
-  if (showSkeleton) {
-    return (
-      <section className="movie-soundtracks movie-soundtracks--skeleton" aria-busy="true" aria-label={heading}>
-        <h2 className="movie-soundtracks-title movie-soundtracks-title--skeleton">
-          <SkeletonLoader variant="movie-soundtrack-section-title" />
-        </h2>
-        <HorizontalScroll>
-          {skeletonKeys.map((id) => (
-            <SoundtrackCardSkeleton key={id} />
-          ))}
-        </HorizontalScroll>
-      </section>
-    );
-  }
-
   return (
-    <section className="movie-soundtracks" aria-label={heading}>
-      <h2 className="movie-soundtracks-title">{heading}</h2>
-      <HorizontalScroll>
-        {tracks.map((track) => (
-          <SoundtrackCard
-            key={track.id}
-            track={track}
-            artistName={formatArtistNames(track.artistId, getArtistById)}
-            onOpen={openTrack}
-          />
-        ))}
-      </HorizontalScroll>
-    </section>
-  );
-};
-
-const RESOURCES = ['music', 'artists'];
-
-export default function MovieSoundtracksSection({ defer = false, ...props }) {
-  if (!defer) return <MovieSoundtracks {...props} />;
-  if (!soundtrackIds(props.movie).length) return null;
-  return (
-    <DeferredHomeBlock resources={RESOURCES} placeholder={<MovieSoundtracks {...props} pending />}>
-      <MovieSoundtracks {...props} />
-    </DeferredHomeBlock>
+    <MovieSoundtrackRow movie={movie} kind="music" pending={pending} heading={heading}
+      className="movie-soundtracks" titleVariant="movie-soundtrack-section-title"
+      CardSkeleton={SoundtrackCardSkeleton}
+      renderCard={(track, nodeRef) => (
+        <SoundtrackCard key={track.id} track={track} artistName={track.artistName} onOpen={openTrack} nodeRef={nodeRef} />
+      )}
+    />
   );
 }

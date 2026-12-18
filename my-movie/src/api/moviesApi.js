@@ -19,6 +19,18 @@ const fetchJson = async (url, signal) => {
   return res.json();
 };
 
+export async function fetchMovieSoundtrackWindow(movieId, kind, { offset, limit, version, signal }) {
+  const query = new URLSearchParams({ kind, offset: String(offset), limit: String(limit) });
+  if (version) query.set('version', version);
+  const result = await fetchJson(`${API_BASE_URL}/movies/${encodeURIComponent(movieId)}/soundtracks?${query}`, signal);
+  const page = result?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset) ||
+      !Number.isSafeInteger(page.total) || typeof page.hasMore !== 'boolean' || typeof page.version !== 'string') {
+    throw new Error('Invalid soundtrack window');
+  }
+  return page;
+}
+
 export const fetchAllMovies = async () => {
   const data = await fetchJson(`${API_BASE_URL}/movies`);
   return normalizeMoviesPayload(data);
