@@ -22,6 +22,7 @@ const fetchSimilarData = async (movieId, options = {}) => {
   }
   if (options.offset != null) params.set('offset', String(options.offset));
   if (options.version) params.set('version', options.version);
+  if (options.excludeIds?.length) params.set('exclude', options.excludeIds.join(','));
   if (options.view) params.set('view', options.view);
 
   const query = params.toString();
@@ -56,7 +57,7 @@ export async function fetchSimilarMovieWindow(movieId, options) {
       typeof data.hasMore !== 'boolean' || typeof data.version !== 'string') {
     throw new Error('Invalid similar movie window');
   }
-  return { items: data.movies, nextOffset: data.nextOffset, hasMore: data.hasMore, version: data.version, total: data.total };
+  return { items: data.movies, nextOffset: data.nextOffset, hasMore: data.hasMore, version: data.version, total: data.total, remaining: data.remaining };
 }
 
 export async function fetchSimilarMovieFilters(movieId, signal) {

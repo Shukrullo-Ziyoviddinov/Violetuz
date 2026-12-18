@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useLayoutEffect, useState } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 
 const MovieDetailRowsContext = createContext(null);
 
@@ -11,15 +11,32 @@ export function MovieDetailRows({ children }) {
   );
 }
 
+export function useMovieDetailExcludedIds(row) {
+  const context = useContext(MovieDetailRowsContext);
+  const owners = context?.owners;
+  return useMemo(() => [...(owners ?? [])]
+    .filter(([, owner]) => owner !== row)
+    .map(([id]) => id), [owners, row]);
+}
+
 export function useMovieDetailRow(row, movies, limit = movies.length) {
   const context = useContext(MovieDetailRowsContext);
   const setOwners = context?.setOwners;
+  const uniqueMovies = useMemo(() => {
+    const seen = new Set();
+    return movies.filter(({ id }) => {
+      const key = String(id);
+      if (id == null || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [movies]);
 
   useLayoutEffect(() => {
     if (!setOwners) return;
     setOwners((previous) => {
       const next = new Map(previous);
-      const ids = movies.map(({ id }) => String(id));
+      const ids = uniqueMovies.map(({ id }) => String(id));
       const candidates = new Set(ids);
       for (const [id, owner] of previous) {
         if (owner === row && !candidates.has(id)) next.delete(id);
@@ -35,9 +52,9 @@ export function useMovieDetailRow(row, movies, limit = movies.length) {
         [...next].every(([id, owner]) => previous.get(id) === owner);
       return unchanged ? previous : next;
     });
-  }, [row, movies, limit, setOwners, context?.owners]);
+  }, [row, uniqueMovies, limit, setOwners, context?.owners]);
 
   return context
-    ? movies.filter(({ id }) => context.owners.get(String(id)) === row).slice(0, limit)
-    : movies.slice(0, limit);
+    ? uniqueMovies.filter(({ id }) => context.owners.get(String(id)) === row).slice(0, limit)
+    : uniqueMovies.slice(0, limit);
 }

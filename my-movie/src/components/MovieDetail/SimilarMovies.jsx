@@ -9,7 +9,7 @@ import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import ShowMoreButton, { DEFAULT_LIMIT } from '../ShowMoreButton/ShowMoreButton';
-import { useMovieDetailRow } from './MovieDetailRows';
+import { useMovieDetailExcludedIds, useMovieDetailRow } from './MovieDetailRows';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
 import { formatMovieRating } from '../Rating/CalculateRating';
@@ -193,11 +193,12 @@ const SimilarMovies = ({ currentMovie }) => {
   const visible = useSectionInView(sectionRef);
   const count = useVisibleCount(gridRef, itemRef);
   const getLimit = useCallback(() => Math.min(count, DEFAULT_LIMIT), [count]);
+  const excludeIds = useMovieDetailExcludedIds('similar');
   const { items, lastPage, hasLoaded, hasMore, isFetchingNextPage, fetchNextPage, error, refresh } =
-    usePagedSimilarMovies({ movieId, enabled: visible && count > 0, getLimit });
+    usePagedSimilarMovies({ movieId, enabled: visible && count > 0, getLimit, excludeIds });
   const ownedMovies = useMovieDetailRow('similar', items, DEFAULT_LIMIT);
   const showSectionSkeleton = !currentMovie || (!hasLoaded && !error);
-  const remaining = Number.isSafeInteger(lastPage?.total)
+  const remaining = Number.isSafeInteger(lastPage?.remaining) ? lastPage.remaining : Number.isSafeInteger(lastPage?.total)
     ? Math.max(0, lastPage.total - lastPage.nextOffset)
     : DEFAULT_LIMIT;
   const pendingSlots = showSectionSkeleton

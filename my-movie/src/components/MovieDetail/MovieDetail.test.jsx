@@ -23,7 +23,9 @@ jest.mock('./WatchModal', () => ({ movie }) => <div data-testid="player">{movie.
 jest.mock('./SimilarMovies', () => ({ currentMovie }) => (
   <div data-testid={currentMovie ? 'similar' : 'similar-placeholder'} />
 ));
-jest.mock('./MovieDetailForYou', () => () => <div data-testid="recommendations" />);
+jest.mock('./MovieDetailForYou', () => ({ movieId }) => (
+  <div data-testid={movieId == null ? 'recommendations-placeholder' : 'recommendations'} />
+));
 jest.mock('./MovieComments', () => () => null);
 jest.mock('./MovieDetailMoreModal', () => () => null);
 jest.mock('./MovieDetailActionsModal', () => () => null);
@@ -67,6 +69,12 @@ test('opens the selected movie without downloading the catalog and activates sim
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/movies/12']);
     expect(screen.queryByTestId('similar')).toBeNull();
     expect(screen.queryByTestId('recommendations')).toBeNull();
+    const recommendationsPlaceholder = screen.getByTestId('recommendations-placeholder');
+    const recommendationsObserver = [...observed].find(([node]) => node.contains(recommendationsPlaceholder));
+    expect(recommendationsObserver[0].classList.contains('movie-detail-for-you-region')).toBe(true);
+    act(() => recommendationsObserver[1]([{ isIntersecting: true }]));
+    expect(screen.getByTestId('recommendations')).toBeTruthy();
+    expect(screen.queryByTestId('similar')).toBeNull();
     const placeholder = screen.getByTestId('similar-placeholder');
     const observer = [...observed].find(([node]) => node.contains(placeholder));
     act(() => observer[1]([{ isIntersecting: true }]));
@@ -78,6 +86,7 @@ test('opens the selected movie without downloading the catalog and activates sim
     await waitFor(() => expect(screen.getByTestId('player').textContent).toBe('/api/movies/24'));
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/movies/12', '/api/movies/24']);
     expect(screen.queryByTestId('similar')).toBeNull();
+    expect(screen.queryByTestId('recommendations')).toBeNull();
   } finally {
     view.unmount();
     client.clear();

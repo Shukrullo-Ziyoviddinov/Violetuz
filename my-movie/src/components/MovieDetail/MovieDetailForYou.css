@@ -269,6 +269,19 @@
 }
 
 @media (min-width: 901px) {
+  .movie-detail-for-you-region {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--movie-detail-for-you-width, clamp(240px, 26vw, 380px));
+    pointer-events: none;
+  }
+
+  .movie-detail-for-you-region > .movie-detail-for-you {
+    width: 100%;
+  }
+
   .movie-detail-for-you {
     position: absolute;
     top: 0;

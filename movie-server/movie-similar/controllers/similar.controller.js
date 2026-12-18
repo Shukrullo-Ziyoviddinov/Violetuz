@@ -28,6 +28,16 @@ const CARD_FIELDS = {
   ...FILTER_FIELDS, title: 1, homeImg: 1, specs: 1, categoryName: 1,
 };
 
+const readRanked = async (movieId) => {
+  const rows = await listSimilarCacheRows(movieId, { limit: 100 });
+  const seen = new Set([movieId]);
+  return rows.filter(({ similarMovieId }) => {
+    if (seen.has(similarMovieId)) return false;
+    seen.add(similarMovieId);
+    return true;
+  });
+};
+
 const getSimilarMovies = asyncHandler(async (req, res) => {
   const movieId = toMovieId(req.params.movieId);
   if (movieId == null) {
@@ -43,7 +53,7 @@ const getSimilarMovies = asyncHandler(async (req, res) => {
       : similarityWeights.limit;
 
   if (req.query.view === 'filters') {
-    const ranked = await listSimilarCacheRows(movieId, { limit: 100 });
+    const ranked = await readRanked(movieId);
     const movies = (await hydrateSimilarRows(ranked, FILTER_FIELDS)).map((row) => row.movie).filter(Boolean);
     return sendSuccess(res, { data: { movies } });
   }
@@ -51,18 +61,24 @@ const getSimilarMovies = asyncHandler(async (req, res) => {
   if (req.query.offset != null) {
     const offset = Number(req.query.offset);
     if (!Number.isSafeInteger(offset) || offset < 0) throw badRequest('Invalid similar movie offset');
-    const ranked = await listSimilarCacheRows(movieId, { limit: 100 });
+    const ranked = await readRanked(movieId);
     const version = crypto.createHash('sha256')
       .update(JSON.stringify(ranked.map(({ similarMovieId, position, layer, score }) => [similarMovieId, position, layer, score])))
       .digest('hex');
     if (req.query.version && req.query.version !== version) {
       throw createHttpError(409, 'Similar movies changed');
     }
-    const window = ranked.slice(offset, offset + limit);
+    const excluded = new Set(String(req.query.exclude ?? '').split(',').filter(Boolean).map(Number));
+    const window = [];
+    let nextOffset = offset;
+    while (nextOffset < ranked.length && window.length < limit) {
+      const row = ranked[nextOffset++];
+      if (!excluded.has(row.similarMovieId)) window.push(row);
+    }
     const movies = toCards(await hydrateSimilarRows(window, CARD_FIELDS));
-    const nextOffset = offset + window.length;
+    const remaining = ranked.slice(nextOffset).filter((row) => !excluded.has(row.similarMovieId)).length;
     return sendSuccess(res, {
-      data: { movieId, movies, total: ranked.length, version, nextOffset, hasMore: nextOffset < ranked.length },
+      data: { movieId, movies, total: ranked.length, version, nextOffset, remaining, hasMore: remaining > 0 },
     });
   }
 

@@ -2,14 +2,14 @@ import { useEffect, useId, useState } from 'react';
 import { fetchSimilarMovies, fetchSimilarMovieWindow } from '../api/movieSimilarApi';
 import { usePagedList } from '../paged-list/usePagedList';
 
-export function usePagedSimilarMovies({ movieId, enabled, getLimit, scope = 'detail' }) {
+export function usePagedSimilarMovies({ movieId, enabled, getLimit, excludeIds = [], scope = 'detail' }) {
   const visitId = useId();
   return usePagedList({
     queryKey: ['similar-movies-window', scope, String(movieId ?? ''), visitId],
     enabled: Boolean(movieId && enabled),
     getLimit,
     staleTime: Infinity,
-    fetchPage: (options) => fetchSimilarMovieWindow(movieId, options),
+    fetchPage: (options) => fetchSimilarMovieWindow(movieId, { ...options, excludeIds }),
   });
 }
 

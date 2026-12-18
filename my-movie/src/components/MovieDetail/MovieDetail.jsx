@@ -2244,7 +2244,7 @@ const MovieDetailContent = ({ id }) => {
             <MovieSoundtracks movie={movie} defer />
             <MovieSoundtrackClips movie={movie} title="Saundtrek videolar" defer />
           </div>
-          <DeferredHomeBlock>
+          <DeferredHomeBlock className="movie-detail-for-you-region" placeholder={<MovieDetailForYou />}>
             <MovieDetailForYou movieId={movie.id} />
           </DeferredHomeBlock>
           </div>
