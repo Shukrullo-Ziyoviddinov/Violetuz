@@ -6,7 +6,7 @@ import { useMusicApi } from '../../context/MusicApiContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
-import { fetchMovieCastCounts } from '../../api/moviesApi';
+import { fetchMovieCastCounts, fetchMovieMediaWindow } from '../../api/moviesApi';
 import { useHomeResourceRequest, useHomeResources } from '../../context/HomeResourcesContext';
 import DeferredHomeBlock from '../../pages/DeferredHomeBlock';
 import { useSectionInView } from '../../paged-list/useSectionInView';
@@ -18,6 +18,7 @@ import MovieSoundtracks from './MovieSoundtracks';
 import MovieSoundtrackClips from './MovieSoundtrackClips';
 import MovieDetailForYou from './MovieDetailForYou';
 import MovieDetailEpisodes from './MovieDetailEpisodes';
+import MovieDetailMediaRow from './MovieDetailMediaRow';
 import { MovieDetailRows } from './MovieDetailRows';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import ChanelDetailProfile from '../Chanel/ChanelDetailProfile';
@@ -206,6 +207,66 @@ const seasonEpisodeCount = (season, lang) =>
 /** Mavsumda shu til videosi bormi */
 const seasonHasLang = (season, lang) => seasonEpisodeCount(season, lang) > 0;
 
+const mediaCount = (movie, kind) => movie?.mediaCounts?.[kind] ??
+  (Array.isArray(movie?.[kind]) ? movie[kind].filter((item) =>
+    Boolean(typeof item === 'string' ? item : item?.src)).length : 0);
+
+const clipTitleForLanguage = (clip, lang) => {
+  const title = clip?.title;
+  return title && typeof title === 'object' ? title[lang] || title.uz || title.ru || '' : String(title || '');
+};
+
+function findMediaSelectionIndex(items, selected) {
+  if (!selected) return -1;
+  const matches = (item) => item.src === selected.src &&
+    JSON.stringify(item.title ?? '') === JSON.stringify(selected.title ?? '');
+  const exact = items.findIndex((item) => item.index === selected.index && matches(item));
+  if (exact >= 0) return exact;
+  const sameMedia = items.findIndex(matches);
+  return sameMedia >= 0 ? sameMedia : items.findIndex((item) => item.src === selected.src);
+}
+
+function useMovieMediaGallery(movieId, kind, selection, total) {
+  const enabled = Boolean(movieId && selection && (selection.total ?? total) > 1);
+  const query = useQuery({
+    queryKey: ['movie-media-gallery', movieId, kind, selection?.version],
+    enabled,
+    staleTime: (query) => query.state.data?.version === selection?.version ? Infinity : 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: (count, error) => count < 1 && error.status !== 409,
+    queryFn: async ({ signal }) => {
+      try {
+        return await fetchMovieMediaWindow(movieId, kind, { gallery: true, version: selection.version, signal });
+      } catch (error) {
+        if (error.status !== 409 || signal.aborted) throw error;
+        return fetchMovieMediaWindow(movieId, kind, { gallery: true, signal });
+      }
+    },
+  });
+  const items = query.data?.items ?? [];
+  const index = findMediaSelectionIndex(items, selection?.item);
+  return {
+    items: index >= 0 ? items : selection ? [selection.item] : [],
+    currentIndex: Math.max(0, index),
+    loading: enabled && query.isFetching,
+    error: enabled && query.isError,
+    removed: enabled && query.isSuccess && index < 0,
+    retry: query.refetch,
+  };
+}
+
+function mediaGalleryStatus(gallery, t) {
+  if (gallery.loading) return <span role="status">{t('trailerFeed.loading', 'Yuklanmoqda…')}</span>;
+  if (gallery.error) return (
+    <span role="alert">
+      {t('detail.mediaLoadError', 'Lavhalarni yuklab bo‘lmadi.')} <button type="button" onClick={() => gallery.retry()}>{t('trailerFeed.refresh', 'Yangilash')}</button>
+    </span>
+  );
+  if (gallery.removed) return <span role="status">{t('detail.mediaChanged', 'Lavhalar ro‘yxati yangilandi.')}</span>;
+  return null;
+}
+
 /** Season episode thumb — global qisim + video daqiqasi (metadata) */
 const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen, nodeRef }) => {
   const videoRef = useRef(null);
@@ -346,7 +407,7 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen, node
 };
 
 /** Clip thumb — skeleton until preview video is ready from server */
-const MovieDetailClipThumb = ({ clip, onOpen }) => {
+const MovieDetailClipThumb = ({ clip, onOpen, nodeRef }) => {
   const videoRef = useRef(null);
   const videoSrc = clip?.src ? encodeURI(clip.src) : '';
   const [ready, setReady] = useState(false);
@@ -371,6 +432,8 @@ const MovieDetailClipThumb = ({ clip, onOpen }) => {
       const el = videoRef.current;
       if (el && el.readyState >= HTMLMediaElement.HAVE_METADATA) {
         setReady(true);
+      } else {
+        setFailed(true);
       }
     }, 20000);
     return () => {
@@ -396,6 +459,7 @@ const MovieDetailClipThumb = ({ clip, onOpen }) => {
 
   return (
     <div
+      ref={nodeRef}
       className={`movie-detail-clip-item${showSkeleton ? ' movie-detail-clip-item--loading' : ''}`}
       role="button"
       tabIndex={0}
@@ -415,7 +479,7 @@ const MovieDetailClipThumb = ({ clip, onOpen }) => {
         const v = e.currentTarget.querySelector('video');
         if (v) {
           v.pause();
-          v.currentTime = 0;
+          if (v.readyState >= HTMLMediaElement.HAVE_METADATA) v.currentTime = 0;
         }
       }}
       aria-busy={showSkeleton || undefined}
@@ -466,7 +530,7 @@ const MovieDetailClipThumb = ({ clip, onOpen }) => {
 };
 
 /** Scene still thumb — skeleton until image loads; size matches .movie-detail-scene-item */
-const MovieDetailSceneThumb = ({ src, index, onOpen }) => {
+const MovieDetailSceneThumb = ({ src, index, onOpen, nodeRef }) => {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -479,6 +543,7 @@ const MovieDetailSceneThumb = ({ src, index, onOpen }) => {
 
   return (
     <button
+      ref={nodeRef}
       type="button"
       className={`movie-detail-scene-item${showSkeleton ? ' movie-detail-scene-item--loading' : ''}`}
       onClick={() => onOpen?.(index)}
@@ -589,10 +654,8 @@ const MovieDetailContent = ({ id }) => {
     if (commentsVisible) setCommentsRequested(true);
   }, [commentsVisible]);
   const [commentsCount, setCommentsCount] = useState(0);
-  const [imgModalOpen, setImgModalOpen] = useState(false);
-  const [imgModalIndex, setImgModalIndex] = useState(0);
-  const [clipModalOpen, setClipModalOpen] = useState(false);
-  const [activeClipIdx, setActiveClipIdx] = useState(0);
+  const [sceneSelection, setSceneSelection] = useState(null);
+  const [clipSelection, setClipSelection] = useState(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [movieRatingValue, setMovieRatingValue] = useState(0);
   const [userLastVote, setUserLastVote] = useState(null);
@@ -618,6 +681,11 @@ const MovieDetailContent = ({ id }) => {
     retry: (failureCount, error) => error.status !== 404 && failureCount < 1,
   });
   const movie = movieQuery.data;
+  const sceneCount = mediaCount(movie, 'scenes');
+  const clipCount = mediaCount(movie, 'clips');
+  const sceneGallery = useMovieMediaGallery(movie?.id, 'scenes', sceneSelection, sceneCount);
+  const clipGallery = useMovieMediaGallery(movie?.id, 'clips', clipSelection, clipCount);
+  const activeClip = clipGallery.items[clipGallery.currentIndex];
   const resources = useHomeResources();
   const castCountsQuery = useQuery({
     queryKey: ['movie-cast-counts', movieId],
@@ -679,10 +747,8 @@ const MovieDetailContent = ({ id }) => {
   }, [movie?.id]);
 
   useEffect(() => {
-    setImgModalOpen(false);
-    setImgModalIndex(0);
-    setClipModalOpen(false);
-    setActiveClipIdx(0);
+    setSceneSelection(null);
+    setClipSelection(null);
   }, [movie?.id]);
 
   useEffect(() => {
@@ -712,42 +778,6 @@ const MovieDetailContent = ({ id }) => {
       cancelled = true;
     };
   }, [movie, isLoggedIn]);
-
-  const sceneSrcs = useMemo(() => {
-    const raw = movie?.scenes;
-    if (!Array.isArray(raw) || !raw.length) return [];
-    return raw
-      .map((s) => (typeof s === 'string' ? s : s?.src))
-      .filter(Boolean);
-  }, [movie?.scenes]);
-
-  const clipItems = useMemo(() => {
-    const raw = movie?.clips;
-    if (!Array.isArray(raw) || !raw.length) return [];
-    return raw
-      .map((c, i) => {
-        if (typeof c === 'string') {
-          return { index: i, dataId: i, src: c, title: '' };
-        }
-        const src = c?.src;
-        if (!src) return null;
-        let title = '';
-        if (c.title) {
-          if (typeof c.title === 'object') {
-            title = c.title[i18n.language] || c.title.uz || c.title.ru || '';
-          } else {
-            title = String(c.title);
-          }
-        }
-        return {
-          index: i,
-          dataId: c.id != null ? c.id : i,
-          src,
-          title,
-        };
-      })
-      .filter(Boolean);
-  }, [movie?.clips, i18n.language]);
 
   const movieCast = useMemo(() => {
     if (!Array.isArray(movie?.actors)) return [];
@@ -2147,48 +2177,40 @@ const MovieDetailContent = ({ id }) => {
                 </DeferredHomeBlock>
               )}
 
-              {sceneSrcs.length > 0 && (
+              {sceneCount > 0 && (
                 <div className="movie-detail-scenes">
                   <h3 className="movie-detail-section-title">
                     {i18n.language === 'uz' ? 'Lavhalar' : 'Кадры'}
                   </h3>
-                  <DeferredHomeBlock>
-                  <ScrollTouch className="movie-detail-scenes-scroll">
-                    {sceneSrcs.map((src, idx) => (
+                  <MovieDetailMediaRow key={`${movie.id}:scenes:${sceneCount}`} movieId={movie.id} kind="scenes" total={sceneCount}
+                    renderCard={(item, nodeRef, version, total) => (
                       <MovieDetailSceneThumb
-                        key={`${src}-${idx}`}
-                        src={src}
-                        index={idx}
-                        onOpen={(i) => {
-                          setImgModalIndex(i);
-                          setImgModalOpen(true);
-                        }}
+                        key={item.index}
+                        nodeRef={nodeRef}
+                        src={item.src}
+                        index={item.index}
+                        onOpen={() => setSceneSelection({ item, version, total })}
                       />
-                    ))}
-                  </ScrollTouch>
-                  </DeferredHomeBlock>
+                    )}
+                  />
                 </div>
               )}
 
-              {clipItems.length > 0 && (
+              {clipCount > 0 && (
                 <div className="movie-detail-clips">
                   <h3 className="movie-detail-section-title">
                     {i18n.language === 'uz' ? 'Video lavhalar' : 'Видео кадры'}
                   </h3>
-                  <DeferredHomeBlock>
-                  <ScrollTouch className="movie-detail-clips-scroll">
-                    {clipItems.map((clip) => (
+                  <MovieDetailMediaRow key={`${movie.id}:clips:${clipCount}`} movieId={movie.id} kind="clips" total={clipCount}
+                    renderCard={(item, nodeRef, version, total) => (
                       <MovieDetailClipThumb
-                        key={String(clip.dataId)}
-                        clip={clip}
-                        onOpen={(item) => {
-                          setActiveClipIdx(item.index);
-                          setClipModalOpen(true);
-                        }}
+                        key={item.index}
+                        nodeRef={nodeRef}
+                        clip={{ ...item, title: clipTitleForLanguage(item, i18n.language) }}
+                        onOpen={() => setClipSelection({ item, version, total })}
                       />
-                    ))}
-                  </ScrollTouch>
-                  </DeferredHomeBlock>
+                    )}
+                  />
                 </div>
               )}
 
@@ -2221,28 +2243,36 @@ const MovieDetailContent = ({ id }) => {
       </div>
 
       <ImgModal
-        isOpen={imgModalOpen}
-        onClose={() => setImgModalOpen(false)}
-        images={sceneSrcs.map((s) => encodeURI(s))}
-        currentIndex={imgModalIndex}
-        onIndexChange={setImgModalIndex}
+        isOpen={Boolean(sceneSelection)}
+        onClose={() => setSceneSelection(null)}
+        images={sceneGallery.items.map((item) => encodeURI(item.src))}
+        currentIndex={sceneGallery.currentIndex}
+        galleryStatus={mediaGalleryStatus(sceneGallery, t)}
+        onIndexChange={(index) => {
+          const item = sceneGallery.items[index];
+          if (item) setSceneSelection((current) => current && { ...current, item });
+        }}
       />
 
       <VideoModal
-        isOpen={clipModalOpen}
-        onClose={() => setClipModalOpen(false)}
-        src={clipItems[activeClipIdx]?.src ? encodeURI(clipItems[activeClipIdx].src) : undefined}
-        title={clipItems[activeClipIdx]?.title || ''}
+        isOpen={Boolean(clipSelection)}
+        onClose={() => setClipSelection(null)}
+        src={activeClip?.src ? encodeURI(activeClip.src) : undefined}
+        title={clipTitleForLanguage(activeClip, i18n.language)}
         relatedVideos={
-          clipItems.length > 1
-            ? clipItems.map((c) => ({
+          clipGallery.items.length > 1
+            ? clipGallery.items.map((c) => ({
                 id: c.index,
                 src: encodeURI(c.src),
-                title: c.title,
+                title: clipTitleForLanguage(c, i18n.language),
               }))
             : []
         }
-        onSelectVideo={clipItems.length > 1 ? (item) => setActiveClipIdx(item.id) : undefined}
+        galleryStatus={mediaGalleryStatus(clipGallery, t)}
+        onSelectVideo={clipGallery.items.length > 1 ? (selected) => {
+          const item = clipGallery.items.find((entry) => entry.index === selected.id);
+          if (item) setClipSelection((current) => current && { ...current, item });
+        } : undefined}
         relatedVideosLabel={i18n.language === 'uz' ? 'Boshqa videolar' : 'Другие видео'}
       />
 

@@ -138,6 +138,7 @@ const VideoModal = ({
   relatedVideos = [],
   onSelectVideo,
   relatedVideosLabel = 'Boshqa videolar',
+  galleryStatus,
 }) => {
   const videoRef = useRef(null);
   const dragStartY = useRef(0);
@@ -382,6 +383,8 @@ const VideoModal = ({
           </div>
         </div>
       </div>
+    ) : galleryStatus ? (
+      <div className="video-modal-related">{galleryStatus}</div>
     ) : null;
 
   return createPortal(

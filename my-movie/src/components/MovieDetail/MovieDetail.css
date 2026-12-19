@@ -1270,12 +1270,16 @@
   width: 100%;
 }
 
-.movie-detail-episodes-scroll .horizontal-scroll-track {
+.movie-detail-episodes-scroll .horizontal-scroll-track,
+.movie-detail-scenes-scroll .horizontal-scroll-track,
+.movie-detail-clips-scroll .horizontal-scroll-track {
   gap: 0.6rem;
   padding: 0;
 }
 
-.movie-detail-episodes-scroll .horizontal-scroll-btn {
+.movie-detail-episodes-scroll .horizontal-scroll-btn,
+.movie-detail-scenes-scroll .horizontal-scroll-btn,
+.movie-detail-clips-scroll .horizontal-scroll-btn {
   display: none !important;
 }
 

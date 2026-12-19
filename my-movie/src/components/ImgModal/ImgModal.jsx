@@ -38,7 +38,7 @@ const ChevronRight = () => (
   </svg>
 );
 
-const ImgModal = ({ isOpen, onClose, images = [], currentIndex = 0, onIndexChange }) => {
+const ImgModal = ({ isOpen, onClose, images = [], currentIndex = 0, onIndexChange, galleryStatus }) => {
   const overlayRef = useRef(null);
   const closingRef = useRef(false);
   const [closing, setClosing] = useState(false);
@@ -214,7 +214,7 @@ const ImgModal = ({ isOpen, onClose, images = [], currentIndex = 0, onIndexChang
 
       {/* Simple counter when only one image */}
       {!showThumbs && (
-        <span className="img-modal-counter">1 / 1</span>
+        <span className="img-modal-counter">{galleryStatus || '1 / 1'}</span>
       )}
     </div>
   );

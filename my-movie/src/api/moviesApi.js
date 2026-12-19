@@ -91,6 +91,22 @@ export async function fetchMovieEpisodeWindow(movieId, season, lang, { offset, l
   return page;
 }
 
+export async function fetchMovieMediaWindow(movieId, kind, { offset, limit, version, signal, gallery = false }) {
+  const query = new URLSearchParams({ kind });
+  if (gallery) query.set('view', 'gallery');
+  else {
+    query.set('offset', String(offset));
+    query.set('limit', String(limit));
+  }
+  if (version) query.set('version', version);
+  const result = await fetchJson(`${API_BASE_URL}/movies/${encodeURIComponent(movieId)}/media?${query}`, signal);
+  const page = result?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset) ||
+      !Number.isSafeInteger(page.total) || typeof page.hasMore !== 'boolean' || typeof page.version !== 'string') {
+    throw new Error('Invalid movie media window');
+  }
+  return page;
+}
 export const fetchMovieCastCounts = async (id, signal) => {
   const result = await fetchJson(`${API_BASE_URL}/movies/${id}/cast-counts`, signal);
   return new Map((result.data ?? []).map(({ actorId, count }) => [String(actorId), count]));
