@@ -24,6 +24,7 @@ const postGuestHomeFeed = asyncHandler(async (req, res) => {
       offset: req.body?.offset,
       limit: limitRaw,
       version: req.body?.version,
+      includeGenres: req.body?.includeGenres !== false,
       excludeIds: excludeIds.map((id) => String(id).trim()).filter(Boolean),
       genre: genre === 'all' ? '' : genre,
     })

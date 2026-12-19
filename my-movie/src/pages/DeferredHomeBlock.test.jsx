@@ -54,3 +54,25 @@ test('starts with movie Home metadata and defers the video shelf until it inters
     global.IntersectionObserver = observerBefore;
   }
 });
+
+test('paged recommendations load filter metadata without the full movie or music catalogues', async () => {
+  const before = global.fetch;
+  const call = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [] }) });
+  global.fetch = call;
+  const client = new QueryClient();
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <HomeResourcesContext.Provider value={{ home: false, pagedMoviePage: true, onDemand: true, keys: [] }}>
+          <MoviesApiProvider><ActorsApiProvider><MusicApiProvider>Recommendations</MusicApiProvider></ActorsApiProvider></MoviesApiProvider>
+        </HomeResourcesContext.Provider>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(call.mock.calls.map(([url]) => url).sort()).toEqual([
+      '/api/categories', '/api/genres', '/api/movie-sections', '/api/movies?view=filters',
+    ]));
+  } finally {
+    client.clear();
+    global.fetch = before;
+  }
+});

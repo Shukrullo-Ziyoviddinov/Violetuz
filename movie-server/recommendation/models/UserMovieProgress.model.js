@@ -64,5 +64,6 @@ const userMovieProgressSchema = new mongoose.Schema(
 
 userMovieProgressSchema.index({ userId: 1, movieId: 1 }, { unique: true });
 userMovieProgressSchema.index({ userId: 1, category: 1, updatedAt: -1 });
+userMovieProgressSchema.index({ userId: 1, updatedAt: -1 });
 
 module.exports = mongoose.model('RecommendationUserMovieProgress', userMovieProgressSchema);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecommendedPage from './RecommendedPage';
 import { useForYouFeed } from '../hooks/useForYouFeed';
@@ -285,4 +285,30 @@ test('top-rated content continues its public ranking from Home without a persona
   expect(fetchTopRatedMovieWindow.mock.calls[1][0]).toMatchObject({ offset: 2, limit: 1, version: 'catalog-v1' });
   expect(fetchCategoryRecommendationWindow).not.toHaveBeenCalled();
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+});
+
+test('top-rated continuation retries the same server window without discarding loaded cards', async () => {
+  mockCategoryId = 'topRated';
+  mockRoute.pathname = '/category/topRated';
+  mockScreen = 2;
+  mockVisibleMissing = 1;
+  const unavailable = Object.assign(new Error('Server unavailable'), { status: 500 });
+  fetchTopRatedMovieWindow.mockResolvedValueOnce({ ...page([92, 37], { offset: 0 }), version: 'ranking' })
+    .mockRejectedValueOnce(unavailable)
+    .mockRejectedValueOnce(unavailable)
+    .mockResolvedValueOnce({ ...page([51], { offset: 2, hasMore: false }), version: 'ranking' });
+  const { wrapper } = wrapperFor();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['92', '37']));
+  act(() => mockTrigger.onLoadMore());
+  await screen.findByRole('alert', {}, { timeout: 3000 });
+  expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['92', '37']);
+  expect(fetchTopRatedMovieWindow).toHaveBeenCalledTimes(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Yangilash' }));
+  await waitFor(() => expect(screen.getAllByTestId('card').map((card) => card.textContent)).toEqual(['92', '37', '51']));
+  for (const [request] of fetchTopRatedMovieWindow.mock.calls.slice(1)) {
+    expect(request).toMatchObject({ offset: 2, limit: 1, version: 'ranking' });
+    expect(request.readCatalog).toBeUndefined();
+  }
+  expect(fetchTopRatedMovieWindow).toHaveBeenCalledTimes(4);
 });

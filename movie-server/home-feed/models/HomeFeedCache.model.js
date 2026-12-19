@@ -49,6 +49,11 @@ const homeFeedCacheSchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    batchSize: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
   },
   {
     timestamps: true,

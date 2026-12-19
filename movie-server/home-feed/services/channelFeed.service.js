@@ -31,18 +31,16 @@ const emptyFeed = (source) => ({ movies: [], source });
  * @param {number} nowMs
  */
 const buildLoginChannelFeed = async (allowed, userId, nowMs) => {
-  const [personal, collaborative, trending, fresh, exploration, progress] = await Promise.all([
+  const progress = listWatchProgress(userId);
+  const watched = progress.then((rows) => new Set(rows.filter((row) => row.watched).map((row) => row.movieId)));
+  const [personal, collaborative, trending, fresh, exploration, watchedIds] = await Promise.all([
     listPersonalSource(userId, allowed),
-    listCollaborativeSource(userId, allowed),
+    progress.then((rows) => listCollaborativeSource(userId, allowed, rows)),
     listTrendingSource(allowed),
     listFreshSource(nowMs, allowed),
-    listExplorationSource(userId, { allowedMovieIds: allowed }),
-    listWatchProgress(userId),
+    watched.then((watchedIds) => listExplorationSource(userId, { watchedIds, allowedMovieIds: allowed })),
+    watched,
   ]);
-
-  const watchedIds = new Set(
-    (progress || []).filter((row) => row.watched).map((row) => row.movieId)
-  );
 
   const feed = await assembleHomeFeed({
     personal,

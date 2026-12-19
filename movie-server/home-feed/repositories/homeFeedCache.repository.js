@@ -13,7 +13,7 @@ const { parseUserId } = require('./parseUserId');
 
 /**
  * @param {string|import('mongoose').Types.ObjectId} userId
- * @returns {Promise<Array<{ movieId: string, position: number, score: number, sourceType: string, generatedAt: Date|null }>>}
+ * @returns {Promise<Array<{ movieId: string, position: number, score: number, sourceType: string, generatedAt: Date|null, batchId: string|null, batchSize: number|null }>>}
  */
 const listHomeFeedCache = async (userId) => {
   const uid = parseUserId(userId);
@@ -26,6 +26,8 @@ const listHomeFeedCache = async (userId) => {
       score: 1,
       sourceType: 1,
       generatedAt: 1,
+      batchId: 1,
+      batchSize: 1,
       _id: 0,
     })
     .sort({ position: 1 })
@@ -37,6 +39,8 @@ const listHomeFeedCache = async (userId) => {
     score: Number(row.score) || 0,
     sourceType: row.sourceType,
     generatedAt: row.generatedAt || null,
+    batchId: row.batchId || null,
+    batchSize: row.batchSize ?? null,
   }));
 };
 
@@ -45,9 +49,10 @@ const listHomeFeedCache = async (userId) => {
  *
  * @param {string|import('mongoose').Types.ObjectId} userId
  * @param {Array<{ movieId: string, position: number, score: number, sourceType: string }>} movies
+ * @param {{ generatedAt?: Date }} [options]
  * @returns {Promise<{ written: number, batchId: string|null }>}
  */
-const replaceHomeFeedCache = async (userId, movies) => {
+const replaceHomeFeedCache = async (userId, movies, { generatedAt = new Date() } = {}) => {
   const uid = parseUserId(userId);
   if (!uid) return { written: 0, batchId: null };
 
@@ -57,7 +62,6 @@ const replaceHomeFeedCache = async (userId, movies) => {
     return { written: 0, batchId: null };
   }
 
-  const now = new Date();
   const batchId = crypto.randomBytes(12).toString('hex');
   const ops = items.map((item) => ({
     updateOne: {
@@ -70,8 +74,9 @@ const replaceHomeFeedCache = async (userId, movies) => {
           position: item.position,
           score: item.score,
           sourceType: item.sourceType,
-          generatedAt: now,
+          generatedAt,
           batchId,
+          batchSize: items.length,
         },
         $setOnInsert: {
           userId: uid,

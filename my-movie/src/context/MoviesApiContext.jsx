@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchAllMovies, fetchHomeMovieCards, fetchMovieById, fetchMovieSections, fetchHomeContent } from '../api/moviesApi';
+import { fetchAllMovies, fetchHomeMovieCards, fetchMovieFilterMetadata, fetchMovieById, fetchMovieSections, fetchHomeContent } from '../api/moviesApi';
 import { fetchAllBanners } from '../api/bannersApi';
 import { fetchAllGenres } from '../api/genresApi';
 import { fetchAllCategories } from '../api/categoriesApi';
@@ -20,12 +20,14 @@ export const MoviesApiProvider = ({ children }) => {
   const wants = (key) => resources?.keys.includes(key);
   const onDemand = resources?.onDemand ?? home;
   const movieDetail = resources?.movieDetail === true || resources?.similarPage === true;
+  const pagedMoviePage = resources?.pagedMoviePage === true;
   const fullCatalog = !onDemand || wants('movieCatalog');
-  const useHomeCards = home && !fullCatalog;
+  const useFilterMetadata = pagedMoviePage && !fullCatalog && !wants('movieCards');
+  const useHomeCards = (home || pagedMoviePage) && !fullCatalog && !useFilterMetadata;
   const moviesQuery = useQuery({
-    queryKey: useHomeCards ? ['home-movie-cards'] : ['movies'],
-    queryFn: useHomeCards ? fetchHomeMovieCards : fetchAllMovies,
-    enabled: fullCatalog || wants('movieCards'),
+    queryKey: useFilterMetadata ? ['movie-filter-metadata'] : useHomeCards ? ['home-movie-cards'] : ['movies'],
+    queryFn: useFilterMetadata ? fetchMovieFilterMetadata : useHomeCards ? fetchHomeMovieCards : fetchAllMovies,
+    enabled: useFilterMetadata || fullCatalog || wants('movieCards'),
     staleTime: 60_000,
     retry: 1,
   });
@@ -38,21 +40,21 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const homeContentQuery = useQuery({
     queryKey: ['home-content'],
-    enabled: !movieDetail,
+    enabled: !movieDetail && !pagedMoviePage,
     queryFn: fetchHomeContent,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const bannersQuery = useQuery({
     queryKey: ['banners'],
-    enabled: !movieDetail,
+    enabled: !movieDetail && !pagedMoviePage,
     queryFn: fetchAllBanners,
     staleTime: 60_000,
     retry: 1,
   });
   const genresQuery = useQuery({
     queryKey: ['genres'],
-    enabled: !onDemand || wants('movieCatalog'),
+    enabled: !onDemand || pagedMoviePage || wants('movieCatalog'),
     queryFn: fetchAllGenres,
     staleTime: 5 * 60_000,
     retry: 1,
@@ -156,8 +158,8 @@ export const MoviesApiProvider = ({ children }) => {
     videoBannersQuery.isPending;
   const bannersLoading = bannersQuery.isPending;
   const moviesLoading =
-    ((fullCatalog || wants('movieCards')) && moviesQuery.isPending) ||
-    (!movieDetail && (sectionsQuery.isPending || homeContentQuery.isPending));
+    ((useFilterMetadata || fullCatalog || wants('movieCards')) && moviesQuery.isPending) ||
+    (!movieDetail && (sectionsQuery.isPending || (!pagedMoviePage && homeContentQuery.isPending)));
   const categoriesLoading = categoriesQuery.isPending;
   const shortsLoading = shortsQuery.isPending;
   const videoBannersLoading = videoBannersQuery.isPending;

@@ -17,7 +17,6 @@ const DESKTOP_QUERY = '(min-width: 901px)';
 const DESKTOP_FIRST_PAGE = 10;
 const DESKTOP_NEXT_PAGE = 5;
 const MOBILE_PAGE = 4;
-const SKELETON_REVEAL_MS = 700;
 
 const useDesktopRail = () => {
   const [desktop, setDesktop] = useState(
@@ -57,13 +56,11 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
   const [hasMore, setHasMore] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [phase, setPhase] = useState('idle');
-  const [pendingCount, setPendingCount] = useState(0);
   const [moreKey, setMoreKey] = useState(0);
   const [selectedGenre, setSelectedGenre] = useState('all');
   const [genreOptions, setGenreOptions] = useState([]);
   const [replacing, setReplacing] = useState(false);
   const [showGenreFilter, setShowGenreFilter] = useState(false);
-  const revealTimerRef = useRef(0);
   const headingBarRef = useRef(null);
   const filterPinnedRef = useRef(false);
   const loadTokenRef = useRef(0);
@@ -92,7 +89,6 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
   useEffect(() => () => {
     loadTokenRef.current += 1;
     pageRequestRef.current?.abort();
-    window.clearTimeout(revealTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -110,11 +106,9 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
     setReplacing(false);
     setInitialLoading(true);
     setPhase('idle');
-    setPendingCount(0);
     setPageMovies([]);
     setPageOffset(0);
     setHasMore(false);
-    window.clearTimeout(revealTimerRef.current);
 
     fetchViewerHomeFeedPage({
       isLoggedIn,
@@ -164,28 +158,17 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
       excludeIds,
       genre,
       version: versionRef.current,
+      includeGenres: false,
       signal: controller.signal,
     })
       .then(async (result) => {
         const next = await resolveMovies(result.movies, controller.signal);
         if (token !== loadTokenRef.current) return;
-        setGenreOptions(result.genres);
         setPageOffset((current) => cursorOf(result, current + result.movies.length));
         setHasMore(result.hasMore);
-        if (!next.length) {
-          setPhase('idle');
-          return;
-        }
-        setPendingCount(next.length);
-        setPhase('skeleton');
-        window.clearTimeout(revealTimerRef.current);
-        revealTimerRef.current = window.setTimeout(() => {
-          if (token !== loadTokenRef.current) return;
-          setPageMovies((current) => [...current, ...next]);
-          setPendingCount(0);
-          setPhase('idle');
-          setMoreKey((key) => key + 1);
-        }, SKELETON_REVEAL_MS);
+        setPageMovies((current) => [...current, ...next]);
+        setPhase('idle');
+        setMoreKey((key) => key + 1);
       })
       .catch((error) => {
         if (token !== loadTokenRef.current || controller.signal.aborted) return;
@@ -216,9 +199,7 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
     pageRequestRef.current?.abort();
     const controller = new AbortController();
     pageRequestRef.current = controller;
-    window.clearTimeout(revealTimerRef.current);
     setPhase('idle');
-    setPendingCount(0);
     setPageOffset(0);
     setHasMore(false);
     setReplacing(true);
@@ -308,7 +289,7 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
   const showArc = phase === 'arc';
   const showListShadow = hasMore || phase !== 'idle';
 
-  if (!waiting && !replacing && selectedGenre === 'all' && visibleMovies.length === 0 && pendingCount === 0 && !hasMore) {
+  if (!waiting && !replacing && selectedGenre === 'all' && visibleMovies.length === 0 && !hasMore) {
     return null;
   }
 
@@ -377,13 +358,8 @@ const MovieDetailRecommendations = ({ movieId, isLoggedIn, ready }) => {
                   contentLang={contentLang}
                 />
               ))}
-          {phase === 'skeleton'
-            ? Array.from({ length: pendingCount }, (_, index) => (
-                <MovieDetailForYouCardSkeleton key={`movie-detail-for-you-more-skeleton-${index}`} />
-              ))
-            : null}
         </div>
-        {showArc || showMoreButton || phase === 'skeleton' ? (
+        {showArc || showMoreButton ? (
           <div className="movie-detail-for-you-more-wrap">
             {showArc ? (
               <SemicircleLoader />

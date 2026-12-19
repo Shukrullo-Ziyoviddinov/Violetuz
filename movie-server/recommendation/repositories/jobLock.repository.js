@@ -76,8 +76,20 @@ const releaseJobLock = async (jobName, owner) => {
   return (res?.deletedCount || 0) > 0;
 };
 
+const renewJobLock = async (jobName, owner, ttlMs) => {
+  if (!jobName || !owner) return false;
+  const now = new Date();
+  const lockedUntil = new Date(now.getTime() + Math.max(1000, Number(ttlMs) || 60_000));
+  const result = await JobLock.updateOne(
+    { jobName, owner, lockedUntil: { $gt: now } },
+    { $set: { lockedUntil } }
+  );
+  return result?.matchedCount === 1;
+};
+
 module.exports = {
   tryAcquireJobLock,
   releaseJobLock,
+  renewJobLock,
   defaultOwner,
 };

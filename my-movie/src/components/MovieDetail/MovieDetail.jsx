@@ -207,6 +207,18 @@ const seasonEpisodeCount = (season, lang) =>
 /** Mavsumda shu til videosi bormi */
 const seasonHasLang = (season, lang) => seasonEpisodeCount(season, lang) > 0;
 
+// Metadata preload asks the browser to limit idle preview buffering.
+// A small seek asks the browser for a single frame when metadata alone has no frame.
+function requestInitialPreviewFrame(video) {
+  if (!video?.paused || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
+  if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+  try {
+    video.currentTime = Math.min(0.05, video.duration / 2);
+  } catch {
+    // Playback remains available when the media server cannot seek.
+  }
+}
+
 const mediaCount = (movie, kind) => movie?.mediaCounts?.[kind] ??
   (Array.isArray(movie?.[kind]) ? movie[kind].filter((item) =>
     Boolean(typeof item === 'string' ? item : item?.src)).length : 0);
@@ -348,7 +360,6 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen, node
       className={`movie-detail-episode-item${showSkeleton ? ' movie-detail-episode-item--loading' : ''}`}
       onClick={() => onOpen?.(videoSrc)}
       onMouseEnter={(e) => {
-        if (showSkeleton) return;
         const v = e.currentTarget.querySelector('video');
         if (v) v.play().catch(() => {});
       }}
@@ -372,7 +383,7 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen, node
           ref={videoRef}
           key={videoSrc}
           src={videoSrc}
-          preload="auto"
+          preload="metadata"
           muted
           loop
           playsInline
@@ -380,6 +391,7 @@ const SeasonEpisodeThumb = ({ videoSrc, episodeNumber, lang = 'uz', onOpen, node
           onLoadedData={markReady}
           onLoadedMetadata={(e) => {
             syncDuration(e.currentTarget);
+            requestInitialPreviewFrame(e.currentTarget);
             markReady(e);
           }}
           onCanPlay={markReady}
@@ -471,7 +483,6 @@ const MovieDetailClipThumb = ({ clip, onOpen, nodeRef }) => {
         }
       }}
       onMouseEnter={(e) => {
-        if (showSkeleton) return;
         const v = e.currentTarget.querySelector('video');
         if (v) v.play().catch(() => {});
       }}
@@ -496,13 +507,16 @@ const MovieDetailClipThumb = ({ clip, onOpen, nodeRef }) => {
             ref={videoRef}
             key={videoSrc}
             src={videoSrc}
-            preload="auto"
+            preload="metadata"
             muted
             loop
             playsInline
             className={`movie-detail-clip-video${showSkeleton ? ' movie-detail-clip-video--loading' : ''}`}
             onLoadedData={markReady}
-            onLoadedMetadata={markReady}
+            onLoadedMetadata={(e) => {
+              requestInitialPreviewFrame(e.currentTarget);
+              markReady(e);
+            }}
             onCanPlay={markReady}
             onError={markFailed}
           />
@@ -2255,6 +2269,7 @@ const MovieDetailContent = ({ id }) => {
       />
 
       <VideoModal
+        deferRelatedPreviews
         isOpen={Boolean(clipSelection)}
         onClose={() => setClipSelection(null)}
         src={activeClip?.src ? encodeURI(activeClip.src) : undefined}

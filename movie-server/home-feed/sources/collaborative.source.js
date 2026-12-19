@@ -52,8 +52,8 @@ const listCollaborativeFromSeeds = async (seedIds, allowedMovieIds) => {
  *
  * @param {string|import('mongoose').Types.ObjectId|null} userId
  */
-const listCollaborativeSource = async (userId, allowedMovieIds) => {
-  const progress = await listWatchProgress(userId);
+const listCollaborativeSource = async (userId, allowedMovieIds, progressRows) => {
+  const progress = progressRows ?? await listWatchProgress(userId);
   const take = homeFeedWeights.coOccurrence.recentSeedMovies;
   const seeds = progress
     .filter((row) => row.watched)

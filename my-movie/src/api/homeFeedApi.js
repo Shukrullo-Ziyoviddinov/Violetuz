@@ -168,6 +168,7 @@ export const fetchViewerHomeFeedPage = async ({
   genre = '',
   signal,
   version,
+  includeGenres = true,
 } = {}) => {
   const exclude = excludeParam(excludeIds);
   const selectedGenre = String(genre || '').trim();
@@ -179,6 +180,7 @@ export const fetchViewerHomeFeedPage = async ({
     if (exclude.length) params.set('exclude', exclude.join(','));
     if (genreValue) params.set('genre', genreValue);
     if (version) params.set('version', version);
+    if (!includeGenres) params.set('includeGenres', 'false');
     const res = await homeFeedFetch(`/home-feed?${params.toString()}`, { signal });
     return normalizePage(await parseJson(res), offset);
   }
@@ -194,6 +196,7 @@ export const fetchViewerHomeFeedPage = async ({
       exclude,
       ...(version ? { version } : {}),
       ...(genreValue ? { genre: genreValue } : {}),
+      ...(!includeGenres ? { includeGenres: false } : {}),
     }),
   });
   return normalizePage(await parseJson(res), offset);

@@ -75,10 +75,11 @@ const buildGuestHomeFeedPage = async ({
   excludeIds = [],
   genre = '',
   version,
+  includeGenres = true,
   nowMs = Date.now(),
 } = {}) => {
   const feed = await buildGuestHomeFeed({ localHistory, nowMs });
-  const page = await sliceFeedPage(feed.movies, { offset, limit, excludeIds, genre, version });
+  const page = await sliceFeedPage(feed.movies, { offset, limit, excludeIds, genre, version, includeGenres });
   return {
     movies: page.movies,
     hasMore: page.hasMore,

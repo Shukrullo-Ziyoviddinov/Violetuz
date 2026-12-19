@@ -79,18 +79,16 @@ const assembleHomeFeed = async ({
  * @returns {Promise<{ movies: Object[] }>}
  */
 const buildHomeFeed = async ({ userId = null, nowMs = Date.now() } = {}) => {
-  const [personal, collaborative, trending, fresh, exploration, progress] = await Promise.all([
+  const progress = listWatchProgress(userId);
+  const watched = progress.then((rows) => new Set(rows.filter((row) => row.watched).map((row) => row.movieId)));
+  const [personal, collaborative, trending, fresh, exploration, watchedIds] = await Promise.all([
     listPersonalSource(userId),
-    listCollaborativeSource(userId),
+    progress.then((rows) => listCollaborativeSource(userId, undefined, rows)),
     listTrendingSource(),
     listFreshSource(nowMs),
-    listExplorationSource(userId),
-    listWatchProgress(userId),
+    watched.then((watchedIds) => listExplorationSource(userId, { watchedIds })),
+    watched,
   ]);
-
-  const watchedIds = new Set(
-    (progress || []).filter((row) => row.watched).map((row) => row.movieId)
-  );
 
   return assembleHomeFeed({
     personal,

@@ -9,21 +9,31 @@ import '../../pages/ActorsPage.css';
 import './VideoModal.css';
 import { primeVideoDraphyThumb } from '../../utils/primeVideoDraphyThumb';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 
 const MOBILE_MAX = 759;
 const DRAG_CLOSE_PX = 96;
 /** Sheet yopilish animatsiyasi — CSS transition bilan mos */
 const SHEET_EXIT_MS = 310;
+const RELATED_PREVIEW_TIMEOUT_MS = 10_000;
 
 const getIsMobileViewport = () =>
   typeof window !== 'undefined' && window.matchMedia(`(max-width: ${MOBILE_MAX}px)`).matches;
 
 /** Related list thumb — skeleton until preview video is ready (not main .video-modal-body) */
-const VideoModalRelatedItem = ({ item, isActive, onSelect }) => {
+const VideoModalRelatedItem = ({ item, isActive, onSelect, deferPreview }) => {
+  const itemRef = useRef(null);
+  const visible = useSectionInView(itemRef);
+  const [previewRequested, setPreviewRequested] = useState(false);
+  const loadPreview = !deferPreview || visible || previewRequested;
   const videoRef = useRef(null);
   const videoSrc = item?.src || '';
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (visible) setPreviewRequested(true);
+  }, [visible]);
 
   useEffect(() => {
     setReady(false);
@@ -31,7 +41,7 @@ const VideoModalRelatedItem = ({ item, isActive, onSelect }) => {
   }, [videoSrc]);
 
   useEffect(() => {
-    if (!videoSrc || ready || failed) return undefined;
+    if (!loadPreview || !videoSrc || ready || failed) return undefined;
     const check = () => {
       const el = videoRef.current;
       if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -43,16 +53,18 @@ const VideoModalRelatedItem = ({ item, isActive, onSelect }) => {
     const intervalId = window.setInterval(check, 200);
     const timeoutId = window.setTimeout(() => {
       const el = videoRef.current;
-      if (el && el.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         setReady(true);
         primeVideoDraphyThumb(el);
+      } else {
+        setFailed(true);
       }
-    }, 20000);
+    }, RELATED_PREVIEW_TIMEOUT_MS);
     return () => {
       window.clearInterval(intervalId);
       window.clearTimeout(timeoutId);
     };
-  }, [videoSrc, ready, failed]);
+  }, [videoSrc, ready, failed, loadPreview]);
 
   const markReady = (e) => {
     const el = e?.currentTarget || videoRef.current;
@@ -72,6 +84,7 @@ const VideoModalRelatedItem = ({ item, isActive, onSelect }) => {
 
   return (
     <div
+      ref={deferPreview ? itemRef : undefined}
       role="button"
       tabIndex={0}
       aria-current={isActive ? 'true' : undefined}
@@ -94,7 +107,10 @@ const VideoModalRelatedItem = ({ item, isActive, onSelect }) => {
             className="video-modal-related-thumb-skeleton"
           />
         )}
-        {!failed && videoSrc && (
+        {failed && (
+          <span className="video-modal-related-preview-fallback" aria-hidden="true">▶</span>
+        )}
+        {loadPreview && !failed && videoSrc && (
           <video
             ref={videoRef}
             key={videoSrc}
@@ -104,8 +120,11 @@ const VideoModalRelatedItem = ({ item, isActive, onSelect }) => {
             src={videoSrc}
             muted
             playsInline
-            preload="auto"
-            onLoadedMetadata={markReady}
+            preload={deferPreview ? 'metadata' : 'auto'}
+            onLoadedMetadata={(event) => {
+              if (deferPreview) primeVideoDraphyThumb(event.currentTarget);
+              markReady(event);
+            }}
             onLoadedData={markReady}
             onCanPlay={markReady}
             onError={markFailed}
@@ -139,6 +158,7 @@ const VideoModal = ({
   onSelectVideo,
   relatedVideosLabel = 'Boshqa videolar',
   galleryStatus,
+  deferRelatedPreviews = false,
 }) => {
   const videoRef = useRef(null);
   const dragStartY = useRef(0);
@@ -377,6 +397,7 @@ const VideoModal = ({
                   item={item}
                   isActive={isSameRelatedItem(item)}
                   onSelect={onSelectVideo}
+                  deferPreview={deferRelatedPreviews}
                 />
               ))}
             </div>

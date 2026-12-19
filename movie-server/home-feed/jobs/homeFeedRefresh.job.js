@@ -10,8 +10,7 @@
 const { UserRecommendation, UserMovieProgress } = require('../../recommendation/models');
 const { homeFeedWeights } = require('../config/homeFeedWeights');
 const { HomeFeedCache } = require('../models');
-const { buildHomeFeed } = require('../rank/buildFeed');
-const { replaceHomeFeedCache } = require('../repositories/homeFeedCache.repository');
+const { getLoginHomeFeed } = require('../services/loginFeed.service');
 const { parseUserId } = require('../repositories/parseUserId');
 
 /** @type {ReturnType<typeof setInterval>|null} */
@@ -47,9 +46,13 @@ const refreshHomeFeeds = async () => {
   let written = 0;
 
   for (const userId of userIds) {
-    const built = await buildHomeFeed({ userId });
-    const saved = await replaceHomeFeedCache(userId, built.movies);
-    written += saved.written;
+    try {
+      const feed = await getLoginHomeFeed(userId);
+      if (feed.source === 'computed') written += feed.movies.length;
+    } catch (error) {
+      if (error.status !== 503) throw error;
+      // Another server is already computing this user's feed.
+    }
   }
 
   return { users: userIds.length, written };

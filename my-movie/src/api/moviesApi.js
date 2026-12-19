@@ -5,7 +5,6 @@ import {
   isMovieLike,
 } from './moviesValidation';
 import { resolveApiBaseUrl } from './apiBase';
-import { readTopRatedCatalogPage } from '../utils/topRatedMovies';
 
 const API_BASE_URL = resolveApiBaseUrl();
 
@@ -36,6 +35,11 @@ export const fetchAllMovies = async () => {
   return normalizeMoviesPayload(data);
 };
 
+export const fetchMovieFilterMetadata = async () => {
+  const data = await fetchJson(`${API_BASE_URL}/movies?view=filters`);
+  return normalizeMoviesPayload(data);
+};
+
 export const fetchHomeMovieCards = async ({ ids, signal } = {}) => {
   const query = new URLSearchParams({ view: 'home' });
   if (ids?.length) query.set('ids', ids.join(','));
@@ -45,26 +49,17 @@ export const fetchHomeMovieCards = async ({ ids, signal } = {}) => {
   return cards.filter((card) => wanted.has(String(card.id)));
 };
 
-export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters, signal, readCatalog }) => {
-  const readFallback = async () =>
-    readTopRatedCatalogPage(await readCatalog(), { offset, limit, version, filters });
-  if (version?.startsWith('catalog:')) return readFallback();
+export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters, signal }) => {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (version) query.set('version', version);
   if (filters) query.set('filters', JSON.stringify(filters));
-  try {
-    const result = await fetchJson(`${API_BASE_URL}/movies/top-rated?${query}`, signal);
-    const page = result?.data;
-    if (!Array.isArray(page?.movies) || !Number.isSafeInteger(page.nextOffset) ||
-        typeof page.hasMore !== 'boolean' || typeof page.version !== 'string') {
-      throw new Error('Invalid top-rated movies response');
-    }
-    if (page.movies.length || offset > 0 || version || !readCatalog) return page;
-  } catch (error) {
-    if (offset > 0 || version || !readCatalog || signal?.aborted || error.name === 'AbortError' ||
-        [409, 429].includes(error.status)) throw error;
+  const result = await fetchJson(`${API_BASE_URL}/movies/top-rated?${query}`, signal);
+  const page = result?.data;
+  if (!Array.isArray(page?.movies) || !Number.isSafeInteger(page.nextOffset) ||
+      typeof page.hasMore !== 'boolean' || typeof page.version !== 'string') {
+    throw new Error('Invalid top-rated movies response');
   }
-  return readFallback();
+  return page;
 };
 
 export const fetchMoviesByCategory = async (categoryName) => {

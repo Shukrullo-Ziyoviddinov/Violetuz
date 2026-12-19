@@ -4,7 +4,7 @@ import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
 import { fetchCategoryRecommendationWindow } from '../api/recommendationsApi';
-import { fetchHomeMovieCards, fetchTopRatedMovieWindow } from '../api/moviesApi';
+import { fetchTopRatedMovieWindow } from '../api/moviesApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import { usePagedList } from '../paged-list/usePagedList';
@@ -71,11 +71,8 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
         limit,
         signal,
         version,
+        ...(!category ? { includeGenres: false } : {}),
         ...(category ? { category, filters } : {}),
-        ...(isTopRated ? {
-          readCatalog: () => queryClient.getQueryData(['movies']) ??
-            queryClient.fetchQuery({ queryKey: ['home-movie-cards'], queryFn: fetchHomeMovieCards, staleTime: 60_000 }),
-        } : {}),
       });
       return {
         items: page.movies,
@@ -119,6 +116,8 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
     isFetchingNextPage: paged.isFetchingNextPage,
     fetchNextPage,
     error: paged.error,
-    refresh: paged.refresh,
+    refresh: isTopRated
+      ? () => paged.retry(maxItems == null ? Infinity : maxItems - paged.items.length)
+      : paged.refresh,
   };
 }

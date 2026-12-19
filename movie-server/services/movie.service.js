@@ -6,6 +6,11 @@ const homeCardFields = {
   rating: 1, ratingImdb: 1, ratingKinopoisk: 1, ratingNetflix: 1,
   ageRestriction: 1, specs: 1, filterGenre: 1, filterCountry: 1, movieStudios: 1,
 };
+const filterFields = {
+  id: 1, category: 1, categoryName: 1, typeCategory: 1,
+  rating: 1, ratingImdb: 1, ratingKinopoisk: 1, ratingNetflix: 1,
+  ageRestriction: 1, filterGenre: 1, filterCountry: 1,
+};
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -40,7 +45,8 @@ class MovieService {
       }
     }
 
-    const projection = filters.view === 'home' ? homeCardFields : undefined;
+    const projection = filters.view === 'home' ? homeCardFields :
+      filters.view === 'filters' ? filterFields : undefined;
     const movies = await MovieModel.find(query, projection).sort({ id: 1 }).lean();
 
     return movies.map(stripMongoId);

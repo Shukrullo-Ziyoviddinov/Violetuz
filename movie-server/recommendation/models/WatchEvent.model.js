@@ -82,6 +82,7 @@ const watchEventSchema = new mongoose.Schema(
 watchEventSchema.index({ userId: 1, category: 1, watchedAt: -1 });
 watchEventSchema.index({ userId: 1, movieId: 1, watchedAt: -1 });
 watchEventSchema.index({ category: 1, watchedAt: -1 });
+watchEventSchema.index({ userId: 1, createdAt: -1 });
 
 const ttlDays = Number(scoringWeights.watchEvent?.ttlDays);
 if (Number.isFinite(ttlDays) && ttlDays > 0) {

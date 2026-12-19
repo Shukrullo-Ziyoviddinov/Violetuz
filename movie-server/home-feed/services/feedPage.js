@@ -69,7 +69,7 @@ const toFeedPageCard = (row) => {
  * @param {{ findFeedPageGenresByIds?: Function, findFeedPageCardsByIds?: Function }} [readers]
  * @returns {Promise<{ movies: Object[], hasMore: boolean, nextOffset: number, genres: string[] }>}
  */
-const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], genre = '', version } = {}, readers = {}) => {
+const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], genre = '', version, includeGenres = true } = {}, readers = {}) => {
   const loadGenres = readers.findFeedPageGenresByIds || findFeedPageGenresByIds;
   const loadCards = readers.findFeedPageCardsByIds || findFeedPageCardsByIds;
   const exclude = new Set(
@@ -79,28 +79,17 @@ const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], 
     (row) => row?.movieId != null && !exclude.has(String(row.movieId))
   );
 
-  const genreRows = await loadGenres(ordered.map((row) => row.movieId));
-  const genreById = new Map();
-  for (const row of genreRows) {
-    const movieId = String(row?.id ?? '').trim();
-    if (!movieId) continue;
-    genreById.set(movieId, genresOf(row.filterGenre));
-  }
-
-  const genres = [];
-  const seen = new Set();
-  for (const row of ordered) {
-    for (const name of genreById.get(String(row.movieId)) || []) {
-      if (seen.has(name)) continue;
-      seen.add(name);
-      genres.push(name);
-    }
-  }
-
   const selected = String(genre || '').trim();
-  const matched = !selected || selected === 'all'
-    ? ordered
-    : ordered.filter((row) => (genreById.get(String(row.movieId)) || []).includes(selected));
+  const filterByGenre = Boolean(selected && selected !== 'all');
+  const readGenreMap = async () => {
+    const rows = await loadGenres(ordered.map((row) => row.movieId));
+    return new Map(rows.filter((row) => row?.id != null)
+      .map((row) => [String(row.id).trim(), genresOf(row.filterGenre)]));
+  };
+  const filteredGenres = filterByGenre ? await readGenreMap() : null;
+  const matched = filterByGenre
+    ? ordered.filter((row) => (filteredGenres.get(String(row.movieId)) || []).includes(selected))
+    : ordered;
   const currentVersion = createHash('sha256')
     .update(JSON.stringify(matched.map((row) => String(row.movieId))))
     .digest('hex');
@@ -111,7 +100,11 @@ const sliceFeedPage = async (movies, { offset = 0, limit = 10, excludeIds = [], 
   const skip = Math.max(0, Number(offset) || 0);
   const take = Math.min(MAX_PAGE, Math.max(1, Number(limit) || 10));
   const pageRows = matched.slice(skip, skip + take);
-  const cardRows = await loadCards(pageRows.map((row) => row.movieId));
+  const [cardRows, genreById] = await Promise.all([
+    loadCards(pageRows.map((row) => row.movieId)),
+    includeGenres ? filteredGenres ?? readGenreMap() : null,
+  ]);
+  const genres = genreById ? [...new Set(ordered.flatMap((row) => genreById.get(String(row.movieId)) || []))] : [];
   const cardById = new Map();
   for (const row of cardRows) {
     const movieId = String(row?.id ?? '').trim();

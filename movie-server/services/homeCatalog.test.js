@@ -23,6 +23,21 @@ test('Home card requests project fields and look up only the requested film IDs'
   await assert.rejects(() => movieService.getAll({ view: 'home', ids: 'bad' }), { status: 400 });
 });
 
+test('paged catalogue filters request lightweight fields without loading film details', async (t) => {
+  const find = t.mock.method(Movie, 'find', () => ({
+    sort() { return this; },
+    lean: async () => [{ id: 9, filterGenre: ['Drama'] }],
+  }));
+  assert.deepEqual(await movieService.getAll({ view: 'filters' }), [{ id: 9, filterGenre: ['Drama'] }]);
+  const [, projection] = find.mock.calls[0].arguments;
+  assert.equal(projection.filterGenre, 1);
+  assert.equal(projection.filterCountry, 1);
+  assert.equal(projection.typeCategory, 1);
+  assert.equal(projection.ratingImdb, 1);
+  assert.equal(projection.episodes, undefined);
+  assert.equal(projection.homeImg, undefined);
+});
+
 test('the enriched banner response selects metadata for linked films and preserves the legacy payload', async (t) => {
   const banners = [{ id: 1, movieId: 9 }, { id: 2, movieId: 9 }, { id: 3, movieId: 99 }];
   t.mock.method(bannerService, 'getAll', async () => banners);

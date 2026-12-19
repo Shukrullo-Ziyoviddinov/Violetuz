@@ -8,6 +8,7 @@ import NavbarMobile from './components/Navbar/NavbarMobile';
 import Sidebar from './components/Sidebar/Sidebar';
 import { SidebarProvider } from './components/Sidebar/SidebarContext';
 import Home from './pages/Home';
+import { isPagedMovieCategory } from './paged-list/movieCategories';
 import { TrailerFeedProvider } from './trailer-home-feed/TrailerFeedContext';
 import PullToRefresh from './components/PullToRefresh/PullToRefresh';
 import AuthModalHost from './components/AuthModal/AuthModalHost';
@@ -147,11 +148,14 @@ function AppShell() {
 }
 
 function CatalogProviders() {
-  const { pathname, key } = useLocation();
+  const { pathname, search, key } = useLocation();
   const home = pathname === '/';
   const movieDetail = /^\/movie\/[^/]+\/?$/i.test(pathname);
   const similarPage = /^\/similar-movies\/[^/]+\/?$/i.test(pathname);
-  const onDemand = home || movieDetail || similarPage;
+  const category = pathname.match(/^\/category\/([^/]+)\/?$/)?.[1];
+  const pagedMoviePage = (pathname === '/recommended' && !new URLSearchParams(search).get('genre')) ||
+    category === 'topRated' || isPagedMovieCategory(category);
+  const onDemand = home || movieDetail || similarPage || pagedMoviePage;
   const [demand, setDemand] = useState(null);
   const request = useCallback((keys) => {
     if (!onDemand) return;
@@ -163,7 +167,7 @@ function CatalogProviders() {
   }, [onDemand, key]);
   const keys = demand?.routeKey === key ? demand.keys : [];
   return (
-    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, onDemand, request, keys }}>
+    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, pagedMoviePage, onDemand, request, keys }}>
       <MoviesApiProvider>
         <ActorsApiProvider>
           <MusicApiProvider>

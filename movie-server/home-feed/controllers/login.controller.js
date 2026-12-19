@@ -25,6 +25,7 @@ const parsePage = (source) => {
     limit,
     offset,
     version: source?.version,
+    includeGenres: source?.includeGenres !== 'false',
     excludeIds: excludeIds.map((id) => String(id).trim()).filter(Boolean),
     genre: genre === 'all' ? '' : genre,
   };

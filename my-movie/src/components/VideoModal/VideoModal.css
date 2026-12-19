@@ -449,6 +449,16 @@
   pointer-events: none;
 }
 
+.video-modal .video-modal-related .video-modal-related-preview-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1.25rem;
+  pointer-events: none;
+}
+
 .video-modal .video-modal-related .actors-page-video-draphy-title-skeleton,
 .video-modal .video-modal-related .skeleton-loader--video-modal-related-title {
   display: block;

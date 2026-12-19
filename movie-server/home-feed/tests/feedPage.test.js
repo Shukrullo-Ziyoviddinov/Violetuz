@@ -128,3 +128,18 @@ test('genre filter keeps feed order and still pages with nextOffset', async () =
   assert.equal(next.nextOffset, 2);
   assert.equal(next.hasMore, false);
 });
+
+test('omitting genre options preserves ranked cards and pagination without reading all genres', async () => {
+  const calls = { genres: [], cards: [] };
+  const readers = readersFor(calls);
+  const first = await sliceFeedPage(feed, { limit: 2 }, readers);
+  calls.genres.length = 0;
+  const lean = await sliceFeedPage(feed, { limit: 2, includeGenres: false }, readers);
+  assert.deepEqual(lean, { ...first, genres: [] });
+  const next = await sliceFeedPage(feed, { offset: first.nextOffset, limit: 2, version: first.version, includeGenres: false }, readers);
+  assert.deepEqual(next.movies.map((movie) => movie.id), [3, 4]);
+  assert.deepEqual(calls.genres, []);
+  const filtered = await sliceFeedPage(feed, { genre: 'Drama', includeGenres: false }, readers);
+  assert.deepEqual(filtered.movies.map((movie) => movie.id), [2, 3]);
+  assert.equal(calls.genres.length, 1);
+});

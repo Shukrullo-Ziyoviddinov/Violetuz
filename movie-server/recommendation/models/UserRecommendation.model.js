@@ -66,5 +66,6 @@ userRecommendationSchema.index({ userId: 1, category: 1, rank: 1 });
 userRecommendationSchema.index({ userId: 1, category: 1, score: -1 });
 /** Stale cache cleanup */
 userRecommendationSchema.index({ generatedAt: 1 });
+userRecommendationSchema.index({ userId: 1, generatedAt: -1 });
 
 module.exports = mongoose.model('RecommendationUserRecommendation', userRecommendationSchema);

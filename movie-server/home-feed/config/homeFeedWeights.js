@@ -112,8 +112,10 @@ const homeFeedWeights = {
     precomputeIntervalMs: 24 * 60 * 60 * 1000,
   },
 
-  /** Login cache yangilanish oralig'i (ms). Job keyingi qadamda. */
+  /** Maximum age of the Login feed without a preference-driven refresh. */
   precomputeIntervalMs: 4 * 60 * 60 * 1000,
+  /** Coalesce meaningful preference changes before rebuilding the Home feed. */
+  minPersonalRefreshIntervalMs: 60 * 1000,
 };
 
 module.exports = {

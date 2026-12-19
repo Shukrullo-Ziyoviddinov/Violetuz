@@ -18,6 +18,7 @@ export function usePagedList({
   const queryClient = useQueryClient();
   const fetchPageRef = useRef(fetchPage);
   const pendingLimitRef = useRef(null);
+  const lastNextRequestRef = useRef(null);
   getLimitRef.current = getLimit;
   fetchPageRef.current = fetchPage;
 
@@ -62,10 +63,21 @@ export function usePagedList({
     }
     const pending = { limit: Math.floor(next) };
     pendingLimitRef.current = pending;
+    lastNextRequestRef.current = { queryKey, limit: pending.limit };
     return query.fetchNextPage({ cancelRefetch: false }).finally(() => {
       if (pendingLimitRef.current === pending) pendingLimitRef.current = null;
     });
-  }, [query]);
+  }, [query, queryKey]);
+
+  const retry = (maxNextLimit = Infinity) => {
+    if (query.isFetching) return Promise.resolve(undefined);
+    if (maxNextLimit > 0 && query.isFetchNextPageError && ![409, 410].includes(query.error?.status)) {
+      const previous = lastNextRequestRef.current;
+      const limit = previous?.queryKey === queryKey ? previous.limit : getLimitRef.current?.();
+      return fetchNextPage(Math.min(maxNextLimit, Number(limit) || 0));
+    }
+    return queryClient.resetQueries({ queryKey, exact: true });
+  };
 
   return {
     items,
@@ -76,6 +88,7 @@ export function usePagedList({
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage,
     error: query.error,
+    retry,
     refresh: () => queryClient.resetQueries({ queryKey, exact: true }),
   };
 }
