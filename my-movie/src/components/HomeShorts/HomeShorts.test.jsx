@@ -69,3 +69,25 @@ test.each([
     global.IntersectionObserver = originalObserver;
   }
 });
+
+test('failed Home shelf offers retry without downloading the full Shorts catalog', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn(async () => ({ ok: false, status: 503, json: async () => ({}) }));
+  const request = jest.fn();
+  const client = new QueryClient();
+  try {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <HomeResourcesContext.Provider value={{ home: true, keys: [], request }}>
+          <HomeShorts />
+        </HomeResourcesContext.Provider>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(view.getByRole('button', { name: 'trailerFeed.refresh' })).toBeTruthy());
+    expect(request).not.toHaveBeenCalledWith(['shorts']);
+    expect(fetch.mock.calls.every(([url]) => url.includes('/shorts-reco/shelf'))).toBe(true);
+  } finally {
+    client.clear();
+    global.fetch = originalFetch;
+  }
+});

@@ -18,7 +18,7 @@ const TrillerSection = () => {
   const count = useVisibleCount(sectionRef, itemRef);
   const getLimit = useCallback(() => Math.min(count, DEFAULT_LIMIT), [count]);
   const { scrollKey, items, hasLoaded, hasMore, isFetchingNextPage, error, fetchNextPage, refresh } =
-    usePagedTrillers({ enabled: visible, getLimit });
+    usePagedTrillers({ enabled: visible, getLimit, homePriorityRef: sectionRef });
   const waiting = !hasLoaded && !error;
   const room = Math.max(0, DEFAULT_LIMIT - items.length);
   const skeletonCount = count ? getLimit() : 1;

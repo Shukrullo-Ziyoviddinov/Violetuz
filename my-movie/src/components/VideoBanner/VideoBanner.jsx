@@ -230,7 +230,7 @@ const VideoBannerCard = ({
             src={videoSrc}
             muted={!unmuted}
             playsInline
-            preload={canPreload ? 'auto' : 'none'}
+            preload={canPreload ? 'metadata' : 'none'}
             autoPlay={false}
             onLoadedData={markVideoReady}
             onLoadedMetadata={markVideoReady}

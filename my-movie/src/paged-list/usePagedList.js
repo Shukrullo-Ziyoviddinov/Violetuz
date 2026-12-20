@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { queueHomeRequest } from './homeRequestQueue';
 
 const pageLength = (page) => (Array.isArray(page?.items) ? page.items.length : 0);
 
@@ -13,6 +14,7 @@ export function usePagedList({
   enabled = true,
   maxItems = null,
   staleTime = 60_000,
+  homePriorityRef,
 } = {}) {
   const getLimitRef = useRef(getLimit);
   const queryClient = useQueryClient();
@@ -36,7 +38,8 @@ export function usePagedList({
       if (!(limit > 0)) {
         return Promise.resolve({ items: [], hasMore: false, nextOffset: offset });
       }
-      return fetchPageRef.current({ offset, limit, signal, version: pageParam?.version });
+      const request = () => fetchPageRef.current({ offset, limit, signal, version: pageParam?.version });
+      return homePriorityRef ? queueHomeRequest(request, { node: homePriorityRef, offset, signal }) : request();
     },
     getNextPageParam: (lastPage, allPages, lastPageParam) => {
       const loaded = allPages.reduce((sum, page) => sum + pageLength(page), 0);

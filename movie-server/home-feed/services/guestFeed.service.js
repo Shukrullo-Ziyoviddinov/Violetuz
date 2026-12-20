@@ -18,13 +18,14 @@ const { listCollaborativeFromSeeds } = require('../sources/collaborative.source'
 const { assembleHomeFeed } = require('../rank/buildFeed');
 const { homeFeedWeights } = require('../config/homeFeedWeights');
 const { sliceFeedPage } = require('./feedPage');
+const { fingerprint, encodeGuestContinuation, decodeGuestContinuation } = require('./guestContinuation');
 
 /**
  * @param {{ localHistory?: unknown, nowMs?: number }} [opts]
  * @returns {Promise<{ movies: Object[], source: 'guest' }>}
  */
-const buildGuestHomeFeed = async ({ localHistory = null, nowMs = Date.now() } = {}) => {
-  const parsed = sanitizeLocalHistory(localHistory, { nowMs });
+const buildGuestHomeFeed = async ({ localHistory = null, nowMs = Date.now(), parsedHistory } = {}) => {
+  const parsed = parsedHistory || sanitizeLocalHistory(localHistory, { nowMs });
   if (!parsed.ok) {
     throw badRequest(parsed.error);
   }
@@ -77,14 +78,24 @@ const buildGuestHomeFeedPage = async ({
   version,
   includeGenres = true,
   nowMs = Date.now(),
-} = {}) => {
-  const feed = await buildGuestHomeFeed({ localHistory, nowMs });
-  const page = await sliceFeedPage(feed.movies, { offset, limit, excludeIds, genre, version, includeGenres });
+} = {}, dependencies = {}) => {
+  const parsed = sanitizeLocalHistory(localHistory, { nowMs });
+  if (!parsed.ok) throw badRequest(parsed.error);
+  const input = fingerprint(parsed.events, genre, excludeIds);
+  const continuation = offset > 0 && typeof version === 'string' && version.startsWith('g1.')
+    ? decodeGuestContinuation(version, input, nowMs) : null;
+  const feed = continuation || await (dependencies.buildFeed || buildGuestHomeFeed)({ localHistory, nowMs, parsedHistory: parsed });
+  const page = await (dependencies.slicePage || sliceFeedPage)(feed.movies, {
+    offset, limit, excludeIds, genre, version: continuation?.version || version, includeGenres,
+  });
+  const pageVersion = continuation
+    ? version
+    : encodeGuestContinuation({ movies: feed.movies, version: page.version, fingerprint: input, nowMs });
   return {
     movies: page.movies,
     hasMore: page.hasMore,
     nextOffset: page.nextOffset,
-    version: page.version,
+    version: pageVersion,
     genres: page.genres,
     source: 'guest',
   };

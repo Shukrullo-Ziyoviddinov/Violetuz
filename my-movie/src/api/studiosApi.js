@@ -22,16 +22,16 @@ export const normalizeStudiosPayload = (payload) => {
   return list.filter(isStudioLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Studios API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchAllStudios = async () => {
-  const data = await fetchJson(`${getApiBaseUrl()}/studios`);
+export const fetchAllStudios = async ({ signal } = {}) => {
+  const data = await fetchJson(`${getApiBaseUrl()}/studios`, signal);
   return normalizeStudiosPayload(data);
 };
 

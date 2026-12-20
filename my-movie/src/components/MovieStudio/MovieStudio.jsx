@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { fetchAllStudios } from '../../api/studiosApi';
+import { useHomeResources } from '../../context/HomeResourcesContext';
+import { queueHomeRequest } from '../../paged-list/homeRequestQueue';
 import { getLocalizedText } from '../../utils/utils';
 import { toStudioImageSrc } from './movieStudios';
 import './MovieStudio.css';
@@ -16,10 +18,12 @@ const MovieStudio = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const lang = i18n.language || 'uz';
+  const home = useHomeResources()?.home === true;
 
   const studiosQuery = useQuery({
     queryKey: ['studios'],
-    queryFn: fetchAllStudios,
+    queryFn: ({ signal }) => home
+      ? queueHomeRequest(() => fetchAllStudios({ signal }), { signal, priority: -1 }) : fetchAllStudios({ signal }),
     staleTime: 5 * 60_000,
     retry: 1,
   });

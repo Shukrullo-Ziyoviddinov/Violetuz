@@ -4,6 +4,7 @@ import { selectIsLoggedIn, selectAuthReady, selectProfile } from '../store/slice
 import { fetchViewerRecommendedActors } from '../api/recommendedActorsApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
+import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
 
 /**
  * RecommendedActors tartibi (distinct watched-movie score).
@@ -14,6 +15,7 @@ import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/
  * @returns {{ ranked: Array<{ actorId: string, score: number }>|null, loading: boolean }}
  */
 export function useRecommendedActorsRanking() {
+  const request = useHomeRequestQueue();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
@@ -30,6 +32,7 @@ export function useRecommendedActorsRanking() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     if (!authReady) {
       setRanked(null);
@@ -48,11 +51,11 @@ export function useRecommendedActorsRanking() {
 
     (async () => {
       try {
-        const data = await fetchViewerRecommendedActors({
+        const data = await request(() => fetchViewerRecommendedActors({
           isLoggedIn,
           limit: 40,
           localHistory: isLoggedIn ? undefined : getWatchHistory(),
-        });
+        }), controller.signal);
         if (cancelled) return;
         const list = Array.isArray(data?.actors) ? data.actors : [];
         setRanked(list.length ? list : null);
@@ -65,8 +68,9 @@ export function useRecommendedActorsRanking() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [authReady, isLoggedIn, profile?.id, guestHistoryEpoch]);
+  }, [authReady, isLoggedIn, profile?.id, guestHistoryEpoch, request]);
 
   return { ranked, loading };
 }

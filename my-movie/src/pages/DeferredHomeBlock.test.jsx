@@ -6,8 +6,39 @@ import { MoviesApiProvider } from '../context/MoviesApiContext';
 import { MusicApiProvider } from '../context/MusicApiContext';
 import { ActorsApiProvider } from '../context/ActorsApiContext';
 import DeferredHomeBlock, { HOME_BLOCK_RESOURCES } from './DeferredHomeBlock';
+import { useSectionInView } from '../paged-list/useSectionInView';
+import { DeferredSectionContext } from '../context/DeferredSectionContext';
 
 jest.mock('../api/apiBase', () => ({ resolveApiBaseUrl: () => '/api' }));
+
+test('a deferred section shares current visibility with its loader through one observer', () => {
+  const original = global.IntersectionObserver;
+  let notify;
+  const observe = jest.fn();
+  global.IntersectionObserver = jest.fn().mockImplementation(callback => {
+    notify = callback;
+    return { observe, disconnect() {} };
+  });
+  function Loader() {
+    const ref = React.useRef(null);
+    const parentVisible = React.useContext(DeferredSectionContext);
+    const visible = useSectionInView(ref, parentVisible);
+    return <div ref={ref}>{visible ? 'visible loader' : 'hidden loader'}</div>;
+  }
+  try {
+    const view = render(<DeferredHomeBlock><Loader /></DeferredHomeBlock>);
+    expect(view.queryByText('visible loader')).toBeNull();
+    act(() => notify([{ isIntersecting: true }]));
+    expect(view.getByText('visible loader')).toBeTruthy();
+    expect(observe).toHaveBeenCalledTimes(1);
+    act(() => notify([{ isIntersecting: false }]));
+    expect(view.getByText('hidden loader')).toBeTruthy();
+    expect(observe).toHaveBeenCalledTimes(1);
+    view.unmount();
+  } finally {
+    global.IntersectionObserver = original;
+  }
+});
 
 function Fixture() {
   const [keys, setKeys] = useState([]);

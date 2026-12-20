@@ -27,8 +27,8 @@ const fetchJson = async (url, signal) => {
   return res.json();
 };
 
-export const fetchAllShorts = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/shorts`);
+export const fetchAllShorts = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/shorts`, signal);
   return normalizeShortsPayload(data);
 };
 

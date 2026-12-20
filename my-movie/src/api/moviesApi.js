@@ -107,12 +107,12 @@ export const fetchMovieCastCounts = async (id, signal) => {
   return new Map((result.data ?? []).map(({ actorId, count }) => [String(actorId), count]));
 };
 
-export const fetchMovieSections = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/movie-sections`);
+export const fetchMovieSections = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/movie-sections`, signal);
   return normalizeMovieSectionsPayload(data);
 };
 
-export const fetchHomeContent = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/movie-sections/home-content`);
+export const fetchHomeContent = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/movie-sections/home-content`, signal);
   return normalizeHomeContentPayload(data);
 };

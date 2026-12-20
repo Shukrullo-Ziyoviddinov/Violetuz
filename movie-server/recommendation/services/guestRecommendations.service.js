@@ -13,7 +13,8 @@ const { scoreMoviesBlended } = require('./blending.service');
 const { diversifyRecommendations } = require('./diversity.service');
 const { buildCategoryCandidatePool, findMoviesByIdsPreserveOrder } = require('../repositories/movieProjection.repository');
 const {
-  buildFromEvents,
+  sanitizeLocalHistory,
+  buildAffinityMapFromEvents,
   guestHistoryConfig,
 } = require('./guestAffinityBuilder.service');
 const { badRequest } = require('../../utils/errors');
@@ -41,29 +42,22 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
   }
 
   // Pre-validate length / ids before any heavy work
-  const preview = buildFromEvents(params.localHistory, {
-    category,
-    moviesById: new Map(),
-    nowMs,
-  });
+  const preview = sanitizeLocalHistory(params.localHistory, { nowMs });
   if (!preview.ok) {
     throw badRequest(preview.error);
   }
 
-  const historyIds = preview.events.map((e) => e.m);
+  const historyIds = [...new Set(preview.events.map((e) => e.m))];
   const historyMovies = historyIds.length
     ? await findMoviesByIdsPreserveOrder(historyIds)
     : [];
   const moviesById = new Map(historyMovies.map((m) => [m.id, m]));
 
-  const built = buildFromEvents(params.localHistory, {
+  const built = buildAffinityMapFromEvents(preview.events, {
     category,
     moviesById,
     nowMs,
   });
-  if (!built.ok) {
-    throw badRequest(built.error);
-  }
 
   const { affinityMap, experienceCount, watchedIds } = built;
   const personalized = hasPersonalizationSignal(affinityMap);

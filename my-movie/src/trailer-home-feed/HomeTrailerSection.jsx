@@ -43,6 +43,7 @@ function WindowTrailerBlock({ title, blockIndex }) {
     staleTime: Infinity,
     maxItems: BLOCK_MAX,
     getLimit,
+    homePriorityRef: containerRef,
     fetchPage: async ({ offset, limit, signal }) => {
       const room = Math.min(limit, BLOCK_MAX - offset);
       if (!(room > 0)) return { items: [], hasMore: false };

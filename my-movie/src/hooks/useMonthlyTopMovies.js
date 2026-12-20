@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchMonthlyTopMovies } from '../api/recommendationsApi';
+import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
 
 /**
  * Oyning top filmlari.
@@ -8,15 +9,17 @@ import { fetchMonthlyTopMovies } from '../api/recommendationsApi';
  * @returns {{ movies: Array<{ movieId: string, viewCount: number, watchedSeconds: number, rank: number }>, loading: boolean }}
  */
 export function useMonthlyTopMovies() {
+  const request = useHomeRequestQueue();
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     (async () => {
       try {
-        const data = await fetchMonthlyTopMovies();
+        const data = await request(fetchMonthlyTopMovies, controller.signal);
         const list = Array.isArray(data?.movies) ? data.movies : [];
         if (!cancelled) setMovies(list);
       } catch {
@@ -28,8 +31,9 @@ export function useMonthlyTopMovies() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [request]);
 
   return { movies, loading };
 }

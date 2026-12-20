@@ -27,16 +27,16 @@ export const normalizeSiteLinksPayload = (payload) => {
   };
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Site links API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchSiteLinks = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/site-links`);
+export const fetchSiteLinks = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/site-links`, signal);
   return normalizeSiteLinksPayload(data);
 };
 

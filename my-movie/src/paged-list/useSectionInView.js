@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useSectionInView(ref) {
+export function useSectionInView(ref, inheritedVisibility) {
   const [visible, setVisible] = useState(false);
   const observation = useRef(null);
   useEffect(() => {
+    if (inheritedVisibility !== undefined) {
+      observation.current?.observer?.disconnect();
+      observation.current = null;
+      return;
+    }
     const node = ref.current;
     if (observation.current?.node === node) return;
     observation.current?.observer?.disconnect();
@@ -28,5 +33,5 @@ export function useSectionInView(ref) {
     observation.current?.observer?.disconnect();
     observation.current = null;
   }, []);
-  return visible;
+  return inheritedVisibility ?? visible;
 }

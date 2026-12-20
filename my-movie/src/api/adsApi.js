@@ -17,16 +17,16 @@ export const normalizeAdsPayload = (payload) => {
   return list.filter(isAdLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Ads API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchAllAds = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/ads`);
+export const fetchAllAds = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/ads`, signal);
   return normalizeAdsPayload(data);
 };
 

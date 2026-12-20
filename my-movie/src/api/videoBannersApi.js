@@ -19,8 +19,8 @@ export const normalizeVideoBannersPayload = (payload) => {
   return list.filter(isVideoBannerLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Video banners API error: ${res.status}`);
   }
@@ -32,8 +32,8 @@ export const fetchAllVideoBanners = async () => {
   return normalizeVideoBannersPayload(data);
 };
 
-export const fetchVideoBannersByType = async (type) => {
-  const data = await fetchJson(`${API_BASE_URL}/video-banners/type/${encodeURIComponent(type)}`);
+export const fetchVideoBannersByType = async (type, { signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/video-banners/type/${encodeURIComponent(type)}`, signal);
   return normalizeVideoBannersPayload(data);
 };
 

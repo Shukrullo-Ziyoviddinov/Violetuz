@@ -17,16 +17,16 @@ export const normalizeBannersPayload = (payload) => {
   return list.filter(isBannerLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Banners API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchAllBanners = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/banners?includeMovie=1`);
+export const fetchAllBanners = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/banners?includeMovie=1`, signal);
   return normalizeBannersPayload(data);
 };
 

@@ -19,7 +19,7 @@ const historyKeyOf = (history) =>
  * Home va tavsiya sahifasi bitta keshni o‘qiydi.
  * maxItems berilsa shu ekran o‘sha songacha so‘raydi.
  */
-export function useForYouFeed({ enabled = true, maxItems = null, getLimit, preserveOrder = false, category, filters } = {}) {
+export function useForYouFeed({ enabled = true, maxItems = null, getLimit, preserveOrder = false, category, filters, homePriorityRef } = {}) {
   const queryClient = useQueryClient();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
@@ -60,6 +60,7 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
     enabled: canFetch,
     staleTime: Infinity,
     getLimit: readLimit,
+    homePriorityRef,
     fetchPage: async ({ offset, limit, signal, version }) => {
       const fetchPage = isTopRated
         ? fetchTopRatedMovieWindow

@@ -51,7 +51,7 @@ const Banner = () => {
     }, [contentLang, getBannersByLang]);
     const fallbackCards = useHomeMovieCards(currentBanners
         .filter((banner) => !Object.prototype.hasOwnProperty.call(banner, 'movie'))
-        .map((banner) => linkedMovieId(banner.movieId)));
+        .map((banner) => linkedMovieId(banner.movieId)), { priority: -2 });
 
     const images = useMemo(() => {
         const movies = fallbackCards.movies ?? allMovies;

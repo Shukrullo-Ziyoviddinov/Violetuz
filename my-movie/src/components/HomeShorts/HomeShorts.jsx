@@ -1,14 +1,16 @@
-import React, { useMemo, useRef, useEffect, useState } from 'react';
+import React, { useContext, useMemo, useRef, useEffect, useState } from 'react';
+import { DeferredSectionContext } from '../../context/DeferredSectionContext';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResourceRequest, useHomeResources } from '../../context/HomeResourcesContext';
+import { useHomeResources } from '../../context/HomeResourcesContext';
 import { fetchShortsByIds } from '../../api/shortsApi';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../../store/slices/userSlice';
 import { usePagedList } from '../../paged-list/usePagedList';
+import { queueHomeRequest } from '../../paged-list/homeRequestQueue';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
@@ -25,7 +27,6 @@ import './HomeShorts.css';
 const blockIndexMap = { default: 0, primary: 0, secondary: 1, tertiary: 2, quaternary: 3, quinary: 4 };
 const HOME_SHORTS_SKELETON_COUNT = 8;
 const SHELF_SIZE = 10;
-const SHORTS_FALLBACK = ['shorts'];
 
 /** 2-, 4-, 6-... pozitsiyadagi videolar ko'rinishda avto-ijro */
 const shouldAutoPlay = (index) => (index + 1) % 2 === 0;
@@ -43,7 +44,8 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   } = useMusicApi();
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
-  const visible = useSectionInView(containerRef);
+  const sectionVisible = useContext(DeferredSectionContext);
+  const visible = useSectionInView(containerRef, sectionVisible);
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
@@ -51,9 +53,14 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
   const [shelfIds, setShelfIds] = useState(null);
   const [shelfFailed, setShelfFailed] = useState(false);
+  const [shelfRetry, setShelfRetry] = useState(0);
+  const [shelfActivated, setShelfActivated] = useState(false);
 
   const isMusic = source === 'music';
   const isMovieHome = useHomeResources()?.home && !isMusic;
+  useEffect(() => {
+    if (isMovieHome && visible) setShelfActivated(true);
+  }, [isMovieHome, visible]);
   const blockIndex = blockIndexMap[variant] ?? 0;
   const ready = !isMovieHome || (authReady && (!isLoggedIn || Boolean(accountId)));
   const rank = shelfIds?.viewer === viewer && shelfIds?.block === blockIndex && shelfIds?.type === source
@@ -63,6 +70,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     queryKey: ['home-short-cards', viewer, blockIndex, ids.map(({ id, type }) => [id, type])],
     enabled: Boolean(isMovieHome && ready && visible && visibleCount && ids.length),
     getLimit: () => visibleCount,
+    homePriorityRef: isMovieHome ? containerRef : undefined,
     fetchPage: async ({ offset, limit, signal }) => {
       const slice = ids.slice(offset, offset + limit);
       const cards = await fetchShortsByIds(slice.map(({ id }) => id), signal);
@@ -73,8 +81,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
       return { items, nextOffset, hasMore: nextOffset < ids.length };
     },
   });
-  const useFallback = shelfFailed;
-  useHomeResourceRequest(isMovieHome && useFallback ? SHORTS_FALLBACK : null);
+  const useFallback = shelfFailed && !isMovieHome;
   const rawShorts = isMovieHome
     ? useFallback ? getShortsForHomeBlock(allShortsVideos, [], blockIndex).slice(0, SHELF_SIZE) : shelfQuery.items
     : allShortsVideos;
@@ -95,13 +102,14 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     const controller = new AbortController();
     setShelfIds(null);
     setShelfFailed(false);
-    if (!ready) return undefined;
-    fetchShortsShelf({
+    if (!ready || (isMovieHome && !shelfActivated)) return undefined;
+    const request = () => fetchShortsShelf({
       type: isMusic ? 'musicshorts' : 'movieShorts',
       block: blockIndex,
       limit: SHELF_SIZE,
       signal: controller.signal,
-    })
+    });
+    (isMovieHome ? queueHomeRequest(request, { node: containerRef, signal: controller.signal }) : request())
       .then((page) => {
         if (controller.signal.aborted) return;
         setShelfIds({ viewer, block: blockIndex, type: source, rows: Array.isArray(page?.items) ? page.items : [] });
@@ -110,7 +118,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
         if (!controller.signal.aborted) setShelfFailed(true);
       });
     return () => controller.abort();
-  }, [isMusic, blockIndex, ready, source, viewer]);
+  }, [isMusic, blockIndex, ready, source, viewer, isMovieHome, shelfActivated, shelfRetry]);
 
   const homeShorts = useMemo(() => {
     const fallback = () => getShortsForHomeBlock(allShorts, [], blockIndex).slice(0, SHELF_SIZE);
@@ -181,7 +189,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
         </div>
       ));
 
-  if (!showSectionSkeleton && homeShorts.length === 0 && !pendingSlots && !pageError) return null;
+  if (!showSectionSkeleton && homeShorts.length === 0 && !pendingSlots && !pageError && !shelfFailed) return null;
 
   return (
     <section
@@ -266,6 +274,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
           {!showSectionSkeleton && renderSkeletons(pendingSlots, homeShorts.length === 0)}
         </HorizontalScroll>
         {pageError && <button type="button" onClick={shelfQuery.refresh}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
+        {isMovieHome && shelfFailed && <button type="button" onClick={() => setShelfRetry((value) => value + 1)}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
       </div>
     </section>
   );

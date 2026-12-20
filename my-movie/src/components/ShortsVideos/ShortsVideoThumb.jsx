@@ -34,8 +34,9 @@ const ShortsVideoThumb = ({
     () => typeof document === 'undefined' || document.visibilityState === 'visible'
   );
   const visible = autoPlay ? autoVisible : sectionVisible;
-  const [keepVideo, setKeepVideo] = useState(false);
-  const canPreload = autoPlay ? visible || keepVideo : !deferMedia || visible;
+  const [activatedSrc, setActivatedSrc] = useState(null);
+  const sourceActivated = Boolean(videoSrc && activatedSrc === videoSrc);
+  const canPreload = autoPlay ? visible || sourceActivated : !deferMedia || visible || sourceActivated;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -76,8 +77,8 @@ const ShortsVideoThumb = ({
   }, [autoPlay, videoSrc]);
 
   useEffect(() => {
-    if (autoPlay && visible) setKeepVideo(true);
-  }, [autoPlay, visible]);
+    if ((autoPlay || deferMedia) && visible && videoSrc) setActivatedSrc(videoSrc);
+  }, [autoPlay, deferMedia, visible, videoSrc]);
 
   useEffect(() => {
     if (!autoPlay) return undefined;
@@ -143,7 +144,7 @@ const ShortsVideoThumb = ({
   }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready, canPreload]);
 
   useEffect(() => {
-    if (!canPreload || !videoSrc || ready || failed) return undefined;
+    if (!canPreload || (deferMedia && !visible) || !videoSrc || ready || failed) return undefined;
 
     const check = () => {
       const el = videoRef.current;
@@ -168,7 +169,7 @@ const ShortsVideoThumb = ({
       window.clearInterval(intervalId);
       window.clearTimeout(timeoutId);
     };
-  }, [canPreload, videoSrc, ready, failed]);
+  }, [canPreload, deferMedia, visible, videoSrc, ready, failed]);
 
   const markReady = (e) => {
     const el = e?.currentTarget || videoRef.current;
@@ -241,11 +242,11 @@ const ShortsVideoThumb = ({
         <video
           ref={videoRef}
           key={videoSrc}
-          src={videoSrc}
+          src={canPreload ? videoSrc : undefined}
           muted={muted}
           loop={!still && !autoPlay}
           playsInline
-          preload={canPreload ? 'auto' : 'none'}
+          preload={canPreload && (!deferMedia || visible) ? 'auto' : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : markReady}

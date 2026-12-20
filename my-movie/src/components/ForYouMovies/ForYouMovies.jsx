@@ -31,7 +31,7 @@ const ForYouMovies = () => {
     fetchNextPage,
     error,
     refresh,
-  } = useForYouFeed({ enabled: inView, maxItems: HOME_MAX, getLimit });
+  } = useForYouFeed({ enabled: inView, maxItems: HOME_MAX, getLimit, homePriorityRef: containerRef });
 
   const room = Math.max(0, HOME_MAX - items.length);
   const nextChunk = Math.min(visibleCount, room);

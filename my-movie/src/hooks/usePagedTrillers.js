@@ -8,7 +8,7 @@ import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHi
 import { getGuestTrillerProgress } from '../utils/localStorage/trillerGuestProgress';
 import { usePagedList } from '../paged-list/usePagedList';
 
-export function usePagedTrillers({ enabled, getLimit, preserveOrder = false }) {
+export function usePagedTrillers({ enabled, getLimit, preserveOrder = false, homePriorityRef }) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const accountId = useAppSelector(selectProfile)?.id;
@@ -35,6 +35,7 @@ export function usePagedTrillers({ enabled, getLimit, preserveOrder = false }) {
     enabled: canFetch,
     staleTime: Infinity,
     getLimit,
+    homePriorityRef,
     fetchPage: async (options) => ({
       ...await fetchTrillerWindow({ ...options, isLoggedIn, ...(!isLoggedIn ? history : {}) }),
       loadedAt: Date.now(),

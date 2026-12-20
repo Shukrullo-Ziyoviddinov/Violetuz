@@ -4,6 +4,7 @@ import { selectIsLoggedIn, selectAuthReady, selectProfile } from '../store/slice
 import { fetchViewerCategoryRecommendations } from '../api/recommendationsApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
+import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
 
 /** Home carousel uchun yetarli; DEFAULT_LIMIT=10 */
 const HOME_REC_LIMIT = 40;
@@ -49,6 +50,7 @@ async function runPool(items, concurrency, worker) {
  * @returns {{ byCategory: Record<string, Array>, isLoading: boolean }}
  */
 export function useHomeCategoryRecommendations(categoryNames = []) {
+  const request = useHomeRequestQueue();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
@@ -81,6 +83,7 @@ export function useHomeCategoryRecommendations(categoryNames = []) {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     const retryTimers = [];
 
     // authReady oldin: katalog flash emas — loading ushlab turiladi
@@ -123,13 +126,13 @@ export function useHomeCategoryRecommendations(categoryNames = []) {
      */
     const loadOne = async (category, attempt = 0) => {
       try {
-        const result = await fetchViewerCategoryRecommendations({
+        const result = await request(() => fetchViewerCategoryRecommendations({
           isLoggedIn,
           category,
           limit: HOME_REC_LIMIT,
           lazy: isLoggedIn,
           localHistory: guestHistory ?? undefined,
-        });
+        }), controller.signal);
         if (cancelled) return;
 
         const movies = Array.isArray(result.movies) ? result.movies : [];
@@ -181,9 +184,10 @@ export function useHomeCategoryRecommendations(categoryNames = []) {
 
     return () => {
       cancelled = true;
+      controller.abort();
       retryTimers.forEach((id) => clearTimeout(id));
     };
-  }, [authReady, isLoggedIn, profile?.id, categoriesKey, categories, guestHistoryEpoch]);
+  }, [authReady, isLoggedIn, profile?.id, categoriesKey, categories, guestHistoryEpoch, request]);
 
   return { byCategory, isLoading };
 }

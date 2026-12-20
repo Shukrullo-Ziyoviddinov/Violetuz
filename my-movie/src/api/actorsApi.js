@@ -18,16 +18,16 @@ export const normalizeActorsPayload = (payload) => {
   return list.filter(isActorLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Actors API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchAllActors = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/actors`);
+export const fetchAllActors = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/actors`, signal);
   return normalizeActorsPayload(data);
 };
 
@@ -38,13 +38,13 @@ export const fetchActorsByGenre = async (actorsGenre) => {
   return normalizeActorsPayload(data);
 };
 
-export const fetchActorsByIds = async (ids = []) => {
+export const fetchActorsByIds = async (ids = [], { signal } = {}) => {
   const list = (Array.isArray(ids) ? ids : [])
     .map((id) => Number(id))
     .filter((id) => Number.isInteger(id) && id > 0);
   if (list.length === 0) return [];
   const query = new URLSearchParams({ ids: list.join(',') });
-  const data = await fetchJson(`${API_BASE_URL}/actors?${query.toString()}`);
+  const data = await fetchJson(`${API_BASE_URL}/actors?${query.toString()}`, signal);
   return normalizeActorsPayload(data);
 };
 

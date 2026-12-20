@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchHomeMovieCards } from '../api/moviesApi';
 import { useHomeResources } from '../context/HomeResourcesContext';
+import { queueHomeRequest } from '../paged-list/homeRequestQueue';
 
 const EMPTY_CARDS = [];
 
-export function useHomeMovieCards(movieIds) {
+export function useHomeMovieCards(movieIds, { priority = 1 } = {}) {
   const home = useHomeResources()?.home === true;
   const ids = [...new Set(movieIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
   const query = useQuery({
@@ -13,7 +14,10 @@ export function useHomeMovieCards(movieIds) {
     queryFn: async ({ signal }) => {
       const pages = [];
       for (let offset = 0; offset < ids.length; offset += 50) {
-        pages.push(fetchHomeMovieCards({ ids: ids.slice(offset, offset + 50), signal }));
+        pages.push(queueHomeRequest(
+          () => fetchHomeMovieCards({ ids: ids.slice(offset, offset + 50), signal }),
+          { signal, priority }
+        ));
       }
       return (await Promise.all(pages)).flat();
     },

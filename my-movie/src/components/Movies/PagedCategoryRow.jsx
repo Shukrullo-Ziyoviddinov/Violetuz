@@ -16,7 +16,7 @@ export default function PagedCategoryRow({ category, sectionType, headerTitle, m
   const count = useVisibleCount(gridRef, itemRef);
   const getLimit = useCallback(() => Math.min(count, DEFAULT_LIMIT), [count]);
   const { scrollKey, items, hasMore, hasLoaded, isLoading, isFetchingNextPage, fetchNextPage, error, refresh } =
-    useForYouFeed({ category, enabled: visible, maxItems: DEFAULT_LIMIT, getLimit });
+    useForYouFeed({ category, enabled: visible, maxItems: DEFAULT_LIMIT, getLimit, homePriorityRef: sectionRef });
   const waiting = !hasLoaded && !error && (!visible || !count || isLoading);
   const skeletonCount = count ? Math.min(count, DEFAULT_LIMIT) : 1;
   const initialTail = visible && count ? DEFAULT_LIMIT - skeletonCount : 0;

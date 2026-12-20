@@ -23,16 +23,16 @@ export const normalizeCategoriesPayload = (payload) => {
   return list.filter(isCategoryLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`Categories API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchAllCategories = async () => {
-  const data = await fetchJson(`${getApiBaseUrl()}/categories`);
+export const fetchAllCategories = async ({ signal } = {}) => {
+  const data = await fetchJson(`${getApiBaseUrl()}/categories`, signal);
   return normalizeCategoriesPayload(data);
 };
 
