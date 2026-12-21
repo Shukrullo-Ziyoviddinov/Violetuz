@@ -1,5 +1,4 @@
-﻿import React, { useEffect, useState, useCallback } from 'react';
-import AuthModal from './AuthModal';
+﻿import React, { lazy, Suspense, useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
   setAuthModalHandler,
@@ -8,6 +7,8 @@ import {
   clearNeedsAvatar,
   markNeedsAvatar,
 } from '../../authModalBridge';
+
+const AuthModal = lazy(() => import('./AuthModal'));
 
 const AuthModalHost = () => {
   const { authReady, isLoggedIn, profile } = useAuth();
@@ -62,19 +63,21 @@ const AuthModalHost = () => {
   if (!open) return null;
 
   return (
-    <AuthModal
-      mode={mode}
-      step={step}
-      copyVariant={copyVariant}
-      onModeChange={(next) => {
-        if (readNeedsAvatar() || step === 'avatar') return;
-        setMode(next);
-        setStep('form');
-        if (next === 'login') setCopyVariant('default');
-      }}
-      onStepChange={setStep}
-      onClose={handleClose}
-    />
+    <Suspense fallback={null}>
+      <AuthModal
+        mode={mode}
+        step={step}
+        copyVariant={copyVariant}
+        onModeChange={(next) => {
+          if (readNeedsAvatar() || step === 'avatar') return;
+          setMode(next);
+          setStep('form');
+          if (next === 'login') setCopyVariant('default');
+        }}
+        onStepChange={setStep}
+        onClose={handleClose}
+      />
+    </Suspense>
   );
 };
 

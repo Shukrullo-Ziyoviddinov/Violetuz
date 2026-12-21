@@ -1,4 +1,4 @@
-const MAX_ACTIVE = 3;
+const MAX_ACTIVE = 6;
 let active = 0;
 const pending = [];
 let drainScheduled = false;

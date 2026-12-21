@@ -29,7 +29,6 @@ import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
 import RouteLoadBoundary from './components/RouteLoadBoundary';
-import RouteLoadingFallback from './components/RouteLoadingFallback';
 import { menuImports } from './menuImports';
 import { store, persistor } from './store/store';
 import './App.css';
@@ -87,7 +86,7 @@ function AppShell() {
     return (
       <>
         <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<RouteLoadingFallback pathname={pathname} />}>
+          <Suspense fallback={null}>
             <Routes>
               <Route path="/admin/*" element={<AdminPage />} />
             </Routes>
@@ -106,7 +105,7 @@ function AppShell() {
         <Sidebar />
         <main className="App-main">
           <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<RouteLoadingFallback pathname={pathname} />}>
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />

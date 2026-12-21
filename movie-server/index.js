@@ -4,10 +4,12 @@ const app = require('./app');
 const connectDB = require('./config/db');
 const { PORT } = require('./config/env');
 
+const RUN_BOOT_PRECOMPUTE =
+  String(process.env.RUN_BOOT_PRECOMPUTE || '').trim().toLowerCase() === 'true';
+
 const startServer = async () => {
   try {
     await connectDB();
-    require('./shorts-reco').createShortsRecoModule().startCatalogSync();
 
     // Recommendation jobs: handlers register via routes; cron after DB is ready
     const {
@@ -18,43 +20,54 @@ const startServer = async () => {
       startMusicRecommendationQueueRecovery,
       startMusicTrendingPrecomputeScheduler,
     } = require('./recommendation-music/jobs');
+    const { ensureMixContentType } = require('./music-mixes/models/ensureMixContentType');
 
-    await startRecommendationQueueRecovery();
-    await startMusicRecommendationQueueRecovery();
+    await Promise.all([
+      startRecommendationQueueRecovery(),
+      startMusicRecommendationQueueRecovery(),
+      ensureMixContentType(),
+    ]);
+
+    app.listen(PORT, () => {
+      console.log(`Movie server running on http://localhost:${PORT}`);
+    });
+
+    // Defer heavy background sync/precompute so boot & cold-start requests stay fast.
+    const shortsSyncTimer = setTimeout(() => {
+      require('./shorts-reco').createShortsRecoModule().startCatalogSync();
+    }, RUN_BOOT_PRECOMPUTE ? 0 : 120_000);
+    if (typeof shortsSyncTimer.unref === 'function') shortsSyncTimer.unref();
 
     startTrendingPrecomputeScheduler({
-      runImmediately: true,
+      runImmediately: RUN_BOOT_PRECOMPUTE,
       initialDelayMs: 5_000,
     });
     startMusicTrendingPrecomputeScheduler({
-      runImmediately: true,
+      runImmediately: RUN_BOOT_PRECOMPUTE,
       initialDelayMs: 8_000,
     });
 
     const { startHomeFeedSchedulers } = require('./home-feed/jobs');
     startHomeFeedSchedulers({
-      feed: { runImmediately: true, initialDelayMs: 15_000 },
-      coOccurrence: { runImmediately: true, initialDelayMs: 20_000 },
+      feed: { runImmediately: RUN_BOOT_PRECOMPUTE, initialDelayMs: 15_000 },
+      coOccurrence: { runImmediately: RUN_BOOT_PRECOMPUTE, initialDelayMs: 20_000 },
     });
 
     const { startMusicHomeFeedSchedulers } = require('./music-home-feed/jobs');
     startMusicHomeFeedSchedulers({
-      feed: { runImmediately: true, initialDelayMs: 25_000 },
-      coListen: { runImmediately: true, initialDelayMs: 30_000 },
+      feed: { runImmediately: RUN_BOOT_PRECOMPUTE, initialDelayMs: 25_000 },
+      coListen: { runImmediately: RUN_BOOT_PRECOMPUTE, initialDelayMs: 30_000 },
     });
 
     const { startAlbumHomeFeedSchedulers } = require('./album-home-feed/jobs');
     startAlbumHomeFeedSchedulers({
-      feed: { runImmediately: true, initialDelayMs: 55_000 },
-      coListen: { runImmediately: true, initialDelayMs: 60_000 },
+      feed: { runImmediately: RUN_BOOT_PRECOMPUTE, initialDelayMs: 55_000 },
+      coListen: { runImmediately: RUN_BOOT_PRECOMPUTE, initialDelayMs: 60_000 },
     });
-
-    const { ensureMixContentType } = require('./music-mixes/models/ensureMixContentType');
-    await ensureMixContentType();
 
     const { startMusicMixPrecomputeScheduler } = require('./music-mixes/jobs');
     startMusicMixPrecomputeScheduler({
-      runImmediately: true,
+      runImmediately: RUN_BOOT_PRECOMPUTE,
       initialDelayMs: 35_000,
     });
 
@@ -62,7 +75,7 @@ const startServer = async () => {
       startMovieSimilarityPrecomputeScheduler,
     } = require('./movie-similar/jobs');
     startMovieSimilarityPrecomputeScheduler({
-      runImmediately: true,
+      runImmediately: RUN_BOOT_PRECOMPUTE,
       initialDelayMs: 45_000,
     });
 
@@ -70,12 +83,8 @@ const startServer = async () => {
       startMusicSimilarityPrecomputeScheduler,
     } = require('./music-similar/jobs');
     startMusicSimilarityPrecomputeScheduler({
-      runImmediately: true,
+      runImmediately: RUN_BOOT_PRECOMPUTE,
       initialDelayMs: 50_000,
-    });
-
-    app.listen(PORT, () => {
-      console.log(`Movie server running on http://localhost:${PORT}`);
     });
   } catch (error) {
     console.error('Failed to start server:', error.message);

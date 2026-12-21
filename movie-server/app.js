@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
@@ -46,6 +47,16 @@ app.use(
   })
 );
 
+app.use(
+  compression({
+    filter: (req, res) => {
+      if (req.headers.accept && req.headers.accept.includes('text/event-stream')) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
 app.use(cookieParser());
 // Auth/admin JSON only — media goes direct-to-R2 (no base64 bodies)
 app.use(express.json({ limit: '256kb' }));

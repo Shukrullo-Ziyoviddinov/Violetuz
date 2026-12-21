@@ -1,9 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, useMatch } from 'react-router-dom';
-import LanguageModal from './LanguageModal';
 import ChannelMoreDropdown from './ChannelMoreDropdown';
-import SearchModalBody from '../SearchModalBody/SearchModalBody';
 import { requestOpenProfileInfoMenu } from '../../profileInfoMenuBridge';
 import { requestOpenSearchModal } from '../../searchModalBridge';
 import { requestOpenChannelSearch } from '../../channelSearchBridge';
@@ -19,6 +17,8 @@ import { isDesktopSidebarHidden } from '../Sidebar/sidebarVisibility';
 import './Navbar.css';
 
 const MOBILE_NAV_MAX = 768;
+const LanguageModal = lazy(() => import('./LanguageModal'));
+const SearchModalBody = lazy(() => import('../SearchModalBody/SearchModalBody'));
 
 const Navbar = () => {
   const { t, i18n } = useTranslation();
@@ -362,11 +362,13 @@ const Navbar = () => {
               />
             </button>
             {showLanguageModal && (
-              <LanguageModal
-                onClose={() => setShowLanguageModal(false)}
-                onLanguageChange={handleLanguageChange}
-                currentLanguage={currentLanguage}
-              />
+              <Suspense fallback={null}>
+                <LanguageModal
+                  onClose={() => setShowLanguageModal(false)}
+                  onLanguageChange={handleLanguageChange}
+                  currentLanguage={currentLanguage}
+                />
+              </Suspense>
             )}
           </div>
           </>
@@ -487,11 +489,13 @@ const Navbar = () => {
                 </div>
               </form>
             </div>
-            <SearchModalBody
-              query={searchQuery}
-              searchMode={searchMode}
-              onNavigateAway={leaveSearchForNavigation}
-            />
+            <Suspense fallback={null}>
+              <SearchModalBody
+                query={searchQuery}
+                searchMode={searchMode}
+                onNavigateAway={leaveSearchForNavigation}
+              />
+            </Suspense>
           </div>
         </div>
       </div>
