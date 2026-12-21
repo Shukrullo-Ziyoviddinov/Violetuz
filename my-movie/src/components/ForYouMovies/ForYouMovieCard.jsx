@@ -1,5 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { prefetchMovieDetail } from '../../api/prefetchMovieDetail';
 import { useTranslation } from 'react-i18next';
 import { useWishlist } from '../../context/WishlistContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
@@ -18,6 +20,7 @@ const titleOf = (movie, contentLang) => {
 const ForYouMovieCard = ({ movie }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const title = titleOf(movie, contentLang);
@@ -43,7 +46,11 @@ const ForYouMovieCard = ({ movie }) => {
   return (
     <article
       className={`movies-item movies-item-horizontal${showSkeleton ? ' movies-item--loading' : ''}`}
-      onClick={() => movie?.id != null && navigate(`/movie/${movie.id}`)}
+      onClick={() => {
+        if (movie?.id == null) return;
+        prefetchMovieDetail(queryClient, movie.id);
+        navigate(`/movie/${movie.id}`);
+      }}
       aria-busy={showSkeleton || undefined}
     >
       <div className="movies-item-image-wrapper">

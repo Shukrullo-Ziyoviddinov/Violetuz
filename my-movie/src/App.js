@@ -29,6 +29,7 @@ import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
 import RouteLoadBoundary from './components/RouteLoadBoundary';
+import RoutePageSkeleton from './components/RoutePageSkeleton';
 import { store, persistor } from './store/store';
 import './App.css';
 
@@ -41,7 +42,7 @@ const WishlistPage = lazy(() => import('./pages/WishlistPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
 const ShortsPage = lazy(() => import('./pages/ShortsPage'));
-const MusicPage = lazy(() => import('./pageMusic/MusicPage'));
+const MusicPage = lazy(() => import(/* webpackPrefetch: true */ './pageMusic/MusicPage'));
 const MusicShortsPage = lazy(() => import('./pageMusic/MusicShortsPage'));
 const MusicDetail = lazy(() => import('./pageMusic/MusicDetail'));
 const VideoPage = lazy(() => import('./pageMusic/VideoPage'));
@@ -59,7 +60,7 @@ const RatingPage = lazy(() => import('./pages/RatingPage'));
 const TrailerPage = lazy(() => import('./pages/TrailerPage'));
 const TrillerPage = lazy(() => import('./pages/TrillerPage'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
-const MovieDetail = lazy(() => import('./components/MovieDetail/MovieDetail'));
+const MovieDetail = lazy(() => import(/* webpackPrefetch: true */ './components/MovieDetail/MovieDetail'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -85,7 +86,7 @@ function AppShell() {
     return (
       <>
         <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<div role="status" aria-label="Yuklanmoqda">Sahifa yuklanmoqda...</div>}>
+          <Suspense fallback={<RoutePageSkeleton pathname={pathname} />}>
             <Routes>
               <Route path="/admin/*" element={<AdminPage />} />
             </Routes>
@@ -104,7 +105,7 @@ function AppShell() {
         <Sidebar />
         <main className="App-main">
           <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<div role="status" aria-label="Yuklanmoqda">Sahifa yuklanmoqda...</div>}>
+          <Suspense fallback={<RoutePageSkeleton pathname={pathname} />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />

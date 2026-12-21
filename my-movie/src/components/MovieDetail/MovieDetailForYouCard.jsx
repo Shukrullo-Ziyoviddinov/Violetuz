@@ -1,5 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { prefetchMovieDetail } from '../../api/prefetchMovieDetail';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import ViewCount from '../ViewCount/ViewCount';
 import { useImageReady } from '../../utils/useImageReady';
@@ -54,6 +56,7 @@ export const MovieDetailForYouCardSkeleton = () => (
 );
 
 const MovieDetailForYouCard = ({ movie, contentLang }) => {
+  const queryClient = useQueryClient();
   const title = titleOf(movie, contentLang);
   const genres = genresOf(movie, contentLang);
   const imgSrc = movie?.homeImg
@@ -65,6 +68,7 @@ const MovieDetailForYouCard = ({ movie, contentLang }) => {
   return (
     <Link
       to={`/movie/${movie.id}`}
+      onClick={() => prefetchMovieDetail(queryClient, movie.id)}
       className={`movie-detail-for-you-card${showSkeleton ? ' movie-detail-for-you-card--loading' : ''}`}
       aria-busy={showSkeleton || undefined}
     >

@@ -1,7 +1,14 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Movies from './components/Movies/Movies';
 import MusicCards from './Music/MusicCards/MusicCards';
+jest.mock('./api/prefetchMovieDetail', () => ({ prefetchMovieDetail: jest.fn() }));
+
+const renderMovie = (props) => {
+  const queryClient = new QueryClient();
+  return render(<QueryClientProvider client={queryClient}><Movies {...props} /></QueryClientProvider>);
+};
 
 const mockNavigate = jest.fn();
 const mockWishlist = jest.fn();
@@ -31,11 +38,11 @@ beforeEach(() => { mockNavigate.mockClear(); mockWishlist.mockClear(); mockImage
 
 test('movie data card opens while section and poster are loading; empty placeholder does not', () => {
   const movie = { id: 11, title: { uz: 'Film' }, homeImg: { uz: '/poster.jpg' } };
-  const view = render(<Movies filteredMovies={[movie]} isLoading />);
+  const view = renderMovie({ filteredMovies: [movie], isLoading: true });
   fireEvent.click(view.container.querySelector('.movies-item'));
   expect(mockNavigate).toHaveBeenCalledWith('/movie/11');
 
-  view.rerender(<Movies filteredMovies={[]} isLoading />);
+  view.rerender(<QueryClientProvider client={new QueryClient()}><Movies filteredMovies={[]} isLoading /></QueryClientProvider>);
   fireEvent.click(view.container.querySelector('.movies-item--skeleton'));
   expect(mockNavigate).toHaveBeenCalledTimes(1);
 });
@@ -56,7 +63,7 @@ test('wishlist buttons keep their action without opening a page while the sectio
   mockImageLoading = false;
   const movie = { id: 11, title: { uz: 'Film' }, homeImg: { uz: '/poster.jpg' } };
   const music = { id: 23, title: 'Track', img: '/cover.jpg' };
-  const movieView = render(<Movies filteredMovies={[movie]} isLoading />);
+  const movieView = renderMovie({ filteredMovies: [movie], isLoading: true });
   const musicView = render(<MusicCards section={{ id: 'trend', titleKey: 'trend', initialCount: 2 }} items={[music]} isLoading />);
 
   fireEvent.click(movieView.container.querySelector('.movies-item-wishlist-btn'));

@@ -1,6 +1,8 @@
 import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { prefetchMovieDetail } from '../../api/prefetchMovieDetail';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { usePagedSimilarMovies } from '../../hooks/useSimilarMovies';
@@ -184,6 +186,7 @@ const SimilarMovieSkeletonItem = ({ nodeRef }) => (
 const SimilarMovies = ({ currentMovie }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const movieId = currentMovie?.id;
@@ -217,6 +220,7 @@ const SimilarMovies = ({ currentMovie }) => {
   };
 
   const handleMovieClick = (movieId) => {
+    prefetchMovieDetail(queryClient, movieId);
     navigate(`/movie/${movieId}`);
   };
 

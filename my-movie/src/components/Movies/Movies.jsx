@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { prefetchMovieDetail } from '../../api/prefetchMovieDetail';
 import { useWishlist } from '../../context/WishlistContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
@@ -177,6 +179,7 @@ const Movies = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { contentLang } = useContentLanguage();
   const { allMovies, moviesLoading } = useMoviesApi();
@@ -215,6 +218,7 @@ const Movies = ({
   };
 
   const handleMovieClick = (movieId) => {
+    prefetchMovieDetail(queryClient, movieId);
     navigate(`/movie/${movieId}`);
   };
 
