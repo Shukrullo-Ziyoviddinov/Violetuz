@@ -127,23 +127,23 @@ function AppShell() {
     };
 
     const runQueue = async () => {
-      for (const loadChunk of PREFETCH_ROUTE_QUEUE) {
+      const primary = PREFETCH_ROUTE_QUEUE.slice(0, 4);
+      const secondary = PREFETCH_ROUTE_QUEUE.slice(4);
+      await Promise.allSettled(primary.map((loadChunk) => loadChunk()));
+      if (cancelled) return;
+      for (const loadChunk of secondary) {
         if (cancelled) return;
         try {
           await loadChunk();
         } catch {
           // Navigation will retry via React.lazy if a prefetch fails.
         }
-        if (cancelled) return;
-        await new Promise((resolve) => {
-          timerId = window.setTimeout(resolve, 120);
-        });
       }
     };
 
     const startTimer = window.setTimeout(() => {
       if (!cancelled) scheduleIdle(runQueue);
-    }, 4000);
+    }, 600);
 
     return () => {
       cancelled = true;
