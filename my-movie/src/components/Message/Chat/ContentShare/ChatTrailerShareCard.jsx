@@ -13,7 +13,6 @@ const ChatTrailerShareCard = ({ card, lang = 'uz' }) => {
   const id = String(card?.id || '').trim();
   const title = locOf(card?.title, lang);
   const poster = locOf(card?.poster, lang);
-  const meta = locOf(card?.meta, lang);
   const path = String(card?.path || '').trim();
   if (!title || !id || !path) return null;
 
@@ -33,7 +32,6 @@ const ChatTrailerShareCard = ({ card, lang = 'uz' }) => {
         </div>
         <div className="chat-trailer-share-copy">
           <h3 className="chat-trailer-share-title">{title}</h3>
-          {meta ? <p className="chat-trailer-share-meta">{meta}</p> : null}
         </div>
       </div>
     </div>

@@ -36,16 +36,13 @@ const snapshotTrailer = (movie, trailer) => {
   if (!(title.uz || title.ru)) return null;
   const img = String(trailer?.trillerimg || '').trim();
   const poster = img ? locStr(img, 500) : locOf(movie?.homeImg, 500);
-  const meta = (trailerTitle.uz || trailerTitle.ru) && (movieTitle.uz || movieTitle.ru)
-    ? movieTitle
-    : { uz: '', ru: '' };
   return {
     kind: 'trailer',
     id: `${movieId}-${trailerId}`,
     path: `/movie/${movieId}/trailer?trailerId=${trailerId}`.slice(0, 180),
     title,
     poster,
-    meta,
+    meta: { uz: '', ru: '' },
   };
 };
 
