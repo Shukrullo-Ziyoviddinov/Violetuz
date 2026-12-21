@@ -74,6 +74,7 @@ import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
 import { pinDraftOf, shareKindOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
+import { evictUnusedContentShareMedia } from '../Chat/ContentShare/contentShareMediaCache';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
@@ -765,10 +766,12 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
       onGone: (item) => {
         if (closed || !sameGroup(item.groupId) || !item.id) return;
         const gone = String(item.id);
-        if (!messagesRef.current.some((row) => sameId(row.id, gone))) {
+        const kept = messagesRef.current.find((row) => sameId(row.id, gone));
+        if (!kept) {
           if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
           return;
         }
+        void evictUnusedContentShareMedia(kept, messagesRef.current.filter((row) => !sameId(row.id, gone)));
         flyQuotesAway(gone);
         flyMessageAwayRef.current(gone, () => {
           if (sameId(holdRef.current?.id, gone)) closeHoldRef.current();
@@ -1818,6 +1821,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
           void dropChatPhotoFiles(gone);
           void dropChatClipFiles(gone);
           void dropChatVoiceFile(gone);
+          if (kept) void evictUnusedContentShareMedia(kept, messagesRef.current.filter((row) => !sameId(row.id, gone)));
           return;
         }
         setMessages((current) => {

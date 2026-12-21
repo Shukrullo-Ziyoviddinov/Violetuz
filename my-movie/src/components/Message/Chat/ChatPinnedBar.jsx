@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ChatLottie from './ChatLottie';
 import ChatTgs from './ChatTgs';
+import { useCachedMediaSrc } from './ContentShare/contentShareMediaCache';
 import { emojiOnlyCount } from './chatEmojis';
 import './ChatPinnedBar.css';
 
@@ -37,9 +38,12 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
     advanceRef.current = false;
   }, [key]);
 
+  const index = items.length ? ((active % items.length) + items.length) % items.length : 0;
+  const current = items[index] || {};
+  const isShortPin = current.kind === 'shorts';
+  const cachedPinMedia = useCachedMediaSrc(current.media || '', { isVideo: isShortPin });
+
   if (!items.length) return null;
-  const index = ((active % items.length) + items.length) % items.length;
-  const current = items[index];
   const isAnim = Boolean(current.animationId || current.kind === 'anim');
   const isSticker = Boolean(current.sticker || current.kind === 'sticker');
   const isEmoji = !isAnim && !isSticker && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
@@ -64,16 +68,21 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
       </svg>
       <span className={`chat-pin-main${side ? ' is-media' : ''}`}>
         {isShot && current.media ? (
-          current.kind === 'shorts' ? (
+          isShortPin && !cachedPinMedia ? (
             <video
               className="chat-pin-media"
-              src={current.media.includes('#') ? current.media : `${current.media}#t=0.1`}
+              src={current.media.includes('#') ? current.media : `${current.media}#t=0.2`}
               muted
               playsInline
-              preload="metadata"
+              preload="auto"
+              onLoadedMetadata={(event) => {
+                try { event.currentTarget.currentTime = 0.2; } catch {}
+                event.currentTarget.pause();
+              }}
+              onPlay={(event) => event.currentTarget.pause()}
             />
           ) : (
-            <img className="chat-pin-media" src={current.media} alt="" />
+            <img className="chat-pin-media" src={cachedPinMedia || current.media} alt="" />
           )
         ) : null}
         {isAnim ? (

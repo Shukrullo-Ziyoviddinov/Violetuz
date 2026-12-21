@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCachedMediaSrc } from './contentShareMediaCache';
 import './ChatTrillerShareCard.css';
 
 const locOf = (value, lang) => {
@@ -12,7 +13,8 @@ const ChatTrillerShareCard = ({ card, lang = 'uz' }) => {
   const navigate = useNavigate();
   const id = String(card?.id || '').trim();
   const title = locOf(card?.title, lang);
-  const poster = locOf(card?.poster, lang);
+  const rawPoster = locOf(card?.poster, lang);
+  const poster = useCachedMediaSrc(rawPoster) || rawPoster;
   const path = String(card?.path || (id ? `/triller/${id}` : '')).trim();
   if (!title || !id || !path) return null;
 

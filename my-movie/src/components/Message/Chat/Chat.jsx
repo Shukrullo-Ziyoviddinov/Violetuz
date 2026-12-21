@@ -40,6 +40,7 @@ import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
 import { pinDraftOf, shareKindOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from './chatPinDraft';
+import { evictUnusedContentShareMedia } from './ContentShare/contentShareMediaCache';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, resumeClipJobs, savedClipKey } from './chatClipSend';
 import { deliverChatPhotos, retryChatPhoto, resumePhotoJobs } from './chatPhotoSend';
@@ -1131,6 +1132,7 @@ const Chat = ({ userId }) => {
         if (String(kept?.video?.playback || '').startsWith('blob:')) URL.revokeObjectURL(kept.video.playback);
         if (String(kept?.video?.still || '').startsWith('blob:')) URL.revokeObjectURL(kept.video.still);
         dropChatVideoFile(item.id);
+        if (kept) void evictUnusedContentShareMedia(kept, messagesRef.current.filter((row) => row.id !== item.id));
         (kept?.photoLocal || []).forEach((url) => {
           if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
         });
@@ -1602,6 +1604,7 @@ const Chat = ({ userId }) => {
           forgetClipLocal(kept);
           voiceFilesRef.current.delete(id);
           void dropChatVoiceFile(id);
+          if (kept) void evictUnusedContentShareMedia(kept, messagesRef.current.filter((row) => row.id !== id));
           return;
         }
         if (!kept) return;
@@ -1651,6 +1654,7 @@ const Chat = ({ userId }) => {
           forgetClipLocal(kept);
           voiceFilesRef.current.delete(id);
           void dropChatVoiceFile(id);
+          if (kept) void evictUnusedContentShareMedia(kept, messagesRef.current.filter((row) => row.id !== id));
           return;
         }
         if (!kept) return;

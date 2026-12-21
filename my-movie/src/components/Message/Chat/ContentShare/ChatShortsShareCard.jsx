@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCachedMediaSrc } from './contentShareMediaCache';
 import './ChatShortsShareCard.css';
 
 const locOf = (value, lang) => {
@@ -17,7 +18,9 @@ const frameSrc = (url) => {
 const ChatShortsShareCard = ({ card, lang = 'uz' }) => {
   const navigate = useNavigate();
   const id = String(card?.id || '').trim();
-  const videoUrl = frameSrc(locOf(card?.poster, lang));
+  const rawVideoUrl = locOf(card?.poster, lang);
+  const cachedFrame = useCachedMediaSrc(rawVideoUrl, { isVideo: true });
+  const videoUrl = frameSrc(rawVideoUrl);
   const path = String(card?.path || (id ? `/shorts?shortId=${id}` : '')).trim();
   if (!id || !path) return null;
 
@@ -30,7 +33,14 @@ const ChatShortsShareCard = ({ card, lang = 'uz' }) => {
       tabIndex={0}
     >
       <div className="chat-shorts-share-face">
-        {videoUrl ? (
+        {cachedFrame ? (
+          <img
+            src={cachedFrame}
+            alt=""
+            className="chat-shorts-share-video"
+            draggable={false}
+          />
+        ) : videoUrl ? (
           <video
             src={videoUrl}
             className="chat-shorts-share-video"

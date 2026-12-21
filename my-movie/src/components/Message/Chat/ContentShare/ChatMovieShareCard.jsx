@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWishlist } from '../../../../context/WishlistContext';
 import { formatMovieRating } from '../../../Rating/CalculateRating';
+import { useCachedMediaSrc } from './contentShareMediaCache';
 import './ChatMovieShareCard.css';
 
 const locOf = (value, lang) => {
@@ -15,7 +16,8 @@ const ChatMovieShareCard = ({ card, lang = 'uz' }) => {
   const { isInWishlist, toggleWishlist } = useWishlist();
   const id = Number(card?.id);
   const title = locOf(card?.title, lang);
-  const poster = locOf(card?.poster, lang);
+  const rawPoster = locOf(card?.poster, lang);
+  const poster = useCachedMediaSrc(rawPoster) || rawPoster;
   const meta = locOf(card?.meta, lang);
   const path = String(card?.path || (id ? `/movie/${id}` : '')).trim();
   const badge = String(card?.badge || '').trim();
