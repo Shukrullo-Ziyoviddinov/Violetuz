@@ -57,14 +57,9 @@
   pointer-events: none;
 }
 
-.video-banner-card--skeleton,
-.video-banner-card--loading {
+.video-banner-card--skeleton {
   pointer-events: none;
   cursor: default;
-}
-
-.video-banner-card--loading {
-  pointer-events: auto;
 }
 
 .video-banner-rating-item-skeleton {

@@ -35,7 +35,7 @@ const ChanelMusicCard = ({ item, layout = 'row', wishlistType = 'music', to }) =
   const artist = formatArtistNames(item?.artistId, getArtistById);
 
   const open = () => {
-    if (showSkeleton || item?.id == null) return;
+    if (item?.id == null) return;
     navigate(to || `/music/${item.id}`);
   };
 

@@ -21,7 +21,15 @@ const validateCategoryParam = (req, _res, next) => {
 };
 
 const validateMovieListQuery = (req, _res, next) => {
-  const { categoryName, search } = req.query;
+  const { categoryName, search, actorId } = req.query;
+
+  if (actorId != null) {
+    const value = String(actorId).trim();
+    if (!value || value.length > 100 || req.query.view !== 'home') {
+      return next(badRequest('actorId requires a valid home card query.'));
+    }
+    req.query.actorId = value;
+  }
 
   if (categoryName != null && !String(categoryName).trim()) {
     return next(badRequest('categoryName query cannot be empty.'));

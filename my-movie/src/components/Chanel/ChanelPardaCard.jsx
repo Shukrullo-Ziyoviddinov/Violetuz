@@ -23,7 +23,7 @@ const ChanelPardaCard = ({ item, layout = 'row' }) => {
   const saved = isInWishlist(item?.id, 'triller');
 
   const open = () => {
-    if (showSkeleton || item?.id == null) return;
+    if (item?.id == null) return;
     navigate(`/triller/${item.id}`);
   };
 

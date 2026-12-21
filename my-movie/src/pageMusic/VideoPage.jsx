@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useWishlist } from '../context/WishlistContext';
 import { useMusicApi } from '../context/MusicApiContext';
+import { useHomeResourceRequest, useHomeResources } from '../context/HomeResourcesContext';
 import { matchId } from '../utils/musicDataUtils';
 import ShareButton from '../components/ShareButton/ShareButton';
 import ScrollTouch from '../components/ScrollTouch/ScrollTouch';
@@ -55,6 +56,7 @@ const formatGenreLabel = (genre) => {
 };
 
 const TREND_SKELETON_COUNT = 8;
+const VIDEO_DETAIL_RESOURCES = ['musicCatalog'];
 const ACTION_SKELETON_COUNT = 5;
 const GENRE_RESET_SKELETON_MS = 700;
 
@@ -126,18 +128,34 @@ const VideoPage = () => {
     resetKey: id,
   });
 
-  const videosLoading = Boolean(clipsLoading) || Boolean(concertsLoading);
-
-  const allVideoData = useMemo(
-    () => [...(Array.isArray(allClips) ? allClips : []), ...(Array.isArray(allConcerts) ? allConcerts : [])],
-    [allClips, allConcerts]
-  );
-
   const concertHit = (Array.isArray(allConcerts) ? allConcerts : []).find((row) => matchId(row.id, id));
   const clipHit = (Array.isArray(allClips) ? allClips : []).find((row) => matchId(row.id, id));
-  const isConcertVideo = Boolean(concertHit);
-  const video = (isConcertVideo ? concertHit : clipHit) || concertHit || clipHit
-    || allVideoData.find((row) => matchId(row.id, id));
+  const validVideoId = /^\d+$/.test(String(id)) && Number.isSafeInteger(Number(id)) && Number(id) > 0;
+  const needsVideoById = validVideoId && !concertHit && !clipHit;
+  const concertQuery = useQuery({
+    queryKey: ['concert-detail', id],
+    queryFn: () => fetchConcertByIdRemote(id),
+    enabled: needsVideoById,
+    staleTime: 60_000,
+    retry: (count, error) => !/404/.test(String(error?.message)) && count < 1,
+  });
+  const clipQuery = useQuery({
+    queryKey: ['clip-detail', id],
+    queryFn: () => fetchClipByIdRemote(id),
+    enabled: needsVideoById,
+    staleTime: 60_000,
+    retry: (count, error) => !/404/.test(String(error?.message)) && count < 1,
+  });
+  const concertVideo = concertQuery.data || concertHit;
+  const clipVideo = clipQuery.data || clipHit;
+  const isConcertVideo = Boolean(concertVideo);
+  const video = concertVideo || (!needsVideoById || !concertQuery.isPending ? clipVideo : null);
+  const catalogRequested = useHomeResources()?.keys.includes('musicCatalog');
+  const directFailed = concertQuery.isError && clipQuery.isError &&
+    (!/404/.test(String(concertQuery.error?.message)) || !/404/.test(String(clipQuery.error?.message)));
+  useHomeResourceRequest(video?.id != null || directFailed ? VIDEO_DETAIL_RESOURCES : null);
+  const videosLoading = Boolean(clipsLoading) || Boolean(concertsLoading) ||
+    (needsVideoById && (concertQuery.isPending || clipQuery.isPending || (directFailed && !catalogRequested)));
   const mixShareToken = isConcertVideo ? '' : mixShareTokenRaw;
   const mixGenreParam = isConcertVideo ? '' : mixGenreParamRaw;
   const {
@@ -167,7 +185,7 @@ const VideoPage = () => {
     queryKey: ['catalog-like-counts', isConcertVideo ? 'konsert' : 'klip', video?.id],
     queryFn: () =>
       isConcertVideo ? fetchConcertByIdRemote(video.id) : fetchClipByIdRemote(video.id),
-    enabled: video?.id != null,
+    enabled: video?.id != null && !(isConcertVideo ? concertQuery.data : clipQuery.data),
     staleTime: 30_000,
   });
   const videoLikeCount = videoLikeQuery.data?.like ?? video?.like;

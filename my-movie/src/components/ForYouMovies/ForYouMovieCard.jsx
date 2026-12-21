@@ -43,7 +43,7 @@ const ForYouMovieCard = ({ movie }) => {
   return (
     <article
       className={`movies-item movies-item-horizontal${showSkeleton ? ' movies-item--loading' : ''}`}
-      onClick={() => !showSkeleton && navigate(`/movie/${movie.id}`)}
+      onClick={() => movie?.id != null && navigate(`/movie/${movie.id}`)}
       aria-busy={showSkeleton || undefined}
     >
       <div className="movies-item-image-wrapper">

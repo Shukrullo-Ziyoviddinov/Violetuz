@@ -69,7 +69,7 @@ const RecommendedClipItem = ({
       className={`recommended-clips-item${
         showImgSkeleton ? ' recommended-clips-item--loading' : ''
       }`}
-      onClick={() => !blockClick && !showImgSkeleton && onOpen?.(item.id)}
+      onClick={() => !blockClick && item.id != null && onOpen?.(item.id)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="recommended-clips-item-image-wrapper">

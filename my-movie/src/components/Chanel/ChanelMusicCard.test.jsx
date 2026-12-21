@@ -52,3 +52,12 @@ test('loaded album cards retain their album route and wishlist entity', () => {
   expect(mockWishlist).toHaveBeenCalledWith(1, 'album');
   expect(mockNavigate).toHaveBeenCalledTimes(1);
 });
+
+test('a real album card opens while its poster is loading', () => {
+  mockLoading = true;
+  const { container } = render(<ChanelMusicCard item={item} wishlistType="album" to="/music/album/1" />);
+  fireEvent.click(container.querySelector('article'));
+  expect(mockNavigate).toHaveBeenCalledWith('/music/album/1');
+  fireEvent.click(render(<ChanelMusicCardSkeleton />).container.firstChild);
+  expect(mockNavigate).toHaveBeenCalledTimes(1);
+});

@@ -92,8 +92,7 @@
   display: inline;
 }
 
-.triller-card--skeleton,
-.triller-card--loading {
+.triller-card--skeleton {
   pointer-events: none;
 }
 

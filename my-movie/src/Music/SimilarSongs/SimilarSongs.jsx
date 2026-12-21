@@ -57,7 +57,7 @@ const SimilarSongItem = ({
   return (
     <div
       className={`similar-songs-item${showImgSkeleton ? ' similar-songs-item--loading' : ''}`}
-      onClick={() => !blockClick && !showImgSkeleton && onOpen?.(item.id, item.sectionId)}
+      onClick={() => !blockClick && item.id != null && onOpen?.(item.id, item.sectionId)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="similar-songs-item-image-wrapper">

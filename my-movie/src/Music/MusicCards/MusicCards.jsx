@@ -23,7 +23,6 @@ const MusicCardItem = ({
   onOpen,
   isInWishlist,
   onWishlistClick,
-  blockClick,
   rankSrc = '',
 }) => {
   const imgSrc = item.img || '';
@@ -33,7 +32,7 @@ const MusicCardItem = ({
   return (
     <div
       className={`music-cards-item${showImgSkeleton ? ' music-cards-item--loading' : ''}`}
-      onClick={() => !blockClick && !showImgSkeleton && onOpen?.(item.id)}
+      onClick={() => item.id != null && onOpen?.(item.id)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="music-cards-item-image-wrapper">
@@ -246,7 +245,6 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
           onOpen={handleCardClick}
           isInWishlist={isInWishlist}
           onWishlistClick={handleWishlistClick}
-          blockClick={Boolean(isLoading)}
           rankSrc={item.weeklyRankSrc || ''}
         />
       </CartochkaHoverModal>

@@ -29,7 +29,7 @@ const TrillerCard = ({ triller, className = '', onSelect }) => {
   if (!triller) return null;
 
   const handleClick = () => {
-    if (showImgSkeleton) return;
+    if (triller.id == null) return;
     if (onSelect) {
       onSelect(triller);
       return;

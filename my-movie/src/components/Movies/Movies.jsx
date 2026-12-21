@@ -22,7 +22,6 @@ const MoviePosterItem = ({
   isInWishlist,
   toggleWishlist,
   t,
-  blockClick,
   rankSrc = '',
   nodeRef = null,
 }) => {
@@ -53,7 +52,7 @@ const MoviePosterItem = ({
       className={`movies-item ${isHorizontal ? 'movies-item-horizontal' : ''} ${isWideLayout ? 'movies-item-wide' : ''}${
         showImgSkeleton ? ' movies-item--loading' : ''
       }`}
-      onClick={() => !blockClick && !showImgSkeleton && onOpen?.(movie.id)}
+      onClick={() => movie.id != null && onOpen?.(movie.id)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="movies-item-image-wrapper">
@@ -294,7 +293,6 @@ const Movies = ({
         isInWishlist={isInWishlist}
         toggleWishlist={toggleWishlist}
         t={t}
-        blockClick={isLoading}
         rankSrc={showRankBadge ? movie.weeklyRankSrc || '' : ''}
       />
     );

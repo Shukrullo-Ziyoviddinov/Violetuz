@@ -46,6 +46,10 @@
   pointer-events: none;
 }
 
+.albums-for-you-item--loading {
+  cursor: pointer;
+}
+
 .albums-for-you-item--skeleton:hover,
 .albums-for-you-item--loading:hover {
   transform: none;

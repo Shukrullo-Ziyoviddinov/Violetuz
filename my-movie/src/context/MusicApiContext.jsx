@@ -65,7 +65,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const artistMusicStoriesQuery = useQuery({
-    enabled,
+    enabled: enabled && (resources?.musicArtistDetail === true || !resources?.isolatedRoute),
     queryKey: ['artist-music-stories'],
     queryFn: fetchAllArtistMusicStories,
     staleTime: 60_000,
@@ -181,7 +181,7 @@ export const MusicApiProvider = ({ children }) => {
   );
 
   /** Birinchi muvaffaqiyatli/error javobgacha — refreshda skeleton ushlab turadi */
-  const isAwaiting = (q) => !q.isSuccess && !q.isError;
+  const isAwaiting = (q) => !q.isSuccess && !q.isError && q.fetchStatus !== 'idle';
 
   const loading =
     isAwaiting(musicQuery) ||

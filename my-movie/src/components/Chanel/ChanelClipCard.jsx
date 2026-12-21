@@ -35,7 +35,7 @@ const ChanelClipCard = ({ item, layout = 'row', contentType = 'klip' }) => {
   const artist = formatArtistNames(item?.artistId, getArtistById);
 
   const open = () => {
-    if (showSkeleton || item?.id == null) return;
+    if (item?.id == null) return;
     navigate(`/music/video/${item.id}`);
   };
 

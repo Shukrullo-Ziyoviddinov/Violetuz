@@ -22,6 +22,8 @@ export const MoviesApiProvider = ({ children }) => {
   const onDemand = resources?.onDemand ?? home;
   const movieDetail = resources?.movieDetail === true || resources?.similarPage === true;
   const pagedMoviePage = resources?.pagedMoviePage === true;
+  const isolatedRoute = resources?.isolatedRoute === true;
+  const musicHome = resources?.musicHome === true;
   const fullCatalog = !onDemand || wants('movieCatalog');
   const useFilterMetadata = pagedMoviePage && !fullCatalog && !wants('movieCards');
   const useHomeCards = (home || pagedMoviePage) && !fullCatalog && !useFilterMetadata;
@@ -39,21 +41,21 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const sectionsQuery = useQuery({
     queryKey: ['movie-sections'],
-    enabled: !movieDetail,
+    enabled: !movieDetail && !isolatedRoute,
     queryFn: ({ signal }) => homeRequest(() => fetchMovieSections({ signal }), signal, -2),
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const homeContentQuery = useQuery({
     queryKey: ['home-content'],
-    enabled: !movieDetail && !pagedMoviePage,
+    enabled: !movieDetail && !pagedMoviePage && !isolatedRoute,
     queryFn: ({ signal }) => homeRequest(() => fetchHomeContent({ signal }), signal, -2),
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const bannersQuery = useQuery({
     queryKey: ['banners'],
-    enabled: !movieDetail && !pagedMoviePage,
+    enabled: !movieDetail && !pagedMoviePage && !isolatedRoute,
     queryFn: ({ signal }) => homeRequest(() => fetchAllBanners({ signal }), signal, -3),
     staleTime: 60_000,
     retry: 1,
@@ -67,7 +69,7 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
-    enabled: !movieDetail,
+    enabled: !movieDetail && !isolatedRoute,
     queryFn: ({ signal }) => homeRequest(() => fetchAllCategories({ signal }), signal, -2),
     staleTime: 5 * 60_000,
     retry: 1,
@@ -94,10 +96,11 @@ export const MoviesApiProvider = ({ children }) => {
     retry: 1,
   });
   const videoBannersQuery = useQuery({
-    queryKey: home ? ['video-banners', 'movie'] : ['video-banners'],
+    queryKey: home ? ['video-banners', 'movie'] : musicHome ? ['video-banners', 'music'] : ['video-banners'],
     enabled: !onDemand || wants('videoBanners'),
     queryFn: ({ signal }) => homeRequest(
-      home ? () => fetchVideoBannersByType('movie', { signal }) : fetchAllVideoBanners, signal, 1
+      home ? () => fetchVideoBannersByType('movie', { signal })
+        : musicHome ? () => fetchVideoBannersByType('music', { signal }) : fetchAllVideoBanners, signal, 1
     ),
     staleTime: 60_000,
     retry: 1,
@@ -153,25 +156,19 @@ export const MoviesApiProvider = ({ children }) => {
     () => (Array.isArray(videoBannersQuery.data) ? videoBannersQuery.data : []),
     [videoBannersQuery.data]
   );
+  const isAwaiting = (query) => query.isPending && query.fetchStatus !== 'idle';
   const loading =
-    moviesQuery.isPending ||
-    sectionsQuery.isPending ||
-    homeContentQuery.isPending ||
-    bannersQuery.isPending ||
-    genresQuery.isPending ||
-    categoriesQuery.isPending ||
-    adsQuery.isPending ||
-    shortsQuery.isPending ||
-    siteLinksQuery.isPending ||
-    videoBannersQuery.isPending;
-  const bannersLoading = bannersQuery.isPending;
+    [moviesQuery, sectionsQuery, homeContentQuery, bannersQuery, genresQuery,
+      categoriesQuery, adsQuery, shortsQuery, siteLinksQuery, videoBannersQuery].some(isAwaiting);
+  const bannersLoading = isAwaiting(bannersQuery);
   const moviesLoading =
-    ((useFilterMetadata || fullCatalog || wants('movieCards')) && moviesQuery.isPending) ||
-    (!movieDetail && (sectionsQuery.isPending || (!pagedMoviePage && homeContentQuery.isPending)));
-  const categoriesLoading = categoriesQuery.isPending;
-  const shortsLoading = shortsQuery.isPending;
-  const videoBannersLoading = videoBannersQuery.isPending;
-  const genresLoading = genresQuery.isPending;
+    ((useFilterMetadata || fullCatalog || wants('movieCards')) && isAwaiting(moviesQuery)) ||
+    (!movieDetail && !isolatedRoute && (isAwaiting(sectionsQuery) || (!pagedMoviePage && isAwaiting(homeContentQuery))));
+  const categoriesLoading = isAwaiting(categoriesQuery);
+  const shortsLoading = isAwaiting(shortsQuery);
+  const videoBannersLoading = isAwaiting(videoBannersQuery);
+  const genresLoading = isAwaiting(genresQuery);
+  const adsLoading = isAwaiting(adsQuery);
   const error =
     moviesQuery.error?.message ||
     sectionsQuery.error?.message ||
@@ -214,7 +211,7 @@ export const MoviesApiProvider = ({ children }) => {
       type ? allVideoBanners.filter((b) => b.type === type) : allVideoBanners,
     getGenreById: (id) => allGenres.find((g) => g.id === id) || null,
     getCategoryById: (id) => allCategories.find((c) => String(c.id) === String(id)) || null,
-    adsLoading: adsQuery.isPending,
+    adsLoading,
     getActiveAd: () => allAds.find((ad) => ad.isActive) || allAds[0] || null,
     getShortByIdLocal: (id) =>
       movieShortsCatalog.find((s) => String(s.id) === String(id)) || null,
@@ -299,7 +296,7 @@ export const MoviesApiProvider = ({ children }) => {
     shortsLoading,
     videoBannersLoading,
     genresLoading,
-    adsQuery.isPending,
+    adsLoading,
     error,
     queryClient,
   ]);

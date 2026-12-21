@@ -45,6 +45,10 @@
   pointer-events: none;
 }
 
+.recommended-clips-item--loading {
+  cursor: pointer;
+}
+
 .recommended-clips-item--skeleton:hover,
 .recommended-clips-item--loading:hover {
   transform: none;

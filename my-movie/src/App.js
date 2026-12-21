@@ -8,7 +8,7 @@ import NavbarMobile from './components/Navbar/NavbarMobile';
 import Sidebar from './components/Sidebar/Sidebar';
 import { SidebarProvider } from './components/Sidebar/SidebarContext';
 import Home from './pages/Home';
-import { isPagedMovieCategory } from './paged-list/movieCategories';
+import { catalogRoutePolicy } from './context/catalogRoutePolicy';
 import { TrailerFeedProvider } from './trailer-home-feed/TrailerFeedContext';
 import PullToRefresh from './components/PullToRefresh/PullToRefresh';
 import AuthModalHost from './components/AuthModal/AuthModalHost';
@@ -149,13 +149,8 @@ function AppShell() {
 
 function CatalogProviders() {
   const { pathname, search, key } = useLocation();
-  const home = pathname === '/';
-  const movieDetail = /^\/movie\/[^/]+\/?$/i.test(pathname);
-  const similarPage = /^\/similar-movies\/[^/]+\/?$/i.test(pathname);
-  const category = pathname.match(/^\/category\/([^/]+)\/?$/)?.[1];
-  const pagedMoviePage = (pathname === '/recommended' && !new URLSearchParams(search).get('genre')) ||
-    category === 'topRated' || isPagedMovieCategory(category);
-  const onDemand = home || movieDetail || similarPage || pagedMoviePage;
+  const { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, musicHome, musicArtistDetail, onDemand, initialKeys } =
+    catalogRoutePolicy(pathname, search);
   const [demand, setDemand] = useState(null);
   const request = useCallback((keys) => {
     if (!onDemand) return;
@@ -165,9 +160,9 @@ function CatalogProviders() {
       return { routeKey: key, keys: [...new Set([...active, ...keys])] };
     });
   }, [onDemand, key]);
-  const keys = demand?.routeKey === key ? demand.keys : [];
+  const keys = [...initialKeys, ...(demand?.routeKey === key ? demand.keys : [])];
   return (
-    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, pagedMoviePage, onDemand, request, keys }}>
+    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, musicHome, musicArtistDetail, onDemand, request, keys }}>
       <MoviesApiProvider>
         <ActorsApiProvider>
           <MusicApiProvider>

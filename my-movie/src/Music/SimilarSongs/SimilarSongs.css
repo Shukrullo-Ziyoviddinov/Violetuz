@@ -46,6 +46,10 @@
   pointer-events: none;
 }
 
+.similar-songs-item--loading {
+  cursor: pointer;
+}
+
 .similar-songs-item--skeleton:hover,
 .similar-songs-item--loading:hover {
   transform: none;

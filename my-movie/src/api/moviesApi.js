@@ -49,6 +49,11 @@ export const fetchHomeMovieCards = async ({ ids, signal } = {}) => {
   return cards.filter((card) => wanted.has(String(card.id)));
 };
 
+export const fetchMovieCardsByActor = async (actorId, signal) => {
+  const query = new URLSearchParams({ view: 'home', actorId: String(actorId) });
+  return normalizeMoviesPayload(await fetchJson(`${API_BASE_URL}/movies?${query}`, signal));
+};
+
 export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters, signal }) => {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (version) query.set('version', version);

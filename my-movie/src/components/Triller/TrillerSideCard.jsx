@@ -91,7 +91,7 @@ const TrillerSideCard = ({ triller, onSelect, loading = false }) => {
   const persistKey = triller.id != null ? `triller-${triller.id}` : undefined;
 
   const handleClick = () => {
-    if (showSkeleton) return;
+    if (triller.id == null) return;
     onSelect?.(triller);
   };
 
@@ -133,7 +133,7 @@ const TrillerSideCard = ({ triller, onSelect, loading = false }) => {
   return (
     <>
       <div
-        className={`triller-side-card${showSkeleton ? ' triller-side-card--skeleton' : ''}`}
+        className={`triller-side-card${showSkeleton ? ' triller-side-card--loading' : ''}`}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         role="button"

@@ -63,7 +63,7 @@ const AlbumsForYouItem = ({
   return (
     <div
       className={`albums-for-you-item${showImgSkeleton ? ' albums-for-you-item--loading' : ''}`}
-      onClick={() => !blockClick && !showImgSkeleton && onOpen?.(item.id, item.sectionId)}
+      onClick={() => !blockClick && item.id != null && onOpen?.(item.id, item.sectionId)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="albums-for-you-item-image-wrapper">

@@ -106,14 +106,14 @@ const ChanelContentCard = ({ kind, item, layout = 'grid', rank = null, forceSkel
   const horizontal = layout === 'row';
 
   const open = () => {
-    if (showSkeleton) return;
+    if (forceSkeleton || item?.id == null) return;
     navigate(isMovie ? `/movie/${item.id}` : `/music/${item.id}`);
   };
 
   return (
     <article
       className={`movies-item chanel-content-card${horizontal ? ' movies-item-horizontal' : ''}${
-        showSkeleton ? ' movies-item--loading' : ''
+        forceSkeleton ? ' movies-item--skeleton' : showSkeleton ? ' movies-item--loading' : ''
       }`}
       onClick={open}
       aria-busy={showSkeleton || undefined}

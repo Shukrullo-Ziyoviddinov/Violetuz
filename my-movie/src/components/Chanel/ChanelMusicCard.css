@@ -10,7 +10,7 @@
 
 .chanel-music-card--loading,
 .chanel-music-card--loading:hover {
-  cursor: default;
+  cursor: pointer;
   transform: none;
 }
 

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useLinkedMovieCards } from '../useLinkedMovieCards';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady, selectIsLoggedIn } from '../../store/slices/userSlice';
@@ -135,15 +136,8 @@ const ClipMovieOverlay = ({ clip, video }) => {
   const flightRef = useRef(null);
 
   const ids = useMemo(() => movieIdsOf(clip), [clip]);
-  const movie = useMemo(() => {
-    if (!ids.length || !Array.isArray(allMovies) || allMovies.length === 0) return null;
-    const byId = new Map(allMovies.map((item) => [Number(item.id), item]));
-    for (const id of ids) {
-      const found = byId.get(id);
-      if (found) return found;
-    }
-    return null;
-  }, [ids, allMovies]);
+  const linkedMovies = useLinkedMovieCards(ids, allMovies);
+  const movie = linkedMovies[0] || null;
 
   const clipKey = clip?.id;
   const { hideCard, gone, flight, startFlight, cancelFlight } = useFilmFlight({

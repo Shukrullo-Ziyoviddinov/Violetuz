@@ -28,7 +28,7 @@ export const ForYouMusicCard = ({
   return (
     <div
       className={`music-cards-item${showSkeleton ? ' music-cards-item--loading' : ''}`}
-      onClick={() => !blockClick && !showSkeleton && onOpen?.(item.id)}
+      onClick={() => !blockClick && item.id != null && onOpen?.(item.id)}
       aria-busy={showSkeleton || undefined}
     >
       <div className="music-cards-item-image-wrapper">

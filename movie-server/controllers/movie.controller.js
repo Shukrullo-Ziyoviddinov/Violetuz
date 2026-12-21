@@ -8,8 +8,8 @@ const { summarizeMovieSeasons, getMovieEpisodeWindow } = require('../services/mo
 const { summarizeMovieMedia, getMovieMediaWindow } = require('../services/movieMedia.service');
 
 const getMovies = async (req, res) => {
-  const { categoryName, search, view, ids } = req.query;
-  const movies = await movieService.getAll({ categoryName, search, view, ids });
+  const { categoryName, search, view, ids, actorId } = req.query;
+  const movies = await movieService.getAll({ categoryName, search, view, ids, actorId });
   sendSuccess(res, {
     count: movies.length,
     data: movies,

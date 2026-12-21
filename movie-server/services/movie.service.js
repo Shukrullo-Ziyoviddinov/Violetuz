@@ -35,6 +35,16 @@ class MovieService {
       query.categoryName = filters.categoryName;
     }
 
+    if (filters.view === 'home' && filters.actorId) {
+      const actorId = String(filters.actorId);
+      const numeric = Number(actorId);
+      query.actors = {
+        $in: Number.isSafeInteger(numeric) && numeric > 0 && String(numeric) === actorId
+          ? [actorId, numeric]
+          : [actorId],
+      };
+    }
+
     if (filters.search) {
       const escaped = String(filters.search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (escaped) {

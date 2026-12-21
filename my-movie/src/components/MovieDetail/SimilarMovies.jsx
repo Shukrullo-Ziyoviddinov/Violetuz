@@ -42,7 +42,7 @@ const SimilarMovieItem = ({ movie, contentLang, getMovieTitle, onOpen, isInWishl
     <div
       ref={nodeRef}
       className={`similar-movies-item${showImgSkeleton ? ' similar-movies-item--loading' : ''}`}
-      onClick={() => !showImgSkeleton && onOpen?.(movie.id)}
+      onClick={() => movie.id != null && onOpen?.(movie.id)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="similar-movies-item-image-wrapper">

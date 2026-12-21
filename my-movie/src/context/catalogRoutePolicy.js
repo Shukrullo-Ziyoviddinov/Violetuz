@@ -1,0 +1,27 @@
+import { isPagedMovieCategory } from '../paged-list/movieCategories';
+
+export function catalogRoutePolicy(pathname, search = '') {
+  const home = pathname === '/';
+  const movieDetail = /^\/movie\/[^/]+\/?$/i.test(pathname);
+  const similarPage = /^\/similar-movies\/[^/]+\/?$/i.test(pathname);
+  const category = pathname.match(/^\/category\/([^/]+)\/?$/)?.[1];
+  const pagedMoviePage = (pathname === '/recommended' && !new URLSearchParams(search).get('genre')) ||
+    category === 'topRated' || isPagedMovieCategory(category);
+  const chatRoute = /^\/(?:messages\/?|chats\/[^/]+\/?|groups\/[^/]+\/?)$/i.test(pathname);
+  const trillerRoute = /^\/triller(?:\/[^/]+)?\/?$/i.test(pathname);
+  const musicRoute = /^\/music(?:\/.*)?$/i.test(pathname);
+  const musicHome = /^\/music\/?$/i.test(pathname);
+  const musicArtistDetail = /^\/music\/artist\/[^/]+\/?$/i.test(pathname);
+  const musicTrackDetail = /^\/music\/\d+\/?$/i.test(pathname);
+  const musicVideoDetail = /^\/music\/video\/[^/]+\/?$/i.test(pathname);
+  const isolatedRoute = chatRoute || trillerRoute || musicRoute;
+  const onDemand = home || movieDetail || similarPage || pagedMoviePage || isolatedRoute;
+  const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail
+    ? [
+        'musicCatalog',
+        ...(musicHome ? ['videoBanners'] : []),
+      ]
+    : [];
+
+  return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, musicHome, musicArtistDetail, onDemand, initialKeys };
+}

@@ -1,8 +1,9 @@
 import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { useContentLanguage } from '../context/ContentLanguageContext';
-import { useMoviesApi } from '../context/MoviesApiContext';
+import { fetchMovieCardsByActor } from '../api/moviesApi';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
 import HorizontalScroll from '../components/HorizontalScroll/HorizontalScroll';
 import ImgModal from '../components/ImgModal/ImgModal';
@@ -177,7 +178,14 @@ const ArtistDetail = () => {
     concertsLoading,
     musicShortsLoading,
   } = useMusicApi();
-  const { allMovies, moviesLoading } = useMoviesApi();
+  const artistMoviesQuery = useQuery({
+    queryKey: ['artist-movie-cards', id],
+    queryFn: ({ signal }) => fetchMovieCardsByActor(id, signal),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const moviesLoading = artistMoviesQuery.isPending;
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [playingTrackColor, setPlayingTrackColor] = useState(null);
   const [artistHeaderColor, setArtistHeaderColor] = useState(null);
@@ -244,12 +252,7 @@ const ArtistDetail = () => {
     navigate(`/shorts?shortId=${short.id}&artistSeq=${encodeURIComponent(id)}`);
   };
   const artistConcerts = getConcertsByArtist(id);
-  const artistMovies = useMemo(
-    () => allMovies.filter(
-      (movie) => Array.isArray(movie?.actors) && movie.actors.some((castId) => String(castId) === String(id)),
-    ),
-    [id, allMovies],
-  );
+  const artistMovies = artistMoviesQuery.data || [];
   const hasAnyCatalogContent =
     artistTracks.length > 0 ||
     artistAlbums.length > 0 ||

@@ -206,12 +206,15 @@ const VideoBannerCard = ({
       }}
       data-banner-id={banner.id}
       className={`video-banner-card${showContentSkeleton || showVideoSkeleton ? ' video-banner-card--loading' : ''}`}
-      onClick={() => !showVideoSkeleton && onOpen?.(banner)}
+      onClick={() => banner.refId != null && onOpen?.(banner)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (showVideoSkeleton) return;
-        if (e.key === 'Enter') onOpen?.(banner);
+        if (e.target !== e.currentTarget || banner.refId == null) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen?.(banner);
+        }
       }}
       aria-busy={showVideoSkeleton || showContentSkeleton || undefined}
     >

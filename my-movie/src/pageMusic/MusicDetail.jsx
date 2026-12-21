@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useWishlist } from '../context/WishlistContext';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 import { useMusicApi } from '../context/MusicApiContext';
+import { useHomeResourceRequest, useHomeResources } from '../context/HomeResourcesContext';
 import { ensureArray, matchId } from '../utils/musicDataUtils';
 import AudioDuration from '../Music/AudioDuration/AudioDuration';
 import ShareButton from '../components/ShareButton/ShareButton';
@@ -39,6 +40,7 @@ import { artistIdsOf, formatArtistNames, useArtistCycle } from './useArtistCycle
 import { useModalHardwareBack } from '../useModalHardwareBack';
 
 const TREND_SKELETON_COUNT = 8;
+const MUSIC_DETAIL_RESOURCES = ['musicCatalog'];
 
 const MusicDetailTrendCardSkeleton = ({ mix = false }) => (
   <div
@@ -242,6 +244,7 @@ const MusicDetail = () => {
     getMusicByCategory,
     sections,
     getArtistById,
+    fetchMusicByIdRemote,
     musicLoading,
     artistsLoading,
   } = useMusicApi();
@@ -267,7 +270,20 @@ const MusicDetail = () => {
   const fromSection = searchParams.get('section') || location.state?.fromSection;
   const mixShareToken = String(searchParams.get('ms') || '').trim();
   const mixGenreParam = searchParams.get('mix') || '';
-  const music = ensureArray(allMusic).find((m) => matchId(m.id, id));
+  const catalogMusic = ensureArray(allMusic).find((m) => matchId(m.id, id));
+  const validMusicId = /^\d+$/.test(String(id)) && Number.isSafeInteger(Number(id)) && Number(id) > 0;
+  const musicQuery = useQuery({
+    queryKey: ['music-detail', id],
+    queryFn: () => fetchMusicByIdRemote(id),
+    enabled: validMusicId && !catalogMusic,
+    staleTime: 60_000,
+    retry: (count, error) => !/404/.test(String(error?.message)) && count < 1,
+  });
+  const music = musicQuery.data || catalogMusic;
+  const catalogRequested = useHomeResources()?.keys.includes('musicCatalog');
+  const fallbackToCatalog = musicQuery.isError && !/404/.test(String(musicQuery.error?.message));
+  useHomeResourceRequest(music?.id != null || fallbackToCatalog ? MUSIC_DETAIL_RESOURCES : null);
+  const waitingForMusic = Boolean(musicLoading) || musicQuery.isPending || (fallbackToCatalog && !catalogRequested);
   const {
     share: sharedMix,
     isLoading: shareLoading,
@@ -420,6 +436,7 @@ const MusicDetail = () => {
     setTreble,
     loadTrack,
     loadAndPlayTrack,
+    loadAndPlayTrackByTrack,
     setPlaylistFromPage,
     setMixPlayback,
     togglePlay,
@@ -455,7 +472,7 @@ const MusicDetail = () => {
   const channelImg = useImageReady(channelImgSrc);
   const channelSubscribers = (channel?.subscribers ?? 0) + (isChannelSubscribed ? 1 : 0);
 
-  const showHeroDataSkeleton = Boolean(musicLoading) && !music;
+  const showHeroDataSkeleton = !music && waitingForMusic;
   const heroAwaitingCover = Boolean(music) && coverImg.showSkeleton;
   const showCoverSkeleton = showHeroDataSkeleton || coverImg.showSkeleton;
   /* API yoki cover — title/lyrics refreshda miltillamasin */
@@ -504,9 +521,11 @@ const MusicDetail = () => {
     } else {
       const autoplay = !!location.state?.autoplay;
       if (autoplay) {
-        loadAndPlayTrack(music.id, { autoplay: true });
+        if (catalogMusic) loadAndPlayTrack(music.id, { autoplay: true });
+        else loadAndPlayTrackByTrack(music, { autoplay: true });
       } else {
-        loadTrack(music.id);
+        if (catalogMusic) loadTrack(music.id);
+        else loadAndPlayTrackByTrack(music);
       }
     }
 
@@ -739,7 +758,7 @@ const MusicDetail = () => {
   };
 
   /* Faqat yuklash tugab trek yo‘q — xato */
-  if (!music && !musicLoading) {
+  if (!music && !waitingForMusic) {
     return (
       <div className="music-detail">
         <div className="music-detail-error">Musiqa topilmadi</div>

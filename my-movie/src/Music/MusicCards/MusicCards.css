@@ -108,6 +108,10 @@
   pointer-events: none;
 }
 
+.music-cards-item--loading {
+  cursor: pointer;
+}
+
 .music-cards-item--skeleton:hover,
 .music-cards-item--loading:hover {
   transform: none;

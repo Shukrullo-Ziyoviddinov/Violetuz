@@ -54,9 +54,9 @@ const TrendCard = ({ movie, rank, contentLang, onOpen }) => {
       }`}
       role="button"
       tabIndex={0}
-      onClick={() => !showSkeleton && onOpen(movie)}
+      onClick={() => movie?.id != null && onOpen(movie)}
       onKeyDown={(event) => {
-        if (showSkeleton) return;
+        if (movie?.id == null) return;
         if (event.key === 'Enter') onOpen(movie);
       }}
       aria-busy={showSkeleton || undefined}

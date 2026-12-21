@@ -188,6 +188,10 @@
   pointer-events: none;
 }
 
+.movies-item--loading {
+  cursor: pointer;
+}
+
 .movies-item:hover .movies-item-image {
   transform: scale(1.05);
 }

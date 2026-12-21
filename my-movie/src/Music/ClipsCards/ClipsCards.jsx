@@ -33,7 +33,7 @@ const ClipsCardItem = ({
       className={`music-cards-item clips-item${
         showImgSkeleton ? ' music-cards-item--loading' : ''
       }`}
-      onClick={() => !blockClick && !showImgSkeleton && onOpen?.(item.id)}
+      onClick={() => !blockClick && item.id != null && onOpen?.(item.id)}
       aria-busy={showImgSkeleton || undefined}
     >
       <div className="music-cards-item-image-wrapper clips-image-wrapper">

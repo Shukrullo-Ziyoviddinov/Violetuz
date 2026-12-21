@@ -155,7 +155,7 @@
 }
 
 .similar-movies-item--loading {
-  cursor: default;
+  cursor: pointer;
 }
 
 .similar-movies-item-wishlist-btn {

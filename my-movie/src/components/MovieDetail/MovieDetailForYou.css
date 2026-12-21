@@ -73,8 +73,7 @@
   text-decoration: none;
 }
 
-.movie-detail-for-you-card--skeleton,
-.movie-detail-for-you-card--loading {
+.movie-detail-for-you-card--skeleton {
   pointer-events: none;
 }
 

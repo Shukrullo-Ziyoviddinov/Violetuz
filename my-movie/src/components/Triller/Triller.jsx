@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { getLocalizedField } from '../../utils/shortsMovieUtils';
 import { useTrillerList } from '../../hooks/useTrillerList';
-import { useMoviesApi } from '../../context/MoviesApiContext';
+import { fetchMovieById } from '../../api/moviesApi';
 import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import { MINI_VIDEO_KIND } from '../../MiniVideo/miniVideoSession';
 import { useMiniVideoPlayback } from '../../MiniVideo/MiniVideoPlaybackContext';
@@ -71,7 +72,6 @@ const Triller = ({ activeId }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { getMovieByIdLocal } = useMoviesApi();
   const { mediaRef, session, bindSession, activateSession, registerDetailSlot, registerDetailKey } = useMiniVideoPlayback();
   const scrollRef = useRef(null);
   const pinRef = useRef(null);
@@ -101,11 +101,14 @@ const Triller = ({ activeId }) => {
     return found || list[0];
   }, [list, activeId]);
 
-  const promoMovie = useMemo(() => {
-    const movieId = activeTriller?.franchiseMovieId;
-    if (movieId == null || movieId === '') return null;
-    return getMovieByIdLocal(movieId) || null;
-  }, [activeTriller?.franchiseMovieId, getMovieByIdLocal]);
+  const franchiseMovieId = activeTriller?.franchiseMovieId;
+  const { data: promoMovie = null } = useQuery({
+    queryKey: ['triller-franchise-movie', franchiseMovieId],
+    queryFn: ({ signal }) => fetchMovieById(franchiseMovieId, signal),
+    enabled: franchiseMovieId != null && franchiseMovieId !== '',
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
 
   const sideTrillers = useMemo(() => {
     if (!activeTriller) return list;

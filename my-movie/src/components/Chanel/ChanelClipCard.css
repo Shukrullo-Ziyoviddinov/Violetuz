@@ -13,7 +13,7 @@
 
 .chanel-clip-card--loading,
 .chanel-clip-card--loading:hover {
-  cursor: default;
+  cursor: pointer;
   transform: none;
 }
 
