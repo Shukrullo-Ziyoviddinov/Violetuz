@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
@@ -33,17 +33,46 @@ import { menuImports } from './menuImports';
 import { store, persistor } from './store/store';
 import './App.css';
 
+const routeImports = {
+  movieDetail: () => import('./components/MovieDetail/MovieDetail'),
+  recommended: () => import('./pages/RecommendedPage'),
+  actors: () => import('./pages/ActorsPage'),
+  similarMovies: () => import('./pages/SimilarMoviesPage'),
+  trailer: () => import('./pages/TrailerPage'),
+  triller: () => import('./pages/TrillerPage'),
+  trailerRecommended: () => import('./trailer-home-feed/TrailerRecommendedPage'),
+  trillerRecommended: () => import('./components/Triller/TrillerRecommendedPage'),
+  chanel: () => import('./pages/ChanelPage'),
+  music: () => import('./pageMusic/MusicPage'),
+  wishlist: () => import('./pages/WishlistPage'),
+  publicProfile: () => import('./pages/PublicProfilePage'),
+};
+
+const PREFETCH_ROUTE_QUEUE = [
+  routeImports.movieDetail,
+  routeImports.recommended,
+  routeImports.actors,
+  routeImports.similarMovies,
+  routeImports.trailer,
+  routeImports.triller,
+  routeImports.chanel,
+  menuImports.feed,
+  menuImports.shorts,
+  menuImports.profile,
+  routeImports.music,
+];
+
 const FeedPage = lazy(menuImports.feed);
-const MovieDetail = lazy(() => import('./components/MovieDetail/MovieDetail'));
-const ActorsPage = lazy(() => import('./pages/ActorsPage'));
-const MusicPage = lazy(() => import('./pageMusic/MusicPage'));
-const RecommendedPage = lazy(() => import('./pages/RecommendedPage'));
-const SimilarMoviesPage = lazy(() => import('./pages/SimilarMoviesPage'));
-const TrailerRecommendedPage = lazy(() => import('./trailer-home-feed/TrailerRecommendedPage'));
-const TrillerRecommendedPage = lazy(() => import('./components/Triller/TrillerRecommendedPage'));
-const WishlistPage = lazy(() => import('./pages/WishlistPage'));
+const MovieDetail = lazy(routeImports.movieDetail);
+const ActorsPage = lazy(routeImports.actors);
+const MusicPage = lazy(routeImports.music);
+const RecommendedPage = lazy(routeImports.recommended);
+const SimilarMoviesPage = lazy(routeImports.similarMovies);
+const TrailerRecommendedPage = lazy(routeImports.trailerRecommended);
+const TrillerRecommendedPage = lazy(routeImports.trillerRecommended);
+const WishlistPage = lazy(routeImports.wishlist);
 const ProfilePage = lazy(menuImports.profile);
-const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
+const PublicProfilePage = lazy(routeImports.publicProfile);
 const ShortsPage = lazy(menuImports.shorts);
 const MusicShortsPage = lazy(() => import('./pageMusic/MusicShortsPage'));
 const MusicDetail = lazy(() => import('./pageMusic/MusicDetail'));
@@ -51,15 +80,15 @@ const VideoPage = lazy(() => import('./pageMusic/VideoPage'));
 const MusicAlbumDetail = lazy(() => import('./pageMusic/MusicAlbumDetail'));
 const MusicMorePage = lazy(() => import('./pageMusic/MusicMorePage'));
 const ArtistDetail = lazy(() => import('./pageMusic/ArtistDetail'));
-const ChanelPage = lazy(() => import('./pages/ChanelPage'));
+const ChanelPage = lazy(routeImports.chanel);
 const LikeHistoryPage = lazy(() => import('./pages/LikeHistoryPage'));
 const MessagePage = lazy(menuImports.messages);
 const ChatsPage = lazy(() => import('./pages/ChatsPage'));
 const GroupChatsPage = lazy(() => import('./pages/GroupChatsPage'));
 const GroupInvitePage = lazy(() => import('./pages/GroupInvitePage'));
 const RatingPage = lazy(() => import('./pages/RatingPage'));
-const TrailerPage = lazy(() => import('./pages/TrailerPage'));
-const TrillerPage = lazy(() => import('./pages/TrillerPage'));
+const TrailerPage = lazy(routeImports.trailer);
+const TrillerPage = lazy(routeImports.triller);
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 const queryClient = new QueryClient({
@@ -81,6 +110,49 @@ function MusicDetailWithKey() {
 function AppShell() {
   const { pathname } = useLocation();
   const isAdmin = pathname.startsWith('/admin');
+
+  useEffect(() => {
+    if (isAdmin) return undefined;
+    let cancelled = false;
+    let timerId = null;
+    let idleId = null;
+
+    const scheduleIdle = (fn) => {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(fn, { timeout: 2500 });
+      } else {
+        timerId = window.setTimeout(fn, 250);
+      }
+    };
+
+    const runQueue = async () => {
+      for (const loadChunk of PREFETCH_ROUTE_QUEUE) {
+        if (cancelled) return;
+        try {
+          await loadChunk();
+        } catch {
+          // Navigation will retry via React.lazy if a prefetch fails.
+        }
+        if (cancelled) return;
+        await new Promise((resolve) => {
+          timerId = window.setTimeout(resolve, 120);
+        });
+      }
+    };
+
+    const startTimer = window.setTimeout(() => {
+      if (!cancelled) scheduleIdle(runQueue);
+    }, 1200);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      if (timerId != null) window.clearTimeout(timerId);
+      if (idleId != null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+    };
+  }, [isAdmin]);
 
   if (isAdmin) {
     return (
