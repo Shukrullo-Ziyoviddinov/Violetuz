@@ -156,7 +156,7 @@ const ShareButton = forwardRef(({
   const movieId = movie?.id ?? movie?.movieId;
   const shareKind = String(contentKind || '').trim();
   const canShareContent = isLoggedIn
-    && (shareKind === 'movie' || shareKind === 'clip' || shareKind === 'concert' || shareKind === 'music' || shareKind === 'album' || shareKind === 'musicMix' || shareKind === 'clipMix')
+    && (shareKind === 'movie' || shareKind === 'trailer' || shareKind === 'clip' || shareKind === 'concert' || shareKind === 'music' || shareKind === 'album' || shareKind === 'musicMix' || shareKind === 'clipMix')
     && movieId != null
     && movieId !== '';
   const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people));

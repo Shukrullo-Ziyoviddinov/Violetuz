@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { prepareMenuPage } from '../../menuImports';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { requestOpenAuthModal } from '../../authModalBridge';
 import { useAuth } from '../../context/AuthContext';
@@ -62,6 +63,7 @@ const Sidebar = () => {
         <button
           type="button"
           className={`sidebar-item${isFeedPage ? ' sidebar-item--active' : ''}`}
+          {...prepareMenuPage('feed')}
           onClick={() => navigate('/feed')}
         >
           <i className="fa-solid fa-house" aria-hidden="true" />
@@ -71,6 +73,7 @@ const Sidebar = () => {
         <button
           type="button"
           className={`sidebar-item${isShortsPage ? ' sidebar-item--active' : ''}`}
+          {...prepareMenuPage('shorts')}
           onClick={() => navigate('/shorts')}
         >
           <i className="fa-solid fa-clapperboard" aria-hidden="true" />
@@ -98,6 +101,7 @@ const Sidebar = () => {
         <button
           type="button"
           className={`sidebar-item${isMessagesPage ? ' sidebar-item--active' : ''}`}
+          {...prepareMenuPage('messages')}
           onClick={() => navigate('/messages')}
         >
           <i className="fa-solid fa-comments" aria-hidden="true" />
@@ -107,6 +111,7 @@ const Sidebar = () => {
         <button
           type="button"
           className={`sidebar-item${isProfilePage ? ' sidebar-item--active' : ''}`}
+          {...(isLoggedIn ? prepareMenuPage('profile') : {})}
           onClick={goProfile}
         >
           <UserAvatar

@@ -29,30 +29,31 @@ import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
 import RouteLoadBoundary from './components/RouteLoadBoundary';
-import RoutePageSkeleton from './components/RoutePageSkeleton';
+import MovieDetail from './components/MovieDetail/MovieDetail';
+import ActorsPage from './pages/ActorsPage';
+import MusicPage from './pageMusic/MusicPage';
+import { menuImports } from './menuImports';
 import { store, persistor } from './store/store';
 import './App.css';
 
-const FeedPage = lazy(() => import('./pages/feedPage'));
+const FeedPage = lazy(menuImports.feed);
 const RecommendedPage = lazy(() => import('./pages/RecommendedPage'));
 const SimilarMoviesPage = lazy(() => import('./pages/SimilarMoviesPage'));
 const TrailerRecommendedPage = lazy(() => import('./trailer-home-feed/TrailerRecommendedPage'));
 const TrillerRecommendedPage = lazy(() => import('./components/Triller/TrillerRecommendedPage'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ProfilePage = lazy(menuImports.profile);
 const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
-const ShortsPage = lazy(() => import('./pages/ShortsPage'));
-const MusicPage = lazy(() => import(/* webpackPrefetch: true */ './pageMusic/MusicPage'));
+const ShortsPage = lazy(menuImports.shorts);
 const MusicShortsPage = lazy(() => import('./pageMusic/MusicShortsPage'));
 const MusicDetail = lazy(() => import('./pageMusic/MusicDetail'));
 const VideoPage = lazy(() => import('./pageMusic/VideoPage'));
 const MusicAlbumDetail = lazy(() => import('./pageMusic/MusicAlbumDetail'));
 const MusicMorePage = lazy(() => import('./pageMusic/MusicMorePage'));
 const ArtistDetail = lazy(() => import('./pageMusic/ArtistDetail'));
-const ActorsPage = lazy(() => import('./pages/ActorsPage'));
 const ChanelPage = lazy(() => import('./pages/ChanelPage'));
 const LikeHistoryPage = lazy(() => import('./pages/LikeHistoryPage'));
-const MessagePage = lazy(() => import('./pages/MessagePage'));
+const MessagePage = lazy(menuImports.messages);
 const ChatsPage = lazy(() => import('./pages/ChatsPage'));
 const GroupChatsPage = lazy(() => import('./pages/GroupChatsPage'));
 const GroupInvitePage = lazy(() => import('./pages/GroupInvitePage'));
@@ -60,7 +61,6 @@ const RatingPage = lazy(() => import('./pages/RatingPage'));
 const TrailerPage = lazy(() => import('./pages/TrailerPage'));
 const TrillerPage = lazy(() => import('./pages/TrillerPage'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
-const MovieDetail = lazy(() => import(/* webpackPrefetch: true */ './components/MovieDetail/MovieDetail'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -86,7 +86,7 @@ function AppShell() {
     return (
       <>
         <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<RoutePageSkeleton pathname={pathname} />}>
+          <Suspense fallback={null}>
             <Routes>
               <Route path="/admin/*" element={<AdminPage />} />
             </Routes>
@@ -105,7 +105,7 @@ function AppShell() {
         <Sidebar />
         <main className="App-main">
           <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<RoutePageSkeleton pathname={pathname} />}>
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />
@@ -201,7 +201,7 @@ function App() {
           <RepostsBootstrap />
           <ReactionsBootstrap />
           <ViewedMoviesProvider>
-            <Router><CatalogProviders /></Router>
+            <Router unstable_useTransitions={false}><CatalogProviders /></Router>
           </ViewedMoviesProvider>
         </PersistGate>
       </QueryClientProvider>

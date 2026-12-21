@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { prepareMenuPage } from '../../menuImports';
 import { useNavigate, useLocation } from 'react-router-dom';
 import SearchModalBody from '../SearchModalBody/SearchModalBody';
 import VoiceSearchModal from '../VoiceSearch/VoiceSearchModal';
@@ -226,6 +227,7 @@ const NavbarMobile = () => {
       <nav className={`navbar-mobile${isChannelPage ? ' navbar-mobile--channel-page' : ''}${isOpenChat ? ' navbar-mobile--hidden' : ''}`}>
         <button
           className={`navbar-mobile-item ${isHomeActive ? 'navbar-mobile-item-active' : ''}`}
+          {...prepareMenuPage('feed')}
           onClick={() => navigate('/feed')}
           aria-label={t('navbar.mobileHome')}
         >
@@ -245,6 +247,7 @@ const NavbarMobile = () => {
         <button
           type="button"
           className={`navbar-mobile-item ${isChatsActive ? 'navbar-mobile-item-active' : ''}`}
+          {...prepareMenuPage('messages')}
           onClick={() => navigate('/messages')}
           aria-label={t('navbar.mobileChats')}
         >
@@ -273,6 +276,7 @@ const NavbarMobile = () => {
 
         <button
           className={`navbar-mobile-item ${isShortsActive ? 'navbar-mobile-item-active' : ''}`}
+          {...prepareMenuPage('shorts')}
           onClick={() => navigate('/shorts')}
           aria-label={t('navbar.mobileShorts')}
         >
@@ -282,6 +286,7 @@ const NavbarMobile = () => {
 
         <button
           className={`navbar-mobile-item ${isProfileActive ? 'navbar-mobile-item-active' : ''}`}
+          {...(isLoggedIn ? prepareMenuPage('profile') : {})}
           onClick={() => {
             if (isLoggedIn) navigate('/profile');
             else requestOpenAuthModal('register');

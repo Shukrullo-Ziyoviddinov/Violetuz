@@ -329,7 +329,7 @@ const TrailerModal = ({ movie, onClose, variant = 'modal', loading: externalLoad
       '';
     return {
       sharePath: `/movie/${movieId}/trailer?trailerId=${trailerId}`,
-      movie: { id: movieId, title },
+      movie: { id: `${movieId}-${trailerId}`, title },
     };
   }, [selectedTrailer, movie?.id, contentLang, ratingSourceMovie]);
 
@@ -783,6 +783,7 @@ const TrailerModal = ({ movie, onClose, variant = 'modal', loading: externalLoad
                         <div className="trailer-modal-share-wrap">
                           <ShareButton
                             movie={trailerShare.movie}
+                            contentKind="trailer"
                             sharePath={trailerShare.sharePath}
                             dropdownInPortal
                             icon="send"

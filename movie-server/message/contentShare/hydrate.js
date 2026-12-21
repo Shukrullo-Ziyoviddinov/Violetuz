@@ -8,6 +8,7 @@ const Album = require('../../models/Album.model');
 const { MusicMix, MusicMixShare } = require('../../music-mixes/models');
 const { normalizeMixContentType } = require('../../music-mixes/contentType');
 const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
+const { parseTrailerKey, snapshotTrailer, MOVIE_TRAILER_SELECT } = require('./kinds/trailer');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
@@ -76,6 +77,38 @@ const loadMovies = async (ids) => {
   const byId = new Map();
   for (const movie of movies) {
     const snap = snapshotMovie(movie);
+    if (snap) byId.set(String(snap.id), snap);
+  }
+  return byId;
+};
+
+const loadTrailers = async (keys) => {
+  const parsed = [];
+  const movieIds = [];
+  const seenMovies = new Set();
+  for (const rawKey of keys) {
+    const entry = parseTrailerKey(rawKey);
+    if (!entry) continue;
+    parsed.push(entry);
+    if (!seenMovies.has(entry.movieId)) {
+      seenMovies.add(entry.movieId);
+      movieIds.push(entry.movieId);
+    }
+  }
+  if (!movieIds.length) return new Map();
+  const movies = await Movie.find({ id: { $in: movieIds } }).select(MOVIE_TRAILER_SELECT).lean();
+  const movieById = new Map();
+  for (const movie of movies) {
+    movieById.set(Number(movie.id), movie);
+  }
+  const byId = new Map();
+  for (const entry of parsed) {
+    const movie = movieById.get(entry.movieId);
+    if (!movie) continue;
+    const list = Array.isArray(movie.trailersVideo) ? movie.trailersVideo : [];
+    const trailer = list.find((item) => Number(item?.id) === entry.trailerId);
+    if (!trailer) continue;
+    const snap = snapshotTrailer(movie, trailer);
     if (snap) byId.set(String(snap.id), snap);
   }
   return byId;
@@ -256,7 +289,8 @@ const loadClipMixes = async (tokens) => {
 const hydrateContentShares = async (rows) => {
   const list = Array.isArray(rows) ? rows : [];
   const withMovies = await paintKind(list, 'movie', loadMovies);
-  const withClips = await paintKind(withMovies, 'clip', loadClips);
+  const withTrailers = await paintKind(withMovies, 'trailer', loadTrailers, { tokens: true });
+  const withClips = await paintKind(withTrailers, 'clip', loadClips);
   const withConcerts = await paintKind(withClips, 'concert', loadConcerts);
   const withTracks = await paintKind(withConcerts, 'music', loadTracks);
   const withAlbums = await paintKind(withTracks, 'album', loadAlbums);

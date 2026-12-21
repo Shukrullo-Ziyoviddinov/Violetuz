@@ -2,6 +2,7 @@
 
 const { badRequest } = require('../../utils/errors');
 const { resolveMovieShare } = require('./kinds/movie');
+const { resolveTrailerShare } = require('./kinds/trailer');
 const { resolveClipShare } = require('./kinds/clip');
 const { resolveConcertShare } = require('./kinds/concert');
 const { resolveMusicShare } = require('./kinds/music');
@@ -9,7 +10,7 @@ const { resolveAlbumShare } = require('./kinds/album');
 const { resolveMusicMixShare } = require('./kinds/musicMix');
 const { resolveClipMixShare } = require('./kinds/clipMix');
 
-const CONTENT_SHARE_KINDS = ['movie', 'triller', 'music', 'musicMix', 'clipMix', 'album', 'clip', 'shorts', 'concert'];
+const CONTENT_SHARE_KINDS = ['movie', 'trailer', 'triller', 'music', 'musicMix', 'clipMix', 'album', 'clip', 'shorts', 'concert'];
 
 const locOut = (value, max) => {
   const uz = String(value?.uz || '').trim().slice(0, max);
@@ -58,13 +59,14 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
+  if (kind === 'movie' || kind === 'trailer' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
   return '';
 };
 
 const contentSharePinText = (card) => {
   const kind = contentSharePinKind(card);
   if (kind === 'movie') return 'Kino';
+  if (kind === 'trailer') return 'Treyler';
   if (kind === 'clip') return 'Klip';
   if (kind === 'concert') return 'Konsert';
   if (kind === 'music') return 'Musiqa';
@@ -92,12 +94,14 @@ const resolveContentShare = async (raw, userId) => {
   const rawKind = String(raw.kind || '').trim().toLowerCase();
   const kind = rawKind === 'konsert' ? 'concert'
     : rawKind === 'klip' ? 'clip'
+    : rawKind === 'treyler' ? 'trailer'
     : rawKind === 'albom' ? 'album'
     : rawKind === 'clipmix' || rawKind === 'klipmix' ? 'clipMix'
     : rawKind === 'musicmix' || rawKind === 'mix' ? 'musicMix'
     : rawKind;
   if (!kind) return null;
   if (kind === 'movie') return resolveMovieShare(raw);
+  if (kind === 'trailer') return resolveTrailerShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
   if (kind === 'concert') return resolveConcertShare(raw);
   if (kind === 'music') return resolveMusicShare(raw);
