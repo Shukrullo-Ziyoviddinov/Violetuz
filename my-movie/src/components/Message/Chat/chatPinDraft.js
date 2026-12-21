@@ -91,14 +91,18 @@ export const quoteVideoOf = (source, replyTo) => {
   const live = source?.video;
   if (live?.url || live?.still || live?.poster) return paint(live);
   if (replyTo?.video?.url || replyTo?.video?.still || replyTo?.video?.poster || imgs.length) {
+    const rawPoster = String(replyTo?.video?.poster || '').trim();
+    const shortVideo = shareKindOf(card) === 'shorts' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(rawPoster);
     const fallback = replyTo?.video && (replyTo.video.url || replyTo.video.still || replyTo.video.poster)
-      ? replyTo.video
+      ? (shortVideo
+        ? { url: replyTo.video.url || rawPoster, staticFrame: true }
+        : replyTo.video)
       : { poster: imgs[0] || sharePosterOf(card) };
     return paint(fallback);
   }
   const poster = sharePosterOf(card) || imgs[0] || '';
   if (!poster) return null;
-  if (shareKindOf(card) === 'shorts') return paint({ url: poster });
+  if (shareKindOf(card) === 'shorts') return paint({ url: poster, staticFrame: true });
   return paint({ poster });
 };
 

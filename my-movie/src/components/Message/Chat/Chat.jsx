@@ -1260,7 +1260,7 @@ const Chat = ({ userId }) => {
         : (moviePoster || mixCovers.length) && !clips.length
           ? { video: {
             ...(shareKindOf(item.contentShare) === 'shorts'
-              ? { url: moviePoster }
+              ? { url: moviePoster, staticFrame: true }
               : { poster: moviePoster || mixCovers[0] }),
             ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}),
             ...(mixKind ? { mix: mixKind, covers: mixCovers } : {}),

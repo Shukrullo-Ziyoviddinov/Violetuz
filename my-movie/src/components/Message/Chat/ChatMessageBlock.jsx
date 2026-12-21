@@ -89,6 +89,7 @@ const ChatReplyVideo = ({ video, draft = false }) => {
   const poster = String(video?.poster || '').trim();
   const mix = video?.mix === 'klip' || video?.mix === 'clip' ? 'klip' : video?.mix === 'music' ? 'music' : '';
   const mixCovers = mix ? mixCoverList(video) : [];
+  const staticFrame = video?.staticFrame === true;
   const image = still || (!remote ? poster : '');
   const source = !remote || remote.startsWith('blob:') || remote.includes('#')
     ? remote
@@ -96,7 +97,7 @@ const ChatReplyVideo = ({ video, draft = false }) => {
 
   useEffect(() => {
     const node = nodeRef.current;
-    if (!node || image) return undefined;
+    if (!node || image || staticFrame) return undefined;
     let gone = false;
     node.muted = true;
     node.defaultMuted = true;
@@ -113,7 +114,7 @@ const ChatReplyVideo = ({ video, draft = false }) => {
       gone = true;
       node.pause();
     };
-  }, [image, source]);
+  }, [image, source, staticFrame]);
 
   if (mixCovers.length) {
     const count = Math.max(mixCovers.length, 1);
@@ -131,7 +132,27 @@ const ChatReplyVideo = ({ video, draft = false }) => {
 
   return (
     <span className={`chat-reply-video${draft ? ' is-draft' : ''}${video?.wide ? ' is-wide' : ''}`}>
-      {image ? <img src={image} alt="" /> : source ? <video ref={nodeRef} src={source} muted playsInline preload="auto" /> : null}
+      {image ? <img src={image} alt="" /> : source ? (
+        <video
+          ref={nodeRef}
+          src={source}
+          muted
+          playsInline
+          preload="auto"
+          onLoadedMetadata={staticFrame ? (event) => {
+            const node = event.currentTarget;
+            try {
+              node.currentTime = 0.2;
+            } catch {
+              // seek blocked
+            }
+            node.pause();
+          } : undefined}
+          onPlay={staticFrame ? (event) => {
+            event.currentTarget.pause();
+          } : undefined}
+        />
+      ) : null}
     </span>
   );
 };

@@ -85,10 +85,13 @@ const paintMovieReply = (reply, source) => {
   if (!contentSharePinKind(card)) return reply;
   const poster = contentSharePoster(card);
   const text = contentSharePinText(card) || reply.text;
+  const media = String(card?.kind || '').trim() === 'shorts'
+    ? { url: poster }
+    : { ...(reply.video && reply.video.url ? reply.video : {}), poster };
   return {
     ...reply,
     ...(text ? { text } : {}),
-    ...(poster ? { video: { ...(reply.video && reply.video.url ? reply.video : {}), poster } } : {}),
+    ...(poster ? { video: media } : {}),
   };
 };
 
