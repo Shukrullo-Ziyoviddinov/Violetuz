@@ -1,0 +1,68 @@
+.route-loading-skeleton { min-height: calc(100vh - 80px); padding: 30px 32px; overflow: hidden; }
+.route-skeleton-block { display: block; flex-shrink: 0; border-radius: 10px; background: linear-gradient(110deg, #202020 8%, #303030 18%, #202020 33%); background-size: 220% 100%; animation: route-skeleton-shimmer 1.4s linear infinite; }
+@keyframes route-skeleton-shimmer { to { background-position-x: -220%; } }
+
+.route-skeleton-detail, .route-skeleton-music-detail { display: flex; gap: 32px; align-items: flex-start; }
+.route-skeleton-detail-media { width: min(52vw, 800px); height: min(32vw, 460px); }
+.route-skeleton-detail-info { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.route-skeleton-detail-title { width: min(80%, 400px); height: 38px; }
+.route-skeleton-text { width: 90%; height: 18px; }
+.route-skeleton-text-short { width: 55%; height: 18px; }
+.route-skeleton-pills { display: flex; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
+.route-skeleton-pill { width: 78px; height: 28px; }
+.route-skeleton-action { width: 100px; height: 38px; }
+.route-skeleton-heading { width: 210px; height: 28px; margin: 34px 0 20px; }
+.route-skeleton-shelf { display: flex; gap: 16px; overflow: hidden; }
+.route-skeleton-item { flex: 0 0 170px; min-width: 0; }
+.route-skeleton-poster { width: 100%; height: 240px; }
+.route-skeleton-portrait { width: 100%; height: 210px; border-radius: 50% 50% 10px 10px; }
+.route-skeleton-square { width: 100%; aspect-ratio: 1; }
+.route-skeleton-card-title { width: 85%; height: 17px; margin-top: 12px; }
+.route-skeleton-card-meta { width: 55%; height: 13px; margin-top: 9px; }
+
+.route-skeleton-music-banner { display: flex; justify-content: center; align-items: center; gap: 12px; height: min(32vw, 360px); overflow: hidden; }
+.route-skeleton-music-center { width: min(58vw, 750px); height: 100%; border-radius: 20px; }
+.route-skeleton-music-side { width: min(20vw, 250px); height: 74%; }
+.route-skeleton-music-detail { align-items: center; }
+.route-skeleton-album-cover { width: min(30vw, 310px); aspect-ratio: 1; }
+
+.route-skeleton-profile { display: flex; gap: 30px; align-items: center; min-height: 300px; }
+.route-skeleton-avatar { width: 230px; height: 230px; border-radius: 50%; }
+.route-skeleton-profile-info { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+.route-skeleton-profile-name { width: min(40%, 350px); height: 38px; }
+
+.route-skeleton-watch { display: flex; justify-content: center; align-items: flex-end; gap: 18px; height: calc(100vh - 150px); }
+.route-skeleton-watch-video { width: min(55vh, 420px); height: 100%; border-radius: 18px; }
+.route-skeleton-watch-actions { display: flex; flex-direction: column; gap: 18px; padding-bottom: 28px; }
+.route-skeleton-watch-action, .route-skeleton-chat-avatar { width: 46px; height: 46px; border-radius: 50%; }
+
+.route-skeleton-chat { display: grid; grid-template-columns: minmax(220px, 32%) 1fr; gap: 18px; height: calc(100vh - 145px); }
+.route-skeleton-chat-list, .route-skeleton-chat-conversation { border: 1px solid #222; border-radius: 16px; padding: 16px; }
+.route-skeleton-chat-person { display: flex; gap: 12px; align-items: center; padding: 12px 0; }
+.route-skeleton-chat-name { width: 60%; height: 17px; }
+.route-skeleton-chat-conversation { position: relative; }
+.route-skeleton-chat-header { width: 45%; height: 44px; }
+.route-skeleton-chat-bubble { width: 50%; height: 60px; margin-top: 65px; }
+.route-skeleton-chat-bubble--right { width: 38%; margin-left: auto; margin-top: 24px; }
+.route-skeleton-chat-input { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 45px; }
+
+.route-skeleton-filters { display: flex; gap: 12px; margin: 24px 0; overflow: hidden; }
+.route-skeleton-filter { width: 125px; height: 36px; }
+.route-skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; }
+
+@media (max-width: 768px) {
+  .route-loading-skeleton { padding: 16px; }
+  .route-skeleton-detail { flex-direction: column; gap: 22px; }
+  .route-skeleton-detail-media { width: 100%; height: 54vw; }
+  .route-skeleton-detail-info { width: 100%; }
+  .route-skeleton-music-banner { height: 50vw; }
+  .route-skeleton-music-center { width: 72vw; }
+  .route-skeleton-music-side { width: 15vw; }
+  .route-skeleton-item { flex-basis: 120px; }
+  .route-skeleton-poster { height: 175px; }
+  .route-skeleton-avatar { width: 110px; height: 110px; }
+  .route-skeleton-profile { min-height: 170px; gap: 18px; }
+  .route-skeleton-chat { grid-template-columns: 1fr; }
+  .route-skeleton-chat-conversation { display: none; }
+  .route-skeleton-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+}

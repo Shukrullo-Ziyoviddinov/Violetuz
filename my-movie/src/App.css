@@ -67,50 +67,6 @@ body::-webkit-scrollbar {
   transition: margin-left 0.2s ease;
 }
 
-.route-loading-indicator {
-  min-height: calc(100vh - 80px);
-  display: grid;
-  place-items: center;
-}
-
-.route-loading-indicator__spinner {
-  width: 34px;
-  height: 34px;
-  border: 3px solid rgba(255, 255, 255, .16);
-  border-top-color: #8a35ff;
-  border-radius: 50%;
-  animation: route-loading-spin .8s linear infinite;
-}
-
-.route-loading-skeleton {
-  padding: 32px;
-  min-height: calc(100vh - 80px);
-}
-
-.route-loading-skeleton__hero,
-.route-loading-skeleton__line,
-.route-loading-skeleton__card {
-  background: linear-gradient(110deg, #202020 8%, #303030 18%, #202020 33%);
-  background-size: 220% 100%;
-  animation: route-loading-shimmer 1.4s linear infinite;
-  border-radius: 12px;
-}
-
-.route-loading-skeleton__hero { height: min(48vh, 430px); }
-.route-loading-skeleton__line { width: 190px; height: 26px; margin: 32px 0 20px; }
-.route-loading-skeleton__cards { display: flex; gap: 16px; overflow: hidden; }
-.route-loading-skeleton__card { flex: 0 0 180px; height: 270px; }
-
-@keyframes route-loading-shimmer { to { background-position-x: -220%; } }
-
-@media (max-width: 768px) {
-  .route-loading-skeleton { padding: 16px; }
-  .route-loading-skeleton__hero { height: min(44vh, 340px); }
-  .route-loading-skeleton__card { flex-basis: 130px; height: 200px; }
-}
-
-@keyframes route-loading-spin { to { transform: rotate(360deg); } }
-
 /* Desktop: MusicMiniPlayer ko'ringanda (mobil navbar yuq, faqat mini player uchun) */
 @media (min-width: 769px) {
   body.mini-player-visible .App-main {
