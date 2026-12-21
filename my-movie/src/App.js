@@ -143,7 +143,7 @@ function AppShell() {
 
     const startTimer = window.setTimeout(() => {
       if (!cancelled) scheduleIdle(runQueue);
-    }, 1200);
+    }, 4000);
 
     return () => {
       cancelled = true;

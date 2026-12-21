@@ -36,13 +36,45 @@ const rankAccountTrailerFeed = async (userId, options) => {
   }).rank(options);
 };
 
-const rankGuestTrailerFeed = async (history = {}, options) => {
+const COLD_GUEST_TRAILER_TTL_MS = 2 * 60 * 1000;
+let coldGuestTrailerCache = null;
+let coldGuestTrailerInflight = null;
+
+const isColdGuestTrailerRequest = (history = {}, options = {}) =>
+  (!history.sessions || history.sessions.length === 0) &&
+  (!history.actions || history.actions.length === 0) &&
+  (!history.movieHistory || history.movieHistory.length === 0) &&
+  (!options.excludeKeys || options.excludeKeys.length === 0) &&
+  (!options.previousItems || options.previousItems.length === 0);
+
+const rankGuestTrailerFeed = async (history = {}, options = {}) => {
   const { guestPersonalTaste } = require('./personalTaste.service');
-  return createFinalRankingService({
+  const run = () => createFinalRankingService({
     readProfile: ({ nowMs }) => guestPersonalTaste(history, { nowMs }),
     readHistory: async () => ({ sessions: history.sessions || [], actions: history.actions || [], reactions: [] }),
     collectCandidates: candidatesForProfile,
   }).rank(options);
+
+  if (isColdGuestTrailerRequest(history, options)) {
+    const now = options.nowMs ?? Date.now();
+    if (coldGuestTrailerCache && now >= coldGuestTrailerCache.createdAt && now < coldGuestTrailerCache.expiresAt) {
+      return coldGuestTrailerCache.value;
+    }
+    if (coldGuestTrailerInflight) return coldGuestTrailerInflight;
+    coldGuestTrailerInflight = run().then((value) => {
+      coldGuestTrailerCache = {
+        value,
+        createdAt: now,
+        expiresAt: now + COLD_GUEST_TRAILER_TTL_MS,
+      };
+      return value;
+    }).finally(() => {
+      coldGuestTrailerInflight = null;
+    });
+    return coldGuestTrailerInflight;
+  }
+
+  return run();
 };
 
 module.exports = { createFinalRankingService, rankAccountTrailerFeed, rankGuestTrailerFeed };

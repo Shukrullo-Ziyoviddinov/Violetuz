@@ -32,9 +32,10 @@ const createPersonalTasteService = ({ readCatalog, readAccountData, readMovieMet
 // Read-only wiring, loaded explicitly. Existing affinity/progress models are never updated.
 const accountPersonalTaste = async (userId, options) => {
   const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { cachedRead } = require('./candidates.service');
   const { createPersonalTasteReader } = require('../repositories/personalTaste.read');
   const service = createPersonalTasteService({
-    readCatalog: readTrailerCatalog,
+    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
     readAccountData: createPersonalTasteReader({
       actionModel: require('../models/TrailerSignalAction.model'),
       trailerProgressModel: require('../models/TrailerProgressSession.model'),
@@ -48,9 +49,10 @@ const accountPersonalTaste = async (userId, options) => {
 
 const guestPersonalTaste = async (history, options) => {
   const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { cachedRead } = require('./candidates.service');
   const Movie = require('../../models/Movie.model');
   const service = createPersonalTasteService({
-    readCatalog: readTrailerCatalog,
+    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
     readMovieMetadata: (ids) => Movie.find({ id: { $in: ids } }).select({ _id: 0, id: 1, filterGenre: 1, filterCountry: 1, actors: 1 }).lean(),
   });
   return service.guest(history, options);

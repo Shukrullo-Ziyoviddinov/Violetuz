@@ -13,13 +13,35 @@ const createCandidateService = ({ readCatalog, readProfile, readTrending, readEx
   },
 });
 
+const SNAPSHOT_TTL_MS = 2 * 60 * 1000;
+const snapshotCache = new Map();
+const snapshotInflight = new Map();
+
+const cachedRead = (key, fn) => {
+  const now = Date.now();
+  const hit = snapshotCache.get(key);
+  if (hit && now < hit.expiresAt) return Promise.resolve(hit.value);
+  if (snapshotInflight.has(key)) return snapshotInflight.get(key);
+  const pending = Promise.resolve().then(fn).then((value) => {
+    snapshotCache.set(key, { value, expiresAt: Date.now() + SNAPSHOT_TTL_MS });
+    return value;
+  }).finally(() => {
+    snapshotInflight.delete(key);
+  });
+  snapshotInflight.set(key, pending);
+  return pending;
+};
+
 const createDefaultCandidateService = (readProfile) => {
   const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { computeTrailerTrending } = require('./trending.service');
   const { createExposureReader } = require('../repositories/trailerExposure.read');
-  return createCandidateService({ readCatalog: readTrailerCatalog, readProfile,
-    readTrending: ({ nowMs }) => computeTrailerTrending({ nowMs }),
-    readExposure: createExposureReader({ actionModel: require('../models/TrailerSignalAction.model') }),
+  const readExposure = createExposureReader({ actionModel: require('../models/TrailerSignalAction.model') });
+  return createCandidateService({
+    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
+    readProfile,
+    readTrending: ({ nowMs }) => cachedRead('trending', () => computeTrailerTrending({ nowMs })),
+    readExposure: (context) => cachedRead('exposure', () => readExposure(context)),
   });
 };
 
@@ -33,4 +55,4 @@ const collectGuestTrailerCandidates = async (history, options) => {
   return createDefaultCandidateService(({ nowMs }) => guestPersonalTaste(history, { nowMs })).collect(options);
 };
 
-module.exports = { createCandidateService, createDefaultCandidateService, collectAccountTrailerCandidates, collectGuestTrailerCandidates };
+module.exports = { cachedRead, createCandidateService, createDefaultCandidateService, collectAccountTrailerCandidates, collectGuestTrailerCandidates };
