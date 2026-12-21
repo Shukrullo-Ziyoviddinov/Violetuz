@@ -29,38 +29,37 @@ import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
 import RouteLoadBoundary from './components/RouteLoadBoundary';
-import RouteLoadingFallback from './components/RouteLoadingFallback';
+import FeedPage from './pages/feedPage';
+import MovieDetail from './components/MovieDetail/MovieDetail';
+import ActorsPage from './pages/ActorsPage';
+import MusicPage from './pageMusic/MusicPage';
+import RecommendedPage from './pages/RecommendedPage';
+import SimilarMoviesPage from './pages/SimilarMoviesPage';
+import TrailerRecommendedPage from './trailer-home-feed/TrailerRecommendedPage';
+import TrillerRecommendedPage from './components/Triller/TrillerRecommendedPage';
+import WishlistPage from './pages/WishlistPage';
+import ProfilePage from './pages/ProfilePage';
+import PublicProfilePage from './pages/PublicProfilePage';
+import ShortsPage from './pages/ShortsPage';
+import MusicShortsPage from './pageMusic/MusicShortsPage';
+import MusicDetail from './pageMusic/MusicDetail';
+import VideoPage from './pageMusic/VideoPage';
+import MusicAlbumDetail from './pageMusic/MusicAlbumDetail';
+import MusicMorePage from './pageMusic/MusicMorePage';
+import ArtistDetail from './pageMusic/ArtistDetail';
+import ChanelPage from './pages/ChanelPage';
+import LikeHistoryPage from './pages/LikeHistoryPage';
+import RatingPage from './pages/RatingPage';
+import TrailerPage from './pages/TrailerPage';
+import TrillerPage from './pages/TrillerPage';
 import { menuImports } from './menuImports';
 import { store, persistor } from './store/store';
 import './App.css';
 
-const FeedPage = lazy(menuImports.feed);
-const MovieDetail = lazy(() => import('./components/MovieDetail/MovieDetail'));
-const ActorsPage = lazy(() => import('./pages/ActorsPage'));
-const MusicPage = lazy(() => import('./pageMusic/MusicPage'));
-const RecommendedPage = lazy(() => import('./pages/RecommendedPage'));
-const SimilarMoviesPage = lazy(() => import('./pages/SimilarMoviesPage'));
-const TrailerRecommendedPage = lazy(() => import('./trailer-home-feed/TrailerRecommendedPage'));
-const TrillerRecommendedPage = lazy(() => import('./components/Triller/TrillerRecommendedPage'));
-const WishlistPage = lazy(() => import('./pages/WishlistPage'));
-const ProfilePage = lazy(menuImports.profile);
-const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
-const ShortsPage = lazy(menuImports.shorts);
-const MusicShortsPage = lazy(() => import('./pageMusic/MusicShortsPage'));
-const MusicDetail = lazy(() => import('./pageMusic/MusicDetail'));
-const VideoPage = lazy(() => import('./pageMusic/VideoPage'));
-const MusicAlbumDetail = lazy(() => import('./pageMusic/MusicAlbumDetail'));
-const MusicMorePage = lazy(() => import('./pageMusic/MusicMorePage'));
-const ArtistDetail = lazy(() => import('./pageMusic/ArtistDetail'));
-const ChanelPage = lazy(() => import('./pages/ChanelPage'));
-const LikeHistoryPage = lazy(() => import('./pages/LikeHistoryPage'));
 const MessagePage = lazy(menuImports.messages);
 const ChatsPage = lazy(() => import('./pages/ChatsPage'));
 const GroupChatsPage = lazy(() => import('./pages/GroupChatsPage'));
 const GroupInvitePage = lazy(() => import('./pages/GroupInvitePage'));
-const RatingPage = lazy(() => import('./pages/RatingPage'));
-const TrailerPage = lazy(() => import('./pages/TrailerPage'));
-const TrillerPage = lazy(() => import('./pages/TrillerPage'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 const queryClient = new QueryClient({
@@ -88,7 +87,7 @@ function AppShell() {
     return (
       <>
         <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<RouteLoadingFallback pathname={pathname} />}>
+          <Suspense fallback={null}>
             <Routes>
               <Route path="/admin/*" element={<AdminPage />} />
             </Routes>
@@ -107,7 +106,7 @@ function AppShell() {
         <Sidebar />
         <main className="App-main">
           <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<RouteLoadingFallback pathname={pathname} />}>
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />
