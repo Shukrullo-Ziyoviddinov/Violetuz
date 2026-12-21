@@ -28,6 +28,7 @@ import { MoviesApiProvider } from './context/MoviesApiContext';
 import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
+import RouteLoadBoundary from './components/RouteLoadBoundary';
 import { store, persistor } from './store/store';
 import './App.css';
 
@@ -83,11 +84,13 @@ function AppShell() {
   if (isAdmin) {
     return (
       <>
-        <Suspense fallback={<div role="status" aria-label="Yuklanmoqda" />}>
-          <Routes>
-            <Route path="/admin/*" element={<AdminPage />} />
-          </Routes>
-        </Suspense>
+        <RouteLoadBoundary key={pathname} pathname={pathname}>
+          <Suspense fallback={<div role="status" aria-label="Yuklanmoqda">Sahifa yuklanmoqda...</div>}>
+            <Routes>
+              <Route path="/admin/*" element={<AdminPage />} />
+            </Routes>
+          </Suspense>
+        </RouteLoadBoundary>
         <AuthModalHost />
       </>
     );
@@ -100,7 +103,8 @@ function AppShell() {
         <Navbar />
         <Sidebar />
         <main className="App-main">
-          <Suspense fallback={<div role="status" aria-label="Yuklanmoqda" />}>
+          <RouteLoadBoundary key={pathname} pathname={pathname}>
+          <Suspense fallback={<div role="status" aria-label="Yuklanmoqda">Sahifa yuklanmoqda...</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />
@@ -138,6 +142,7 @@ function AppShell() {
             <Route path="/:slug" element={<GroupInvitePage />} />
           </Routes>
           </Suspense>
+          </RouteLoadBoundary>
         </main>
         <NavbarMobile />
         <AuthModalHost />
