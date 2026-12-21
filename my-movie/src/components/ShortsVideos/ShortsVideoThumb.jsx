@@ -195,7 +195,7 @@ const ShortsVideoThumb = ({
     const duration = el.duration;
     const target = Number.isFinite(duration) && duration > 0.4
       ? Math.min(0.5, duration * 0.03)
-      : 0;
+      : 0.1;
     const finish = () => {
       el.pause();
       if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
@@ -246,7 +246,7 @@ const ShortsVideoThumb = ({
           muted={muted}
           loop={!still && !autoPlay}
           playsInline
-          preload={canPreload && (!deferMedia || visible) ? 'auto' : 'none'}
+          preload={canPreload && (!deferMedia || visible) ? (still ? 'metadata' : 'auto') : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : markReady}

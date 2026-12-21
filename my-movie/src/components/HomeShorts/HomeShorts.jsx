@@ -1,4 +1,5 @@
-import React, { useContext, useMemo, useRef, useEffect, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { DeferredSectionContext } from '../../context/DeferredSectionContext';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -48,20 +49,30 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const accountId = useAppSelector(selectProfile)?.id;
   const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
-  const [shelfIds, setShelfIds] = useState(null);
-  const [shelfFailed, setShelfFailed] = useState(false);
   const [shelfRetry, setShelfRetry] = useState(0);
-  const [shelfActivated, setShelfActivated] = useState(false);
 
   const isMusic = source === 'music';
   const isMovieHome = useHomeResources()?.home && !isMusic;
-  useEffect(() => {
-    if (isMovieHome && visible) setShelfActivated(true);
-  }, [isMovieHome, visible]);
   const blockIndex = blockIndexMap[variant] ?? 0;
   const ready = !isMovieHome || (authReady && (!isLoggedIn || Boolean(accountId)));
-  const rank = shelfIds?.viewer === viewer && shelfIds?.block === blockIndex && shelfIds?.type === source
-    ? shelfIds.rows : null;
+  const shelfType = isMusic ? 'musicshorts' : 'movieShorts';
+  const shelfQueryMeta = useQuery({
+    queryKey: ['home-shorts-shelf', viewer, shelfType, blockIndex, shelfRetry],
+    enabled: Boolean(ready && (!isMovieHome || visible)),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: ({ signal }) => {
+      const request = () => fetchShortsShelf({
+        type: shelfType,
+        block: blockIndex,
+        limit: SHELF_SIZE,
+        signal,
+      });
+      return isMovieHome ? queueHomeRequest(request, { node: containerRef, signal }) : request();
+    },
+  });
+  const shelfFailed = shelfQueryMeta.isError;
+  const rank = Array.isArray(shelfQueryMeta.data?.items) ? shelfQueryMeta.data.items : null;
   const ids = (rank ?? []).filter(({ id }) => Number.isSafeInteger(Number(id)) && Number(id) > 0);
   const shelfQuery = usePagedList({
     queryKey: ['home-short-cards', viewer, blockIndex, ids.map(({ id, type }) => [id, type])],
@@ -94,28 +105,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     ? musicShortsLoading
     : isMovieHome ? useFallback ? shortsLoading : ids.length > 0 && !shelfQuery.hasLoaded && !shelfQuery.error
       : shortsLoading || moviesLoading;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setShelfIds(null);
-    setShelfFailed(false);
-    if (!ready || (isMovieHome && !shelfActivated)) return undefined;
-    const request = () => fetchShortsShelf({
-      type: isMusic ? 'musicshorts' : 'movieShorts',
-      block: blockIndex,
-      limit: SHELF_SIZE,
-      signal: controller.signal,
-    });
-    (isMovieHome ? queueHomeRequest(request, { node: containerRef, signal: controller.signal }) : request())
-      .then((page) => {
-        if (controller.signal.aborted) return;
-        setShelfIds({ viewer, block: blockIndex, type: source, rows: Array.isArray(page?.items) ? page.items : [] });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setShelfFailed(true);
-      });
-    return () => controller.abort();
-  }, [isMusic, blockIndex, ready, source, viewer, isMovieHome, shelfActivated, shelfRetry]);
 
   const homeShorts = useMemo(() => {
     const fallback = () => getShortsForHomeBlock(allShorts, [], blockIndex).slice(0, SHELF_SIZE);
