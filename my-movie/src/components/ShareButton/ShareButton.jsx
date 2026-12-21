@@ -8,6 +8,7 @@ import UserAvatar from '../UserAvatar/UserAvatar';
 import UserSearchResults from '../UserSearchResults/UserSearchResults';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import { fetchUserLookup } from '../../api/userLookupApi';
+import { fetchBlockedUserIds } from '../../api/messagesApi';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import { useAuth } from '../../context/AuthContext';
 import useShareRoster from '../Message/Chat/ContentShare/useShareRoster';
@@ -75,6 +76,7 @@ const ShareButton = forwardRef(({
   const [userQuery, setUserQuery] = useState('');
   const [userHits, setUserHits] = useState([]);
   const [userLookupDone, setUserLookupDone] = useState(false);
+  const [blockedIds, setBlockedIds] = useState([]);
   const dropdownRef = useRef(null);
   const modalRef = useRef(null);
   const closingRef = useRef(false);
@@ -160,8 +162,14 @@ const ShareButton = forwardRef(({
     && movieId != null
     && movieId !== '';
   const rosterPeople = useShareRoster(Boolean(isOpen && canShareContent && !people));
+  const blockedSet = new Set(blockedIds.map((id) => String(id || '').trim().toLowerCase()).filter(Boolean));
+  const isBlockedUser = (row) => {
+    const id = String(row?.id || '').trim();
+    if (!id || row?.kind === 'group' || row?.kind === 'channel' || id.startsWith('g:') || id.startsWith('c:')) return false;
+    return blockedSet.has(id.toLowerCase());
+  };
   const sharePeople = (Array.isArray(people) ? people : canShareContent ? rosterPeople : [])
-    .filter((person) => person?.id && person?.name);
+    .filter((person) => person?.id && person?.name && !isBlockedUser(person));
   const sendPeople = onSendPeople || (canShareContent
     ? (ids) => shareContentToPeople({
       kind: shareKind,
@@ -182,7 +190,7 @@ const ShareButton = forwardRef(({
     const seen = new Set(local.map((row) => String(row.id)));
     const extra = (Array.isArray(userHits) ? userHits : []).flatMap((row) => {
       const id = String(row?.id || row?._id || '').trim();
-      if (!id || seen.has(id)) return [];
+      if (!id || seen.has(id) || blockedSet.has(id.toLowerCase())) return [];
       seen.add(id);
       return [{
         id,
@@ -199,11 +207,25 @@ const ShareButton = forwardRef(({
     if (!isOpen) {
       setPicked([]);
       setSendingPeople(false);
+      setSendError('');
       setUserQuery('');
       setUserHits([]);
       setUserLookupDone(false);
+      setBlockedIds([]);
+      return undefined;
     }
-  }, [isOpen]);
+    if (!isLoggedIn) return undefined;
+    const controller = new AbortController();
+    fetchBlockedUserIds(controller.signal)
+      .then((ids) => {
+        if (!controller.signal.aborted) setBlockedIds(ids);
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError') return;
+        if (!controller.signal.aborted) setBlockedIds([]);
+      });
+    return () => controller.abort();
+  }, [isOpen, isLoggedIn]);
 
   useEffect(() => {
     if (!isOpen) return undefined;

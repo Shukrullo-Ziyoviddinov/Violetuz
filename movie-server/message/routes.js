@@ -16,7 +16,7 @@ const { pinChatMessage, unpinChatMessage } = require('./pin');
 const { reactChatMessage } = require('./react');
 const { viewChatVideo } = require('./view');
 const { attachStream, publishTyping, publishBlock } = require('./live');
-const { blockPeer, unblockPeer, isEitherBlocked, primeBlocks } = require('./block');
+const { blockPeer, unblockPeer, isEitherBlocked, otherIdsFor, primeBlocks } = require('./block');
 const { isOnline, unwatchPresence, notifyWatcher } = require('../presence/live');
 const { listBackgrounds, getMyBackground, saveMyBackground } = require('./background');
 const { badRequest } = require('../utils/errors');
@@ -61,6 +61,11 @@ router.put('/background', asyncHandler(async (req, res) => {
 router.get('/inbox', asyncHandler(async (req, res) => {
   const items = await listInbox(req.authUser._id);
   return sendSuccess(res, { data: { items } });
+}));
+
+router.get('/blocks', asyncHandler(async (req, res) => {
+  const ids = await otherIdsFor(req.authUser._id);
+  return sendSuccess(res, { data: { ids } });
 }));
 
 router.get('/search', asyncHandler(async (req, res) => {

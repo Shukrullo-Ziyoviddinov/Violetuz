@@ -211,6 +211,15 @@ export const viewChatVideo = async (messageId) => {
   return parseJson(response);
 };
 
+export const fetchBlockedUserIds = async (signal) => {
+  const response = await fetch(`${API_BASE_URL}/messages/blocks`, {
+    credentials: 'include',
+    signal,
+  });
+  const data = await parseJson(response);
+  return Array.isArray(data?.ids) ? data.ids : [];
+};
+
 export const blockChatUser = async (userId) => {
   const response = await fetch(`${API_BASE_URL}/messages/with/${encodeURIComponent(userId)}/block`, {
     method: 'POST',
