@@ -86,7 +86,7 @@ function AppShell() {
     return (
       <>
         <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<div role="status" aria-label="Sahifa ochilmoqda" className="route-loading-indicator"><span className="route-loading-indicator__spinner" /></div>}>
             <Routes>
               <Route path="/admin/*" element={<AdminPage />} />
             </Routes>
@@ -105,7 +105,7 @@ function AppShell() {
         <Sidebar />
         <main className="App-main">
           <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<div role="status" aria-label="Sahifa ochilmoqda" className="route-loading-indicator"><span className="route-loading-indicator__spinner" /></div>}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />

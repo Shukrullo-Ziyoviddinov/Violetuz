@@ -28,9 +28,6 @@ const blockIndexMap = { default: 0, primary: 0, secondary: 1, tertiary: 2, quate
 const HOME_SHORTS_SKELETON_COUNT = 8;
 const SHELF_SIZE = 10;
 
-/** 2-, 4-, 6-... pozitsiyadagi videolar ko'rinishda avto-ijro */
-const shouldAutoPlay = (index) => (index + 1) % 2 === 0;
-
 const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const { t } = useTranslation();
   const { contentLang } = useContentLanguage();
@@ -146,30 +143,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     onLoadMore: (limit) => shelfQuery.fetchNextPage(limit),
   });
 
-  useEffect(() => {
-    if (!containerRef.current || showSectionSkeleton || typeof IntersectionObserver === 'undefined') return;
-    const videos = containerRef.current.querySelectorAll('.home-shorts-card');
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          const card = entry.target;
-          const idx = parseInt(card.dataset.index, 10);
-          if (!shouldAutoPlay(idx)) return;
-          const v = card.querySelector('video');
-          if (!v) return;
-          if (entry.isIntersecting) v.play().catch(() => {});
-          else {
-            v.pause();
-            v.currentTime = 0;
-          }
-        });
-      },
-      { rootMargin: '50px', threshold: 0.25 }
-    );
-    videos.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [homeShorts, showSectionSkeleton]);
-
   const getVideo = (item) => item.video?.[contentLang] || item.video?.uz || '';
 
   const renderSkeletons = (count, measureFirst) =>
@@ -221,7 +194,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
           {showSectionSkeleton
             ? renderSkeletons(isMovieHome ? ids.length || 1 : HOME_SHORTS_SKELETON_COUNT, true)
             : homeShorts.slice(0, SHELF_SIZE).map((item, index) => {
-                const isAutoPlay = shouldAutoPlay(index);
                 return (
                   <Link
                     key={`${item.type || 'short'}-${item.id}`}
@@ -229,30 +201,11 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
                     to={`/shorts?shortId=${item.id}`}
                     state={{ shortsReturnTo: isMusic ? '/music' : '/' }}
                     className="shorts-video-card home-shorts-card"
-                    data-index={index}
                   >
                     <ShortsVideoThumb
                       videoSrc={getVideo(item)}
                       deferMedia={Boolean(isMovieHome)}
-                      onMouseEnter={
-                        !isAutoPlay
-                          ? (e) => {
-                              const v = e.currentTarget.querySelector('video');
-                              if (v) v.play().catch(() => {});
-                            }
-                          : undefined
-                      }
-                      onMouseLeave={
-                        !isAutoPlay
-                          ? (e) => {
-                              const v = e.currentTarget.querySelector('video');
-                              if (v) {
-                                v.pause();
-                                v.currentTime = 0;
-                              }
-                            }
-                          : undefined
-                      }
+                      still
                     >
                       {item?.id != null ? (
                         <ViewCount

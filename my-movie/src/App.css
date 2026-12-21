@@ -67,6 +67,23 @@ body::-webkit-scrollbar {
   transition: margin-left 0.2s ease;
 }
 
+.route-loading-indicator {
+  min-height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+}
+
+.route-loading-indicator__spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(255, 255, 255, .16);
+  border-top-color: #8a35ff;
+  border-radius: 50%;
+  animation: route-loading-spin .8s linear infinite;
+}
+
+@keyframes route-loading-spin { to { transform: rotate(360deg); } }
+
 /* Desktop: MusicMiniPlayer ko'ringanda (mobil navbar yuq, faqat mini player uchun) */
 @media (min-width: 769px) {
   body.mini-player-visible .App-main {
