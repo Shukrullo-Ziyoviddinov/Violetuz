@@ -41,7 +41,7 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   const index = items.length ? ((active % items.length) + items.length) % items.length : 0;
   const current = items[index] || {};
   const isShortPin = current.kind === 'shorts';
-  const cachedPinMedia = useCachedMediaSrc(current.media || '', { isVideo: isShortPin });
+  const { src: cachedPinMedia } = useCachedMediaSrc(current.media || '', { isVideo: isShortPin, passive: isShortPin });
 
   if (!items.length) return null;
   const isAnim = Boolean(current.animationId || current.kind === 'anim');

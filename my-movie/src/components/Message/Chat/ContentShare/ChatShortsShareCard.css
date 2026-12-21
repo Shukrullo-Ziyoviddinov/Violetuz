@@ -1,3 +1,11 @@
+.chat-item .chat-block.is-content-share:has(.chat-shorts-share),
+.group-msg .chat-block.is-content-share:has(.chat-shorts-share),
+.chat-hold-bubble .chat-block.is-content-share:has(.chat-shorts-share),
+.chat-hold-bubble .chat-block.has-status.is-content-share:has(.chat-shorts-share) {
+  width: min(176px, 72vw);
+  max-width: 100%;
+}
+
 .chat-shorts-share {
   width: 100%;
   min-width: 0;

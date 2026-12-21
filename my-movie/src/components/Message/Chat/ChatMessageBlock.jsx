@@ -91,8 +91,8 @@ const ChatReplyVideo = ({ video, draft = false }) => {
   const mix = video?.mix === 'klip' || video?.mix === 'clip' ? 'klip' : video?.mix === 'music' ? 'music' : '';
   const mixCovers = mix ? mixCoverList(video) : [];
   const staticFrame = video?.staticFrame === true;
-  const cachedStatic = useCachedMediaSrc(staticFrame ? remote : '', { isVideo: true });
-  const cachedPoster = useCachedMediaSrc(!staticFrame && !remote && poster ? poster : '');
+  const { src: cachedStatic } = useCachedMediaSrc(staticFrame ? remote : '', { isVideo: true, passive: true });
+  const { src: cachedPoster } = useCachedMediaSrc(!staticFrame && !remote && poster ? poster : '');
   const image = (staticFrame && cachedStatic) || still || (!remote ? (cachedPoster || poster) : '');
   const source = !remote || remote.startsWith('blob:') || remote.includes('#')
     ? remote

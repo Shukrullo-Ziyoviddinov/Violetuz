@@ -14,7 +14,8 @@ const ChatTrailerShareCard = ({ card, lang = 'uz' }) => {
   const id = String(card?.id || '').trim();
   const title = locOf(card?.title, lang);
   const rawPoster = locOf(card?.poster, lang);
-  const poster = useCachedMediaSrc(rawPoster) || rawPoster;
+  const { src: cachedPoster } = useCachedMediaSrc(rawPoster);
+  const poster = cachedPoster || rawPoster;
   const path = String(card?.path || '').trim();
   if (!title || !id || !path) return null;
 

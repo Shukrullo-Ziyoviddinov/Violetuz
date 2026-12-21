@@ -16,7 +16,8 @@ const ChatClipShareCard = ({ card, lang = 'uz' }) => {
   const id = Number(card?.id);
   const title = locOf(card?.title, lang);
   const rawPoster = locOf(card?.poster, lang);
-  const poster = useCachedMediaSrc(rawPoster) || rawPoster;
+  const { src: cachedPoster } = useCachedMediaSrc(rawPoster);
+  const poster = cachedPoster || rawPoster;
   const meta = locOf(card?.meta, lang);
   const path = String(card?.path || (id ? `/music/video/${id}` : '')).trim();
   if (!title || !id) return null;

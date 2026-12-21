@@ -235,31 +235,52 @@ export const ensureCachedMediaUrl = async (rawUrl, { isVideo = false } = {}) => 
   }
 };
 
-export const useCachedMediaSrc = (rawUrl, { isVideo = false } = {}) => {
+export const saveCachedMediaBlob = async (rawUrl, blob) => {
   const key = cleanUrl(rawUrl);
-  const [src, setSrc] = useState(() => peekCachedMediaUrl(key));
+  if (!key || !blob || !blob.size) return '';
+  const objUrl = rememberBlob(key, blob);
+  await idbPut(key, blob);
+  return objUrl;
+};
+
+export const useCachedMediaSrc = (rawUrl, { isVideo = false, passive = false } = {}) => {
+  const key = cleanUrl(rawUrl);
+  const [state, setState] = useState(() => {
+    const hit = peekCachedMediaUrl(key);
+    return { src: hit, ready: !key || Boolean(hit) };
+  });
 
   useEffect(() => {
     if (!key) {
-      setSrc('');
+      setState({ src: '', ready: true });
       return undefined;
     }
     const hit = peekCachedMediaUrl(key);
     if (hit) {
-      setSrc(hit);
+      setState({ src: hit, ready: true });
       return undefined;
     }
-    setSrc('');
     let alive = true;
-    ensureCachedMediaUrl(key, { isVideo }).then((next) => {
-      if (alive && next) setSrc(next);
+    setState({ src: '', ready: false });
+    getCachedMediaUrl(key).then((found) => {
+      if (!alive) return;
+      if (found) {
+        setState({ src: found, ready: true });
+        return;
+      }
+      setState({ src: '', ready: true });
+      if (!passive) {
+        ensureCachedMediaUrl(key, { isVideo }).then((next) => {
+          if (alive && next) setState({ src: next, ready: true });
+        });
+      }
     });
     return () => {
       alive = false;
     };
-  }, [key, isVideo]);
+  }, [key, isVideo, passive]);
 
-  return src;
+  return state;
 };
 
 export const collectContentShareUrls = (items) => {
