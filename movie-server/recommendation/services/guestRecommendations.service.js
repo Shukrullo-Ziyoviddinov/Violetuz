@@ -19,6 +19,10 @@ const {
 } = require('./guestAffinityBuilder.service');
 const { badRequest } = require('../../utils/errors');
 
+const COLD_GUEST_CATEGORY_TTL_MS = 3 * 60 * 1000;
+const coldCategoryCache = new Map();
+const coldCategoryInflight = new Map();
+
 /**
  * POST /api/recommendations/:category/guest
  *
@@ -46,6 +50,15 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
   if (!preview.ok) {
     throw badRequest(preview.error);
   }
+
+  const cacheKey = preview.events.length === 0 ? `${category}:${limit}:${hydrate ? 1 : 0}` : null;
+  if (cacheKey) {
+    const hit = coldCategoryCache.get(cacheKey);
+    if (hit && nowMs < hit.expiresAt) return hit.value;
+    if (coldCategoryInflight.has(cacheKey)) return coldCategoryInflight.get(cacheKey);
+  }
+
+  const compute = async () => {
 
   const historyIds = [...new Set(preview.events.map((e) => e.m))];
   const historyMovies = historyIds.length
@@ -122,7 +135,25 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
     result.movies = [];
   }
 
+  if (cacheKey) {
+    coldCategoryCache.set(cacheKey, {
+      value: result,
+      expiresAt: Date.now() + COLD_GUEST_CATEGORY_TTL_MS,
+    });
+  }
+
   return result;
+  };
+
+  if (cacheKey) {
+    const pending = compute().finally(() => {
+      coldCategoryInflight.delete(cacheKey);
+    });
+    coldCategoryInflight.set(cacheKey, pending);
+    return pending;
+  }
+
+  return compute();
 };
 
 module.exports = {

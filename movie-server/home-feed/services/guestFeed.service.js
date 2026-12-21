@@ -20,6 +20,10 @@ const { homeFeedWeights } = require('../config/homeFeedWeights');
 const { sliceFeedPage } = require('./feedPage');
 const { fingerprint, encodeGuestContinuation, decodeGuestContinuation } = require('./guestContinuation');
 
+const COLD_GUEST_TTL_MS = 3 * 60 * 1000;
+let coldGuestCache = null;
+let coldGuestInflight = null;
+
 /**
  * @param {{ localHistory?: unknown, nowMs?: number }} [opts]
  * @returns {Promise<{ movies: Object[], source: 'guest' }>}
@@ -30,37 +34,65 @@ const buildGuestHomeFeed = async ({ localHistory = null, nowMs = Date.now(), par
     throw badRequest(parsed.error);
   }
 
-  const watchedIds = new Set();
-  const watchedOrder = [];
-  for (const event of parsed.events) {
-    if (!isWatchedProgress(0, event.r)) continue;
-    const movieId = String(event.m);
-    watchedIds.add(movieId);
-    watchedOrder.push(movieId);
+  if (parsed.events.length === 0) {
+    if (coldGuestCache && nowMs >= coldGuestCache.createdAt && nowMs < coldGuestCache.expiresAt) {
+      return coldGuestCache.value;
+    }
+    if (coldGuestInflight) return coldGuestInflight;
   }
-  const seedTake = homeFeedWeights.coOccurrence.recentSeedMovies;
-  const seeds = watchedOrder.slice(-Math.max(1, seedTake));
 
-  const [collaborative, trending, fresh, exploration] = await Promise.all([
-    listCollaborativeFromSeeds(seeds),
-    listTrendingSource(),
-    listFreshSource(nowMs),
-    listExplorationSource(null, { watchedIds }),
-  ]);
+  const compute = async () => {
+    const watchedIds = new Set();
+    const watchedOrder = [];
+    for (const event of parsed.events) {
+      if (!isWatchedProgress(0, event.r)) continue;
+      const movieId = String(event.m);
+      watchedIds.add(movieId);
+      watchedOrder.push(movieId);
+    }
+    const seedTake = homeFeedWeights.coOccurrence.recentSeedMovies;
+    const seeds = watchedOrder.slice(-Math.max(1, seedTake));
 
-  const feed = await assembleHomeFeed({
-    personal: [],
-    collaborative,
-    trending,
-    fresh,
-    exploration,
-    watchedIds,
-  });
+    const [collaborative, trending, fresh, exploration] = await Promise.all([
+      listCollaborativeFromSeeds(seeds),
+      listTrendingSource(),
+      listFreshSource(nowMs),
+      listExplorationSource(null, { watchedIds }),
+    ]);
 
-  return {
-    movies: feed.movies,
-    source: 'guest',
+    const feed = await assembleHomeFeed({
+      personal: [],
+      collaborative,
+      trending,
+      fresh,
+      exploration,
+      watchedIds,
+    });
+
+    const result = {
+      movies: feed.movies,
+      source: 'guest',
+    };
+
+    if (parsed.events.length === 0) {
+      coldGuestCache = {
+        value: result,
+        createdAt: nowMs,
+        expiresAt: nowMs + COLD_GUEST_TTL_MS,
+      };
+    }
+
+    return result;
   };
+
+  if (parsed.events.length === 0) {
+    coldGuestInflight = compute().finally(() => {
+      coldGuestInflight = null;
+    });
+    return coldGuestInflight;
+  }
+
+  return compute();
 };
 
 /**

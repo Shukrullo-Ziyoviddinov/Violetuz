@@ -35,7 +35,7 @@ export const MoviesApiProvider = ({ children }) => {
       signal, 2
     ),
     enabled: useFilterMetadata || fullCatalog,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     retry: 1,
   });
   const sectionsQuery = useQuery({
@@ -56,7 +56,7 @@ export const MoviesApiProvider = ({ children }) => {
     queryKey: ['banners'],
     enabled: !movieDetail && !pagedMoviePage && !isolatedRoute,
     queryFn: ({ signal }) => homeRequest(() => fetchAllBanners({ signal }), signal, -5),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     retry: 1,
   });
   const genresQuery = useQuery({
@@ -77,14 +77,14 @@ export const MoviesApiProvider = ({ children }) => {
     queryKey: ['ads'],
     enabled: !onDemand || wants('ads'),
     queryFn: ({ signal }) => homeRequest(() => fetchAllAds({ signal }), signal, 2),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     retry: 1,
   });
   const shortsQuery = useQuery({
     queryKey: ['shorts'],
     enabled: !onDemand || wants('shorts'),
     queryFn: ({ signal }) => homeRequest(() => fetchAllShorts({ signal }), signal, 2),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     retry: 1,
   });
   const siteLinksQuery = useQuery({
@@ -101,7 +101,7 @@ export const MoviesApiProvider = ({ children }) => {
       home ? () => fetchVideoBannersByType('movie', { signal })
         : musicHome ? () => fetchVideoBannersByType('music', { signal }) : fetchAllVideoBanners, signal, 1
     ),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     retry: 1,
   });
 

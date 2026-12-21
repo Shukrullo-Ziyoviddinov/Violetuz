@@ -691,7 +691,7 @@ const MovieDetailContent = ({ id }) => {
     queryKey: ['movie-detail', movieId],
     queryFn: ({ signal }) => fetchMovieByIdRemote(movieId, signal, { view: 'detail' }),
     enabled: validMovieId,
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
     retry: (failureCount, error) => error.status !== 404 && failureCount < 1,
   });
   const movie = movieQuery.data;
@@ -705,7 +705,7 @@ const MovieDetailContent = ({ id }) => {
     queryKey: ['movie-cast-counts', movieId],
     queryFn: ({ signal }) => fetchMovieCastCounts(movieId, signal),
     enabled: Boolean(movie && resources?.keys.includes('movieCastCounts')),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
   useHomeResourceRequest(validMovieId ? PLAYBACK_RESOURCES : null);
   const movieLikeCount = movie?.like;

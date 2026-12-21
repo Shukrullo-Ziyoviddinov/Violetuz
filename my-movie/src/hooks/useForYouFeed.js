@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
@@ -20,12 +19,10 @@ const historyKeyOf = (history) =>
  * maxItems berilsa shu ekran o‘sha songacha so‘raydi.
  */
 export function useForYouFeed({ enabled = true, maxItems = null, getLimit, preserveOrder = false, category, filters, homePriorityRef } = {}) {
-  const queryClient = useQueryClient();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profileId = useAppSelector(selectProfile)?.id;
   const [historyEpoch, setHistoryEpoch] = useState(0);
-  const checkedQuery = useRef(null);
   const isTopRated = category === 'topRated';
 
   useEffect(() => {
@@ -58,7 +55,7 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
   const paged = usePagedList({
     queryKey,
     enabled: canFetch,
-    staleTime: Infinity,
+    staleTime: preserveOrder ? Infinity : 5 * 60_000,
     getLimit: readLimit,
     homePriorityRef,
     fetchPage: async ({ offset, limit, signal, version }) => {
@@ -84,15 +81,6 @@ export function useForYouFeed({ enabled = true, maxItems = null, getLimit, prese
       };
     },
   });
-
-  useEffect(() => {
-    if (!canFetch || preserveOrder || checkedQuery.current === queryKey) return;
-    checkedQuery.current = queryKey;
-    const updatedAt = queryClient.getQueryState(queryKey)?.data?.pages?.[0]?.loadedAt;
-    if (updatedAt && Date.now() - updatedAt >= 60_000) {
-      queryClient.resetQueries({ queryKey, exact: true });
-    }
-  }, [canFetch, preserveOrder, queryClient, queryKey]);
 
   const capped = maxItems != null && paged.items.length >= maxItems;
   const items = maxItems != null ? paged.items.slice(0, maxItems) : paged.items;

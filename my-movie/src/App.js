@@ -98,6 +98,7 @@ const queryClient = new QueryClient({
       // hitting Render's 429 (shown in the browser as a CORS error).
       refetchOnWindowFocus: false,
       staleTime: 5 * 60_000,
+      gcTime: 30 * 60_000,
       retry: 1,
     },
   },
