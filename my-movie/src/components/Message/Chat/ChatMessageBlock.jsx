@@ -10,7 +10,7 @@ import ChatClipFan from './ChatClipFan';
 import ChatLinkText from './Link/ChatLinkText';
 import GroupShareCard from '../GroupChat/GroupShareCard';
 import ChatContentCard from './ContentShare/ChatContentCard';
-import { useCachedMediaSrc } from './ContentShare/contentShareMediaCache';
+import { useCachedMediaList, useCachedMediaSrc } from './ContentShare/contentShareMediaCache';
 
 const PLAY_MS = 1800;
 
@@ -89,7 +89,9 @@ const ChatReplyVideo = ({ video, draft = false }) => {
   const remote = String(video?.playback || video?.url || '').trim();
   const poster = String(video?.poster || '').trim();
   const mix = video?.mix === 'klip' || video?.mix === 'clip' ? 'klip' : video?.mix === 'music' ? 'music' : '';
-  const mixCovers = mix ? mixCoverList(video) : [];
+  const rawMixCovers = mix ? mixCoverList(video) : [];
+  const cachedMixCovers = useCachedMediaList(rawMixCovers);
+  const mixCovers = cachedMixCovers.length ? cachedMixCovers : rawMixCovers;
   const staticFrame = video?.staticFrame === true;
   const { src: cachedStatic } = useCachedMediaSrc(staticFrame ? remote : '', { isVideo: true, passive: true });
   const { src: cachedPoster } = useCachedMediaSrc(!staticFrame && !remote && poster ? poster : '');

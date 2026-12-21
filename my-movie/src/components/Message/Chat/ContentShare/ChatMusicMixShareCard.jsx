@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMixShare } from '../../../../api/musicMixApi';
 import ChatMusicMixExpiredModal from './ChatMusicMixExpiredModal';
+import { useCachedMediaList } from './contentShareMediaCache';
 import './ChatMusicMixShareCard.css';
 
 const locOf = (value, lang) => {
@@ -53,12 +54,15 @@ const ChatMusicMixShareCard = ({ card, lang = 'uz' }) => {
     }
   }, [checking, navigate, path, token]);
 
-  if (!title || !path) return null;
   const covers = (Array.isArray(card?.covers) ? card.covers : [])
     .map((src) => String(src || '').trim())
     .filter(Boolean)
     .slice(0, 4);
-  const images = covers.length ? covers : poster ? [poster] : [];
+  const rawImages = covers.length ? covers : poster ? [poster] : [];
+  const cachedImages = useCachedMediaList(rawImages);
+  const images = cachedImages.length ? cachedImages : rawImages;
+
+  if (!title || !path) return null;
   const coverCount = Math.max(images.length, 1);
   const count = Number(card?.count);
   const countLine = Number.isFinite(count) && count > 0

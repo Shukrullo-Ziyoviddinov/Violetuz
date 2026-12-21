@@ -283,6 +283,31 @@ export const useCachedMediaSrc = (rawUrl, { isVideo = false, passive = false } =
   return state;
 };
 
+export const useCachedMediaList = (rawUrls) => {
+  const list = Array.isArray(rawUrls) ? rawUrls.map(cleanUrl).filter(Boolean) : [];
+  const listKey = list.join('|');
+  const [resolved, setResolved] = useState(() => list.map((key) => peekCachedMediaUrl(key) || key));
+
+  useEffect(() => {
+    const keys = listKey ? listKey.split('|') : [];
+    if (!keys.length) {
+      setResolved([]);
+      return undefined;
+    }
+    setResolved(keys.map((key) => peekCachedMediaUrl(key) || key));
+    let alive = true;
+    Promise.all(keys.map((key) => ensureCachedMediaUrl(key))).then((results) => {
+      if (!alive) return;
+      setResolved(keys.map((key, index) => results[index] || peekCachedMediaUrl(key) || key));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [listKey]);
+
+  return resolved;
+};
+
 export const collectContentShareUrls = (items) => {
   const list = Array.isArray(items) ? items : [items];
   const out = new Set();
