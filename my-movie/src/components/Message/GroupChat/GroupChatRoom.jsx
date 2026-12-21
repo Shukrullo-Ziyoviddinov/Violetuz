@@ -73,7 +73,7 @@ import { prefetchChatThread } from '../Chat/chatThreadCache';
 import { takeGroupInfoKeep } from './groupChatInfoKeep';
 import { applyGroupAdmins, applyGroupSettings, applyGroupWriteBan, groupCanPinMessage, groupCanSendMedia, groupCanWipeMessage, groupCanWrite, writeUntilOf } from './groupChatPowers';
 import { useDominantColor } from '../../../hooks/useDominantColor';
-import { pinDraftOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
+import { pinDraftOf, shareKindOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from '../Chat/chatPinDraft';
 import { revealRepliedMessage } from '../Chat/ChatThread';
 import { shatterElement, SHATTER_MS } from '../Chat/chatShatter';
 import GroupChatHeader from './GroupChatHeader';
@@ -1492,7 +1492,9 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
         ? { video: isWideShareQuote(item.contentShare) ? { ...video, wide: true } : video }
         : (moviePoster || mixCovers.length) && !clips.length
           ? { video: {
-            poster: moviePoster || mixCovers[0],
+            ...(shareKindOf(item.contentShare) === 'shorts'
+              ? { url: moviePoster }
+              : { poster: moviePoster || mixCovers[0] }),
             ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}),
             ...(mixKind ? { mix: mixKind, covers: mixCovers } : {}),
           } }

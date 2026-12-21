@@ -97,7 +97,9 @@ export const quoteVideoOf = (source, replyTo) => {
     return paint(fallback);
   }
   const poster = sharePosterOf(card) || imgs[0] || '';
-  return poster ? paint({ poster }) : null;
+  if (!poster) return null;
+  if (shareKindOf(card) === 'shorts') return paint({ url: poster });
+  return paint({ poster });
 };
 
 export const pinDraftOf = (item, lang = 'uz') => {

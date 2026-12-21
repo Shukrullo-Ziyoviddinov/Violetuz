@@ -39,7 +39,7 @@ import ChatClipViewer from './ChatClipViewer';
 import { chatGifUrls, gifByFile, setChatGifCdn } from './chatGifs';
 import { setChatStickerCdn, stickerByFile, stickerId } from './chatStickers';
 import { shatterElement, SHATTER_MS } from './chatShatter';
-import { pinDraftOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from './chatPinDraft';
+import { pinDraftOf, shareKindOf, sharePosterOf, shareCoversOf, mixQuoteOf, quoteVideoOf, isShareQuote, isWideShareQuote, shareLabelOf } from './chatPinDraft';
 import { saveChatVideoFile, readChatVideoFile, dropChatVideoFile, captureChatPoster, readChatVideoStill, saveChatVideoStill, dropChatVideoStill, frameLooksBlank, stillWasMissed, rememberStillMiss, captureRemoteStill, dropChatVoiceFile, saveChatVoiceFile, readChatVoiceFile, saveChatPhotoFiles, readChatPhotoFiles, dropChatPhotoFiles, saveChatClipFiles, readChatClipFiles, dropChatClipFiles } from './chatVideoFile';
 import { deliverChatClips, retryChatClip, resumeClipJobs, savedClipKey } from './chatClipSend';
 import { deliverChatPhotos, retryChatPhoto, resumePhotoJobs } from './chatPhotoSend';
@@ -1259,7 +1259,9 @@ const Chat = ({ userId }) => {
         ? { video: isWideShareQuote(item.contentShare) ? { ...video, wide: true } : video }
         : (moviePoster || mixCovers.length) && !clips.length
           ? { video: {
-            poster: moviePoster || mixCovers[0],
+            ...(shareKindOf(item.contentShare) === 'shorts'
+              ? { url: moviePoster }
+              : { poster: moviePoster || mixCovers[0] }),
             ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}),
             ...(mixKind ? { mix: mixKind, covers: mixCovers } : {}),
           } }
