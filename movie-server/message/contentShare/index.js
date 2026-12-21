@@ -4,6 +4,7 @@ const { badRequest } = require('../../utils/errors');
 const { resolveMovieShare } = require('./kinds/movie');
 const { resolveTrailerShare } = require('./kinds/trailer');
 const { resolveTrillerShare } = require('./kinds/triller');
+const { resolveShortsShare } = require('./kinds/shorts');
 const { resolveClipShare } = require('./kinds/clip');
 const { resolveConcertShare } = require('./kinds/concert');
 const { resolveMusicShare } = require('./kinds/music');
@@ -60,7 +61,7 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'trailer' || kind === 'triller' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
+  if (kind === 'movie' || kind === 'trailer' || kind === 'triller' || kind === 'shorts' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
   return '';
 };
 
@@ -69,6 +70,7 @@ const contentSharePinText = (card) => {
   if (kind === 'movie') return 'Kino';
   if (kind === 'trailer') return 'Treyler';
   if (kind === 'triller') return 'Parda ortida';
+  if (kind === 'shorts') return 'Shorts';
   if (kind === 'clip') return 'Klip';
   if (kind === 'concert') return 'Konsert';
   if (kind === 'music') return 'Musiqa';
@@ -97,6 +99,7 @@ const resolveContentShare = async (raw, userId) => {
   const kind = rawKind === 'konsert' ? 'concert'
     : rawKind === 'klip' ? 'clip'
     : rawKind === 'treyler' ? 'trailer'
+    : rawKind === 'short' ? 'shorts'
     : rawKind === 'albom' ? 'album'
     : rawKind === 'clipmix' || rawKind === 'klipmix' ? 'clipMix'
     : rawKind === 'musicmix' || rawKind === 'mix' ? 'musicMix'
@@ -105,6 +108,7 @@ const resolveContentShare = async (raw, userId) => {
   if (kind === 'movie') return resolveMovieShare(raw);
   if (kind === 'trailer') return resolveTrailerShare(raw);
   if (kind === 'triller') return resolveTrillerShare(raw);
+  if (kind === 'shorts') return resolveShortsShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
   if (kind === 'concert') return resolveConcertShare(raw);
   if (kind === 'music') return resolveMusicShare(raw);

@@ -17,6 +17,7 @@ const captionOf = (item, lang) => {
   if (item?.kind === 'movie') return ru ? 'Кино' : 'Kino';
   if (item?.kind === 'trailer') return ru ? 'Трейлер' : 'Treyler';
   if (item?.kind === 'triller') return ru ? 'За кадром' : 'Parda ortida';
+  if (item?.kind === 'shorts') return 'Shorts';
   if (item?.kind === 'clip') return ru ? 'Клип' : 'Klip';
   if (item?.kind === 'concert') return ru ? 'Концерт' : 'Konsert';
   if (item?.kind === 'music') return ru ? 'Музыка' : 'Musiqa';
@@ -42,7 +43,7 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   const isAnim = Boolean(current.animationId || current.kind === 'anim');
   const isSticker = Boolean(current.sticker || current.kind === 'sticker');
   const isEmoji = !isAnim && !isSticker && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
-  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note' || current.kind === 'movie' || current.kind === 'trailer' || current.kind === 'triller' || current.kind === 'clip' || current.kind === 'concert' || current.kind === 'music' || current.kind === 'album' || current.kind === 'musicMix' || current.kind === 'clipMix';
+  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note' || current.kind === 'movie' || current.kind === 'trailer' || current.kind === 'triller' || current.kind === 'shorts' || current.kind === 'clip' || current.kind === 'concert' || current.kind === 'music' || current.kind === 'album' || current.kind === 'musicMix' || current.kind === 'clipMix';
   const side = isShot || isAnim || isSticker || isEmoji;
   const label = lang === 'ru' ? 'Закреплённое сообщение' : 'Qadalgan xabar';
   const text = captionOf(current, lang);
@@ -62,7 +63,19 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
         <path d="M12 11.8V20" strokeLinecap="round" />
       </svg>
       <span className={`chat-pin-main${side ? ' is-media' : ''}`}>
-        {isShot && current.media ? <img className="chat-pin-media" src={current.media} alt="" /> : null}
+        {isShot && current.media ? (
+          current.kind === 'shorts' ? (
+            <video
+              className="chat-pin-media"
+              src={current.media.includes('#') ? current.media : `${current.media}#t=0.1`}
+              muted
+              playsInline
+              preload="metadata"
+            />
+          ) : (
+            <img className="chat-pin-media" src={current.media} alt="" />
+          )
+        ) : null}
         {isAnim ? (
           <span className="chat-pin-media chat-pin-thumb">
             <ChatLottie className="chat-pin-anim" id={current.animationId} label={text} />

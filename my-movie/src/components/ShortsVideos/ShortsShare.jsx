@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { useFollowingItems } from '../../context/FollowingContext';
 import { getShareUrl } from '../../config/api';
 import { recordShortShareRequest } from '../../api/shortSharesApi';
 import { fetchUserLookup } from '../../api/userLookupApi';
-import { sendChatMessage } from '../../api/messagesApi';
+import { fetchBlockedUserIds } from '../../api/messagesApi';
+import useShareRoster from '../Message/Chat/ContentShare/useShareRoster';
+import { shareContentToPeople } from '../Message/Chat/ContentShare/shareContentToPeople';
 import { formatShortsLikeCount } from '../../utils/utils';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import UserAvatar from '../UserAvatar/UserAvatar';
@@ -29,8 +30,7 @@ const CLOSE_MS = 320;
 const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenChange, onShared }) => {
   const { t, i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { isLoggedIn, profile } = useAuth();
-  const following = useFollowingItems();
+  const { isLoggedIn } = useAuth();
   const [isShortsShareOpen, setIsShortsShareOpen] = useState(false);
   const [isShortsMobileView, setIsShortsMobileView] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -40,9 +40,11 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   const [extraShareCount, setExtraShareCount] = useState(0);
   const [picked, setPicked] = useState([]);
   const [sendingPeople, setSendingPeople] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [userQuery, setUserQuery] = useState('');
   const [userHits, setUserHits] = useState([]);
   const [userLookupDone, setUserLookupDone] = useState(false);
+  const [blockedIds, setBlockedIds] = useState([]);
   const shortsDropdownRef = useRef(null);
   const shortsModalRef = useRef(null);
   const closingRef = useRef(false);
@@ -74,17 +76,45 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   const ru = String(i18n.language || '').startsWith('ru');
   const copyLabel = ru ? 'Копировать' : 'Nusxalash';
 
+  const rosterPeople = useShareRoster(Boolean(isShortsShareOpen && isLoggedIn));
+  const blockedSet = useMemo(
+    () => new Set(blockedIds.map((id) => String(id || '').trim().toLowerCase()).filter(Boolean)),
+    [blockedIds]
+  );
   const sharePeople = useMemo(() => (
-    (Array.isArray(following) ? following : [])
-      .filter((row) => row?.type === 'user' && row.id != null && String(row.id) !== String(profile?.id || ''))
-      .map((row) => {
-        const snap = row.snapshot && typeof row.snapshot === 'object' ? row.snapshot : {};
-        const name = String(snap.name || '').trim();
-        if (!name) return null;
-        return { id: String(row.id), name, avatar: String(snap.avatar || '').trim() };
-      })
-      .filter(Boolean)
-  ), [following, profile?.id]);
+    (Array.isArray(rosterPeople) ? rosterPeople : []).filter((person) => {
+      const id = String(person?.id || '').trim();
+      if (!id || !person?.name) return false;
+      if (person.kind === 'group' || person.kind === 'channel' || id.startsWith('g:') || id.startsWith('c:')) {
+        return person.kind !== 'channel' && !id.startsWith('c:');
+      }
+      return !blockedSet.has(id.toLowerCase());
+    })
+  ), [rosterPeople, blockedSet]);
+
+  const queryNeedle = userQuery.trim().toLowerCase();
+  const searchHits = useMemo(() => {
+    if (!queryNeedle) return [];
+    const local = sharePeople.filter((row) => {
+      const name = String(row?.name || '').toLowerCase();
+      const username = String(row?.username || '').replace(/^@+/, '').toLowerCase();
+      return name.includes(queryNeedle) || Boolean(username && username.includes(queryNeedle));
+    });
+    const seen = new Set(local.map((row) => String(row.id)));
+    const extra = (Array.isArray(userHits) ? userHits : []).flatMap((row) => {
+      const id = String(row?.id || row?._id || '').trim();
+      if (!id || seen.has(id) || blockedSet.has(id.toLowerCase())) return [];
+      seen.add(id);
+      return [{
+        id,
+        name: String(row.name || '').trim() || String(row.username || '').trim(),
+        username: String(row.username || '').trim(),
+        avatar: String(row.avatar || '').trim(),
+        kind: 'user',
+      }];
+    });
+    return [...local, ...extra];
+  }, [queryNeedle, sharePeople, userHits, blockedSet]);
 
   const shortsShareLinks = [
     {
@@ -206,14 +236,28 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   }, []);
 
   useEffect(() => {
-    if (isShortsShareOpen) return undefined;
-    setPicked([]);
-    setSendingPeople(false);
-    setUserQuery('');
-    setUserHits([]);
-    setUserLookupDone(false);
-    return undefined;
-  }, [isShortsShareOpen]);
+    if (!isShortsShareOpen) {
+      setPicked([]);
+      setSendingPeople(false);
+      setSendError('');
+      setUserQuery('');
+      setUserHits([]);
+      setUserLookupDone(false);
+      setBlockedIds([]);
+      return undefined;
+    }
+    if (!isLoggedIn) return undefined;
+    const controller = new AbortController();
+    fetchBlockedUserIds(controller.signal)
+      .then((ids) => {
+        if (!controller.signal.aborted) setBlockedIds(ids);
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError') return;
+        if (!controller.signal.aborted) setBlockedIds([]);
+      });
+    return () => controller.abort();
+  }, [isShortsShareOpen, isLoggedIn]);
 
   useEffect(() => {
     if (!isShortsShareOpen) return undefined;
@@ -360,14 +404,16 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
   };
 
   const sendToPeople = async () => {
-    if (!picked.length || sendingPeople || !isLoggedIn) return;
+    if (!picked.length || sendingPeople || !isLoggedIn || shortItem?.id == null) return;
     setSendingPeople(true);
+    setSendError('');
     try {
-      await Promise.all(picked.map((id) => sendChatMessage(id, shortsShareUrl)));
+      await shareContentToPeople({ kind: 'shorts', id: shortItem.id }, picked);
       onShared?.();
       closeShortsShareModal();
-    } catch {
+    } catch (err) {
       setSendingPeople(false);
+      setSendError(String(err?.message || '').trim() || (ru ? 'Не отправлено' : 'Yuborilmadi'));
     }
   };
 
@@ -426,10 +472,10 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
         <div className="shorts-share-body">
           {userQuery.trim() ? (
             <UserSearchResults
-              users={userHits}
+              users={searchHits}
               selectedIds={picked}
               onToggle={togglePerson}
-              loading={!userLookupDone}
+              loading={!userLookupDone && !searchHits.length}
               loadingLabel={ru ? 'Идёт поиск' : 'Qidirilmoqda'}
               emptyLabel={userLookupDone ? (ru ? 'Ничего не найдено' : 'Topilmadi') : ''}
             />
@@ -487,6 +533,7 @@ const ShortsShare = ({ shortItem, shortType = 'movieShorts', sharePath, onOpenCh
         </div>
         {isLoggedIn ? (
           <div className="shorts-share-send">
+            {sendError ? <p className="share-modal-send-error">{sendError}</p> : null}
             <button type="button" onClick={sendToPeople} disabled={!picked.length || sendingPeople}>
               {sendLabel}
             </button>
