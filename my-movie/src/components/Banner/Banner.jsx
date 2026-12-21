@@ -36,6 +36,7 @@ const BANNER_SKELETON_SLIDES = ['left', 'center', 'right'];
 const BANNER_IMAGE_READY_TIMEOUT_MS = 5000;
 /** Rasm ko‘rinib turadi, keyin video */
 const BANNER_VIDEO_REVEAL_MS = 5000;
+const READY_BANNER_SRCS = new Set();
 
 const Banner = () => {
     const navigate = useNavigate();
@@ -93,7 +94,7 @@ const Banner = () => {
         [images]
     );
 
-    const [loadedSrcs, setLoadedSrcs] = useState(() => new Set());
+    const [loadedSrcs, setLoadedSrcs] = useState(() => new Set(READY_BANNER_SRCS));
     const [currentIndex, setCurrentIndex] = useState(0);
     const [dragOffset, setDragOffset] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
@@ -116,6 +117,7 @@ const Banner = () => {
 
     const markSrcReady = useCallback((src) => {
         if (!src) return;
+        READY_BANNER_SRCS.add(src);
         setLoadedSrcs((prev) => {
             if (prev.has(src)) return prev;
             const next = new Set(prev);
@@ -146,18 +148,28 @@ const Banner = () => {
         }
     }, []);
 
+    const firstBannerAssets = useMemo(() => {
+        if (images.length === 0) return [];
+        const first = images[0];
+        return Array.from(new Set([
+            normalizeImagePath(first.src),
+            normalizeImagePath(first.titleImg),
+            normalizeImagePath(first.movieTitleImg),
+            ...Object.values(RATING_LOGOS).map((logo) => normalizeImagePath(logo)),
+        ].filter(Boolean)));
+    }, [images]);
+
     /* API tugagach ham rasmlar to‘liq yuklanmaguncha skeleton qoladi */
     useEffect(() => {
-        setLoadedSrcs(new Set());
-    }, [imageSrcKey]);
+        if (bannersLoading || firstBannerAssets.length === 0) return undefined;
 
-    useEffect(() => {
-        if (bannersLoading || images.length === 0) return undefined;
-
-        const uniqueSrcs = [normalizeImagePath(images[0].src)].filter(Boolean);
         const preloaders = [];
 
-        uniqueSrcs.forEach((src) => {
+        firstBannerAssets.forEach((src) => {
+            if (READY_BANNER_SRCS.has(src)) {
+                markSrcReady(src);
+                return;
+            }
             const existing = typeof document !== 'undefined'
                 ? Array.from(document.images || []).find((el) => el.currentSrc === src || el.src === src)
                 : null;
@@ -176,7 +188,7 @@ const Banner = () => {
         });
 
         const timeoutId = window.setTimeout(() => {
-            uniqueSrcs.forEach((src) => markSrcReady(src));
+            firstBannerAssets.forEach((src) => markSrcReady(src));
         }, BANNER_IMAGE_READY_TIMEOUT_MS);
 
         return () => {
@@ -186,10 +198,10 @@ const Banner = () => {
                 img.onerror = null;
             });
         };
-    }, [bannersLoading, images, imageSrcKey, markSrcReady]);
+    }, [bannersLoading, firstBannerAssets, imageSrcKey, markSrcReady]);
 
     const firstBannerReady =
-        images.length > 0 && loadedSrcs.has(normalizeImagePath(images[0].src));
+        firstBannerAssets.length > 0 && firstBannerAssets.every((src) => loadedSrcs.has(src));
 
     useEffect(() => {
         if (!showCenterVideo) setCenterVideoReady(false);
