@@ -34,8 +34,8 @@ export const fetchReactions = async ({ type } = {}) => {
   return parseJson(res);
 };
 
-export const fetchLikeHistory = async () => {
-  const res = await reactionFetch('/reactions/history');
+export const fetchLikeHistory = async ({ signal } = {}) => {
+  const res = await reactionFetch('/reactions/history', { signal });
   return parseJson(res);
 };
 

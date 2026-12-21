@@ -12,6 +12,10 @@ import {
   filterLikeHistoryItems,
 } from '../components/LikeHistoryPageFilter';
 import { useLikeHistory } from '../context/LikesContext';
+import { fetchLikeHistory } from '../api/reactionApi';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
+import { setLikeHistoryItems } from '../store/slices/likesSlice';
 import { useMoviesApi } from '../context/MoviesApiContext';
 import { useMusicApi } from '../context/MusicApiContext';
 import './LikeHistoryPage.css';
@@ -34,10 +38,29 @@ const useIsMobileLikeHistory = () => {
 
 const LikeHistoryPage = () => {
   const { t } = useTranslation();
+  const dispatch = useAppDispatch();
+  const authReady = useAppSelector(selectAuthReady);
+  const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const profileId = useAppSelector(selectProfile)?.id;
+  const reactionsStatus = useAppSelector((state) => state.likes.status);
   const isMobile = useIsMobileLikeHistory();
   const list = useLikeHistory();
   const { allMovies } = useMoviesApi();
   const { allClips, allConcerts } = useMusicApi();
+
+  useEffect(() => {
+    if (!authReady || !isLoggedIn || !profileId ||
+        (reactionsStatus !== 'ready' && reactionsStatus !== 'error')) return undefined;
+    const controller = new AbortController();
+    fetchLikeHistory({ signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          dispatch(setLikeHistoryItems(Array.isArray(data?.history) ? data.history : []));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [authReady, isLoggedIn, profileId, reactionsStatus, dispatch]);
 
   const [filter, setFilter] = useState('movie');
   const [draftTab, setDraftTab] = useState('movie');

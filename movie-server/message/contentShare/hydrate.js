@@ -1,6 +1,7 @@
 'use strict';
 
 const Movie = require('../../models/Movie.model');
+const Triller = require('../../models/Triller.model');
 const Clip = require('../../models/Clip.model');
 const Concert = require('../../models/Concert.model');
 const Music = require('../../models/Music.model');
@@ -9,6 +10,7 @@ const { MusicMix, MusicMixShare } = require('../../music-mixes/models');
 const { normalizeMixContentType } = require('../../music-mixes/contentType');
 const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
 const { parseTrailerKey, snapshotTrailer, MOVIE_TRAILER_SELECT } = require('./kinds/trailer');
+const { snapshotTriller, TRILLER_SELECT } = require('./kinds/triller');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
@@ -109,6 +111,16 @@ const loadTrailers = async (keys) => {
     const trailer = list.find((item) => Number(item?.id) === entry.trailerId);
     if (!trailer) continue;
     const snap = snapshotTrailer(movie, trailer);
+    if (snap) byId.set(String(snap.id), snap);
+  }
+  return byId;
+};
+
+const loadTrillers = async (ids) => {
+  const trillers = await Triller.find({ id: { $in: ids } }).select(TRILLER_SELECT).lean();
+  const byId = new Map();
+  for (const triller of trillers) {
+    const snap = snapshotTriller(triller);
     if (snap) byId.set(String(snap.id), snap);
   }
   return byId;
@@ -290,7 +302,8 @@ const hydrateContentShares = async (rows) => {
   const list = Array.isArray(rows) ? rows : [];
   const withMovies = await paintKind(list, 'movie', loadMovies);
   const withTrailers = await paintKind(withMovies, 'trailer', loadTrailers, { tokens: true });
-  const withClips = await paintKind(withTrailers, 'clip', loadClips);
+  const withTrillers = await paintKind(withTrailers, 'triller', loadTrillers);
+  const withClips = await paintKind(withTrillers, 'clip', loadClips);
   const withConcerts = await paintKind(withClips, 'concert', loadConcerts);
   const withTracks = await paintKind(withConcerts, 'music', loadTracks);
   const withAlbums = await paintKind(withTracks, 'album', loadAlbums);

@@ -1,9 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
-import { fetchAllCategories } from '../../api/categoriesApi';
+import { useMoviesApi } from '../../context/MoviesApiContext';
 import { getLocalizedText } from '../../utils/utils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import './Categories.css';
@@ -16,17 +15,9 @@ const Categories = () => {
   const location = useLocation();
   const lang = i18n.language || 'uz';
 
-  // Own query (same key as MoviesApiContext) so chips always load even if context is stale
-  const categoriesQuery = useQuery({
-    queryKey: ['categories'],
-    queryFn: fetchAllCategories,
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
-
-  const categories = Array.isArray(categoriesQuery.data) ? categoriesQuery.data : [];
-  const showSkeleton = categoriesQuery.isPending && categories.length === 0;
-  const showEmpty = !categoriesQuery.isPending && categories.length === 0;
+  const { allCategories: categories, categoriesPending, categoriesError } = useMoviesApi();
+  const showSkeleton = categoriesPending && categories.length === 0;
+  const showEmpty = !categoriesPending && categories.length === 0;
 
   const handleCategoryClick = (categoryId) => {
     navigate(`/category/${categoryId}`);
@@ -64,7 +55,7 @@ const Categories = () => {
             : showEmpty
               ? (
                 <span className="categories-empty">
-                  {categoriesQuery.isError
+                  {categoriesError
                     ? 'Kategoriyalar yuklanmadi'
                     : 'Kategoriyalar yo‘q'}
                 </span>

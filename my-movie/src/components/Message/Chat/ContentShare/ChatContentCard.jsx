@@ -1,6 +1,7 @@
 import React from 'react';
 import ChatMovieShareCard from './ChatMovieShareCard';
 import ChatTrailerShareCard from './ChatTrailerShareCard';
+import ChatTrillerShareCard from './ChatTrillerShareCard';
 import ChatClipShareCard from './ChatClipShareCard';
 import ChatConcertShareCard from './ChatConcertShareCard';
 import ChatMusicShareCard from './ChatMusicShareCard';
@@ -12,6 +13,7 @@ const ChatContentCard = ({ card, lang = 'uz' }) => {
   const kind = String(card?.kind || '').trim();
   if (kind === 'movie') return <ChatMovieShareCard card={card} lang={lang} />;
   if (kind === 'trailer') return <ChatTrailerShareCard card={card} lang={lang} />;
+  if (kind === 'triller') return <ChatTrillerShareCard card={card} lang={lang} />;
   if (kind === 'clip') return <ChatClipShareCard card={card} lang={lang} />;
   if (kind === 'concert') return <ChatConcertShareCard card={card} lang={lang} />;
   if (kind === 'music') return <ChatMusicShareCard card={card} lang={lang} />;

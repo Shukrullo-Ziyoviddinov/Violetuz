@@ -12,7 +12,6 @@ import {
 } from '../store/slices/likesSlice';
 import {
   fetchReactions,
-  fetchLikeHistory,
   replaceReactionsRequest,
 } from '../api/reactionApi';
 import { mapServerReactionsToStore } from '../reactions/reactionKeys';
@@ -106,25 +105,17 @@ const ReactionsBootstrap = () => {
           const migrated = await replaceReactionsRequest(buildMigrateItems(local));
           if (cancelled) return;
           items = Array.isArray(migrated?.items) ? migrated.items : [];
-          const history = Array.isArray(migrated?.history)
-            ? migrated.history
-            : (await fetchLikeHistory())?.history || [];
           dispatch(
             hydrateLikesFromServer({
               ...mapServerReactionsToStore(items),
-              history,
+              ...(Array.isArray(migrated?.history) ? { history: migrated.history } : {}),
             })
           );
           return;
         }
 
-        const historyData = await fetchLikeHistory();
-        if (cancelled) return;
         dispatch(
-          hydrateLikesFromServer({
-            ...mapServerReactionsToStore(items),
-            history: Array.isArray(historyData?.history) ? historyData.history : [],
-          })
+          hydrateLikesFromServer(mapServerReactionsToStore(items))
         );
       } catch {
         if (!cancelled) dispatch(setLikesStatus('error'));

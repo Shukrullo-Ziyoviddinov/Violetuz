@@ -1,13 +1,24 @@
 const MAX_ACTIVE = 3;
 let active = 0;
 const pending = [];
+let drainScheduled = false;
 
 function priority(node, offset, explicitPriority) {
   if (Number.isFinite(explicitPriority)) return explicitPriority;
   if (!node?.isConnected) return 3;
   const rect = node.getBoundingClientRect();
-  if (rect.bottom > 0 && rect.top < window.innerHeight) return offset === 0 ? 0 : 1;
+  if (rect.bottom > 0 && rect.top < window.innerHeight) return offset === 0 ? -2 : 1;
+  if (rect.bottom > 0 && rect.top < window.innerHeight + 200) return offset === 0 ? -1 : 2;
   return offset === 0 ? 2 : 3;
+}
+
+function scheduleDrain() {
+  if (drainScheduled) return;
+  drainScheduled = true;
+  queueMicrotask(() => {
+    drainScheduled = false;
+    drain();
+  });
 }
 
 function finishRequest() {
@@ -42,6 +53,6 @@ export function queueHomeRequest(run, { node, offset = 0, signal, priority: requ
     };
     signal?.addEventListener('abort', task.cancel, { once: true });
     pending.push(task);
-    drain();
+    scheduleDrain();
   });
 }

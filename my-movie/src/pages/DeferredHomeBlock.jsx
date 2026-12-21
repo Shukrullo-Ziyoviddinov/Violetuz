@@ -4,7 +4,6 @@ import { useSectionInView } from '../paged-list/useSectionInView';
 import { DeferredSectionContext } from '../context/DeferredSectionContext';
 
 export const HOME_BLOCK_RESOURCES = {
-  movieCards: ['movieCards'],
   videoBanner: ['videoBanners'],
 };
 

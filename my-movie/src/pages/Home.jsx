@@ -18,32 +18,10 @@ import TrillerSection from '../components/Triller/TrillerSection';
 import ForYouMovies from '../components/ForYouMovies/ForYouMovies';
 import HomeTrailerRows from '../trailer-home-feed/HomeTrailerRows';
 import { useMoviesApi } from '../context/MoviesApiContext';
-import { useHomeCategoryRecommendations } from '../hooks/useHomeCategoryRecommendations';
-import { isPagedMovieCategory } from '../paged-list/movieCategories';
 import DeferredHomeBlock, { HOME_BLOCK_RESOURCES } from './DeferredHomeBlock';
 import './Home.css';
 
 const HOME_MOVIE_SKELETON_COUNT = 3;
-
-function LegacyHomeMovieRow({ section }) {
-  const { t } = useTranslation();
-  const { getMoviesByCategory, moviesLoading } = useMoviesApi();
-  const { categoryName, id, titleKey, moreTo, showHorizontalScroll } = section;
-  const { byCategory, isLoading } = useHomeCategoryRecommendations([categoryName]);
-  const personalized = byCategory[categoryName];
-  const waiting = !personalized?.length && (isLoading || moviesLoading);
-  return (
-    <Movies
-      sectionType={id}
-      filteredMovies={personalized?.length ? personalized : waiting ? [] : getMoviesByCategory(categoryName)}
-      limit={DEFAULT_LIMIT}
-      showHorizontalScroll={Boolean(showHorizontalScroll)}
-      headerTitle={t(titleKey)}
-      moreTo={moreTo}
-      isLoading={waiting}
-    />
-  );
-}
 
 const Home = () => {
   const { t } = useTranslation();
@@ -113,21 +91,14 @@ const Home = () => {
               titleKey,
               moreTo,
             } = section;
-            const isPaged = isPagedMovieCategory(categoryName);
             return (
               <React.Fragment key={sectionType}>
-                {isPaged ? (
-                  <PagedCategoryRow
-                    category={categoryName}
-                    sectionType={sectionType}
-                    headerTitle={t(titleKey)}
-                    moreTo={moreTo || `/category/${encodeURIComponent(categoryName)}`}
-                  />
-                ) : (
-                  <DeferredHomeBlock resources={HOME_BLOCK_RESOURCES.movieCards}>
-                    <LegacyHomeMovieRow section={section} />
-                  </DeferredHomeBlock>
-                )}
+                <PagedCategoryRow
+                  category={categoryName}
+                  sectionType={sectionType}
+                  headerTitle={t(titleKey)}
+                  moreTo={moreTo || `/category/${encodeURIComponent(categoryName)}`}
+                />
                 {sectionType === 'koreaDrama' ? <DeferredHomeBlock><WeeklyTopMovies /></DeferredHomeBlock> : null}
                 {sectionType === 'animations' ? <DeferredHomeBlock><MonthlyTopMovies /></DeferredHomeBlock> : null}
                 {sectionType === 'koreaDrama' ? <TrillerSection /> : null}

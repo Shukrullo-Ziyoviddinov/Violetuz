@@ -99,6 +99,7 @@ const Banner = () => {
     const [isDragging, setIsDragging] = useState(false);
     const [isUserInteracting, setIsUserInteracting] = useState(false);
     const [showCenterVideo, setShowCenterVideo] = useState(false);
+    const [centerVideoReady, setCenterVideoReady] = useState(false);
     const [bannerInView, setBannerInView] = useState(true);
     const [unmuted, setUnmuted] = useState(false);
     const [failedTitleKeys, setFailedTitleKeys] = useState(() => new Set());
@@ -166,6 +167,7 @@ const Banner = () => {
             }
 
             const img = new Image();
+            img.fetchPriority = 'high';
             const onDone = () => markSrcReady(src);
             img.onload = onDone;
             img.onerror = onDone;
@@ -188,6 +190,10 @@ const Banner = () => {
 
     const firstBannerReady =
         images.length > 0 && loadedSrcs.has(normalizeImagePath(images[0].src));
+
+    useEffect(() => {
+        if (!showCenterVideo) setCenterVideoReady(false);
+    }, [showCenterVideo]);
 
     const showBannerSkeleton =
         bannersLoading || (!images.length && fallbackCards.loading) || (images.length > 0 && !firstBannerReady);
@@ -772,14 +778,15 @@ const Banner = () => {
         const isActiveCenter = isPrimaryCenter && index === currentIndex;
         const distance = Math.abs(index - currentIndex);
         const loadImage = loadedSrcs.has(src) || distance <= 1 || images.length - distance <= 1;
-        const videoVisible = isActiveCenter && showCenterVideo && Boolean(videoSrc);
+        const videoVisible = isActiveCenter && showCenterVideo && centerVideoReady && Boolean(videoSrc);
 
         return (
             <>
                 <img
                     className={videoVisible ? 'manga-banner-media--hidden' : undefined}
                     src={loadImage ? src : undefined}
-                    fetchPriority={isActiveCenter ? 'high' : 'auto'}
+                    fetchPriority={isActiveCenter ? 'high' : 'low'}
+                    decoding={isActiveCenter ? 'sync' : 'async'}
                     alt={`Banner ${index + 1}`}
                     draggable={false}
                     onLoad={() => markSrcReady(src)}
@@ -792,11 +799,13 @@ const Banner = () => {
                     <video
                         ref={centerVideoRef}
                         className={`manga-banner-video${videoVisible ? '' : ' manga-banner-media--hidden'}`}
-                        src={videoSrc}
+                        src={showCenterVideo && bannerInView ? videoSrc : undefined}
                         muted={!unmuted}
                         playsInline
-                        preload="metadata"
+                        preload={showCenterVideo && bannerInView ? 'metadata' : 'none'}
                         draggable={false}
+                        onLoadedData={() => setCenterVideoReady(true)}
+                        onPlaying={() => setCenterVideoReady(true)}
                         onEnded={handleVideoEnded}
                     />
                 ) : null}

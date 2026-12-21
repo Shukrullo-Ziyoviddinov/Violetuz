@@ -29,6 +29,7 @@ const TrillerSideCardMoreModal = ({
   shareOnly = false,
   sharePath: sharePathProp = null,
   shareMovie: shareMovieProp = null,
+  contentKind: contentKindProp = null,
 }) => {
   const { t } = useTranslation();
   const { toggleWishlist, isInWishlist } = useWishlist();
@@ -54,6 +55,7 @@ const TrillerSideCardMoreModal = ({
   const sharePath =
     sharePathProp || (trillerId != null ? `/triller/${trillerId}` : '');
   const shareMovie = shareMovieProp || { id: trillerId, title: title || '' };
+  const shareKind = contentKindProp ?? (shareOnly ? '' : 'triller');
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= MOBILE_MAX);
@@ -226,6 +228,7 @@ const TrillerSideCardMoreModal = ({
       <div className="triller-side-more-share-wrap">
         <ShareButton
           movie={shareMovie}
+          contentKind={shareKind}
           sharePath={sharePath}
           dropdownInPortal
           icon="send"

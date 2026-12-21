@@ -29,14 +29,14 @@ import { ActorsApiProvider } from './context/ActorsApiContext';
 import { MusicApiProvider } from './context/MusicApiContext';
 import { HomeResourcesContext } from './context/HomeResourcesContext';
 import RouteLoadBoundary from './components/RouteLoadBoundary';
-import MovieDetail from './components/MovieDetail/MovieDetail';
-import ActorsPage from './pages/ActorsPage';
-import MusicPage from './pageMusic/MusicPage';
 import { menuImports } from './menuImports';
 import { store, persistor } from './store/store';
 import './App.css';
 
 const FeedPage = lazy(menuImports.feed);
+const MovieDetail = lazy(() => import('./components/MovieDetail/MovieDetail'));
+const ActorsPage = lazy(() => import('./pages/ActorsPage'));
+const MusicPage = lazy(() => import('./pageMusic/MusicPage'));
 const RecommendedPage = lazy(() => import('./pages/RecommendedPage'));
 const SimilarMoviesPage = lazy(() => import('./pages/SimilarMoviesPage'));
 const TrailerRecommendedPage = lazy(() => import('./trailer-home-feed/TrailerRecommendedPage'));
@@ -78,6 +78,18 @@ function MusicDetailWithKey() {
   return <MusicDetail />;
 }
 
+function RouteLoadingFallback() {
+  return (
+    <div className="route-loading-skeleton" role="status" aria-label="Sahifa ochilmoqda">
+      <div className="route-loading-skeleton__hero" />
+      <div className="route-loading-skeleton__line" />
+      <div className="route-loading-skeleton__cards">
+        {[0, 1, 2, 3].map((index) => <div key={index} className="route-loading-skeleton__card" />)}
+      </div>
+    </div>
+  );
+}
+
 function AppShell() {
   const { pathname } = useLocation();
   const isAdmin = pathname.startsWith('/admin');
@@ -105,7 +117,7 @@ function AppShell() {
         <Sidebar />
         <main className="App-main">
           <RouteLoadBoundary key={pathname} pathname={pathname}>
-          <Suspense fallback={<div role="status" aria-label="Sahifa ochilmoqda" className="route-loading-indicator"><span className="route-loading-indicator__spinner" /></div>}>
+          <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/feed" element={<FeedPage />} />

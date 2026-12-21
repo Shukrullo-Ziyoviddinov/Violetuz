@@ -58,7 +58,7 @@ const SimilarTrailerItem = ({
     movieId != null && trailer.id != null
       ? `/movie/${movieId}/trailer?trailerId=${trailer.id}`
       : '';
-  const shareMovie = { id: movieId, title: trailerTitle };
+  const shareMovie = { id: tKey || movieId, title: trailerTitle };
 
   const handleMore = (e) => {
     e.preventDefault();
@@ -202,6 +202,7 @@ const SimilarTrailerItem = ({
           onClose={() => setMoreOpen(false)}
           anchorRect={anchorRect}
           shareOnly
+          contentKind={tKey ? 'trailer' : ''}
           sharePath={sharePath}
           shareMovie={shareMovie}
           title={trailerTitle}

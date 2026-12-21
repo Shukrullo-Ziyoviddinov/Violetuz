@@ -116,6 +116,7 @@ const TrillerMetaRow = ({
         <div className="triller-meta-share-wrap">
           <ShareButton
             movie={shareMovie}
+            contentKind="triller"
             dropdownInPortal
             icon="send"
             label={t('share.share', 'Ulashish')}
