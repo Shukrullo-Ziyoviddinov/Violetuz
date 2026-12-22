@@ -21,6 +21,7 @@ const { sliceFeedPage } = require('./feedPage');
 const { fingerprint, encodeGuestContinuation, decodeGuestContinuation } = require('./guestContinuation');
 
 const COLD_GUEST_TTL_MS = 3 * 60 * 1000;
+const COLD_GUEST_STALE_MS = 15 * 60 * 1000;
 let coldGuestCache = null;
 let coldGuestInflight = null;
 
@@ -32,13 +33,6 @@ const buildGuestHomeFeed = async ({ localHistory = null, nowMs = Date.now(), par
   const parsed = parsedHistory || sanitizeLocalHistory(localHistory, { nowMs });
   if (!parsed.ok) {
     throw badRequest(parsed.error);
-  }
-
-  if (parsed.events.length === 0) {
-    if (coldGuestCache && nowMs >= coldGuestCache.createdAt && nowMs < coldGuestCache.expiresAt) {
-      return coldGuestCache.value;
-    }
-    if (coldGuestInflight) return coldGuestInflight;
   }
 
   const compute = async () => {
@@ -79,6 +73,7 @@ const buildGuestHomeFeed = async ({ localHistory = null, nowMs = Date.now(), par
         value: result,
         createdAt: nowMs,
         expiresAt: nowMs + COLD_GUEST_TTL_MS,
+        staleUntil: nowMs + COLD_GUEST_STALE_MS,
       };
     }
 
@@ -86,10 +81,21 @@ const buildGuestHomeFeed = async ({ localHistory = null, nowMs = Date.now(), par
   };
 
   if (parsed.events.length === 0) {
-    coldGuestInflight = compute().finally(() => {
-      coldGuestInflight = null;
-    });
-    return coldGuestInflight;
+    const refresh = () => {
+      if (coldGuestInflight) return coldGuestInflight;
+      coldGuestInflight = compute().finally(() => {
+        coldGuestInflight = null;
+      });
+      return coldGuestInflight;
+    };
+
+    if (coldGuestCache && nowMs >= coldGuestCache.createdAt && nowMs < coldGuestCache.staleUntil) {
+      if (nowMs >= coldGuestCache.expiresAt) {
+        refresh().catch(() => {});
+      }
+      return coldGuestCache.value;
+    }
+    return refresh();
   }
 
   return compute();

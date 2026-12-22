@@ -32,6 +32,18 @@ const startServer = async () => {
       console.log(`Movie server running on http://localhost:${PORT}`);
     });
 
+    // Warm lightweight cold-guest caches gently after boot so the first visitor is fast.
+    const warmTimer = setTimeout(() => {
+      const { buildGuestHomeFeed } = require('./home-feed/services/guestFeed.service');
+      const { rankGuestTrailerFeed } = require('./trailer-home-feed/services/finalRanking.service');
+      const { trailerHomeFeedWeights } = require('./trailer-home-feed/config/trailerHomeFeedWeights');
+      Promise.allSettled([
+        buildGuestHomeFeed({ localHistory: [] }),
+        rankGuestTrailerFeed({}, { limit: trailerHomeFeedWeights.feed.size }),
+      ]).catch(() => {});
+    }, 3_000);
+    if (typeof warmTimer.unref === 'function') warmTimer.unref();
+
     // Defer heavy background sync/precompute so boot & cold-start requests stay fast.
     const shortsSyncTimer = setTimeout(() => {
       require('./shorts-reco').createShortsRecoModule().startCatalogSync();

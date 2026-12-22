@@ -37,6 +37,7 @@ const rankAccountTrailerFeed = async (userId, options) => {
 };
 
 const COLD_GUEST_TRAILER_TTL_MS = 2 * 60 * 1000;
+const COLD_GUEST_TRAILER_STALE_MS = 15 * 60 * 1000;
 let coldGuestTrailerCache = null;
 let coldGuestTrailerInflight = null;
 
@@ -57,21 +58,29 @@ const rankGuestTrailerFeed = async (history = {}, options = {}) => {
 
   if (isColdGuestTrailerRequest(history, options)) {
     const now = options.nowMs ?? Date.now();
-    if (coldGuestTrailerCache && now >= coldGuestTrailerCache.createdAt && now < coldGuestTrailerCache.expiresAt) {
+    const refresh = () => {
+      if (coldGuestTrailerInflight) return coldGuestTrailerInflight;
+      coldGuestTrailerInflight = run().then((value) => {
+        coldGuestTrailerCache = {
+          value,
+          createdAt: Date.now(),
+          expiresAt: Date.now() + COLD_GUEST_TRAILER_TTL_MS,
+          staleUntil: Date.now() + COLD_GUEST_TRAILER_STALE_MS,
+        };
+        return value;
+      }).finally(() => {
+        coldGuestTrailerInflight = null;
+      });
+      return coldGuestTrailerInflight;
+    };
+
+    if (coldGuestTrailerCache && now >= coldGuestTrailerCache.createdAt && now < coldGuestTrailerCache.staleUntil) {
+      if (now >= coldGuestTrailerCache.expiresAt) {
+        refresh().catch(() => {});
+      }
       return coldGuestTrailerCache.value;
     }
-    if (coldGuestTrailerInflight) return coldGuestTrailerInflight;
-    coldGuestTrailerInflight = run().then((value) => {
-      coldGuestTrailerCache = {
-        value,
-        createdAt: now,
-        expiresAt: now + COLD_GUEST_TRAILER_TTL_MS,
-      };
-      return value;
-    }).finally(() => {
-      coldGuestTrailerInflight = null;
-    });
-    return coldGuestTrailerInflight;
+    return refresh();
   }
 
   return run();

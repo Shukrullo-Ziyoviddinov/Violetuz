@@ -17,10 +17,7 @@ const SNAPSHOT_TTL_MS = 2 * 60 * 1000;
 const snapshotCache = new Map();
 const snapshotInflight = new Map();
 
-const cachedRead = (key, fn) => {
-  const now = Date.now();
-  const hit = snapshotCache.get(key);
-  if (hit && now < hit.expiresAt) return Promise.resolve(hit.value);
+const refreshSnapshot = (key, fn) => {
   if (snapshotInflight.has(key)) return snapshotInflight.get(key);
   const pending = Promise.resolve().then(fn).then((value) => {
     snapshotCache.set(key, { value, expiresAt: Date.now() + SNAPSHOT_TTL_MS });
@@ -30,6 +27,18 @@ const cachedRead = (key, fn) => {
   });
   snapshotInflight.set(key, pending);
   return pending;
+};
+
+const cachedRead = (key, fn) => {
+  const now = Date.now();
+  const hit = snapshotCache.get(key);
+  if (hit) {
+    if (now >= hit.expiresAt) {
+      refreshSnapshot(key, fn).catch(() => {});
+    }
+    return Promise.resolve(hit.value);
+  }
+  return refreshSnapshot(key, fn);
 };
 
 const createDefaultCandidateService = (readProfile) => {

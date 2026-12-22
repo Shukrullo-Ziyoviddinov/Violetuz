@@ -25,7 +25,7 @@ export function useSectionInView(ref, inheritedVisibility) {
       if (observation.current?.observer === observer) {
         setVisible(entries.some((entry) => entry.isIntersecting));
       }
-    }, { rootMargin: '600px 0px' });
+    }, { rootMargin: '250px 0px' });
     observation.current.observer = observer;
     observer.observe(node);
   });

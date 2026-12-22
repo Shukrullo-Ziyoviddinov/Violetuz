@@ -5,7 +5,7 @@ import { useSectionInView } from '../../paged-list/useSectionInView';
 const VIDEO_READY_TIMEOUT_MS = 20000;
 const STILL_CACHE_PREFIX = 'vp:short-still:v4:';
 const STILL_FRAME_CACHE = new Map();
-const MAX_STILL_CONCURRENT = 4;
+const MAX_STILL_CONCURRENT = 2;
 let activeStillLoads = 0;
 const pendingStillQueue = [];
 

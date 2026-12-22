@@ -20,6 +20,7 @@ const {
 const { badRequest } = require('../../utils/errors');
 
 const COLD_GUEST_CATEGORY_TTL_MS = 3 * 60 * 1000;
+const COLD_GUEST_CATEGORY_STALE_MS = 15 * 60 * 1000;
 const coldCategoryCache = new Map();
 const coldCategoryInflight = new Map();
 
@@ -52,11 +53,6 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
   }
 
   const cacheKey = preview.events.length === 0 ? `${category}:${limit}:${hydrate ? 1 : 0}` : null;
-  if (cacheKey) {
-    const hit = coldCategoryCache.get(cacheKey);
-    if (hit && nowMs < hit.expiresAt) return hit.value;
-    if (coldCategoryInflight.has(cacheKey)) return coldCategoryInflight.get(cacheKey);
-  }
 
   const compute = async () => {
 
@@ -136,9 +132,11 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
   }
 
   if (cacheKey) {
+    const now = Date.now();
     coldCategoryCache.set(cacheKey, {
       value: result,
-      expiresAt: Date.now() + COLD_GUEST_CATEGORY_TTL_MS,
+      expiresAt: now + COLD_GUEST_CATEGORY_TTL_MS,
+      staleUntil: now + COLD_GUEST_CATEGORY_STALE_MS,
     });
   }
 
@@ -146,11 +144,23 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
   };
 
   if (cacheKey) {
-    const pending = compute().finally(() => {
-      coldCategoryInflight.delete(cacheKey);
-    });
-    coldCategoryInflight.set(cacheKey, pending);
-    return pending;
+    const refresh = () => {
+      if (coldCategoryInflight.has(cacheKey)) return coldCategoryInflight.get(cacheKey);
+      const pending = compute().finally(() => {
+        coldCategoryInflight.delete(cacheKey);
+      });
+      coldCategoryInflight.set(cacheKey, pending);
+      return pending;
+    };
+
+    const hit = coldCategoryCache.get(cacheKey);
+    if (hit && nowMs < hit.staleUntil) {
+      if (nowMs >= hit.expiresAt) {
+        refresh().catch(() => {});
+      }
+      return hit.value;
+    }
+    return refresh();
   }
 
   return compute();
