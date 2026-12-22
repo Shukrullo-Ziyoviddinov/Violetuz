@@ -3,7 +3,7 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 
 const VIDEO_READY_TIMEOUT_MS = 20000;
-const STILL_CACHE_PREFIX = 'vp:short-still:';
+const STILL_CACHE_PREFIX = 'vp:short-still:v2:';
 const STILL_FRAME_CACHE = new Map();
 
 const readCachedStillFrame = (src) => {
@@ -33,6 +33,14 @@ const captureStillFrame = (el, src) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+    // Qora (fade-in) kadrni keshlamaslik
+    const sample = ctx.getImageData(0, 0, Math.min(16, canvas.width), Math.min(16, canvas.height)).data;
+    let sum = 0;
+    for (let i = 0; i < sample.length; i += 4) {
+      sum += sample[i] + sample[i + 1] + sample[i + 2];
+    }
+    const avg = sum / ((sample.length / 4) * 3);
+    if (avg < 8) return null;
     const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
     if (!dataUrl || dataUrl.length < 64) return null;
     STILL_FRAME_CACHE.set(src, dataUrl);
@@ -242,6 +250,10 @@ const ShortsVideoThumb = ({
       setFailed(false);
       return;
     }
+    const duration = el.duration;
+    const target = Number.isFinite(duration) && duration > 0.5
+      ? Math.min(0.5, Math.max(0.25, duration * 0.03))
+      : 0.1;
     const finish = () => {
       el.pause();
       if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
@@ -251,19 +263,21 @@ const ShortsVideoThumb = ({
       setReady(true);
       setFailed(false);
     };
+    if (el.currentTime < target - 0.02) {
+      const onSeeked = () => {
+        el.removeEventListener('seeked', onSeeked);
+        finish();
+      };
+      el.addEventListener('seeked', onSeeked);
+      try {
+        el.currentTime = target;
+        return;
+      } catch {
+        el.removeEventListener('seeked', onSeeked);
+      }
+    }
     if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
       finish();
-      return;
-    }
-    const onSeeked = () => {
-      el.removeEventListener('seeked', onSeeked);
-      finish();
-    };
-    el.addEventListener('seeked', onSeeked);
-    try {
-      el.currentTime = 0.05;
-    } catch {
-      el.removeEventListener('seeked', onSeeked);
     }
   };
 
@@ -302,7 +316,7 @@ const ShortsVideoThumb = ({
           muted={muted}
           loop={!still && !autoPlay}
           playsInline
-          preload={canPreload && (!deferMedia || visible) ? 'auto' : 'none'}
+          preload={canPreload && (!deferMedia || visible) ? (still ? 'metadata' : 'auto') : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
