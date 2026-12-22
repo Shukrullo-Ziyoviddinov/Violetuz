@@ -20,8 +20,6 @@ const RATING_IMGS = {
 };
 
 const RATING_SKELETON_COUNT = 4;
-const VIDEO_READY_TIMEOUT_MS = 20000;
-const READY_VIDEO_BANNER_SRCS = new Set();
 
 /** Bitta banner kartochkasi — video + title/name/rating to‘liq tayyor bo‘lguncha skeleton */
 const VideoBannerCard = ({
@@ -44,8 +42,9 @@ const VideoBannerCard = ({
   const canPreload = !deferMedia || visible || isCurrent;
   const isMovie = banner.type === 'movie';
   const videoSrc = normalizeImagePath(banner.video || '');
-  const [videoReady, setVideoReady] = useState(() => Boolean(videoSrc && READY_VIDEO_BANNER_SRCS.has(videoSrc)));
+  const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [inViewport, setInViewport] = useState(false);
 
   const bannerTitleRaw =
     typeof banner.titleImage === 'string'
@@ -121,9 +120,57 @@ const VideoBannerCard = ({
     useImagesReadyMap(ratingEntries);
 
   useEffect(() => {
-    setVideoReady(Boolean(videoSrc && READY_VIDEO_BANNER_SRCS.has(videoSrc)));
+    setVideoReady(false);
     setVideoFailed(false);
   }, [videoSrc, banner.id]);
+
+  useEffect(() => {
+    const node = cardNode.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setInViewport(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setInViewport(entries.some((e) => e.isIntersecting));
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [banner.id]);
+
+  const attemptPlay = useCallback(() => {
+    const el = videoElRef.current;
+    if (!el || !videoSrc || videoFailed) return;
+    el.muted = !unmuted;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (!el) return;
+        el.muted = true;
+        el.play().catch(() => {});
+      });
+    }
+  }, [videoSrc, videoFailed, unmuted]);
+
+  useEffect(() => {
+    const el = videoElRef.current;
+    if (!el) return;
+    el.muted = !unmuted;
+    if (inViewport && canPreload && videoSrc && !videoFailed) {
+      attemptPlay();
+    } else {
+      el.pause();
+      if (!inViewport) {
+        try {
+          el.currentTime = 0;
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }, [inViewport, canPreload, videoSrc, videoFailed, unmuted, attemptPlay]);
 
   useEffect(() => {
     if (!canPreload || !videoSrc || videoReady || videoFailed) return undefined;
@@ -131,7 +178,6 @@ const VideoBannerCard = ({
     const check = () => {
       const el = videoElRef.current;
       if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        READY_VIDEO_BANNER_SRCS.add(videoSrc);
         setVideoReady(true);
         setVideoFailed(false);
       }
@@ -139,27 +185,19 @@ const VideoBannerCard = ({
 
     check();
     const intervalId = window.setInterval(check, 200);
-    const timeoutId = window.setTimeout(() => {
-      const el = videoElRef.current;
-      if (el && el.readyState >= HTMLMediaElement.HAVE_METADATA) {
-        setVideoReady(true);
-      } else {
-        setVideoFailed(true);
-      }
-    }, VIDEO_READY_TIMEOUT_MS);
-
     return () => {
       window.clearInterval(intervalId);
-      window.clearTimeout(timeoutId);
     };
   }, [canPreload, videoSrc, videoReady, videoFailed]);
 
   const markVideoReady = (e) => {
     const el = e?.currentTarget || videoElRef.current;
     if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      if (videoSrc) READY_VIDEO_BANNER_SRCS.add(videoSrc);
       setVideoReady(true);
       setVideoFailed(false);
+    }
+    if (inViewport && canPreload) {
+      attemptPlay();
     }
   };
 
@@ -204,7 +242,7 @@ const VideoBannerCard = ({
   return (
     <div
       ref={(node) => {
-        cardNode.current = deferMedia ? node : null;
+        cardNode.current = node;
         cardRef?.(node);
       }}
       data-banner-id={banner.id}
