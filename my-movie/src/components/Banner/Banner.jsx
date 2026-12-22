@@ -203,6 +203,38 @@ const Banner = () => {
     const firstBannerReady =
         firstBannerAssets.length > 0 && firstBannerAssets.every((src) => loadedSrcs.has(src));
 
+    /* Birinchi slayd tayyor bo‘lgach qolgan slaydlar va titleImg larni fonda preload qilish */
+    useEffect(() => {
+        if (!firstBannerReady || images.length <= 1) return undefined;
+        const restAssets = Array.from(new Set(
+            images.slice(1).flatMap((item) => [
+                normalizeImagePath(item.src),
+                normalizeImagePath(item.titleImg),
+                normalizeImagePath(item.movieTitleImg),
+            ]).filter(Boolean)
+        ));
+        const preloaders = [];
+        restAssets.forEach((src) => {
+            if (READY_BANNER_SRCS.has(src)) {
+                markSrcReady(src);
+                return;
+            }
+            const img = new Image();
+            img.fetchPriority = 'low';
+            const onDone = () => markSrcReady(src);
+            img.onload = onDone;
+            img.onerror = onDone;
+            img.src = src;
+            preloaders.push(img);
+        });
+        return () => {
+            preloaders.forEach((img) => {
+                img.onload = null;
+                img.onerror = null;
+            });
+        };
+    }, [firstBannerReady, images, markSrcReady]);
+
     useEffect(() => {
         if (!showCenterVideo) setCenterVideoReady(false);
     }, [showCenterVideo]);
@@ -662,6 +694,8 @@ const Banner = () => {
                                 className="manga-banner-title-img"
                                 src={normalizeImagePath(image.titleImg)}
                                 alt={titleText || image.titleFallback || ''}
+                                loading="eager"
+                                decoding="async"
                                 draggable={false}
                                 onError={() => {
                                     setFailedTitleKeys((prev) => {
