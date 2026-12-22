@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { useMoviesApi } from '../context/MoviesApiContext';
 import TrailerModal from '../components/MovieDetail/TrailerModal';
 import { useMiniVideoDetailPage } from '../MiniVideo/MiniVideoPlaybackContext';
@@ -13,9 +14,18 @@ const TrailerPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { allMovies, moviesLoading } = useMoviesApi();
-  const movie = allMovies.find((m) => m.id === parseInt(id, 10)) || null;
-  const pageLoading = moviesLoading && !movie;
+  const { fetchMovieByIdRemote, getMovieByIdLocal } = useMoviesApi();
+  const movieId = Number(id);
+  const validMovieId = Number.isInteger(movieId) && movieId > 0;
+  const movieQuery = useQuery({
+    queryKey: ['movie-detail', String(id || '')],
+    queryFn: ({ signal }) => fetchMovieByIdRemote(id, signal, { view: 'detail' }),
+    enabled: validMovieId,
+    staleTime: 5 * 60_000,
+    retry: (failureCount, error) => error?.status !== 404 && failureCount < 1,
+  });
+  const movie = movieQuery.data ?? (validMovieId ? getMovieByIdLocal(id) : null);
+  const pageLoading = validMovieId && movieQuery.isPending && !movie;
 
   const handleClose = () => navigate(-1);
 
@@ -28,7 +38,7 @@ const TrailerPage = () => {
     };
   }, []);
 
-  if (!moviesLoading && !movie) {
+  if (!pageLoading && !movie) {
     return (
       <div className="trailer-page">
         <div className="trailer-page-overlay">

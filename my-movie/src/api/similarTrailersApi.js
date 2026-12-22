@@ -25,7 +25,9 @@ const fetchJson = async (url, options = {}) => {
     },
   });
   if (!res.ok) {
-    throw new Error(`Similar trailers API error: ${res.status}`);
+    const error = new Error(`Similar trailers API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 };
@@ -53,4 +55,38 @@ export const fetchGuestSimilarTrailers = async ({ localHistory } = {}) => {
 export const fetchSimilarTrailers = async ({ isLoggedIn = false, localHistory } = {}) => {
   if (isLoggedIn) return fetchLoginSimilarTrailers();
   return fetchGuestSimilarTrailers({ localHistory });
+};
+
+export const fetchSimilarTrailerWindow = async ({
+  isLoggedIn = false,
+  localHistory,
+  offset = 0,
+  limit = 6,
+  version,
+  signal,
+} = {}) => {
+  const windowParams = { offset, limit, ...(version ? { version } : {}) };
+  let result;
+  if (isLoggedIn) {
+    const query = new URLSearchParams(windowParams).toString();
+    result = await fetchJson(`${API_BASE_URL}/similar-trailers?${query}`, { signal });
+  } else {
+    const history = localHistory != null ? localHistory : getMovieGuestWatchHistory();
+    result = await fetchJson(`${API_BASE_URL}/similar-trailers/guest`, {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({
+        localHistory: Array.isArray(history) ? history : [],
+        ...windowParams,
+      }),
+    });
+  }
+  const page = result?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset)) {
+    throw new Error('Invalid similar trailers window response');
+  }
+  return {
+    ...page,
+    items: page.items.filter(isSimilarTrailer),
+  };
 };

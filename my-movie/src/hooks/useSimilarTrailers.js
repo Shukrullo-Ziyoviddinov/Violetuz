@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '../store/hooks';
-import { selectAuthReady, selectIsLoggedIn } from '../store/slices/userSlice';
-import { fetchSimilarTrailers } from '../api/similarTrailersApi';
+import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
+import { fetchSimilarTrailerWindow } from '../api/similarTrailersApi';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
+import { usePagedList } from '../paged-list/usePagedList';
+
+const DEFAULT_PAGE_SIZE = 6;
 
 /**
  * .similar-trailers-list
  * Hisob cookie bilan. Mehmon local tarix bilan. Local hisobga yozilmaydi.
  */
-export function useSimilarTrailers() {
+export function useSimilarTrailers({ limit = DEFAULT_PAGE_SIZE } = {}) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const profileId = useAppSelector(selectProfile)?.id;
   const [guestEpoch, setGuestEpoch] = useState(0);
 
   useEffect(() => {
@@ -21,9 +24,22 @@ export function useSimilarTrailers() {
     return () => window.removeEventListener(GUEST_MOVIE_HISTORY_CHANGED, bump);
   }, [isLoggedIn]);
 
-  return useQuery({
-    queryKey: ['similar-trailers', isLoggedIn ? 'account' : 'guest', guestEpoch],
-    enabled: authReady,
-    queryFn: () => fetchSimilarTrailers({ isLoggedIn }),
+  const ready = authReady && (!isLoggedIn || Boolean(profileId));
+  const viewerKey = isLoggedIn ? `account:${profileId || ''}` : `guest:${guestEpoch}`;
+  const readLimit = useCallback(() => limit, [limit]);
+
+  const paged = usePagedList({
+    queryKey: ['similar-trailers', viewerKey],
+    enabled: ready,
+    staleTime: 5 * 60_000,
+    getLimit: readLimit,
+    fetchPage: ({ offset, limit: take, signal, version }) =>
+      fetchSimilarTrailerWindow({ isLoggedIn, offset, limit: take, version, signal }),
   });
+
+  return {
+    ...paged,
+    data: paged.items,
+    isPending: !ready || (!paged.hasLoaded && paged.isLoading),
+  };
 }

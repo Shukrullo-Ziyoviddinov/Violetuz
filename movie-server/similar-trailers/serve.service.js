@@ -49,8 +49,14 @@ const buildSimilarTrailerList = (movies, taste) => {
   );
 };
 
-const loadMovies = async () =>
-  Movie.find({})
+const MOVIES_TTL_MS = 2 * 60 * 1000;
+const MOVIES_STALE_MS = 10 * 60 * 1000;
+let cachedMovies = null;
+let inflightMovies = null;
+
+const refreshMovies = () => {
+  if (inflightMovies) return inflightMovies;
+  inflightMovies = Movie.find({})
     .select({
       _id: 0,
       id: 1,
@@ -63,7 +69,32 @@ const loadMovies = async () =>
       homeImg: 1,
     })
     .sort({ id: 1 })
-    .lean();
+    .lean()
+    .then((rows) => {
+      const now = Date.now();
+      cachedMovies = {
+        rows,
+        expiresAt: now + MOVIES_TTL_MS,
+        staleUntil: now + MOVIES_STALE_MS,
+      };
+      return rows;
+    })
+    .finally(() => {
+      inflightMovies = null;
+    });
+  return inflightMovies;
+};
+
+const loadMovies = async () => {
+  const now = Date.now();
+  if (cachedMovies && now < cachedMovies.staleUntil) {
+    if (now >= cachedMovies.expiresAt) {
+      refreshMovies().catch(() => {});
+    }
+    return cachedMovies.rows;
+  }
+  return refreshMovies();
+};
 
 /**
  * Hisob bo‘lsa faqat hisob. Mehmon local tarixi akkauntga yozilmaydi.

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useImageReady } from '../../utils/useImageReady';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
@@ -212,6 +212,8 @@ const SimilarTrailerItem = ({
   );
 };
 
+const PAGE_SIZE = 6;
+
 const SimilarTrailers = ({
   currentMovie,
   selectedTrailer,
@@ -223,8 +225,34 @@ const SimilarTrailers = ({
 }) => {
   const { t } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { data, isPending } = useSimilarTrailers();
+  const {
+    data,
+    isPending,
+    hasMore,
+    isFetchingNextPage,
+    fetchNextPage,
+    error,
+    refresh,
+  } = useSimilarTrailers({ limit: PAGE_SIZE });
   const similarTrailers = data ?? [];
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !hasMore || isFetchingNextPage || error) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const scrollRoot = node.closest('.vertical-scroll-container') || null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          fetchNextPage(PAGE_SIZE);
+        }
+      },
+      { root: scrollRoot, rootMargin: '200px 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, isFetchingNextPage, error, fetchNextPage, similarTrailers.length]);
 
   const selectedKey = selectedTrailer
     ? (getTrailerKey
@@ -284,6 +312,20 @@ const SimilarTrailers = ({
               />
             );
           })}
+          {(hasMore || isFetchingNextPage) && !error && (
+            <>
+              <div ref={loadMoreRef} aria-hidden="true" style={{ height: 1 }} />
+              <SimilarTrailerItemSkeleton />
+              <SimilarTrailerItemSkeleton />
+            </>
+          )}
+          {error && (
+            <div role="alert" style={{ padding: '8px 0' }}>
+              <button type="button" onClick={refresh}>
+                {t('trailerFeed.refresh', 'Yangilash')}
+              </button>
+            </div>
+          )}
         </div>
       </VerticalScroll>
     </div>
