@@ -3,8 +3,45 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 
 const VIDEO_READY_TIMEOUT_MS = 20000;
-const STILL_CACHE_PREFIX = 'vp:short-still:v2:';
+const STILL_CACHE_PREFIX = 'vp:short-still:v3:';
 const STILL_FRAME_CACHE = new Map();
+const MAX_STILL_CONCURRENT = 2;
+let activeStillLoads = 0;
+const pendingStillQueue = [];
+
+const acquireStillSlot = (onGrant) => {
+  if (activeStillLoads < MAX_STILL_CONCURRENT) {
+    activeStillLoads += 1;
+    onGrant();
+    return () => {
+      activeStillLoads = Math.max(0, activeStillLoads - 1);
+      const next = pendingStillQueue.shift();
+      if (next) {
+        activeStillLoads += 1;
+        next();
+      }
+    };
+  }
+  let granted = false;
+  const entry = () => {
+    granted = true;
+    onGrant();
+  };
+  pendingStillQueue.push(entry);
+  return () => {
+    if (!granted) {
+      const idx = pendingStillQueue.indexOf(entry);
+      if (idx >= 0) pendingStillQueue.splice(idx, 1);
+      return;
+    }
+    activeStillLoads = Math.max(0, activeStillLoads - 1);
+    const next = pendingStillQueue.shift();
+    if (next) {
+      activeStillLoads += 1;
+      next();
+    }
+  };
+};
 
 const readCachedStillFrame = (src) => {
   if (!src) return null;
@@ -95,13 +132,29 @@ const ShortsVideoThumb = ({
   const [stillFrameUrl, setStillFrameUrl] = useState(cachedStill);
   const [ready, setReady] = useState(Boolean(cachedStill));
   const [failed, setFailed] = useState(false);
+  const [stillSlotGranted, setStillSlotGranted] = useState(!still || Boolean(cachedStill));
 
   useEffect(() => {
     const nextCached = still ? readCachedStillFrame(videoSrc) : null;
     setStillFrameUrl(nextCached);
     setReady(Boolean(nextCached));
     setFailed(false);
+    setStillSlotGranted(!still || Boolean(nextCached));
   }, [videoSrc, still]);
+
+  useEffect(() => {
+    if (!still || stillFrameUrl || ready || failed || !canPreload || (deferMedia && !visible)) {
+      return undefined;
+    }
+    let active = true;
+    const release = acquireStillSlot(() => {
+      if (active) setStillSlotGranted(true);
+    });
+    return () => {
+      active = false;
+      release();
+    };
+  }, [still, stillFrameUrl, ready, failed, canPreload, deferMedia, visible]);
 
   useEffect(() => {
     if (!autoPlay) return undefined;
@@ -202,7 +255,7 @@ const ShortsVideoThumb = ({
   }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready, canPreload]);
 
   useEffect(() => {
-    if (!canPreload || (deferMedia && !visible) || !videoSrc || ready || failed || stillFrameUrl) return undefined;
+    if (!canPreload || (deferMedia && !visible) || !videoSrc || ready || failed || stillFrameUrl || (still && !stillSlotGranted)) return undefined;
 
     const check = () => {
       const el = videoRef.current;
@@ -245,25 +298,42 @@ const ShortsVideoThumb = ({
   const holdStillFrame = (el) => {
     if (!still || !el) return;
     el.pause();
-    if (el.dataset.stillHeld === '1') {
-      setReady(true);
-      setFailed(false);
+    if (el.dataset.stillHeld === '1' || el.dataset.stillSeeking === '1') {
+      if (el.dataset.stillHeld === '1') {
+        setReady(true);
+        setFailed(false);
+      }
       return;
     }
-    const duration = el.duration;
-    const target = Number.isFinite(duration) && duration > 0.5
-      ? Math.min(0.5, Math.max(0.25, duration * 0.03))
-      : 0.1;
+    if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
     const finish = () => {
       el.pause();
       if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
       el.dataset.stillHeld = '1';
+      el.dataset.stillSeeking = '0';
       const captured = captureStillFrame(el, videoSrc);
       if (captured) setStillFrameUrl(captured);
       setReady(true);
       setFailed(false);
     };
+
+    const capturedNow = captureStillFrame(el, videoSrc);
+    if (capturedNow) {
+      el.dataset.stillHeld = '1';
+      setStillFrameUrl(capturedNow);
+      setReady(true);
+      setFailed(false);
+      return;
+    }
+
+    // Agar 0.00s kadr qora bo'lsa, 0.4s ga seek qilib haqiqiy kadrni olamiz
+    const duration = el.duration;
+    const target = Number.isFinite(duration) && duration > 0.5
+      ? Math.min(0.5, Math.max(0.3, duration * 0.03))
+      : 0.2;
     if (el.currentTime < target - 0.02) {
+      el.dataset.stillSeeking = '1';
       const onSeeked = () => {
         el.removeEventListener('seeked', onSeeked);
         finish();
@@ -273,15 +343,15 @@ const ShortsVideoThumb = ({
         el.currentTime = target;
         return;
       } catch {
+        el.dataset.stillSeeking = '0';
         el.removeEventListener('seeked', onSeeked);
       }
     }
-    if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      finish();
-    }
+    finish();
   };
 
   const showSkeleton = loading || (Boolean(videoSrc) && !ready && !failed);
+  const allowVideoMount = !failed && videoSrc && (!autoPlay || canPreload) && (!still || stillSlotGranted);
 
   return (
     <div
@@ -308,7 +378,7 @@ const ShortsVideoThumb = ({
           decoding="async"
           draggable={false}
         />
-      ) : !failed && videoSrc && (!autoPlay || canPreload) ? (
+      ) : allowVideoMount ? (
         <video
           ref={videoRef}
           key={videoSrc}
@@ -316,10 +386,9 @@ const ShortsVideoThumb = ({
           muted={muted}
           loop={!still && !autoPlay}
           playsInline
-          preload={canPreload && (!deferMedia || visible) ? (still ? 'metadata' : 'auto') : 'none'}
+          preload={canPreload && (!deferMedia || visible) ? (still && ready ? 'metadata' : 'auto') : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
-          onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onCanPlay={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onPlay={still ? (e) => e.currentTarget.pause() : undefined}
           onError={markFailed}
