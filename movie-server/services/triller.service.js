@@ -115,6 +115,15 @@ const normalizeOptionalPositiveInt = (value) => {
   return num;
 };
 
+const normalizeOptionalDuration = (value) => {
+  if (value == null || value === '') return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) {
+    throw badRequest('duration must be a non-negative number');
+  }
+  return Math.round(num);
+};
+
 const normalizeDescription = (value) => {
   if (!value || typeof value !== 'object') {
     return {
@@ -167,6 +176,7 @@ class TrillerService {
       dislike: normalizeCount(raw.dislike, 'dislike', 0),
       reytingImdb: normalizeRating(raw.reytingImdb, 'reytingImdb', 0),
       reytingKinopoisk: normalizeRating(raw.reytingKinopoisk, 'reytingKinopoisk', 0),
+      duration: normalizeOptionalDuration(raw.duration),
       description: normalizeDescription(raw.description),
     };
 

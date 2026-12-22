@@ -27,6 +27,10 @@ const shortVideoSchema = new mongoose.Schema(
       type: localizedStringSchema,
       required: true,
     },
+    thumbImg: {
+      type: localizedStringSchema,
+      default: () => ({ uz: '', ru: '' }),
+    },
     description: {
       type: localizedStringSchema,
       default: () => ({ uz: '', ru: '' }),

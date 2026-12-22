@@ -133,6 +133,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   });
 
   const getVideo = (item) => item.video?.[contentLang] || item.video?.uz || '';
+  const getThumbImg = (item) => item.thumbImg?.[contentLang] || item.thumbImg?.uz || item.thumbImg?.ru || '';
 
   const renderSkeletons = (count, measureFirst) =>
       Array.from({ length: count }, (_, index) => (
@@ -193,6 +194,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
                   >
                     <ShortsVideoThumb
                       videoSrc={getVideo(item)}
+                      thumbImg={getThumbImg(item)}
                       deferMedia={Boolean(isMovieHome)}
                       still
                     >

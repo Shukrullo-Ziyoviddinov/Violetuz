@@ -8,6 +8,7 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import ViewCount from '../ViewCount/ViewCount';
 import UploadedAtTime from '../UploadedAtTime/UploadedAtTime';
 import { useVideoDurationLabel } from './useVideoDurationLabel';
+import { formatVideoDuration } from './videoDuration';
 import TrillerSideCardMoreModal from './TrillerSideCardMoreModal';
 import './TrillerSideCard.css';
 
@@ -44,8 +45,13 @@ const TrillerSideCard = ({ triller, onSelect, loading = false }) => {
   const title = pageLoading ? '' : getLocalizedField(triller?.title, contentLang);
   const videoImg = pageLoading ? '' : getLocalizedField(triller?.videoImg, contentLang) || '';
   const videoSrc = pageLoading ? '' : getLocalizedField(triller?.video, contentLang) || '';
+  const jsonDurationSeconds = pageLoading ? null : Number(triller?.duration);
+  const hasJsonDuration = Number.isFinite(jsonDurationSeconds) && jsonDurationSeconds > 0;
 
-  const { label: durationLabel, ready: durationReady } = useVideoDurationLabel(videoSrc);
+  const { label: probedDurationLabel } = useVideoDurationLabel(hasJsonDuration ? '' : videoSrc);
+  const durationLabel = hasJsonDuration
+    ? formatVideoDuration(jsonDurationSeconds)
+    : probedDurationLabel;
   const {
     showSkeleton: showImgSkeleton,
     imgRef,
@@ -68,9 +74,7 @@ const TrillerSideCard = ({ triller, onSelect, loading = false }) => {
     };
   }, [pageLoading, triller?.id, title, videoImg]);
 
-  const waitingMedia =
-    !pageLoading &&
-    ((Boolean(videoImg) && showImgSkeleton) || (Boolean(videoSrc) && !durationReady));
+  const waitingMedia = !pageLoading && Boolean(videoImg) && showImgSkeleton;
 
   const showSkeleton = pageLoading || waitingMedia;
 

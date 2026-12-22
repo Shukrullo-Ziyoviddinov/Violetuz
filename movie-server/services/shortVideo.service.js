@@ -1,5 +1,6 @@
 const ShortVideoModel = require('../models/ShortVideo.model');
 const { badRequest, notFound } = require('../utils/errors');
+const { resolveLocalizedThumbImg } = require('../utils/shortThumbExtractor');
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -27,7 +28,7 @@ class ShortVideoService {
       query.type = String(filters.type).trim();
     }
 
-    const fields = filters.homeCards ? { id: 1, movieId: 1, type: 1, video: 1 } : undefined;
+    const fields = filters.homeCards ? { id: 1, movieId: 1, type: 1, video: 1, thumbImg: 1 } : undefined;
     const items = await ShortVideoModel.find(query, fields).sort({ id: 1 }).lean();
     return items.map(stripMongoId);
   }
@@ -60,6 +61,10 @@ class ShortVideoService {
     const { id: _oldId, ...rest } = data || {};
     if (rest.type) {
       rest.type = String(rest.type).trim();
+    }
+
+    if (rest.video && (!rest.thumbImg?.uz || !rest.thumbImg?.ru)) {
+      rest.thumbImg = await resolveLocalizedThumbImg(rest.video, rest.thumbImg);
     }
 
     const item = new ShortVideoModel(rest);

@@ -101,6 +101,7 @@ const captureStillFrame = (el, src) => {
  */
 const ShortsVideoThumb = ({
   videoSrc = '',
+  thumbImg = '',
   className = 'shorts-video-thumb',
   still = false,
   loading = false,
@@ -129,21 +130,24 @@ const ShortsVideoThumb = ({
   const sourceActivated = Boolean(videoSrc && activatedSrc === videoSrc);
   const canPreload = autoPlay ? visible || sourceActivated : !deferMedia || visible || sourceActivated;
   const cachedStill = still ? readCachedStillFrame(videoSrc) : null;
+  const [thumbImgFailed, setThumbImgFailed] = useState(false);
+  const usePosterImg = Boolean(still && thumbImg && !thumbImgFailed);
   const [stillFrameUrl, setStillFrameUrl] = useState(cachedStill);
   const [ready, setReady] = useState(Boolean(cachedStill));
   const [failed, setFailed] = useState(false);
-  const [stillSlotGranted, setStillSlotGranted] = useState(!still || Boolean(cachedStill));
+  const [stillSlotGranted, setStillSlotGranted] = useState(!still || usePosterImg || Boolean(cachedStill));
 
   useEffect(() => {
     const nextCached = still ? readCachedStillFrame(videoSrc) : null;
+    setThumbImgFailed(false);
     setStillFrameUrl(nextCached);
     setReady(Boolean(nextCached));
     setFailed(false);
-    setStillSlotGranted(!still || Boolean(nextCached));
-  }, [videoSrc, still]);
+    setStillSlotGranted(!still || Boolean(thumbImg) || Boolean(nextCached));
+  }, [videoSrc, thumbImg, still]);
 
   useEffect(() => {
-    if (!still || stillFrameUrl || ready || failed || !canPreload || (deferMedia && !visible)) {
+    if (!still || usePosterImg || stillFrameUrl || ready || failed || !canPreload || (deferMedia && !visible)) {
       return undefined;
     }
     let active = true;
@@ -372,8 +376,8 @@ const ShortsVideoThumb = ({
     tryNextSeek();
   };
 
-  const showSkeleton = loading || (Boolean(videoSrc) && !ready && !failed);
-  const allowVideoMount = !failed && videoSrc && (!autoPlay || canPreload) && (!still || stillSlotGranted);
+  const showSkeleton = loading || ((Boolean(videoSrc) || usePosterImg) && !ready && !failed);
+  const allowVideoMount = !usePosterImg && !failed && videoSrc && (!autoPlay || canPreload) && (!still || stillSlotGranted);
 
   return (
     <div
@@ -392,7 +396,21 @@ const ShortsVideoThumb = ({
         />
       )}
       </div>
-      {still && stillFrameUrl ? (
+      {usePosterImg ? (
+        <img
+          src={canPreload ? thumbImg : undefined}
+          alt=""
+          className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
+          loading={deferMedia && !visible ? 'lazy' : 'eager'}
+          decoding="async"
+          draggable={false}
+          onLoad={markReady}
+          onError={() => {
+            setThumbImgFailed(true);
+            setReady(false);
+          }}
+        />
+      ) : still && stillFrameUrl ? (
         <img
           src={stillFrameUrl}
           alt=""

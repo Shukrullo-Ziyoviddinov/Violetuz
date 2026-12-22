@@ -32,7 +32,11 @@ const SearchShortsCard = ({ item, onOpen }) => {
         }
       }}
     >
-      <ShortsVideoThumb videoSrc={videoSrc} still>
+      <ShortsVideoThumb
+        videoSrc={videoSrc}
+        thumbImg={item?.thumbImg?.[contentLang] || item?.thumbImg?.uz || item?.thumbImg?.ru || ''}
+        still
+      >
         {item?.id != null ? (
           <ViewCount
             itemId={item.id}

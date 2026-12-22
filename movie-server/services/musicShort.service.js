@@ -1,5 +1,6 @@
 const MusicShortModel = require('../models/MusicShort.model');
 const { badRequest, notFound } = require('../utils/errors');
+const { resolveLocalizedThumbImg } = require('../utils/shortThumbExtractor');
 
 const storedArtistId = (value) => {
   if (value == null || value === '') return [];
@@ -105,6 +106,10 @@ class MusicShortService {
     }
     if (rest.artistId) {
       rest.artistId = storedArtistId(rest.artistId);
+    }
+
+    if (rest.video && (!rest.thumbImg?.uz || !rest.thumbImg?.ru)) {
+      rest.thumbImg = await resolveLocalizedThumbImg(rest.video, rest.thumbImg);
     }
 
     const item = new MusicShortModel(rest);

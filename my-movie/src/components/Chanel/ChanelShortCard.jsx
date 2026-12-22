@@ -15,6 +15,7 @@ const ChanelShortCard = ({ item, layout = 'grid' }) => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const videoSrc = item?.video?.[contentLang] || item?.video?.uz || item?.video?.ru || '';
+  const thumbImg = item?.thumbImg?.[contentLang] || item?.thumbImg?.uz || item?.thumbImg?.ru || '';
   const row = layout === 'row';
 
   const open = () => {
@@ -35,7 +36,7 @@ const ChanelShortCard = ({ item, layout = 'grid' }) => {
         }
       }}
     >
-      <ShortsVideoThumb videoSrc={videoSrc} still>
+      <ShortsVideoThumb videoSrc={videoSrc} thumbImg={thumbImg} still>
         {item?.id != null ? (
           <ViewCount
             itemId={item.id}

@@ -140,6 +140,11 @@ const trillerSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    duration: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
   },
   {
     strict: true,
