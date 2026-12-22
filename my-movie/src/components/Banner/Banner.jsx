@@ -37,6 +37,24 @@ const BANNER_IMAGE_READY_TIMEOUT_MS = 5000;
 /** Rasm ko‘rinib turadi, keyin video */
 const BANNER_VIDEO_REVEAL_MS = 5000;
 const READY_BANNER_SRCS = new Set();
+const PRELOADED_IMG_CACHE = new Map();
+
+const cachePreloadImage = (src, fetchPriority, onDone) => {
+    if (!src) return null;
+    const cached = PRELOADED_IMG_CACHE.get(src);
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+        onDone(src);
+        return null;
+    }
+    const img = new Image();
+    if (fetchPriority) img.fetchPriority = fetchPriority;
+    const finish = () => onDone(src);
+    img.onload = finish;
+    img.onerror = finish;
+    img.src = src;
+    PRELOADED_IMG_CACHE.set(src, img);
+    return img;
+};
 
 const Banner = () => {
     const navigate = useNavigate();
@@ -178,13 +196,8 @@ const Banner = () => {
                 return;
             }
 
-            const img = new Image();
-            img.fetchPriority = 'high';
-            const onDone = () => markSrcReady(src);
-            img.onload = onDone;
-            img.onerror = onDone;
-            img.src = src;
-            preloaders.push(img);
+            const img = cachePreloadImage(src, 'high', markSrcReady);
+            if (img) preloaders.push(img);
         });
 
         const timeoutId = window.setTimeout(() => {
@@ -219,13 +232,8 @@ const Banner = () => {
                 markSrcReady(src);
                 return;
             }
-            const img = new Image();
-            img.fetchPriority = 'low';
-            const onDone = () => markSrcReady(src);
-            img.onload = onDone;
-            img.onerror = onDone;
-            img.src = src;
-            preloaders.push(img);
+            const img = cachePreloadImage(src, 'low', markSrcReady);
+            if (img) preloaders.push(img);
         });
         return () => {
             preloaders.forEach((img) => {
@@ -850,7 +858,6 @@ const Banner = () => {
                         playsInline
                         preload={showCenterVideo && bannerInView ? 'metadata' : 'none'}
                         draggable={false}
-                        onLoadedData={() => setCenterVideoReady(true)}
                         onPlaying={() => setCenterVideoReady(true)}
                         onEnded={handleVideoEnded}
                     />
