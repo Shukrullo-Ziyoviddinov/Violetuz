@@ -248,7 +248,7 @@ const SimilarTrailers = ({
           fetchNextPage(PAGE_SIZE);
         }
       },
-      { root: scrollRoot, rootMargin: '200px 0px' }
+      { root: scrollRoot, rootMargin: '0px' }
     );
     observer.observe(node);
     return () => observer.disconnect();
