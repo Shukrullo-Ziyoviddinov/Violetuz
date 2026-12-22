@@ -21,7 +21,7 @@ export function useHomeMovieCards(movieIds, { priority = 1 } = {}) {
       }
       return (await Promise.all(pages)).flat();
     },
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
   return {
     movies: home ? query.data ?? EMPTY_CARDS : undefined,

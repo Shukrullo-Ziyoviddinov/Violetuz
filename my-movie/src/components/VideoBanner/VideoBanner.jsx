@@ -21,6 +21,7 @@ const RATING_IMGS = {
 
 const RATING_SKELETON_COUNT = 4;
 const VIDEO_READY_TIMEOUT_MS = 20000;
+const READY_VIDEO_BANNER_SRCS = new Set();
 
 /** Bitta banner kartochkasi — video + title/name/rating to‘liq tayyor bo‘lguncha skeleton */
 const VideoBannerCard = ({
@@ -35,16 +36,16 @@ const VideoBannerCard = ({
   cardRef,
   videoRef,
   deferMedia = false,
+  isCurrent = false,
 }) => {
   const videoElRef = useRef(null);
   const cardNode = useRef(null);
   const visible = useSectionInView(cardNode);
-  const canPreload = !deferMedia || visible;
-  const [videoReady, setVideoReady] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-
+  const canPreload = !deferMedia || visible || isCurrent;
   const isMovie = banner.type === 'movie';
   const videoSrc = normalizeImagePath(banner.video || '');
+  const [videoReady, setVideoReady] = useState(() => Boolean(videoSrc && READY_VIDEO_BANNER_SRCS.has(videoSrc)));
+  const [videoFailed, setVideoFailed] = useState(false);
 
   const bannerTitleRaw =
     typeof banner.titleImage === 'string'
@@ -120,7 +121,7 @@ const VideoBannerCard = ({
     useImagesReadyMap(ratingEntries);
 
   useEffect(() => {
-    setVideoReady(false);
+    setVideoReady(Boolean(videoSrc && READY_VIDEO_BANNER_SRCS.has(videoSrc)));
     setVideoFailed(false);
   }, [videoSrc, banner.id]);
 
@@ -130,6 +131,7 @@ const VideoBannerCard = ({
     const check = () => {
       const el = videoElRef.current;
       if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        READY_VIDEO_BANNER_SRCS.add(videoSrc);
         setVideoReady(true);
         setVideoFailed(false);
       }
@@ -155,6 +157,7 @@ const VideoBannerCard = ({
   const markVideoReady = (e) => {
     const el = e?.currentTarget || videoElRef.current;
     if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (videoSrc) READY_VIDEO_BANNER_SRCS.add(videoSrc);
       setVideoReady(true);
       setVideoFailed(false);
     }
@@ -230,14 +233,14 @@ const VideoBannerCard = ({
             ref={setVideoNode}
             key={videoSrc}
             className={`video-banner-video${showVideoSkeleton ? ' video-banner-video--loading' : ''}`}
-            src={videoSrc}
+            src={canPreload ? videoSrc : undefined}
             muted={!unmuted}
             playsInline
-            preload={canPreload ? 'metadata' : 'none'}
+            preload={canPreload && isCurrent ? 'auto' : canPreload ? 'metadata' : 'none'}
             autoPlay={false}
             onLoadedData={markVideoReady}
-            onLoadedMetadata={markVideoReady}
             onCanPlay={markVideoReady}
+            onPlaying={markVideoReady}
             onError={() => {
               setVideoFailed(true);
               setVideoReady(false);
@@ -523,7 +526,7 @@ const VideoBanner = ({ typeFilter }) => {
         >
           {showSectionSkeleton
             ? renderSkeletonCard('video-banner-section-skeleton')
-            : filteredBanners.map((banner) => {
+            : filteredBanners.map((banner, index) => {
                 const isMovie = banner.type === 'movie';
                 const movie = isMovie
                   ? (Array.isArray(bannerMovies) ? bannerMovies : []).find((m) =>
@@ -539,6 +542,7 @@ const VideoBanner = ({ typeFilter }) => {
                     contentLang={contentLang}
                     moviesLoading={bannerMoviesLoading}
                     deferMedia={Boolean(homeCards.movies)}
+                    isCurrent={index === currentIndex}
                     unmuted={Boolean(unmutedIds[banner.id])}
                     onToggleMute={toggleMute}
                     onEnded={handleVideoEnded}

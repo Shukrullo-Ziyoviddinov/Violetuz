@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const SOFT_TIMEOUT_MS = 12000;
+const READY_IMG_CACHE = new Map();
+
+const isCachedImgReady = (src) => {
+  if (!src) return false;
+  const cached = READY_IMG_CACHE.get(src);
+  return Boolean(cached && cached.complete && cached.naturalWidth > 0);
+};
 
 /** Kesh hit bo‘lsa ham skeleton kamida 1–2 frame ko‘rinsin (refresh miltillashini oldini oladi) */
 function afterPaint(cb) {
@@ -20,7 +27,7 @@ function afterPaint(cb) {
  * @returns {{ ready: boolean, failed: boolean, showSkeleton: boolean, imgRef: function, onLoad: function, onError: function }}
  */
 export function useImageReady(src) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => isCachedImgReady(src));
   const [failed, setFailed] = useState(false);
   const imgRef = useRef(null);
   const srcRef = useRef(src);
@@ -39,6 +46,11 @@ export function useImageReady(src) {
 
   useEffect(() => {
     genRef.current += 1;
+    if (isCachedImgReady(src)) {
+      setReady(true);
+      setFailed(false);
+      return;
+    }
     setReady(false);
     setFailed(false);
     if (!src) {
@@ -88,10 +100,14 @@ export function useImageReady(src) {
     }
 
     const pre = new Image();
-    pre.onload = () => finish(true);
+    pre.onload = () => {
+      if (pre.naturalWidth > 0) READY_IMG_CACHE.set(src, pre);
+      finish(true);
+    };
     pre.onerror = () => finish(false);
     pre.src = src;
     if (pre.complete) {
+      if (pre.naturalWidth > 0) READY_IMG_CACHE.set(src, pre);
       finish(pre.naturalWidth > 0);
     }
 
@@ -141,19 +157,31 @@ export function useImageReady(src) {
  */
 export function useImagesReadyMap(entries) {
   const key = entries.map((e) => `${e.key}:${e.src}`).join('|');
-  const [readyMap, setReadyMap] = useState({});
+  const [readyMap, setReadyMap] = useState(() => {
+    const initial = {};
+    entries.forEach(({ key: k, src }) => {
+      if (!src || isCachedImgReady(src)) initial[k] = true;
+    });
+    return initial;
+  });
 
   useEffect(() => {
-    setReadyMap({});
+    const initial = {};
+    entries.forEach(({ key: k, src }) => {
+      if (!src || isCachedImgReady(src)) initial[k] = true;
+    });
+    setReadyMap(initial);
     if (!entries.length) return undefined;
 
     const cleanups = entries.map(({ key: k, src }) => {
-      if (!src) {
-        setReadyMap((p) => ({ ...p, [k]: true }));
+      if (!src || isCachedImgReady(src)) {
         return () => {};
       }
       const pre = new Image();
-      const done = () => setReadyMap((p) => (p[k] ? p : { ...p, [k]: true }));
+      const done = () => {
+        if (pre.complete && pre.naturalWidth > 0) READY_IMG_CACHE.set(src, pre);
+        setReadyMap((p) => (p[k] ? p : { ...p, [k]: true }));
+      };
       pre.onload = done;
       pre.onerror = done;
       pre.src = src;
