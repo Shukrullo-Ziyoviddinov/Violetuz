@@ -69,8 +69,8 @@ export const fetchAllTrillers = async ({ isLoggedIn = false, localHistory, video
   return fetchGuestTrillers({ localHistory, videoProgress, signal });
 };
 
-export const fetchTrillerById = async (id) => {
-  const data = await fetchJson(`${API_BASE_URL}/trillers/${encodeURIComponent(id)}`);
+export const fetchTrillerById = async (id, signal) => {
+  const data = await fetchJson(`${API_BASE_URL}/trillers/${encodeURIComponent(id)}`, { signal });
   return isTrillerLike(data?.data) ? data.data : null;
 };
 

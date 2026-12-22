@@ -7,6 +7,7 @@
 
 'use strict';
 
+const { createHash } = require('node:crypto');
 const trillerService = require('../../services/triller.service');
 const { UserMovieProgress } = require('../../recommendation/models');
 const { sanitizeLocalHistory } = require('../../recommendation/services/guestAffinityBuilder.service');
@@ -91,36 +92,83 @@ const userAgeOf = (value) => {
   return age;
 };
 
+const SNAPSHOT_TTL_MS = 2 * 60 * 1000;
+const MAX_SNAPSHOTS = 200;
+const snapshotCache = new Map();
+const inflightSnapshots = new Map();
+
+const viewerSnapshotKey = (input = {}) => {
+  if (hasAccount(input.userId)) {
+    return `account:${String(input.userId)}`;
+  }
+  const payload = {
+    localHistory: Array.isArray(input.localHistory) ? input.localHistory : [],
+    videoProgress: Array.isArray(input.videoProgress) ? input.videoProgress : [],
+    userAge: userAgeOf(input.userAge) ?? null,
+  };
+  const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  return `guest:${digest}`;
+};
+
+const rememberSnapshot = (key, items) => {
+  if (snapshotCache.size >= MAX_SNAPSHOTS) {
+    const oldestKey = snapshotCache.keys().next().value;
+    if (oldestKey !== undefined) snapshotCache.delete(oldestKey);
+  }
+  snapshotCache.set(key, {
+    items,
+    expiresAt: Date.now() + SNAPSHOT_TTL_MS,
+  });
+};
+
 /**
  * @param {{ userId?: *, localHistory?: unknown, videoProgress?: unknown, userAge?: number }} [input]
  * @returns {Promise<Object[]>}
  */
 const serveTrillerList = async (input = {}) => {
-  const videos = await trillerService.getAll();
-  const account = hasAccount(input.userId);
-
-  const taste = account
-    ? await readTaste({ userId: input.userId })
-    : await readTaste({ localHistory: input.localHistory });
-
-  if (!taste || taste.ok === false) {
-    throw badRequest(taste?.error || 'Did o‘qilmadi');
+  const key = viewerSnapshotKey(input);
+  const cached = snapshotCache.get(key);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.items;
   }
 
-  const [completionById, recentMovies] = await Promise.all([
-    account ? accountCompletion(input.userId) : Promise.resolve(guestCompletion(input.videoProgress)),
-    account ? accountRecentMovies(input.userId) : Promise.resolve(guestRecentMovies(input.localHistory)),
-  ]);
+  if (inflightSnapshots.has(key)) {
+    return inflightSnapshots.get(key);
+  }
 
-  const row = assembleTrillerRow({
-    videos,
-    completionById,
-    recentMovies,
-    taste,
-    userAge: userAgeOf(input.userAge),
+  const job = (async () => {
+    const videos = await trillerService.getAll();
+    const account = hasAccount(input.userId);
+
+    const taste = account
+      ? await readTaste({ userId: input.userId })
+      : await readTaste({ localHistory: input.localHistory });
+
+    if (!taste || taste.ok === false) {
+      throw badRequest(taste?.error || 'Did o‘qilmadi');
+    }
+
+    const [completionById, recentMovies] = await Promise.all([
+      account ? accountCompletion(input.userId) : Promise.resolve(guestCompletion(input.videoProgress)),
+      account ? accountRecentMovies(input.userId) : Promise.resolve(guestRecentMovies(input.localHistory)),
+    ]);
+
+    const row = assembleTrillerRow({
+      videos,
+      completionById,
+      recentMovies,
+      taste,
+      userAge: userAgeOf(input.userAge),
+    });
+
+    rememberSnapshot(key, row.order);
+    return row.order;
+  })().finally(() => {
+    inflightSnapshots.delete(key);
   });
 
-  return row.order;
+  inflightSnapshots.set(key, job);
+  return job;
 };
 
 module.exports = {

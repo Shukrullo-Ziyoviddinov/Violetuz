@@ -1,10 +1,11 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { getLocalizedField } from '../../utils/shortsMovieUtils';
-import { useTrillerList } from '../../hooks/useTrillerList';
+import { fetchTrillerById } from '../../api/trillersApi';
+import { usePagedTrillers } from '../../hooks/usePagedTrillers';
 import { fetchMovieById } from '../../api/moviesApi';
 import VideoPlayerControls from '../VideoPlayerControls/VideoPlayerControls';
 import { MINI_VIDEO_KIND } from '../../MiniVideo/miniVideoSession';
@@ -26,7 +27,11 @@ const SHEET_FLING_VELOCITY = 0.72;
 const SHEET_FLING_MIN_RATIO = 0.18;
 const SHEET_SETTLE_MS = 420;
 const SIDE_SKELETON_COUNT = 6;
+const SIDE_PAGE_SIZE = 6;
 const GENRE_RESET_SKELETON_MS = 700;
+const trillerRetry = (count, error) => count < 2 && ![409, 410].includes(error?.status);
+const trillerRetryDelay = (attemptIndex, error) =>
+  error?.status === 429 ? 1500 : Math.min(800 * (attemptIndex + 1), 2500);
 
 const TrillerCommentsSkeleton = ({ className = '', count = 4 }) => (
   <div className={`triller-comments${className ? ` ${className}` : ''}`} aria-hidden="true">
@@ -93,13 +98,63 @@ const Triller = ({ activeId }) => {
   const [sheetSettling, setSheetSettling] = useState(null);
   const [sheetSnap, setSheetSnap] = useState(false);
 
-  const { data: list = [], isPending, isError } = useTrillerList();
+  const hasActiveId = activeId != null && String(activeId) !== '';
+  const activeQuery = useQuery({
+    queryKey: ['triller-detail', String(activeId || '')],
+    queryFn: ({ signal }) => fetchTrillerById(activeId, signal),
+    enabled: hasActiveId,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
+  const getSideLimit = useCallback(() => SIDE_PAGE_SIZE, []);
+  const {
+    items: list = [],
+    hasLoaded: sideHasLoaded,
+    isLoading: isSideLoading,
+    hasMore,
+    isFetchingNextPage,
+    fetchNextPage,
+    error: sideError,
+    refresh: refreshSide,
+  } = usePagedTrillers({
+    enabled: true,
+    getLimit: getSideLimit,
+    preserveOrder: true,
+    retry: trillerRetry,
+    retryDelay: trillerRetryDelay,
+  });
 
   const activeTriller = useMemo(() => {
-    if (!list.length) return null;
-    const found = list.find((item) => String(item.id) === String(activeId));
-    return found || list[0];
-  }, [list, activeId]);
+    if (hasActiveId) {
+      return activeQuery.data ?? null;
+    }
+    return list[0] ?? null;
+  }, [hasActiveId, activeQuery.data, list]);
+
+  const isPending = hasActiveId
+    ? activeQuery.isPending
+    : !sideHasLoaded && isSideLoading;
+  const isError = hasActiveId
+    ? activeQuery.isError
+    : Boolean(sideError && list.length === 0);
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !hasMore || isFetchingNextPage || sideError || listResetting) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          fetchNextPage(SIDE_PAGE_SIZE);
+        }
+      },
+      { root: null, rootMargin: '0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, isFetchingNextPage, sideError, listResetting, fetchNextPage, list.length, selectedGenre]);
 
   const franchiseMovieId = activeTriller?.franchiseMovieId;
   const { data: promoMovie = null } = useQuery({
@@ -601,7 +656,8 @@ const Triller = ({ activeId }) => {
     ? { '--triller-sheet-progress': sheetDragProgress }
     : undefined;
 
-  const sideItems = showLoading || listResetting
+  const sideLoading = showLoading || listResetting || (!sideHasLoaded && isSideLoading);
+  const sideItems = sideLoading
     ? Array.from({ length: SIDE_SKELETON_COUNT }, (_, i) => ({ id: `sk-side-${i}` }))
     : filteredSideTrillers;
 
@@ -809,11 +865,25 @@ const Triller = ({ activeId }) => {
             )}
             <div className="triller-side-list">
               {sideItems.map((item) =>
-                showLoading || listResetting ? (
+                sideLoading ? (
                   <TrillerSideCard key={item.id} loading />
                 ) : (
                   <TrillerSideCard key={item.id} triller={item} onSelect={handleSelect} />
                 )
+              )}
+              {!sideLoading && (hasMore || isFetchingNextPage) && !sideError && (
+                <>
+                  <div ref={loadMoreRef} aria-hidden="true" style={{ height: 1 }} />
+                  <TrillerSideCard loading />
+                  <TrillerSideCard loading />
+                </>
+              )}
+              {!sideLoading && sideError && (
+                <div className="triller-side-refresh-wrap" role="alert">
+                  <button type="button" className="triller-side-refresh-btn" onClick={refreshSide}>
+                    {t('trailerFeed.refresh', 'Yangilash')}
+                  </button>
+                </div>
               )}
             </div>
           </aside>
