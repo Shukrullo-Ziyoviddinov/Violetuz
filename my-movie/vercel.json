@@ -4,7 +4,7 @@
   "outputDirectory": "build",
   "headers": [
     {
-      "source": "/img/(.*)",
+      "source": "/(img|video)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

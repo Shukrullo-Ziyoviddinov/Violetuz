@@ -3,6 +3,52 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 
 const VIDEO_READY_TIMEOUT_MS = 20000;
+const STILL_CACHE_PREFIX = 'vp:short-still:';
+const STILL_FRAME_CACHE = new Map();
+
+const readCachedStillFrame = (src) => {
+  if (!src) return null;
+  if (STILL_FRAME_CACHE.has(src)) return STILL_FRAME_CACHE.get(src);
+  try {
+    const stored = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`${STILL_CACHE_PREFIX}${src}`) : null;
+    if (stored) {
+      STILL_FRAME_CACHE.set(src, stored);
+      return stored;
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  return null;
+};
+
+const captureStillFrame = (el, src) => {
+  if (!el || !src || !el.videoWidth || !el.videoHeight) return null;
+  if (STILL_FRAME_CACHE.has(src)) return STILL_FRAME_CACHE.get(src);
+  try {
+    const maxW = 320;
+    const scale = el.videoWidth > maxW ? maxW / el.videoWidth : 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(el.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(el.videoHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+    if (!dataUrl || dataUrl.length < 64) return null;
+    STILL_FRAME_CACHE.set(src, dataUrl);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(`${STILL_CACHE_PREFIX}${src}`, dataUrl);
+      }
+    } catch {
+      /* ignore quota errors */
+    }
+    return dataUrl;
+  } catch {
+    /* cross-origin video without CORS */
+    return null;
+  }
+};
 
 /**
  * Shorts grid/home thumb — skeleton until preview video has real frames
@@ -37,13 +83,17 @@ const ShortsVideoThumb = ({
   const [activatedSrc, setActivatedSrc] = useState(null);
   const sourceActivated = Boolean(videoSrc && activatedSrc === videoSrc);
   const canPreload = autoPlay ? visible || sourceActivated : !deferMedia || visible || sourceActivated;
-  const [ready, setReady] = useState(false);
+  const cachedStill = still ? readCachedStillFrame(videoSrc) : null;
+  const [stillFrameUrl, setStillFrameUrl] = useState(cachedStill);
+  const [ready, setReady] = useState(Boolean(cachedStill));
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setReady(false);
+    const nextCached = still ? readCachedStillFrame(videoSrc) : null;
+    setStillFrameUrl(nextCached);
+    setReady(Boolean(nextCached));
     setFailed(false);
-  }, [videoSrc]);
+  }, [videoSrc, still]);
 
   useEffect(() => {
     if (!autoPlay) return undefined;
@@ -144,7 +194,7 @@ const ShortsVideoThumb = ({
   }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready, canPreload]);
 
   useEffect(() => {
-    if (!canPreload || (deferMedia && !visible) || !videoSrc || ready || failed) return undefined;
+    if (!canPreload || (deferMedia && !visible) || !videoSrc || ready || failed || stillFrameUrl) return undefined;
 
     const check = () => {
       const el = videoRef.current;
@@ -192,31 +242,29 @@ const ShortsVideoThumb = ({
       setFailed(false);
       return;
     }
-    const duration = el.duration;
-    const target = Number.isFinite(duration) && duration > 0.4
-      ? Math.min(0.5, duration * 0.03)
-      : 0.1;
     const finish = () => {
       el.pause();
       if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
       el.dataset.stillHeld = '1';
+      const captured = captureStillFrame(el, videoSrc);
+      if (captured) setStillFrameUrl(captured);
       setReady(true);
       setFailed(false);
     };
-    if (target > 0.05 && el.currentTime < 0.05) {
-      const onSeeked = () => {
-        el.removeEventListener('seeked', onSeeked);
-        finish();
-      };
-      el.addEventListener('seeked', onSeeked);
-      try {
-        el.currentTime = target;
-        return;
-      } catch {
-        el.removeEventListener('seeked', onSeeked);
-      }
+    if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      finish();
+      return;
     }
-    finish();
+    const onSeeked = () => {
+      el.removeEventListener('seeked', onSeeked);
+      finish();
+    };
+    el.addEventListener('seeked', onSeeked);
+    try {
+      el.currentTime = 0.05;
+    } catch {
+      el.removeEventListener('seeked', onSeeked);
+    }
   };
 
   const showSkeleton = loading || (Boolean(videoSrc) && !ready && !failed);
@@ -238,7 +286,15 @@ const ShortsVideoThumb = ({
         />
       )}
       </div>
-      {!failed && videoSrc && (!autoPlay || canPreload) && (
+      {still && stillFrameUrl ? (
+        <img
+          src={stillFrameUrl}
+          alt=""
+          className="shorts-video-preview"
+          decoding="async"
+          draggable={false}
+        />
+      ) : !failed && videoSrc && (!autoPlay || canPreload) ? (
         <video
           ref={videoRef}
           key={videoSrc}
@@ -246,7 +302,7 @@ const ShortsVideoThumb = ({
           muted={muted}
           loop={!still && !autoPlay}
           playsInline
-          preload={canPreload && (!deferMedia || visible) ? (still ? 'metadata' : 'auto') : 'none'}
+          preload={canPreload && (!deferMedia || visible) ? 'auto' : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
@@ -254,7 +310,7 @@ const ShortsVideoThumb = ({
           onPlay={still ? (e) => e.currentTarget.pause() : undefined}
           onError={markFailed}
         />
-      )}
+      ) : null}
       {canPreload ? children : null}
     </div>
   );
