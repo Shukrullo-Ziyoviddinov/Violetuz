@@ -158,8 +158,9 @@ const HorizontalScroll = ({
     const itemWidth = getItemWidth();
     const maxScroll = getMaxScroll();
     if (itemWidth <= 0 || maxScroll <= 0) return 0;
-    // Kam kartochkada floor(maxScroll/itemWidth)=0 bo‘lib, index 0 ham oxirga yopishib qolardi
-    return Math.max(1, Math.ceil(maxScroll / itemWidth));
+    const childCount = trackRef.current?.children?.length ?? 0;
+    const byScroll = Math.max(1, Math.ceil(maxScroll / itemWidth));
+    return childCount > 0 ? Math.min(byScroll, childCount - 1) : byScroll;
   };
 
   const snapToItemBoundary = (value) => {

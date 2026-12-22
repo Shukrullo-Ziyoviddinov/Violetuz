@@ -8,6 +8,7 @@ import { useSectionInView } from '../../paged-list/useSectionInView';
 import { normalizeImagePath } from '../../utils/utils';
 import { matchId } from '../../utils/musicDataUtils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
+import VideoLoader from '../VideoLoader/VideoLoader';
 import { useImageReady, useImagesReadyMap } from '../../utils/useImageReady';
 import { formatMovieRating } from '../Rating/CalculateRating';
 import './VideoBanner.css';
@@ -45,6 +46,7 @@ const VideoBannerCard = ({
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [inViewport, setInViewport] = useState(false);
+  const [videoEl, setVideoEl] = useState(null);
 
   const bannerTitleRaw =
     typeof banner.titleImage === 'string'
@@ -233,6 +235,7 @@ const VideoBannerCard = ({
   const setVideoNode = useCallback(
     (el) => {
       videoElRef.current = el;
+      setVideoEl(el);
       if (typeof videoRef === 'function') videoRef(el);
       else if (videoRef) videoRef.current = el;
     },
@@ -287,6 +290,7 @@ const VideoBannerCard = ({
           />
         )}
         <div className="video-banner-overlay" />
+        {!showVideoSkeleton && !videoFailed && <VideoLoader video={videoEl} />}
         {!showVideoSkeleton && (
           <button
             type="button"
@@ -605,7 +609,7 @@ const VideoBanner = ({ typeFilter }) => {
         ) : (
           filteredBanners.length > 1 && (
             <span className="video-banner-counter">
-              {currentIndex + 1}/{filteredBanners.length}
+              {Math.min(currentIndex + 1, filteredBanners.length)}/{filteredBanners.length}
             </span>
           )
         )}
