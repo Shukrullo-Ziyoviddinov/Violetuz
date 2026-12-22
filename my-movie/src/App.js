@@ -52,14 +52,13 @@ import LikeHistoryPage from './pages/LikeHistoryPage';
 import RatingPage from './pages/RatingPage';
 import TrailerPage from './pages/TrailerPage';
 import TrillerPage from './pages/TrillerPage';
-import { menuImports } from './menuImports';
+import MessagePage from './pages/MessagePage';
+import ChatsPage from './pages/ChatsPage';
+import GroupChatsPage from './pages/GroupChatsPage';
+import GroupInvitePage from './pages/GroupInvitePage';
 import { store, persistor } from './store/store';
 import './App.css';
 
-const MessagePage = lazy(menuImports.messages);
-const ChatsPage = lazy(() => import('./pages/ChatsPage'));
-const GroupChatsPage = lazy(() => import('./pages/GroupChatsPage'));
-const GroupInvitePage = lazy(() => import('./pages/GroupInvitePage'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 const queryClient = new QueryClient({
