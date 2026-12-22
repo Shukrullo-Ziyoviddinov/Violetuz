@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
@@ -156,6 +156,9 @@ function AppShell() {
 
 function CatalogProviders() {
   const { pathname, search, key } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   const { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, musicHome, musicArtistDetail, onDemand, initialKeys } =
     catalogRoutePolicy(pathname, search);
   const [demand, setDemand] = useState(null);
