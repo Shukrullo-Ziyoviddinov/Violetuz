@@ -3,9 +3,9 @@ import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 
 const VIDEO_READY_TIMEOUT_MS = 20000;
-const STILL_CACHE_PREFIX = 'vp:short-still:v3:';
+const STILL_CACHE_PREFIX = 'vp:short-still:v4:';
 const STILL_FRAME_CACHE = new Map();
-const MAX_STILL_CONCURRENT = 2;
+const MAX_STILL_CONCURRENT = 4;
 let activeStillLoads = 0;
 const pendingStillQueue = [];
 
@@ -321,33 +321,55 @@ const ShortsVideoThumb = ({
     const capturedNow = captureStillFrame(el, videoSrc);
     if (capturedNow) {
       el.dataset.stillHeld = '1';
+      el.dataset.stillSeeking = '0';
       setStillFrameUrl(capturedNow);
       setReady(true);
       setFailed(false);
       return;
     }
 
-    // Agar 0.00s kadr qora bo'lsa, 0.4s ga seek qilib haqiqiy kadrni olamiz
-    const duration = el.duration;
-    const target = Number.isFinite(duration) && duration > 0.5
-      ? Math.min(0.5, Math.max(0.3, duration * 0.03))
-      : 0.2;
-    if (el.currentTime < target - 0.02) {
+    // Agar kadr qora (fade-in) bo'lsa, 1.2s / 2.5s gacha seek qilib yorug' kadrni olamiz
+    const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 4;
+    const seekCandidates = [
+      Math.min(1.2, Math.max(0.4, duration * 0.15)),
+      Math.min(2.5, Math.max(0.8, duration * 0.35)),
+    ];
+    let attempt = 0;
+
+    const tryNextSeek = () => {
+      if (attempt >= seekCandidates.length) {
+        finish();
+        return;
+      }
+      const target = seekCandidates[attempt++];
+      if (el.currentTime >= target - 0.05) {
+        tryNextSeek();
+        return;
+      }
       el.dataset.stillSeeking = '1';
       const onSeeked = () => {
         el.removeEventListener('seeked', onSeeked);
-        finish();
+        const captured = captureStillFrame(el, videoSrc);
+        if (captured) {
+          el.dataset.stillHeld = '1';
+          el.dataset.stillSeeking = '0';
+          setStillFrameUrl(captured);
+          setReady(true);
+          setFailed(false);
+          return;
+        }
+        tryNextSeek();
       };
       el.addEventListener('seeked', onSeeked);
       try {
         el.currentTime = target;
-        return;
       } catch {
-        el.dataset.stillSeeking = '0';
         el.removeEventListener('seeked', onSeeked);
+        finish();
       }
-    }
-    finish();
+    };
+
+    tryNextSeek();
   };
 
   const showSkeleton = loading || (Boolean(videoSrc) && !ready && !failed);
