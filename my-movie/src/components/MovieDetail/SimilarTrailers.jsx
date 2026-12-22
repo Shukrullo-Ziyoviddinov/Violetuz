@@ -320,8 +320,8 @@ const SimilarTrailers = ({
             </>
           )}
           {error && (
-            <div role="alert" style={{ padding: '8px 0' }}>
-              <button type="button" onClick={refresh}>
+            <div className="similar-trailers-refresh-wrap" role="alert">
+              <button type="button" className="similar-trailers-refresh-btn" onClick={refresh}>
                 {t('trailerFeed.refresh', 'Yangilash')}
               </button>
             </div>

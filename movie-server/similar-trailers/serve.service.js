@@ -7,6 +7,7 @@
 
 'use strict';
 
+const { createHash } = require('node:crypto');
 const Movie = require('../models/Movie.model');
 const { badRequest } = require('../utils/errors');
 const { collectMovieTrailers } = require('./catalog');
@@ -96,6 +97,31 @@ const loadMovies = async () => {
   return refreshMovies();
 };
 
+const SNAPSHOT_TTL_MS = 2 * 60 * 1000;
+const MAX_SNAPSHOTS = 200;
+const snapshotCache = new Map();
+const inflightSnapshots = new Map();
+
+const viewerSnapshotKey = (input = {}) => {
+  if (hasAccount(input.userId)) {
+    return `account:${String(input.userId)}`;
+  }
+  const history = Array.isArray(input.localHistory) ? input.localHistory : [];
+  const digest = createHash('sha256').update(JSON.stringify(history)).digest('hex');
+  return `guest:${digest}`;
+};
+
+const rememberSnapshot = (key, items) => {
+  if (snapshotCache.size >= MAX_SNAPSHOTS) {
+    const oldestKey = snapshotCache.keys().next().value;
+    if (oldestKey !== undefined) snapshotCache.delete(oldestKey);
+  }
+  snapshotCache.set(key, {
+    items,
+    expiresAt: Date.now() + SNAPSHOT_TTL_MS,
+  });
+};
+
 /**
  * Hisob bo‘lsa faqat hisob. Mehmon local tarixi akkauntga yozilmaydi.
  *
@@ -103,16 +129,35 @@ const loadMovies = async () => {
  * @returns {Promise<Array<Object>>}
  */
 const serveSimilarTrailers = async (input = {}) => {
-  const movies = await loadMovies();
-  const taste = hasAccount(input.userId)
-    ? await readTaste({ userId: input.userId })
-    : await readTaste({ localHistory: input.localHistory });
-
-  if (!taste || taste.ok === false) {
-    throw badRequest(taste?.error || 'Did o‘qilmadi');
+  const key = viewerSnapshotKey(input);
+  const cached = snapshotCache.get(key);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.items;
   }
 
-  return buildSimilarTrailerList(movies, taste);
+  if (inflightSnapshots.has(key)) {
+    return inflightSnapshots.get(key);
+  }
+
+  const job = (async () => {
+    const movies = await loadMovies();
+    const taste = hasAccount(input.userId)
+      ? await readTaste({ userId: input.userId })
+      : await readTaste({ localHistory: input.localHistory });
+
+    if (!taste || taste.ok === false) {
+      throw badRequest(taste?.error || 'Did o‘qilmadi');
+    }
+
+    const items = buildSimilarTrailerList(movies, taste);
+    rememberSnapshot(key, items);
+    return items;
+  })().finally(() => {
+    inflightSnapshots.delete(key);
+  });
+
+  inflightSnapshots.set(key, job);
+  return job;
 };
 
 module.exports = {

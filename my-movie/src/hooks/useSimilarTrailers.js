@@ -33,6 +33,9 @@ export function useSimilarTrailers({ limit = DEFAULT_PAGE_SIZE } = {}) {
     enabled: ready,
     staleTime: 5 * 60_000,
     getLimit: readLimit,
+    retry: (count, error) => count < 2 && ![409, 410].includes(error?.status),
+    retryDelay: (attemptIndex, error) =>
+      error?.status === 429 ? 1500 : Math.min(800 * (attemptIndex + 1), 2500),
     fetchPage: ({ offset, limit: take, signal, version }) =>
       fetchSimilarTrailerWindow({ isLoggedIn, offset, limit: take, version, signal }),
   });

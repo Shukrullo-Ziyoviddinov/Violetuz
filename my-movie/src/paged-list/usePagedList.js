@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { queueHomeRequest } from './homeRequestQueue';
 
@@ -15,12 +15,15 @@ export function usePagedList({
   maxItems = null,
   staleTime = 60_000,
   homePriorityRef,
+  retry: customRetry,
+  retryDelay: customRetryDelay,
 } = {}) {
   const getLimitRef = useRef(getLimit);
   const queryClient = useQueryClient();
   const fetchPageRef = useRef(fetchPage);
   const pendingLimitRef = useRef(null);
   const lastNextRequestRef = useRef(null);
+  const last409ResetAtRef = useRef(0);
   getLimitRef.current = getLimit;
   fetchPageRef.current = fetchPage;
 
@@ -29,7 +32,8 @@ export function usePagedList({
     enabled: Boolean(enabled),
     initialPageParam: 0,
     staleTime,
-    retry: (count, error) => count < 1 && ![409, 410, 429].includes(error?.status),
+    retry: customRetry ?? ((count, error) => count < 1 && ![409, 410, 429].includes(error?.status)),
+    ...(customRetryDelay ? { retryDelay: customRetryDelay } : {}),
     queryFn: ({ pageParam, signal }) => {
       const offset = Math.max(0, Number(pageParam?.offset ?? pageParam) || 0);
       const pending = offset > 0 ? pendingLimitRef.current : null;
@@ -51,6 +55,14 @@ export function usePagedList({
       return lastPage.version ? { offset, version: lastPage.version } : offset;
     },
   });
+
+  useEffect(() => {
+    if (query.error?.status !== 409) return;
+    const now = Date.now();
+    if (now - last409ResetAtRef.current < 10_000) return;
+    last409ResetAtRef.current = now;
+    queryClient.resetQueries({ queryKey, exact: true });
+  }, [query.error, queryClient, queryKey]);
 
   const items = useMemo(() => {
     const flat = (query.data?.pages || []).flatMap((page) => (
