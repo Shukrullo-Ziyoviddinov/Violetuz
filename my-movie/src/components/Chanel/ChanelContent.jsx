@@ -39,7 +39,7 @@ const ChannelSection = ({ title, cards }) => {
 };
 
 const SECTION_ROW_LIMIT = 24;
-const HORIZONTAL_PAGED_KINDS = new Set(['movies', 'trailers', 'clips', 'music']);
+const HORIZONTAL_PAGED_KINDS = new Set(['movies', 'trailers', 'clips', 'music', 'albums', 'concerts', 'videos', 'shorts']);
 
 const renderSectionCard = (kind, item) => {
   if (kind === 'trailers') {
@@ -176,11 +176,21 @@ const renderGridCard = (kind, item) => {
   if (kind === 'trailers') {
     return <ChanelTrailerCard item={item} layout="grid" />;
   }
-  if (kind === 'clips') {
-    return <ChanelClipCard item={item} contentType="klip" layout="grid" />;
+  if (kind === 'clips' || kind === 'concerts') {
+    const contentType = kind === 'clips' ? 'klip' : 'konsert';
+    return <ChanelClipCard item={item} contentType={contentType} layout="grid" />;
   }
   if (kind === 'music') {
     return <ChanelMusicCard item={item} layout="grid" wishlistType="music" />;
+  }
+  if (kind === 'albums') {
+    return <ChanelMusicCard item={item} layout="grid" wishlistType="album" to={`/music/album/${item.id}`} />;
+  }
+  if (kind === 'videos') {
+    return <ChanelPardaCard item={item} layout="grid" />;
+  }
+  if (kind === 'shorts') {
+    return <ChanelShortCard item={item} layout="grid" />;
   }
   return <ChanelContentCard kind="movie" item={item} layout="grid" />;
 };
@@ -189,10 +199,13 @@ const renderGridSkeleton = (kind) => {
   if (kind === 'trailers') {
     return <ChanelTrailerCardSkeleton layout="grid" />;
   }
-  if (kind === 'clips') {
+  if (kind === 'clips' || kind === 'concerts' || kind === 'videos') {
     return <ChanelClipCardSkeleton layout="grid" />;
   }
-  if (kind === 'music') {
+  if (kind === 'shorts') {
+    return <ChanelShortCardSkeleton layout="grid" />;
+  }
+  if (kind === 'music' || kind === 'albums') {
     return <ChanelMusicCardSkeleton layout="grid" />;
   }
   return <ChanelMovieCardSkeleton />;
@@ -366,6 +379,46 @@ const ChanelContent = (props) => {
         <ChannelKindGrid channelId={channelId} kind="music" gridClassName="chanel-music-grid" />
       </>
     );
+  }
+
+  if (
+    filter === 'album' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return <ChannelKindGrid channelId={channelId} kind="albums" gridClassName="chanel-music-grid" />;
+  }
+
+  if (
+    filter === 'konsert' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return <ChannelKindGrid channelId={channelId} kind="concerts" gridClassName="chanel-clip-grid" />;
+  }
+
+  if (
+    filter === 'videos' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return <ChannelKindGrid channelId={channelId} kind="videos" gridClassName="chanel-clip-grid" />;
+  }
+
+  if (
+    filter === 'shorts' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return <ChannelKindGrid channelId={channelId} kind="shorts" gridClassName="chanel-content-shorts" />;
   }
 
   return <ChanelFilteredContent {...props} />;
