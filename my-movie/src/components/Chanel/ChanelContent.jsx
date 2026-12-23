@@ -39,7 +39,7 @@ const ChannelSection = ({ title, cards }) => {
 };
 
 const SECTION_ROW_LIMIT = 24;
-const HORIZONTAL_PAGED_KINDS = new Set(['movies', 'trailers', 'clips']);
+const HORIZONTAL_PAGED_KINDS = new Set(['movies', 'trailers', 'clips', 'music']);
 
 const renderSectionCard = (kind, item) => {
   if (kind === 'trailers') {
@@ -179,6 +179,9 @@ const renderGridCard = (kind, item) => {
   if (kind === 'clips') {
     return <ChanelClipCard item={item} contentType="klip" layout="grid" />;
   }
+  if (kind === 'music') {
+    return <ChanelMusicCard item={item} layout="grid" wishlistType="music" />;
+  }
   return <ChanelContentCard kind="movie" item={item} layout="grid" />;
 };
 
@@ -188,6 +191,9 @@ const renderGridSkeleton = (kind) => {
   }
   if (kind === 'clips') {
     return <ChanelClipCardSkeleton layout="grid" />;
+  }
+  if (kind === 'music') {
+    return <ChanelMusicCardSkeleton layout="grid" />;
   }
   return <ChanelMovieCardSkeleton />;
 };
@@ -345,6 +351,21 @@ const ChanelContent = (props) => {
     !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
   ) {
     return <ChannelKindGrid channelId={channelId} kind="clips" gridClassName="chanel-clip-grid" />;
+  }
+
+  if (
+    filter === 'music' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return (
+      <>
+        <ChanelWeeklyTopMusic channelId={channelId} />
+        <ChannelKindGrid channelId={channelId} kind="music" gridClassName="chanel-music-grid" />
+      </>
+    );
   }
 
   return <ChanelFilteredContent {...props} />;
