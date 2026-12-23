@@ -22,6 +22,10 @@ export const isShareQuote = (card) => {
 
 export const isWideShareQuote = (card) => {
   const kind = shareKindOf(card);
+  if (kind === 'post') {
+    const first = Array.isArray(card?.post?.media) ? card.post.media[0] : null;
+    return first?.type === 'video';
+  }
   return kind === 'trailer' || kind === 'triller' || kind === 'clip' || kind === 'concert' || kind === 'musicMix' || kind === 'clipMix';
 };
 
@@ -102,6 +106,16 @@ export const quoteVideoOf = (source, replyTo) => {
     return paint(fallback);
   }
   const poster = sharePosterOf(card) || imgs[0] || '';
+  if (shareKindOf(card) === 'post') {
+    const first = Array.isArray(card?.post?.media) ? card.post.media[0] : null;
+    if (!first?.url) return null;
+    if (first.type === 'video') {
+      return first.thumbnail
+        ? paint({ poster: first.thumbnail })
+        : paint({ url: first.url, staticFrame: true });
+    }
+    return paint({ poster: first.url });
+  }
   if (!poster) return null;
   if (shareKindOf(card) === 'shorts') return paint({ url: poster, staticFrame: true });
   return paint({ poster });

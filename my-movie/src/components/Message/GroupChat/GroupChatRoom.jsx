@@ -1472,7 +1472,13 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
     const storedPhotos = Array.isArray(item.photoLocal) && item.photoLocal.length ? item.photoLocal : item.photos;
     const photo = String((Array.isArray(storedPhotos) ? storedPhotos : []).find(Boolean) || '').trim();
     const clips = clipCards(item.clips);
-    const moviePoster = sharePosterOf(item.contentShare);
+    const postFirstMedia = shareKindOf(item.contentShare) === 'post' && Array.isArray(item.contentShare?.post?.media)
+      ? item.contentShare.post.media[0]
+      : null;
+    const moviePoster = postFirstMedia
+      ? (postFirstMedia.type === 'video' ? (postFirstMedia.thumbnail || postFirstMedia.url || '') : (postFirstMedia.url || ''))
+      : sharePosterOf(item.contentShare);
+    const postVideoNoThumb = Boolean(postFirstMedia?.type === 'video' && !postFirstMedia.thumbnail && postFirstMedia.url);
     const mixKind = mixQuoteOf(item.contentShare);
     const mixCovers = shareCoversOf(item.contentShare);
     const shareTitle = isShareQuote(item.contentShare)
@@ -1495,7 +1501,7 @@ const GroupChatRoom = ({ groupId, seed = null, inviteSlug = '' }) => {
         ? { video: isWideShareQuote(item.contentShare) ? { ...video, wide: true } : video }
         : (moviePoster || mixCovers.length) && !clips.length
           ? { video: {
-            ...(shareKindOf(item.contentShare) === 'shorts'
+            ...(shareKindOf(item.contentShare) === 'shorts' || postVideoNoThumb
               ? { url: moviePoster, staticFrame: true }
               : { poster: moviePoster || mixCovers[0] }),
             ...(isWideShareQuote(item.contentShare) ? { wide: true } : {}),

@@ -87,30 +87,38 @@ const ChatPostShareCard = ({ card, lang = 'uz' }) => {
           }}
         />
       </article>
-      <PostMediaModal
-        open={mediaIndex != null}
-        index={mediaIndex || 0}
-        media={cachedMedia}
-        post={{ ...postData, id: postId }}
-        channel={channel}
-        lang={lang}
-        commentsCount={commentsCount}
-        views={viewCount}
-        origin={mediaOrigin}
-        onIndexChange={setMediaIndex}
-        onOpenComments={openComments}
-        onClose={() => {
-          setMediaIndex(null);
-          setMediaOrigin(null);
-        }}
-      />
-      <MovieComments
-        ref={commentsRef}
-        movieId={postId}
-        targetType="post"
-        modalOnly
-        onCountChange={setCommentsCount}
-      />
+      <div
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerMove={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <PostMediaModal
+          open={mediaIndex != null}
+          index={mediaIndex || 0}
+          media={cachedMedia}
+          post={{ ...postData, id: postId }}
+          channel={channel}
+          lang={lang}
+          commentsCount={commentsCount}
+          views={viewCount}
+          origin={mediaOrigin}
+          onIndexChange={setMediaIndex}
+          onOpenComments={openComments}
+          onClose={() => {
+            setMediaIndex(null);
+            setMediaOrigin(null);
+          }}
+        />
+        <MovieComments
+          ref={commentsRef}
+          movieId={postId}
+          targetType="post"
+          modalOnly
+          onCountChange={setCommentsCount}
+        />
+      </div>
     </>
   );
 };
