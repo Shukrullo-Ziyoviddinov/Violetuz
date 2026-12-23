@@ -6,6 +6,7 @@ const { resolveTrailerShare } = require('./kinds/trailer');
 const { resolveTrillerShare } = require('./kinds/triller');
 const { resolveShortsShare } = require('./kinds/shorts');
 const { resolvePostShare } = require('./kinds/post');
+const { resolveChannelShare } = require('./kinds/channel');
 const { resolveClipShare } = require('./kinds/clip');
 const { resolveConcertShare } = require('./kinds/concert');
 const { resolveMusicShare } = require('./kinds/music');
@@ -13,7 +14,7 @@ const { resolveAlbumShare } = require('./kinds/album');
 const { resolveMusicMixShare } = require('./kinds/musicMix');
 const { resolveClipMixShare } = require('./kinds/clipMix');
 
-const CONTENT_SHARE_KINDS = ['movie', 'trailer', 'triller', 'music', 'musicMix', 'clipMix', 'album', 'clip', 'shorts', 'concert', 'post'];
+const CONTENT_SHARE_KINDS = ['movie', 'trailer', 'triller', 'music', 'musicMix', 'clipMix', 'album', 'clip', 'shorts', 'concert', 'post', 'channel'];
 
 const locOut = (value, max) => {
   const uz = String(value?.uz || '').trim().slice(0, max);
@@ -43,7 +44,7 @@ const toClientContentShare = (row) => {
       .slice(0, 4),
     ...(Number.isFinite(age) ? { age } : {}),
     ...(Number.isFinite(rating) ? { rating } : {}),
-    ...(Number.isFinite(Number(card?.count)) && Number(card.count) > 0 ? { count: Number(card.count) } : {}),
+    ...(Number.isFinite(Number(card?.count)) && (Number(card.count) > 0 || kind === 'channel') ? { count: Math.max(0, Number(card.count)) } : {}),
     badge: String(card.badge || '').trim().slice(0, 12),
     ...(card?.post && typeof card.post === 'object' ? { post: card.post } : {}),
   };
@@ -63,7 +64,7 @@ const contentSharePoster = (card) => {
 
 const contentSharePinKind = (card) => {
   const kind = String(card?.kind || '').trim();
-  if (kind === 'movie' || kind === 'trailer' || kind === 'triller' || kind === 'shorts' || kind === 'post' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
+  if (kind === 'movie' || kind === 'trailer' || kind === 'triller' || kind === 'shorts' || kind === 'post' || kind === 'channel' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') return kind;
   return '';
 };
 
@@ -74,6 +75,7 @@ const contentSharePinText = (card) => {
   if (kind === 'triller') return 'Parda ortida';
   if (kind === 'shorts') return 'Shorts';
   if (kind === 'post') return 'Post';
+  if (kind === 'channel') return 'Kanal';
   if (kind === 'clip') return 'Klip';
   if (kind === 'concert') return 'Konsert';
   if (kind === 'music') return 'Musiqa';
@@ -106,6 +108,7 @@ const resolveContentShare = async (raw, userId) => {
     : rawKind === 'klip' ? 'clip'
     : rawKind === 'treyler' ? 'trailer'
     : rawKind === 'short' ? 'shorts'
+    : rawKind === 'kanal' ? 'channel'
     : rawKind === 'albom' ? 'album'
     : rawKind === 'clipmix' || rawKind === 'klipmix' ? 'clipMix'
     : rawKind === 'musicmix' || rawKind === 'mix' ? 'musicMix'
@@ -116,6 +119,7 @@ const resolveContentShare = async (raw, userId) => {
   if (kind === 'triller') return resolveTrillerShare(raw);
   if (kind === 'shorts') return resolveShortsShare(raw);
   if (kind === 'post') return resolvePostShare(raw);
+  if (kind === 'channel') return resolveChannelShare(raw);
   if (kind === 'clip') return resolveClipShare(raw);
   if (kind === 'concert') return resolveConcertShare(raw);
   if (kind === 'music') return resolveMusicShare(raw);

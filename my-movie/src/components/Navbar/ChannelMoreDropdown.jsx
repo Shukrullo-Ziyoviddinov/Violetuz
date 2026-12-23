@@ -71,6 +71,7 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
           <div className="navbar-channel-share" onClickCapture={() => setOpen(false)}>
             <ShareButton
               movie={{ id: channel.id, title: channel.name, img: channel.avatar }}
+              contentKind="channel"
               sharePath={`/channel/${encodeURIComponent(channel.id)}`}
               absoluteUrl={`https://www.violetplay.uz/channel/${encodeURIComponent(channel.id)}`}
               label={t('channel.share', 'Ulashish')}

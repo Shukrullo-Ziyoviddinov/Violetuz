@@ -17,6 +17,7 @@ const { parseTrailerKey, snapshotTrailer, MOVIE_TRAILER_SELECT } = require('./ki
 const { snapshotTriller, TRILLER_SELECT } = require('./kinds/triller');
 const { snapshotShort, SHORT_VIDEO_SELECT, MUSIC_SHORT_SELECT } = require('./kinds/shorts');
 const { snapshotPost, POST_SELECT, CHANNEL_SELECT } = require('./kinds/post');
+const { snapshotChannel, CHANNEL_SHARE_SELECT } = require('./kinds/channel');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
@@ -158,6 +159,16 @@ const loadPosts = async (ids) => {
   const byId = new Map();
   for (const post of posts) {
     const snap = snapshotPost(post, channelById.get(String(post.channelId || '').trim()) || null);
+    if (snap) byId.set(String(snap.id), snap);
+  }
+  return byId;
+};
+
+const loadChannels = async (ids) => {
+  const channels = await Channel.find({ id: { $in: ids } }).select(CHANNEL_SHARE_SELECT).lean();
+  const byId = new Map();
+  for (const channel of channels) {
+    const snap = snapshotChannel(channel);
     if (snap) byId.set(String(snap.id), snap);
   }
   return byId;
@@ -342,7 +353,8 @@ const hydrateContentShares = async (rows) => {
   const withTrillers = await paintKind(withTrailers, 'triller', loadTrillers);
   const withShorts = await paintKind(withTrillers, 'shorts', loadShorts);
   const withPosts = await paintKind(withShorts, 'post', loadPosts);
-  const withClips = await paintKind(withPosts, 'clip', loadClips);
+  const withChannels = await paintKind(withPosts, 'channel', loadChannels, { tokens: true });
+  const withClips = await paintKind(withChannels, 'clip', loadClips);
   const withConcerts = await paintKind(withClips, 'concert', loadConcerts);
   const withTracks = await paintKind(withConcerts, 'music', loadTracks);
   const withAlbums = await paintKind(withTracks, 'album', loadAlbums);
