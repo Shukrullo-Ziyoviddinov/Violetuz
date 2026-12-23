@@ -83,8 +83,9 @@
 }
 
 .chat-block.is-group-share {
-  width: min(16.5rem, 82%);
+  width: min(240px, 74vw);
   max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px 12px;
 }
 

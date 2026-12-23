@@ -2,7 +2,7 @@
 .group-msg div.chat-block.is-content-share:has(.chat-channel-share),
 .chat-hold-bubble div.chat-block.is-content-share:has(.chat-channel-share),
 .chat-hold-bubble div.chat-block.has-status.is-content-share:has(.chat-channel-share) {
-  width: min(16.5rem, 82%);
+  width: min(240px, 74vw);
   max-width: 100%;
   padding: 10px 12px 12px;
   box-sizing: border-box;
@@ -15,7 +15,7 @@
 .group-msg div.chat-block.is-mine.is-content-share:has(.chat-channel-share),
 .chat-hold-bubble div.chat-block.is-mine.is-content-share:has(.chat-channel-share),
 .chat-hold-bubble div.chat-block.has-status.is-mine.is-content-share:has(.chat-channel-share) {
-  width: min(16.5rem, 82%);
+  width: min(240px, 74vw);
   box-sizing: border-box;
   border-radius: 22px 22px 4px 22px;
   background: #7f00ff;
