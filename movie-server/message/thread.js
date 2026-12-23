@@ -264,7 +264,8 @@ const firstFilled = (list, pick) => (Array.isArray(list) ? list : [])
 const pinPreview = (row) => firstFilled(row?.photos, (item) => item?.url || item)
   || firstFilled(row?.clips, (item) => item?.poster)
   || String(row?.video?.poster || '').trim()
-  || contentSharePoster(row?.contentShare);
+  || contentSharePoster(row?.contentShare)
+  || String(row?.groupShare?.avatar || '').trim();
 
 const pinKind = (row) => {
   if (firstFilled(row?.photos, (item) => item?.url || item)) return 'photo';
@@ -275,6 +276,7 @@ const pinKind = (row) => {
   if (row?.sticker) return 'sticker';
   if (row?.animationId) return 'anim';
   if (contentSharePinKind(row?.contentShare)) return contentSharePinKind(row.contentShare);
+  if (row?.groupShare?.name || row?.groupShare?.slug) return 'group';
   return 'text';
 };
 
@@ -287,6 +289,7 @@ const pinText = (row) => {
   if (kind === 'gif') return 'GIF';
   if (kind === 'sticker') return 'Stiker';
   if (kind === 'anim') return 'Animatsiya';
+  if (kind === 'group') return 'Guruh';
   if (kind === 'movie' || kind === 'clip' || kind === 'concert' || kind === 'music' || kind === 'album' || kind === 'musicMix' || kind === 'clipMix') {
     return contentSharePinText(row?.contentShare)
       || (kind === 'musicMix' || kind === 'clipMix' ? 'Mix' : kind === 'album' ? 'Albom' : kind === 'music' ? 'Musiqa' : kind === 'concert' ? 'Konsert' : kind === 'clip' ? 'Klip' : 'Kino');

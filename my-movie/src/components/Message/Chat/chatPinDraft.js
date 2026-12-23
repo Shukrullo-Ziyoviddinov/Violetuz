@@ -132,6 +132,7 @@ export const pinDraftOf = (item, lang = 'uz') => {
   const poster = firstStored(clips, (entry) => entry?.poster);
   const still = stored(video?.poster) || String(video?.still || '').trim();
   const moviePoster = sharePosterOf(item.contentShare);
+  const groupAvatar = stored(item.groupShare?.avatar);
   const draft = photo
     ? { kind: 'photo', media: photo, text: ru ? 'Фото' : 'Rasm' }
     : poster
@@ -152,7 +153,13 @@ export const pinDraftOf = (item, lang = 'uz') => {
                     ...(moviePoster ? { media: moviePoster } : {}),
                     text: shareLabelOf(item.contentShare, lang),
                   }
-                  : { kind: 'text', text: String(item.text || '') };
+                  : (item.groupShare?.name || item.groupShare?.slug)
+                    ? {
+                      kind: 'group',
+                      ...(groupAvatar ? { media: groupAvatar } : {}),
+                      text: ru ? 'Группа' : 'Guruh',
+                    }
+                    : { kind: 'text', text: String(item.text || '') };
   return {
     id: item.id,
     kind: draft.kind,

@@ -1550,6 +1550,7 @@ const Chat = ({ userId }) => {
       photos: source?.photos?.length ? source.photos : item.photos,
       clips: source?.clips?.length ? source.clips : item.clips,
       video: source?.video?.poster || source?.video?.url || source?.video?.still ? source.video : item.video,
+      groupShare: source?.groupShare || item.groupShare,
       contentShare: source?.contentShare || item.contentShare,
     }, lang);
     if (!next) return;
