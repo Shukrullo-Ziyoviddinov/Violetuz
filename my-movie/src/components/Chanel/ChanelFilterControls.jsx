@@ -38,7 +38,11 @@ export default function ChanelFilterControls({ channelId, value, initialType, on
           <ChanelMovieFilters key={type} movies={catalogs.movie} draft={drafts.movie} onChange={changeDraft} />
         ) : type ? (
           <ChanelMusicFilters key={type} items={catalogs[type]} draft={drafts[type]} onChange={changeDraft} />
-        ) : <p>{t('channel.noFilterContent', 'Filterlash uchun ma’lumot yo‘q')}</p>}
+        ) : catalogs.loading ? (
+          <p>{t('common.loading', 'Yuklanmoqda...')}</p>
+        ) : (
+          <p>{t('channel.noFilterContent', 'Filterlash uchun ma’lumot yo‘q')}</p>
+        )}
       </div>
       <div className="chanel-filter-modal-footer">
         <button type="button" className="chanel-filter-modal-clear" disabled={!type} onClick={() => changeDraft(emptyChannelDraft(type))}>
