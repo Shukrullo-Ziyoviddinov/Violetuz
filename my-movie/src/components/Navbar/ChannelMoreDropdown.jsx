@@ -1,13 +1,18 @@
 import React, { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import ShareButton from '../ShareButton/ShareButton';
 import { fetchChannelById } from '../../api/channelsApi';
+import { useFollowing, useIsFollowing } from '../../context/FollowingContext';
 import './ChannelMoreDropdown.css';
 
 export default function ChannelMoreDropdown({ channelId, profile = false }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { unfollow } = useFollowing();
+  const isSubscribed = useIsFollowing(channelId, 'channel');
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
@@ -59,6 +64,17 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
     };
   }, [open]);
 
+  const handleUnsubscribeAndBack = () => {
+    if (!channelId || !isSubscribed) return;
+    setOpen(false);
+    unfollow(channelId, 'channel');
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  };
+
   const dropdown = (
       <div
         ref={dropdownRef}
@@ -85,10 +101,16 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
             <span>{isError ? t('channel.shareRetry', 'Qayta urinish') : t('channel.share', 'Ulashish')}</span>
           </button>
         )}
-        <button type="button" className="navbar-channel-more-item navbar-channel-more-item--delete">
-          <i className="fa-solid fa-trash-can" aria-hidden="true" />
-          <span>{t('channel.delete', "O'chirish")}</span>
-        </button>
+        {isSubscribed ? (
+          <button
+            type="button"
+            className="navbar-channel-more-item navbar-channel-more-item--delete"
+            onClick={handleUnsubscribeAndBack}
+          >
+            <i className="fa-solid fa-trash-can" aria-hidden="true" />
+            <span>{t('channel.delete', "O'chirish")}</span>
+          </button>
+        ) : null}
       </div>
   );
 
