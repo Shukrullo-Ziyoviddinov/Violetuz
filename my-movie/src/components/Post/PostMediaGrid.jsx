@@ -82,7 +82,6 @@ const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, medi
             ref={imgRef}
             src={preview}
             alt=""
-            loading="lazy"
             decoding="async"
             onLoad={() => setImgLoaded(true)}
             onError={() => setImgFailed(true)}

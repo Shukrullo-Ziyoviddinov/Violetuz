@@ -35,7 +35,7 @@ const ChannelPosts = ({ channelId, channel, focusPostId }) => {
   const waiting = !hasLoaded && !error && isLoading;
   const { sentinelRef } = useLoadMoreTrigger({
     enabled: Boolean(id && hasMore && !waiting && !error && !isFetchingNextPage),
-    rootMargin: '0px',
+    rootMargin: '300px 0px',
     watch: posts.length,
     onLoadMore: () => fetchNextPage(POSTS_PAGE_SIZE),
   });
