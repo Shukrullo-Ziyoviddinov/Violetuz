@@ -7,6 +7,7 @@ import ShareButton from '../ShareButton/ShareButton';
 import ChannelUnsubscribeConfirmModal from './ChannelUnsubscribeConfirmModal';
 import { fetchChannelById } from '../../api/channelsApi';
 import { useFollowing, useIsFollowing } from '../../context/FollowingContext';
+import { drainModalHistory } from '../../useModalHardwareBack';
 import './ChannelMoreDropdown.css';
 
 export default function ChannelMoreDropdown({ channelId, profile = false }) {
@@ -71,11 +72,14 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
     setConfirmOpen(false);
     setOpen(false);
     unfollow(channelId, 'channel');
-    if (window.history.length > 1) {
-      navigate(-1);
-    } else {
-      navigate('/');
-    }
+    drainModalHistory(['violetChannelUnsubscribeConfirm', 'violetChannelProfileView'], () => {
+      document.body.classList.remove('channel-mobile-profile', 'channel-view-leave', 'channel-view-enter');
+      if (window.history.length > 1) {
+        navigate(-1);
+      } else {
+        navigate('/', { replace: true });
+      }
+    });
   };
 
   const openUnsubscribeConfirm = () => {
