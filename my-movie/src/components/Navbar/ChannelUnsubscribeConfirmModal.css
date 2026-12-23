@@ -1,0 +1,78 @@
+.channel-unsubscribe-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.channel-unsubscribe-confirm.is-open {
+  opacity: 1;
+}
+
+.channel-unsubscribe-confirm-card {
+  width: min(100%, 360px);
+  padding: 1.2rem 1.15rem 1.05rem;
+  border-radius: 18px;
+  background: #161616;
+  color: #fff;
+  box-sizing: border-box;
+  transform: scale(0.92);
+  transition: transform 0.22s ease;
+}
+
+.channel-unsubscribe-confirm.is-open .channel-unsubscribe-confirm-card {
+  transform: scale(1);
+}
+
+.channel-unsubscribe-confirm-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.channel-unsubscribe-confirm-card p {
+  margin: 0 0 1rem;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.channel-unsubscribe-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.channel-unsubscribe-confirm-actions button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+  background: #ffffff14;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.channel-unsubscribe-confirm-actions button.is-danger {
+  background: #be123c;
+  color: #fff;
+}
+
+.channel-unsubscribe-confirm-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-unsubscribe-confirm,
+  .channel-unsubscribe-confirm-card {
+    transition: none;
+  }
+}

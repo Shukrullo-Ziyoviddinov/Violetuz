@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import ShareButton from '../ShareButton/ShareButton';
+import ChannelUnsubscribeConfirmModal from './ChannelUnsubscribeConfirmModal';
 import { fetchChannelById } from '../../api/channelsApi';
 import { useFollowing, useIsFollowing } from '../../context/FollowingContext';
 import './ChannelMoreDropdown.css';
@@ -14,6 +15,7 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
   const { unfollow } = useFollowing();
   const isSubscribed = useIsFollowing(channelId, 'channel');
   const [open, setOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -66,6 +68,7 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
 
   const handleUnsubscribeAndBack = () => {
     if (!channelId || !isSubscribed) return;
+    setConfirmOpen(false);
     setOpen(false);
     unfollow(channelId, 'channel');
     if (window.history.length > 1) {
@@ -73,6 +76,12 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
     } else {
       navigate('/');
     }
+  };
+
+  const openUnsubscribeConfirm = () => {
+    if (!channelId || !isSubscribed) return;
+    setOpen(false);
+    setConfirmOpen(true);
   };
 
   const dropdown = (
@@ -105,7 +114,7 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
           <button
             type="button"
             className="navbar-channel-more-item navbar-channel-more-item--delete"
-            onClick={handleUnsubscribeAndBack}
+            onClick={openUnsubscribeConfirm}
           >
             <i className="fa-solid fa-trash-can" aria-hidden="true" />
             <span>{t('channel.delete', "O'chirish")}</span>
@@ -134,6 +143,13 @@ export default function ChannelMoreDropdown({ channelId, profile = false }) {
         <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
       </button>
       {profile ? createPortal(dropdown, document.body) : dropdown}
+      {confirmOpen && isSubscribed ? (
+        <ChannelUnsubscribeConfirmModal
+          channelName={channel?.name || ''}
+          onClose={() => setConfirmOpen(false)}
+          onConfirm={handleUnsubscribeAndBack}
+        />
+      ) : null}
     </div>
   );
 }
