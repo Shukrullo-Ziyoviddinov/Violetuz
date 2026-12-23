@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
+import { useImageReady } from '../../utils/useImageReady';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { formatPostDuration, getPostMediaLayout, visibleMediaCount } from './postFormat';
 
 const MediaFallback = () => (
@@ -21,18 +24,63 @@ const captureOrigin = (node) => {
   };
 };
 
+const videoFrameSrc = (url) => {
+  const raw = String(url || '').trim();
+  if (!raw || raw.includes('#')) return raw;
+  return `${raw}#t=0.1`;
+};
+
 const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, mediaKey }) => {
+  const tileRef = useRef(null);
   const isVideo = item?.type === 'video';
+  const useVideoEl = isVideo && !item?.thumbnail;
+  const inView = useSectionInView(tileRef);
   const preview = isVideo ? item.thumbnail || item.url : item.url;
+  const imgPreview = useVideoEl ? '' : preview;
+  const { showSkeleton: imgSkeleton, imgRef, onLoad, onError, failed: imgFailed } = useImageReady(imgPreview);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const showExtra = extraCount > 0;
+  const showSkeleton = useVideoEl ? !videoReady && !videoFailed : Boolean(imgPreview) && imgSkeleton && !imgFailed;
 
   const inner = (
     <>
+      {showSkeleton ? (
+        <SkeletonLoader
+          variant="block"
+          className="channel-post-tile-skeleton"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+        />
+      ) : null}
       {preview ? (
-        isVideo && !item.thumbnail ? (
-          <video src={item.url} muted playsInline preload="metadata" />
+        useVideoEl ? (
+          videoFailed ? (
+            <MediaFallback />
+          ) : (
+            <video
+              src={inView ? videoFrameSrc(item.url) : undefined}
+              muted
+              playsInline
+              preload={inView ? 'metadata' : 'none'}
+              onLoadedData={(event) => {
+                event.currentTarget.pause();
+                setVideoReady(true);
+              }}
+              onError={() => setVideoFailed(true)}
+            />
+          )
+        ) : imgFailed ? (
+          <MediaFallback />
         ) : (
-          <img src={preview} alt="" />
+          <img
+            ref={imgRef}
+            src={preview}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onLoad={onLoad}
+            onError={onError}
+          />
         )
       ) : (
         <MediaFallback />
@@ -52,6 +100,7 @@ const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, medi
   if (previewOnly) {
     return (
       <div
+        ref={useVideoEl ? tileRef : undefined}
         className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
         data-post-media={mediaKey || undefined}
       >
@@ -62,6 +111,7 @@ const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, medi
 
   return (
     <button
+      ref={useVideoEl ? tileRef : undefined}
       type="button"
       className={`channel-post-tile${isVideo ? ' is-video' : ' is-image'}`}
       data-post-media={mediaKey || undefined}

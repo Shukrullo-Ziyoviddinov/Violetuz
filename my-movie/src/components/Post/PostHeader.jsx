@@ -20,7 +20,7 @@ const PostHeader = ({
     <header className="channel-post-header">
       <div className="channel-post-identity">
         <div className="channel-post-avatar" aria-hidden="true">
-          {avatar ? <img src={avatar} alt="" /> : <span>{initial}</span>}
+          {avatar ? <img src={avatar} alt="" loading="lazy" decoding="async" /> : <span>{initial}</span>}
         </div>
         <div className="channel-post-meta">
           <p className="channel-post-name">{name || 'VioletPlay'}</p>
