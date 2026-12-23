@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useHomeResources } from '../../context/HomeResourcesContext';
 import { useChannelWeeklyTopMovies } from '../../hooks/useChannelWeeklyTopMovies';
 import ChanelContentCard from './ChanelContentCard';
 import './ChanelWeeklyTopMovies.css';
@@ -15,6 +16,11 @@ const ChanelWeeklyTopMovies = ({ channelId }) => {
   const { t } = useTranslation();
   const { movies, loading } = useChannelWeeklyTopMovies(channelId);
   const { allMovies, moviesLoading } = useMoviesApi();
+  const requestResources = useHomeResources()?.request;
+
+  useEffect(() => {
+    if (movies.length > 0) requestResources?.(['movieCatalog']);
+  }, [movies.length, requestResources]);
 
   const cards = useMemo(() => {
     const byId = new Map((allMovies || []).map((movie) => [String(movie.id), movie]));

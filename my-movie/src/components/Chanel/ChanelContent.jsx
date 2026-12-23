@@ -1,7 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResources } from '../../context/HomeResourcesContext';
+import { fetchChannelContentWindow } from '../../api/channelsApi';
+import { usePagedList } from '../../paged-list/usePagedList';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import ChanelContentCard, { ChanelMovieCardSkeleton } from './ChanelContentCard';
 import ChanelMusicCard, { ChanelMusicCardSkeleton } from './ChanelMusicCard';
@@ -31,8 +35,135 @@ const ChannelSection = ({ title, cards }) => {
   );
 };
 
-const ChanelContent = ({ channelId, filter = 'all', genreId = null, trendIds = null, musicForYouIds = null, advancedFilter = null }) => {
+const SECTION_ROW_LIMIT = 24;
+
+const renderSectionCard = (kind, item) => {
+  if (kind === 'trailers') {
+    return <ChanelTrailerCard key={`trailer-${item.key || item.id}`} item={item} layout="row" />;
+  }
+  if (kind === 'shorts') {
+    return <ChanelShortCard key={`short-${item.id}`} item={item} layout="row" />;
+  }
+  if (kind === 'music' || kind === 'albums') {
+    return (
+      <ChanelMusicCard
+        key={`${kind}-${item.id}`}
+        item={item}
+        layout="row"
+        wishlistType={kind === 'albums' ? 'album' : 'music'}
+        to={kind === 'albums' ? `/music/album/${item.id}` : undefined}
+      />
+    );
+  }
+  if (kind === 'clips' || kind === 'concerts') {
+    const contentType = kind === 'clips' ? 'klip' : 'konsert';
+    return <ChanelClipCard key={`${kind}-${item.id}`} item={item} contentType={contentType} layout="row" />;
+  }
+  if (kind === 'videos') {
+    return <ChanelPardaCard key={`parda-${item.id}`} item={item} layout="row" />;
+  }
+  return <ChanelContentCard key={`movie-${item.id}`} kind="movie" item={item} layout="row" />;
+};
+
+const renderSectionSkeletons = (kind) =>
+  Array.from({ length: 6 }, (_, index) => {
+    const key = `${kind}-loading-${index}`;
+    if (kind === 'trailers') return <ChanelTrailerCardSkeleton key={key} />;
+    if (kind === 'shorts') return <ChanelShortCardSkeleton key={key} layout="row" />;
+    if (kind === 'music' || kind === 'albums') return <ChanelMusicCardSkeleton key={key} />;
+    if (kind === 'clips' || kind === 'concerts' || kind === 'videos') return <ChanelClipCardSkeleton key={key} />;
+    return <ChanelMovieCardSkeleton key={key} layout="row" />;
+  });
+
+const LazyChannelSection = ({ channelId, kind, title }) => {
   const { t } = useTranslation();
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  const getLimit = useCallback(() => SECTION_ROW_LIMIT, []);
+  const { items, hasLoaded, isLoading, error, refresh } = usePagedList({
+    queryKey: ['channel-section', String(channelId || ''), kind],
+    enabled: Boolean(channelId && visible),
+    staleTime: 5 * 60_000,
+    getLimit,
+    fetchPage: ({ offset, limit, signal }) =>
+      fetchChannelContentWindow({ channelId, kind, offset, limit, signal }),
+  });
+
+  const waiting = !visible || (!hasLoaded && isLoading);
+  if (hasLoaded && !error && items.length === 0) return null;
+
+  return (
+    <div ref={sectionRef} className="chanel-content-row">
+      <h2 className="chanel-content-title">{title}</h2>
+      {error && items.length === 0 ? (
+        <div role="alert" style={{ padding: '8px 0' }}>
+          <button type="button" onClick={refresh}>
+            {t('trailerFeed.refresh', 'Yangilash')}
+          </button>
+        </div>
+      ) : (
+        <HorizontalScroll>
+          {waiting ? renderSectionSkeletons(kind) : items.map((item) => renderSectionCard(kind, item))}
+        </HorizontalScroll>
+      )}
+    </div>
+  );
+};
+
+const LazyChannelWeeklySection = ({ children }) => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  return <div ref={sectionRef}>{visible ? children : null}</div>;
+};
+
+const ChanelContent = (props) => {
+  const { t } = useTranslation();
+  const {
+    channelId,
+    filter = 'all',
+    genreId = null,
+    trendIds = null,
+    musicForYouIds = null,
+    advancedFilter = null,
+  } = props;
+
+  const isAllVerticalFeed =
+    filter === 'all' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0);
+
+  if (isAllVerticalFeed) {
+    return (
+      <>
+        <LazyChannelSection channelId={channelId} kind="movies" title={t('channel.movies', 'Kinolar')} />
+        <LazyChannelSection channelId={channelId} kind="trailers" title={t('channel.trailers', 'Treylerlar')} />
+        <LazyChannelSection channelId={channelId} kind="clips" title={t('channel.clips', 'Kliplar')} />
+        <LazyChannelSection channelId={channelId} kind="music" title={t('channel.music', 'Musiqalar')} />
+        <LazyChannelWeeklySection>
+          <ChanelWeeklyTopMusic channelId={channelId} />
+        </LazyChannelWeeklySection>
+        <LazyChannelWeeklySection>
+          <ChanelWeeklyTopMovies channelId={channelId} />
+        </LazyChannelWeeklySection>
+        <LazyChannelSection channelId={channelId} kind="albums" title={t('channel.albums', 'Albomlar')} />
+        <LazyChannelSection channelId={channelId} kind="concerts" title={t('channel.concerts', 'Konsertlar')} />
+        <LazyChannelSection channelId={channelId} kind="videos" title={t('channel.videos', 'Videolar')} />
+        <LazyChannelSection channelId={channelId} kind="shorts" title={t('channel.shorts', 'Shortslar')} />
+      </>
+    );
+  }
+
+  return <ChanelFilteredContent {...props} />;
+};
+
+const ChanelFilteredContent = ({ channelId, filter = 'all', genreId = null, trendIds = null, musicForYouIds = null, advancedFilter = null }) => {
+  const { t } = useTranslation();
+  const requestResources = useHomeResources()?.request;
+  useEffect(() => {
+    requestResources?.(['movieCatalog', 'musicCatalog', 'shorts']);
+  }, [requestResources]);
   const { allMovies, allShortsVideos, allGenres, moviesLoading, shortsLoading } = useMoviesApi();
   const { allMusic, allClips, allAlbums, musicLoading, albumsLoading, clipsLoading, concertsLoading } = useMusicApi();
   const { data: allTrillers = [] } = useTrillerList();

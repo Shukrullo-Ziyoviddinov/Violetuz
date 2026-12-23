@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResources } from '../../context/HomeResourcesContext';
 import { useChannelWeeklyTopMusic } from '../../hooks/useChannelWeeklyTopMusic';
 import TopMusicChart from '../../Music/TopMusicChart/TopMusicChart';
 import './ChanelWeeklyTopMusic.css';
@@ -14,6 +15,11 @@ const ChanelWeeklyTopMusic = ({ channelId }) => {
   const { t } = useTranslation();
   const { items, loading } = useChannelWeeklyTopMusic(channelId);
   const { allMusic, musicLoading } = useMusicApi();
+  const requestResources = useHomeResources()?.request;
+
+  useEffect(() => {
+    if (items.length > 0) requestResources?.(['music']);
+  }, [items.length, requestResources]);
 
   const channelItems = useMemo(() => {
     const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));

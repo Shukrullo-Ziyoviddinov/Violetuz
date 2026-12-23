@@ -39,3 +39,32 @@ export const fetchChannelById = async (id) => {
   const data = await res.json();
   return isChannelLike(data?.data) ? data.data : null;
 };
+
+export const fetchChannelContentWindow = async ({
+  channelId,
+  kind,
+  offset = 0,
+  limit = 24,
+  signal,
+} = {}) => {
+  const query = new URLSearchParams({
+    kind: String(kind || 'movies'),
+    offset: String(offset),
+    limit: String(limit),
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/channels/${encodeURIComponent(channelId)}/content?${query}`,
+    { signal }
+  );
+  if (!res.ok) {
+    const error = new Error(`Channel content API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
+  const json = await res.json();
+  const page = json?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset)) {
+    throw new Error('Invalid channel content window response');
+  }
+  return page;
+};

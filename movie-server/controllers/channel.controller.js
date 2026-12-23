@@ -1,4 +1,5 @@
 const channelService = require('../services/channel.service');
+const channelContentService = require('../services/channelContent.service');
 const { sendSuccess } = require('../utils/response');
 const { buildChannelSharePage } = require('../utils/channelSharePage');
 
@@ -27,9 +28,21 @@ const getChannelShare = async (req, res) => {
   res.status(200).type('html').send(buildChannelSharePage(channel, baseUrl));
 };
 
+const getChannelContent = async (req, res) => {
+  const { kind = 'movies', offset = 0, limit = 12 } = req.query;
+  const data = await channelContentService.getChannelContentWindow({
+    channelId: req.params.id,
+    kind,
+    offset,
+    limit,
+  });
+  sendSuccess(res, { data });
+};
+
 module.exports = {
   getChannels,
   getChannelById,
   checkUsername,
   getChannelShare,
+  getChannelContent,
 };
