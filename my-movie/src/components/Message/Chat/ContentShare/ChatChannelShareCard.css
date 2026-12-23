@@ -1,7 +1,7 @@
-.chat-item .chat-block.is-content-share:has(.chat-channel-share),
-.group-msg .chat-block.is-content-share:has(.chat-channel-share),
-.chat-hold-bubble .chat-block.is-content-share:has(.chat-channel-share),
-.chat-hold-bubble .chat-block.has-status.is-content-share:has(.chat-channel-share) {
+.chat-item div.chat-block.is-content-share:has(.chat-channel-share),
+.group-msg div.chat-block.is-content-share:has(.chat-channel-share),
+.chat-hold-bubble div.chat-block.is-content-share:has(.chat-channel-share),
+.chat-hold-bubble div.chat-block.has-status.is-content-share:has(.chat-channel-share) {
   width: min(16.5rem, 82%);
   max-width: 100%;
   padding: 10px 12px 12px;
@@ -10,10 +10,11 @@
   color: #fff;
 }
 
-.chat-item .chat-block.is-mine.is-content-share:has(.chat-channel-share),
-.group-msg .chat-block.is-mine.is-content-share:has(.chat-channel-share),
-.chat-hold-bubble .chat-block.is-mine.is-content-share:has(.chat-channel-share),
-.chat-hold-bubble .chat-block.has-status.is-mine.is-content-share:has(.chat-channel-share) {
+.chat-item div.chat-block.is-mine.is-content-share:has(.chat-channel-share),
+.group-msg div.chat-block.is-mine.is-content-share:has(.chat-channel-share),
+.chat-hold-bubble div.chat-block.is-mine.is-content-share:has(.chat-channel-share),
+.chat-hold-bubble div.chat-block.has-status.is-mine.is-content-share:has(.chat-channel-share) {
+  width: min(16.5rem, 82%);
   border-radius: 22px 22px 4px 22px;
   background: #7f00ff;
   color: #fff;
