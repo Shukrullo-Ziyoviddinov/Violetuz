@@ -330,6 +330,16 @@ export const collectContentShareUrls = (items) => {
         if (k) out.add(k);
       }
     }
+    if (card.post && typeof card.post === 'object') {
+      const avatar = cleanUrl(card.post.channel?.avatar);
+      if (avatar) out.add(avatar);
+      if (Array.isArray(card.post.media)) {
+        for (const entry of card.post.media) {
+          const mediaUrl = cleanUrl(entry?.type === 'video' ? entry?.thumbnail : entry?.url);
+          if (mediaUrl) out.add(mediaUrl);
+        }
+      }
+    }
   }
   return [...out];
 };

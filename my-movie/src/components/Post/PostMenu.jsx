@@ -314,7 +314,8 @@ const PostMenu = ({
         <ShareButton
           ref={shareRef}
           hideTrigger
-          movie={{ title: shareTitle || '' }}
+          movie={{ id: postId, title: shareTitle || '' }}
+          contentKind={postId != null ? 'post' : ''}
           sharePath={sharePath}
           icon="send"
           dropdownInPortal

@@ -1,5 +1,7 @@
 'use strict';
 
+const mongoose = require('mongoose');
+
 const loc = () => ({
   uz: { type: String, trim: true, maxlength: 160, default: '' },
   ru: { type: String, trim: true, maxlength: 160, default: '' },
@@ -22,6 +24,7 @@ const contentShareFields = () => ({
   age: { type: Number, default: null },
   rating: { type: Number, default: null },
   badge: { type: String, trim: true, maxlength: 12, default: '' },
+  post: { type: mongoose.Schema.Types.Mixed, default: null },
 });
 
 module.exports = {

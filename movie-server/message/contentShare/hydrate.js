@@ -4,6 +4,8 @@ const Movie = require('../../models/Movie.model');
 const Triller = require('../../models/Triller.model');
 const ShortVideo = require('../../models/ShortVideo.model');
 const MusicShort = require('../../models/MusicShort.model');
+const Post = require('../../posts/Post.model');
+const Channel = require('../../models/Channel.model');
 const Clip = require('../../models/Clip.model');
 const Concert = require('../../models/Concert.model');
 const Music = require('../../models/Music.model');
@@ -14,6 +16,7 @@ const { snapshotMovie, MOVIE_SELECT } = require('./kinds/movie');
 const { parseTrailerKey, snapshotTrailer, MOVIE_TRAILER_SELECT } = require('./kinds/trailer');
 const { snapshotTriller, TRILLER_SELECT } = require('./kinds/triller');
 const { snapshotShort, SHORT_VIDEO_SELECT, MUSIC_SHORT_SELECT } = require('./kinds/shorts');
+const { snapshotPost, POST_SELECT, CHANNEL_SELECT } = require('./kinds/post');
 const { snapshotClip, CLIP_SELECT, loadArtistNames } = require('./kinds/clip');
 const { snapshotConcert, CONCERT_SELECT, loadConcertArtistNames } = require('./kinds/concert');
 const { snapshotMusic, MUSIC_SELECT, loadMusicArtistNames } = require('./kinds/music');
@@ -139,6 +142,22 @@ const loadShorts = async (ids) => {
   const byId = new Map();
   for (const row of rows) {
     const snap = snapshotShort(row);
+    if (snap) byId.set(String(snap.id), snap);
+  }
+  return byId;
+};
+
+const loadPosts = async (ids) => {
+  const posts = await Post.find({ id: { $in: ids } }).select(POST_SELECT).lean();
+  if (!posts.length) return new Map();
+  const channelIds = [...new Set(posts.map((post) => String(post?.channelId || '').trim()).filter(Boolean))];
+  const channels = channelIds.length
+    ? await Channel.find({ id: { $in: channelIds } }).select(CHANNEL_SELECT).lean()
+    : [];
+  const channelById = new Map(channels.map((channel) => [String(channel.id), channel]));
+  const byId = new Map();
+  for (const post of posts) {
+    const snap = snapshotPost(post, channelById.get(String(post.channelId || '').trim()) || null);
     if (snap) byId.set(String(snap.id), snap);
   }
   return byId;
@@ -322,7 +341,8 @@ const hydrateContentShares = async (rows) => {
   const withTrailers = await paintKind(withMovies, 'trailer', loadTrailers, { tokens: true });
   const withTrillers = await paintKind(withTrailers, 'triller', loadTrillers);
   const withShorts = await paintKind(withTrillers, 'shorts', loadShorts);
-  const withClips = await paintKind(withShorts, 'clip', loadClips);
+  const withPosts = await paintKind(withShorts, 'post', loadPosts);
+  const withClips = await paintKind(withPosts, 'clip', loadClips);
   const withConcerts = await paintKind(withClips, 'concert', loadConcerts);
   const withTracks = await paintKind(withConcerts, 'music', loadTracks);
   const withAlbums = await paintKind(withTracks, 'album', loadAlbums);

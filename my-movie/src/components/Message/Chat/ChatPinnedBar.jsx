@@ -19,6 +19,7 @@ const captionOf = (item, lang) => {
   if (item?.kind === 'trailer') return ru ? 'Трейлер' : 'Treyler';
   if (item?.kind === 'triller') return ru ? 'За кадром' : 'Parda ortida';
   if (item?.kind === 'shorts') return 'Shorts';
+  if (item?.kind === 'post') return ru ? 'Пост' : 'Post';
   if (item?.kind === 'clip') return ru ? 'Клип' : 'Klip';
   if (item?.kind === 'concert') return ru ? 'Концерт' : 'Konsert';
   if (item?.kind === 'music') return ru ? 'Музыка' : 'Musiqa';
@@ -47,7 +48,7 @@ const ChatPinnedBar = ({ pins, lang, onJump }) => {
   const isAnim = Boolean(current.animationId || current.kind === 'anim');
   const isSticker = Boolean(current.sticker || current.kind === 'sticker');
   const isEmoji = !isAnim && !isSticker && !current.gif && (current.kind === 'emoji' || emojiOnlyCount(current.text));
-  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note' || current.kind === 'movie' || current.kind === 'trailer' || current.kind === 'triller' || current.kind === 'shorts' || current.kind === 'clip' || current.kind === 'concert' || current.kind === 'music' || current.kind === 'album' || current.kind === 'musicMix' || current.kind === 'clipMix';
+  const isShot = current.kind === 'photo' || current.kind === 'video' || current.kind === 'note' || current.kind === 'movie' || current.kind === 'trailer' || current.kind === 'triller' || current.kind === 'shorts' || current.kind === 'post' || current.kind === 'clip' || current.kind === 'concert' || current.kind === 'music' || current.kind === 'album' || current.kind === 'musicMix' || current.kind === 'clipMix';
   const side = isShot || isAnim || isSticker || isEmoji;
   const label = lang === 'ru' ? 'Закреплённое сообщение' : 'Qadalgan xabar';
   const text = captionOf(current, lang);

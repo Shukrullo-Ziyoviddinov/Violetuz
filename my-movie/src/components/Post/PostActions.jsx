@@ -120,7 +120,8 @@ const PostActions = ({
 
   const shareControl = sharePath ? (
     <ShareButton
-      movie={{ title: shareTitle || '' }}
+      movie={{ id: postId, title: shareTitle || '' }}
+      contentKind={postId != null ? 'post' : ''}
       sharePath={sharePath}
       icon="send"
       dropdownInPortal

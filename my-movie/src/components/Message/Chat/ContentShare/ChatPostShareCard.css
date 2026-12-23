@@ -1,0 +1,81 @@
+.chat-item .chat-block.is-content-share:has(.chat-post-share),
+.group-msg .chat-block.is-content-share:has(.chat-post-share),
+.chat-hold-bubble .chat-block.is-content-share:has(.chat-post-share),
+.chat-hold-bubble .chat-block.has-status.is-content-share:has(.chat-post-share) {
+  width: min(260px, 78vw);
+  max-width: 100%;
+}
+
+.chat-post-share.channel-post-card {
+  width: 100%;
+  padding: 0.62rem 0.62rem 0.55rem;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.chat-post-share .channel-post-header {
+  gap: 0.45rem;
+}
+
+.chat-post-share .channel-post-identity {
+  gap: 0.45rem;
+}
+
+.chat-post-share .channel-post-avatar {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+}
+
+.chat-post-share .channel-post-name {
+  font-size: 0.8rem;
+}
+
+.chat-post-share .channel-post-time {
+  font-size: 0.68rem;
+  margin-top: 0.08rem;
+}
+
+.chat-post-share .channel-post-body {
+  margin-top: 0.45rem;
+}
+
+.chat-post-share .channel-post-text {
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.chat-post-share .channel-post-more {
+  margin-top: 0.2rem;
+  font-size: 0.74rem;
+}
+
+.chat-post-share .channel-post-media {
+  margin-top: 0.45rem;
+  gap: 2px;
+  border-radius: 10px;
+}
+
+.chat-post-share .channel-post-media--single,
+.chat-post-share .channel-post-media--pair,
+.chat-post-share .channel-post-media--mosaic,
+.chat-post-share .channel-post-media--quad {
+  aspect-ratio: 16 / 9;
+}
+
+.chat-post-share .channel-post-play {
+  width: 34px;
+  height: 34px;
+  font-size: 0.78rem;
+}
+
+.chat-post-share .channel-post-duration {
+  right: 0.35rem;
+  bottom: 0.35rem;
+  padding: 0.08rem 0.32rem;
+  font-size: 0.64rem;
+}
+
+.chat-post-share .channel-post-extra {
+  font-size: 1rem;
+}
