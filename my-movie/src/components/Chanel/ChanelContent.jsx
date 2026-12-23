@@ -39,6 +39,7 @@ const ChannelSection = ({ title, cards }) => {
 };
 
 const SECTION_ROW_LIMIT = 24;
+const HORIZONTAL_PAGED_KINDS = new Set(['movies', 'trailers']);
 
 const renderSectionCard = (kind, item) => {
   if (kind === 'trailers') {
@@ -83,7 +84,7 @@ const LazyChannelSection = ({ channelId, kind, title }) => {
   const sectionRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef);
-  const isHorizontalPaged = kind === 'movies';
+  const isHorizontalPaged = HORIZONTAL_PAGED_KINDS.has(kind);
   const visibleCount = useVisibleCount(sectionRef, firstCardRef);
   const getLimit = useCallback(
     () => (isHorizontalPaged ? Math.min(40, visibleCount) : SECTION_ROW_LIMIT),
@@ -154,7 +155,7 @@ const LazyChannelSection = ({ channelId, kind, title }) => {
                 const card = renderSectionCard(kind, item);
                 if (isHorizontalPaged && index === 0) {
                   return (
-                    <div key={`movie-wrap-${item.id}`} ref={firstCardRef} style={{ flexShrink: 0 }}>
+                    <div key={`${kind}-wrap-${item.key || item.id}`} ref={firstCardRef} style={{ flexShrink: 0 }}>
                       {card}
                     </div>
                   );
@@ -162,16 +163,30 @@ const LazyChannelSection = ({ channelId, kind, title }) => {
                 return card;
               })}
           {pendingSlots > 0 &&
-            Array.from({ length: pendingSlots }, (_, index) => (
-              <ChanelMovieCardSkeleton key={`movies-tail-${index}`} layout="row" />
-            ))}
+            Array.from({ length: pendingSlots }, (_, index) =>
+              renderSectionSkeletons(kind)[index % 6]
+            )}
         </HorizontalScroll>
       )}
     </div>
   );
 };
 
-const ChannelMoviesGrid = ({ channelId }) => {
+const renderGridCard = (kind, item) => {
+  if (kind === 'trailers') {
+    return <ChanelTrailerCard item={item} layout="grid" />;
+  }
+  return <ChanelContentCard kind="movie" item={item} layout="grid" />;
+};
+
+const renderGridSkeleton = (kind) => {
+  if (kind === 'trailers') {
+    return <ChanelTrailerCardSkeleton layout="grid" />;
+  }
+  return <ChanelMovieCardSkeleton />;
+};
+
+const ChannelKindGrid = ({ channelId, kind, gridClassName }) => {
   const { t } = useTranslation();
   const gridRef = useRef(null);
   const itemRef = useRef(null);
@@ -188,12 +203,12 @@ const ChannelMoviesGrid = ({ channelId }) => {
     error,
     refresh,
   } = usePagedList({
-    queryKey: ['channel-section', String(channelId || ''), 'movies'],
+    queryKey: ['channel-section', String(channelId || ''), kind],
     enabled: Boolean(channelId && count > 0),
     staleTime: 5 * 60_000,
     getLimit,
     fetchPage: ({ offset, limit, signal }) =>
-      fetchChannelContentWindow({ channelId, kind: 'movies', offset, limit, signal }),
+      fetchChannelContentWindow({ channelId, kind, offset, limit, signal }),
   });
 
   const waiting = !hasLoaded && !error;
@@ -213,18 +228,18 @@ const ChannelMoviesGrid = ({ channelId }) => {
   return (
     <>
       <div
-        className="chanel-content-grid"
+        className={gridClassName}
         ref={gridRef}
         aria-busy={waiting || isFetchingNextPage || undefined}
       >
         {items.map((item, index) => (
-          <div key={`movie-${item.id}`} ref={index === 0 ? itemRef : undefined}>
-            <ChanelContentCard kind="movie" item={item} layout="grid" />
+          <div key={`${kind}-${item.key || item.id}`} ref={index === 0 ? itemRef : undefined}>
+            {renderGridCard(kind, item)}
           </div>
         ))}
         {Array.from({ length: loadingCount }, (_, index) => (
-          <div key={`movie-grid-sk-${index}`} ref={waiting && index === 0 ? itemRef : undefined}>
-            <ChanelMovieCardSkeleton />
+          <div key={`${kind}-grid-sk-${index}`} ref={waiting && index === 0 ? itemRef : undefined}>
+            {renderGridSkeleton(kind)}
           </div>
         ))}
         {hasMore && !error && (
@@ -301,9 +316,19 @@ const ChanelContent = (props) => {
     return (
       <>
         <ChanelWeeklyTopMovies channelId={channelId} />
-        <ChannelMoviesGrid channelId={channelId} />
+        <ChannelKindGrid channelId={channelId} kind="movies" gridClassName="chanel-content-grid" />
       </>
     );
+  }
+
+  if (
+    filter === 'trailers' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return <ChannelKindGrid channelId={channelId} kind="trailers" gridClassName="chanel-clip-grid" />;
   }
 
   return <ChanelFilteredContent {...props} />;
