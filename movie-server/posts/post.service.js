@@ -1,6 +1,6 @@
 const Post = require('./Post.model');
 const UserReaction = require('../models/UserReaction.model');
-const { notFound } = require('../utils/errors');
+const { badRequest, notFound } = require('../utils/errors');
 
 const clampCount = (value) => Math.max(0, Number(value) || 0);
 
@@ -82,6 +82,34 @@ const listByChannelId = async (channelId, userId = null) => {
   return attachViewerReactions(publicItems, userId);
 };
 
+const listWindowByChannelId = async (channelId, { offset = 0, limit = 6, userId = null } = {}) => {
+  const start = Number(offset);
+  const take = Number(limit);
+  if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(take) || take < 1 || take > 40) {
+    throw badRequest('Invalid posts window');
+  }
+
+  const rows = await Post.find({ channelId })
+    .sort({ createdAt: -1, id: -1 })
+    .skip(start)
+    .limit(take + 1)
+    .lean({ virtuals: false });
+
+  const hasMore = rows.length > take;
+  const pageRows = hasMore ? rows.slice(0, take) : rows;
+  const publicItems = pageRows.map((item) => {
+    const { _id, ...rest } = item;
+    return rest;
+  });
+
+  const items = await attachViewerReactions(publicItems, userId);
+  return {
+    items,
+    nextOffset: start + items.length,
+    hasMore,
+  };
+};
+
 const getById = async (id, userId = null) => {
   const item = await Post.findOne({ id: Number(id) }).lean();
   if (!item) {
@@ -107,6 +135,7 @@ const applyPostCommentCountDelta = async (postId, delta) => {
 
 module.exports = {
   listByChannelId,
+  listWindowByChannelId,
   getById,
   applyPostVoteCounts,
   applyPostCommentCountDelta,

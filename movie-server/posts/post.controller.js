@@ -10,6 +10,16 @@ const listPosts = async (req, res) => {
     throw badRequest('channelId is required');
   }
 
+  if (req.query.offset != null) {
+    const data = await postService.listWindowByChannelId(channelId, {
+      offset: req.query.offset,
+      limit: req.query.limit ?? 6,
+      userId: viewerId(req),
+    });
+    sendSuccess(res, { data });
+    return;
+  }
+
   const items = await postService.listByChannelId(channelId, viewerId(req));
   sendSuccess(res, {
     count: items.length,
