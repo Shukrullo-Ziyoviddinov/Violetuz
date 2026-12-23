@@ -1,6 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
-import { useImageReady } from '../../utils/useImageReady';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { formatPostDuration, getPostMediaLayout, visibleMediaCount } from './postFormat';
 
@@ -36,12 +35,19 @@ const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, medi
   const useVideoEl = isVideo && !item?.thumbnail;
   const inView = useSectionInView(tileRef);
   const preview = isVideo ? item.thumbnail || item.url : item.url;
-  const imgPreview = useVideoEl ? '' : preview;
-  const { showSkeleton: imgSkeleton, imgRef, onLoad, onError, failed: imgFailed } = useImageReady(imgPreview);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const imgRef = useCallback((el) => {
+    if (el && el.complete && el.naturalWidth > 0) {
+      setImgLoaded(true);
+    }
+  }, []);
   const showExtra = extraCount > 0;
-  const showSkeleton = useVideoEl ? !videoReady && !videoFailed : Boolean(imgPreview) && imgSkeleton && !imgFailed;
+  const showSkeleton = useVideoEl
+    ? !videoReady && !videoFailed
+    : Boolean(preview) && !imgLoaded && !imgFailed;
 
   const inner = (
     <>
@@ -49,7 +55,7 @@ const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, medi
         <SkeletonLoader
           variant="block"
           className="channel-post-tile-skeleton"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
         />
       ) : null}
       {preview ? (
@@ -78,8 +84,8 @@ const PostMediaTile = ({ item, extraCount = 0, previewOnly = false, onOpen, medi
             alt=""
             loading="lazy"
             decoding="async"
-            onLoad={onLoad}
-            onError={onError}
+            onLoad={() => setImgLoaded(true)}
+            onError={() => setImgFailed(true)}
           />
         )
       ) : (
