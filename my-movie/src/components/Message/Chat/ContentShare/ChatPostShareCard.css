@@ -7,10 +7,26 @@
 }
 
 .chat-post-share.channel-post-card {
-  width: 100%;
+  width: min(260px, 78vw);
+  max-width: 100%;
   padding: 0.62rem 0.62rem 0.55rem;
   border-radius: 14px;
+  background: #2a2140;
+  border-color: rgba(255, 255, 255, 0.08);
   cursor: pointer;
+}
+
+.chat-block.is-mine.is-content-share .chat-post-share.channel-post-card {
+  background: #7f00ff;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.chat-block.is-mine.is-content-share .chat-post-share .channel-post-time {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.chat-block.is-mine.is-content-share .chat-post-share .channel-post-text {
+  color: #fff;
 }
 
 .chat-post-share .channel-post-header {
