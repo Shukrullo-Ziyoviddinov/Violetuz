@@ -6,6 +6,9 @@ import { useHomeResources } from '../../context/HomeResourcesContext';
 import { fetchChannelContentWindow } from '../../api/channelsApi';
 import { usePagedList } from '../../paged-list/usePagedList';
 import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount, useVisibleScreen } from '../../paged-list/useVisibleCount';
+import { measureVisibleGridEnd } from '../../paged-list/visibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import ChanelContentCard, { ChanelMovieCardSkeleton } from './ChanelContentCard';
 import ChanelMusicCard, { ChanelMusicCardSkeleton } from './ChanelMusicCard';
@@ -78,19 +81,48 @@ const renderSectionSkeletons = (kind) =>
 const LazyChannelSection = ({ channelId, kind, title }) => {
   const { t } = useTranslation();
   const sectionRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef);
-  const getLimit = useCallback(() => SECTION_ROW_LIMIT, []);
-  const { items, hasLoaded, isLoading, error, refresh } = usePagedList({
+  const isHorizontalPaged = kind === 'movies';
+  const visibleCount = useVisibleCount(sectionRef, firstCardRef);
+  const getLimit = useCallback(
+    () => (isHorizontalPaged ? Math.min(40, visibleCount) : SECTION_ROW_LIMIT),
+    [isHorizontalPaged, visibleCount]
+  );
+  const canFetch = Boolean(channelId && visible && (!isHorizontalPaged || visibleCount > 0));
+  const {
+    items,
+    hasLoaded,
+    hasMore,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+    error,
+    refresh,
+  } = usePagedList({
     queryKey: ['channel-section', String(channelId || ''), kind],
-    enabled: Boolean(channelId && visible),
+    enabled: canFetch,
     staleTime: 5 * 60_000,
     getLimit,
     fetchPage: ({ offset, limit, signal }) =>
       fetchChannelContentWindow({ channelId, kind, offset, limit, signal }),
   });
 
-  const waiting = !visible || (!hasLoaded && isLoading);
+  const waiting = !visible || (!hasLoaded && !error && (!canFetch || isLoading));
+  const pendingSlots =
+    isHorizontalPaged && !waiting && hasMore && !error
+      ? Math.max(1, Math.min(visibleCount || 2, 4))
+      : 0;
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: isHorizontalPaged && visible && hasMore && !error && !isFetchingNextPage && !waiting,
+    onLoadMore: (slots) => fetchNextPage(slots),
+  });
+
   if (hasLoaded && !error && items.length === 0) return null;
+
+  const initialSkeletons = isHorizontalPaged
+    ? Math.max(1, visibleCount || 1)
+    : 6;
 
   return (
     <div ref={sectionRef} className="chanel-content-row">
@@ -102,11 +134,115 @@ const LazyChannelSection = ({ channelId, kind, title }) => {
           </button>
         </div>
       ) : (
-        <HorizontalScroll>
-          {waiting ? renderSectionSkeletons(kind) : items.map((item) => renderSectionCard(kind, item))}
+        <HorizontalScroll
+          pendingSlots={pendingSlots}
+          onVisibleSlots={isHorizontalPaged ? notifyNearEnd : undefined}
+        >
+          {waiting
+            ? Array.from({ length: initialSkeletons }, (_, index) => {
+                const node = renderSectionSkeletons(kind)[index % 6];
+                if (isHorizontalPaged && index === 0) {
+                  return (
+                    <div key={`${kind}-measure-${index}`} ref={firstCardRef} style={{ flexShrink: 0 }}>
+                      {node}
+                    </div>
+                  );
+                }
+                return node;
+              })
+            : items.map((item, index) => {
+                const card = renderSectionCard(kind, item);
+                if (isHorizontalPaged && index === 0) {
+                  return (
+                    <div key={`movie-wrap-${item.id}`} ref={firstCardRef} style={{ flexShrink: 0 }}>
+                      {card}
+                    </div>
+                  );
+                }
+                return card;
+              })}
+          {pendingSlots > 0 &&
+            Array.from({ length: pendingSlots }, (_, index) => (
+              <ChanelMovieCardSkeleton key={`movies-tail-${index}`} layout="row" />
+            ))}
         </HorizontalScroll>
       )}
     </div>
+  );
+};
+
+const ChannelMoviesGrid = ({ channelId }) => {
+  const { t } = useTranslation();
+  const gridRef = useRef(null);
+  const itemRef = useRef(null);
+  const requested = useRef(0);
+  const count = useVisibleScreen(gridRef, itemRef);
+  const getLimit = useCallback(() => Math.min(40, count), [count]);
+  const {
+    items,
+    hasLoaded,
+    hasMore,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+    error,
+    refresh,
+  } = usePagedList({
+    queryKey: ['channel-section', String(channelId || ''), 'movies'],
+    enabled: Boolean(channelId && count > 0),
+    staleTime: 5 * 60_000,
+    getLimit,
+    fetchPage: ({ offset, limit, signal }) =>
+      fetchChannelContentWindow({ channelId, kind: 'movies', offset, limit, signal }),
+  });
+
+  const waiting = !hasLoaded && !error;
+  const loadingCount = waiting ? count || 6 : isFetchingNextPage ? requested.current : 0;
+  const canLoad = hasMore && !waiting && !error && !isFetchingNextPage && count > 0;
+  const { sentinelRef } = useLoadMoreTrigger({
+    enabled: canLoad,
+    rootMargin: '0px',
+    watch: items.length,
+    onLoadMore: () => {
+      const end = measureVisibleGridEnd(gridRef.current, itemRef.current, items.length, window.innerHeight);
+      requested.current = Math.min(getLimit(), Math.max(1, end - items.length));
+      if (requested.current > 0) fetchNextPage(requested.current);
+    },
+  });
+
+  return (
+    <>
+      <div
+        className="chanel-content-grid"
+        ref={gridRef}
+        aria-busy={waiting || isFetchingNextPage || undefined}
+      >
+        {items.map((item, index) => (
+          <div key={`movie-${item.id}`} ref={index === 0 ? itemRef : undefined}>
+            <ChanelContentCard kind="movie" item={item} layout="grid" />
+          </div>
+        ))}
+        {Array.from({ length: loadingCount }, (_, index) => (
+          <div key={`movie-grid-sk-${index}`} ref={waiting && index === 0 ? itemRef : undefined}>
+            <ChanelMovieCardSkeleton />
+          </div>
+        ))}
+        {hasMore && !error && (
+          <div
+            ref={sentinelRef}
+            aria-hidden="true"
+            style={{ gridColumn: '1 / -1', height: 1 }}
+          />
+        )}
+      </div>
+      {error && (
+        <div role="alert" style={{ padding: '12px 0' }}>
+          <button type="button" onClick={refresh} disabled={isLoading || isFetchingNextPage}>
+            {t('trailerFeed.refresh', 'Yangilash')}
+          </button>
+        </div>
+      )}
+    </>
   );
 };
 
@@ -151,6 +287,21 @@ const ChanelContent = (props) => {
         <LazyChannelSection channelId={channelId} kind="concerts" title={t('channel.concerts', 'Konsertlar')} />
         <LazyChannelSection channelId={channelId} kind="videos" title={t('channel.videos', 'Videolar')} />
         <LazyChannelSection channelId={channelId} kind="shorts" title={t('channel.shorts', 'Shortslar')} />
+      </>
+    );
+  }
+
+  if (
+    filter === 'movies' &&
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
+  ) {
+    return (
+      <>
+        <ChanelWeeklyTopMovies channelId={channelId} />
+        <ChannelMoviesGrid channelId={channelId} />
       </>
     );
   }
