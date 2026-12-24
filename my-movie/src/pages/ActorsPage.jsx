@@ -6,6 +6,8 @@ import { useActorsApi } from '../context/ActorsApiContext';
 import { fetchActorById, fetchActorContentSummary, fetchActorContentWindow } from '../api/actorsApi';
 import { useSectionInView } from '../paged-list/useSectionInView';
 import { usePagedList } from '../paged-list/usePagedList';
+import { useVisibleCount } from '../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import { useContentLanguage } from '../context/ContentLanguageContext';
 import Movies from '../components/Movies/Movies';
 import MoreText from '../components/MoreText/MoreText';
@@ -668,13 +670,15 @@ function useActorLazySection({
   summaryPending,
   sectionRef,
   limit = ACTOR_SECTION_LIMIT,
+  getLimit,
+  readyToFetch = true,
 }) {
   const visible = useSectionInView(sectionRef);
-  const enabled = Boolean(actorId && hasContent && visible);
+  const enabled = Boolean(actorId && hasContent && visible && readyToFetch);
   const list = usePagedList({
     queryKey: ['actor-content', String(actorId || ''), kind],
     enabled,
-    getLimit: () => limit,
+    getLimit: getLimit || (() => limit),
     fetchPage: ({ offset, limit: pageLimit, signal }) =>
       fetchActorContentWindow(actorId, {
         kind,
@@ -684,7 +688,7 @@ function useActorLazySection({
       }),
   });
   const showSkeleton =
-    (summaryPending || (hasContent && (list.isLoading || !list.hasLoaded || !visible))) &&
+    (summaryPending || (hasContent && (list.isLoading || !list.hasLoaded || !visible || !readyToFetch))) &&
     list.items.length === 0 &&
     !list.error;
   return { ...list, visible, showSkeleton };
@@ -700,6 +704,13 @@ const ActorsPage = () => {
   const similarSectionRef = useRef(null);
   const topRatedSectionRef = useRef(null);
   const moviesSectionRef = useRef(null);
+  const moviesGridRef = useRef(null);
+  const moviesItemRef = useRef(null);
+  const moviesColCount = useVisibleCount(moviesGridRef, moviesItemRef);
+  const getMoviesLimit = useCallback(
+    () => Math.min(40, Math.max(1, moviesColCount)),
+    [moviesColCount]
+  );
   const [bioLineClamp, setBioLineClamp] = useState(5);
   const [bioImgModalOpen, setBioImgModalOpen] = useState(false);
   const [bioImgModalIndex, setBioImgModalIndex] = useState(0);
@@ -762,7 +773,17 @@ const ActorsPage = () => {
     hasContent: Boolean(summary.hasMovies),
     summaryPending,
     sectionRef: moviesSectionRef,
-    limit: 40,
+    getLimit: getMoviesLimit,
+    readyToFetch: moviesColCount > 0,
+  });
+  const { notifyNearEnd: notifyMoviesNearEnd } = useLoadMoreTrigger({
+    enabled:
+      moviesSection.visible &&
+      moviesSection.hasMore &&
+      !moviesSection.error &&
+      !moviesSection.isFetchingNextPage &&
+      !moviesSection.showSkeleton,
+    onLoadMore: (slots) => moviesSection.fetchNextPage(Math.min(40, Math.max(1, slots))),
   });
   const profileImgSrc = actor?.image || '';
   const profileImg = useImageReady(profileImgSrc);
@@ -1210,11 +1231,16 @@ const ActorsPage = () => {
             />
             <Movies
               sectionType="all"
-              limit={null}
+              limit={moviesLoading ? Math.max(1, moviesColCount || 1) : null}
               filteredMovies={filteredActorMovies}
               hideHeader
               isLoading={moviesLoading}
               showHorizontalScroll
+              gridRef={moviesGridRef}
+              itemRef={moviesItemRef}
+              tailCount={moviesSection.hasMore && !moviesSection.error ? 2 : 0}
+              onVisibleSlots={notifyMoviesNearEnd}
+              scrollKey={String(id || '')}
             />
           </>
         )}
