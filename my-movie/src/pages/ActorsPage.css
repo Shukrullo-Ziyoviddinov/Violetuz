@@ -1233,6 +1233,7 @@
   z-index: 2;
 }
 
+.actors-page-media-row--split .actors-page-video-draphy-video--loading,
 .actors-page-video-draphy-video--loading {
   opacity: 0;
   pointer-events: none;
