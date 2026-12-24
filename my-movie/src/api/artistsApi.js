@@ -30,7 +30,53 @@ export const fetchAllArtists = async () => {
   return normalizeArtistsPayload(data);
 };
 
-export const fetchArtistById = async (id) => {
-  const data = await fetchJson(`${API_BASE_URL}/artists/${encodeURIComponent(id)}`);
+export const fetchArtistById = async (id, signal) => {
+  const res = await fetch(`${API_BASE_URL}/artists/${encodeURIComponent(id)}`, { signal });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`Artists API error: ${res.status}`);
+  }
+  const data = await res.json();
   return isArtistLike(data?.data) ? data.data : null;
+};
+
+export const fetchArtistContentSummary = async (artistId, signal) => {
+  const res = await fetch(
+    `${API_BASE_URL}/artists/${encodeURIComponent(artistId)}/content?kind=summary`,
+    { signal }
+  );
+  if (!res.ok) {
+    throw new Error(`Artist summary API error: ${res.status}`);
+  }
+  const json = await res.json();
+  return json?.data || {};
+};
+
+export const fetchArtistContentWindow = async ({
+  artistId,
+  kind,
+  offset = 0,
+  limit = 24,
+  signal,
+} = {}) => {
+  const query = new URLSearchParams({
+    kind: String(kind || 'music'),
+    offset: String(offset),
+    limit: String(limit),
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/artists/${encodeURIComponent(artistId)}/content?${query}`,
+    { signal }
+  );
+  if (!res.ok) {
+    const error = new Error(`Artist content API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
+  const json = await res.json();
+  const page = json?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset)) {
+    throw new Error('Invalid artist content window response');
+  }
+  return page;
 };

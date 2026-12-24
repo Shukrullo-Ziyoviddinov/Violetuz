@@ -16,8 +16,8 @@ test('music home requests music and music video banners only', () => {
   expect(policy.musicHome).toBe(true);
 });
 
-test('artist page keeps its music catalog but requests its films separately', () => {
-  expect(catalogRoutePolicy('/music/artist/4').initialKeys).toEqual(['musicCatalog']);
+test('artist page loads its artist profile and sections on demand', () => {
+  expect(catalogRoutePolicy('/music/artist/4').initialKeys).toEqual([]);
 });
 
 test.each(['/music/10', '/music/video/5'])(

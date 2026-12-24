@@ -1,9 +1,15 @@
-import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { useCallback, useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useContentLanguage } from '../context/ContentLanguageContext';
-import { fetchMovieCardsByActor } from '../api/moviesApi';
+import {
+  fetchArtistById,
+  fetchArtistContentSummary,
+  fetchArtistContentWindow,
+} from '../api/artistsApi';
+import { usePagedList } from '../paged-list/usePagedList';
+import { useSectionInView } from '../paged-list/useSectionInView';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
 import HorizontalScroll from '../components/HorizontalScroll/HorizontalScroll';
 import ImgModal from '../components/ImgModal/ImgModal';
@@ -156,36 +162,82 @@ const ArtistDetailMovieCardSkeleton = () => (
   </div>
 );
 
+const ARTIST_SECTION_LIMIT = 24;
+
+function useArtistLazySection({
+  artistId,
+  kind,
+  hasContent,
+  summaryPending,
+  activeFilter,
+  filterType,
+  sectionRef,
+}) {
+  const visible = useSectionInView(sectionRef);
+  const isSelected = activeFilter === filterType;
+  const shouldShow = isSelected || (activeFilter === FILTER_ALL && (summaryPending || hasContent));
+  const shouldFetch = Boolean(
+    artistId && (isSelected || (activeFilter === FILTER_ALL && hasContent && visible))
+  );
+  const getLimit = useCallback(() => ARTIST_SECTION_LIMIT, []);
+  const paged = usePagedList({
+    queryKey: ['artist-section', String(artistId || ''), kind],
+    enabled: shouldFetch,
+    staleTime: 5 * 60_000,
+    getLimit,
+    fetchPage: ({ offset, limit, signal }) =>
+      fetchArtistContentWindow({ artistId, kind, offset, limit, signal }),
+  });
+
+  const showSkeleton = shouldShow && !paged.hasLoaded && !paged.error;
+  return {
+    items: paged.items,
+    showSkeleton,
+    error: paged.error,
+    refresh: paged.refresh,
+  };
+}
+
 const ArtistDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { contentLang } = useContentLanguage();
   const { loadAndPlayTrack, togglePlay, currentMusic, isPlaying } = useMusicPlayer();
-  const {
-    allMusic,
-    getAlbumsByArtist,
-    getClipsByArtist,
-    getConcertsByArtist,
-    getArtistMusicStoriesByArtist,
-    musicShortsCatalog,
-    getArtistById,
-    artistsLoading,
-    artistMusicStoriesLoading,
-    musicLoading,
-    albumsLoading,
-    clipsLoading,
-    concertsLoading,
-    musicShortsLoading,
-  } = useMusicApi();
-  const artistMoviesQuery = useQuery({
-    queryKey: ['artist-movie-cards', id],
-    queryFn: ({ signal }) => fetchMovieCardsByActor(id, signal),
+  const { getArtistById } = useMusicApi();
+  const tracksSectionRef = useRef(null);
+  const albumsSectionRef = useRef(null);
+  const clipsSectionRef = useRef(null);
+  const shortsSectionRef = useRef(null);
+  const concertsSectionRef = useRef(null);
+  const moviesSectionRef = useRef(null);
+
+  const artistDetailQuery = useQuery({
+    queryKey: ['artist-detail', String(id || '')],
+    queryFn: ({ signal }) => fetchArtistById(id, signal),
     enabled: Boolean(id),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     retry: 1,
   });
-  const moviesLoading = artistMoviesQuery.isPending;
+  const artistStoriesQuery = useQuery({
+    queryKey: ['artist-stories', String(id || '')],
+    queryFn: ({ signal }) =>
+      fetchArtistContentWindow({ artistId: id, kind: 'stories', offset: 0, limit: 24, signal })
+        .then((page) => page.items),
+    enabled: Boolean(id),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const artistSummaryQuery = useQuery({
+    queryKey: ['artist-summary', String(id || '')],
+    queryFn: ({ signal }) => fetchArtistContentSummary(id, signal),
+    enabled: Boolean(id),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const summary = artistSummaryQuery.data || {};
+  const summaryPending = artistSummaryQuery.isPending;
+
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [playingTrackColor, setPlayingTrackColor] = useState(null);
   const [artistHeaderColor, setArtistHeaderColor] = useState(null);
@@ -195,18 +247,20 @@ const ArtistDetail = () => {
   const bioSectionRef = useRef(null);
   const [bioLineClamp, setBioLineClamp] = useState(3);
 
-  const artist = getArtistById(id);
-  const albumArtistLabel = (albumItem) =>
-    formatArtistNames(albumItem?.artistId, getArtistById) ||
-    (typeof albumItem?.artist === 'string' ? albumItem.artist.trim() : '');
+  const artist = artistDetailQuery.data ?? getArtistById(id) ?? null;
+  const artistsLoading = artistDetailQuery.isPending && !artist;
+  const albumArtistLabel = (albumItem) => {
+    const names = formatArtistNames(albumItem?.artistId, (aid) =>
+      String(aid) === String(id) ? artist : getArtistById(aid)
+    );
+    return names || (typeof albumItem?.artist === 'string' ? albumItem.artist.trim() : '');
+  };
   const artistImgSrc = artist ? (artist.img || '/img/movie1.jpg') : '';
   const artistImg = useImageReady(artistImgSrc);
   const showHeroDataSkeleton = Boolean(artistsLoading) && !artist;
   const showImgSkeleton = showHeroDataSkeleton || (Boolean(artist) && artistImg.showSkeleton);
   const showCaptionSkeleton = showHeroDataSkeleton;
   const showStatsSkeleton = showHeroDataSkeleton;
-
-  const musicShorts = musicShortsCatalog;
 
   useLayoutEffect(() => {
     const el = bioSectionRef.current;
@@ -240,47 +294,89 @@ const ArtistDetail = () => {
     };
   }, [artist?.bio]);
 
-  const artistTracks = allMusic.filter((tr) => hasArtistId(tr.artistId, id));
-  const artistStories = getArtistMusicStoriesByArtist(id);
+  const tracksSection = useArtistLazySection({
+    artistId: id,
+    kind: 'music',
+    hasContent: Boolean(summary.hasMusic),
+    summaryPending,
+    activeFilter,
+    filterType: FILTER_MUSIC,
+    sectionRef: tracksSectionRef,
+  });
+  const albumsSection = useArtistLazySection({
+    artistId: id,
+    kind: 'albums',
+    hasContent: Boolean(summary.hasAlbums),
+    summaryPending,
+    activeFilter,
+    filterType: FILTER_ALBUM,
+    sectionRef: albumsSectionRef,
+  });
+  const clipsSection = useArtistLazySection({
+    artistId: id,
+    kind: 'clips',
+    hasContent: Boolean(summary.hasClips),
+    summaryPending,
+    activeFilter,
+    filterType: FILTER_KLIP,
+    sectionRef: clipsSectionRef,
+  });
+  const shortsSection = useArtistLazySection({
+    artistId: id,
+    kind: 'shorts',
+    hasContent: Boolean(summary.hasShorts),
+    summaryPending,
+    activeFilter,
+    filterType: FILTER_SHORTS,
+    sectionRef: shortsSectionRef,
+  });
+  const concertsSection = useArtistLazySection({
+    artistId: id,
+    kind: 'concerts',
+    hasContent: Boolean(summary.hasConcerts),
+    summaryPending,
+    activeFilter,
+    filterType: FILTER_KONSERT,
+    sectionRef: concertsSectionRef,
+  });
+  const moviesSection = useArtistLazySection({
+    artistId: id,
+    kind: 'movies',
+    hasContent: Boolean(summary.hasMovies),
+    summaryPending,
+    activeFilter,
+    filterType: FILTER_MOVIES,
+    sectionRef: moviesSectionRef,
+  });
+
+  const artistTracks = tracksSection.items;
+  const artistStories = artistStoriesQuery.data || [];
   const showStoriesSkeleton =
     showHeroDataSkeleton ||
-    (Boolean(artistMusicStoriesLoading) && artistStories.length === 0);
-  const artistAlbums = getAlbumsByArtist(id);
-  const artistClips = getClipsByArtist(id);
-  const artistShorts = musicShorts.filter((s) => hasArtistId(s.artistId, id));
+    (Boolean(artistStoriesQuery.isPending) && artistStories.length === 0);
+  const artistAlbums = albumsSection.items;
+  const artistClips = clipsSection.items;
+  const artistShorts = shortsSection.items;
   const openArtistShort = (short) => {
     navigate(`/shorts?shortId=${short.id}&artistSeq=${encodeURIComponent(id)}`);
   };
-  const artistConcerts = getConcertsByArtist(id);
-  const artistMovies = artistMoviesQuery.data || [];
+  const artistConcerts = concertsSection.items;
+  const artistMovies = moviesSection.items;
   const hasAnyCatalogContent =
+    Boolean(summary.hasMusic || summary.hasAlbums || summary.hasClips || summary.hasShorts || summary.hasConcerts || summary.hasMovies) ||
     artistTracks.length > 0 ||
     artistAlbums.length > 0 ||
     artistClips.length > 0 ||
     artistShorts.length > 0 ||
     artistConcerts.length > 0 ||
     artistMovies.length > 0;
-  const catalogsLoading =
-    Boolean(musicLoading) ||
-    Boolean(albumsLoading) ||
-    Boolean(clipsLoading) ||
-    Boolean(concertsLoading) ||
-    Boolean(musicShortsLoading) ||
-    Boolean(moviesLoading);
-  const showFilterSkeleton =
-    showHeroDataSkeleton || (catalogsLoading && !hasAnyCatalogContent);
-  const showTracksSkeleton =
-    showHeroDataSkeleton || (Boolean(musicLoading) && artistTracks.length === 0);
-  const showAlbumsSkeleton =
-    showHeroDataSkeleton || (Boolean(albumsLoading) && artistAlbums.length === 0);
-  const showClipsSkeleton =
-    showHeroDataSkeleton || (Boolean(clipsLoading) && artistClips.length === 0);
-  const showShortsSkeleton =
-    showHeroDataSkeleton || (Boolean(musicShortsLoading) && artistShorts.length === 0);
-  const showConcertsSkeleton =
-    showHeroDataSkeleton || (Boolean(concertsLoading) && artistConcerts.length === 0);
-  const showMoviesSkeleton =
-    showHeroDataSkeleton || (Boolean(moviesLoading) && artistMovies.length === 0);
+  const showFilterSkeleton = showHeroDataSkeleton || (summaryPending && !hasAnyCatalogContent);
+  const showTracksSkeleton = showHeroDataSkeleton || tracksSection.showSkeleton;
+  const showAlbumsSkeleton = showHeroDataSkeleton || albumsSection.showSkeleton;
+  const showClipsSkeleton = showHeroDataSkeleton || clipsSection.showSkeleton;
+  const showShortsSkeleton = showHeroDataSkeleton || shortsSection.showSkeleton;
+  const showConcertsSkeleton = showHeroDataSkeleton || concertsSection.showSkeleton;
+  const showMoviesSkeleton = showHeroDataSkeleton || moviesSection.showSkeleton;
 
   useEffect(() => {
     if (!artist?.img) {
@@ -654,12 +750,12 @@ const ArtistDetail = () => {
         {(showFilterSkeleton || hasAnyCatalogContent) && (
           <ArtistDetailElementFilter
             forceSkeleton={showFilterSkeleton}
-            hasMusic={artistTracks.length > 0}
-            hasAlbums={artistAlbums.length > 0}
-            hasClips={artistClips.length > 0}
-            hasShorts={artistShorts.length > 0}
-            hasConcerts={artistConcerts.length > 0}
-            hasMovies={artistMovies.length > 0}
+            hasMusic={Boolean(summary.hasMusic || artistTracks.length > 0)}
+            hasAlbums={Boolean(summary.hasAlbums || artistAlbums.length > 0)}
+            hasClips={Boolean(summary.hasClips || artistClips.length > 0)}
+            hasShorts={Boolean(summary.hasShorts || artistShorts.length > 0)}
+            hasConcerts={Boolean(summary.hasConcerts || artistConcerts.length > 0)}
+            hasMovies={Boolean(summary.hasMovies || artistMovies.length > 0)}
             value={activeFilter}
             onChange={setActiveFilter}
           />
@@ -667,6 +763,7 @@ const ArtistDetail = () => {
         {(showTracksSkeleton ||
           ((activeFilter === FILTER_ALL || activeFilter === FILTER_MUSIC) && artistTracks.length > 0)) && (
         <div
+          ref={tracksSectionRef}
           className={`artist-detail-tracks-wrap${
             !showTracksSkeleton && activeFilter !== FILTER_ALL ? ' artist-detail-section--filtered' : ''
           }`}
@@ -796,6 +893,7 @@ const ArtistDetail = () => {
           ((activeFilter === FILTER_ALL || activeFilter === FILTER_ALBUM) &&
             artistAlbums.length > 0)) && (
           <div
+            ref={albumsSectionRef}
             className={`artist-detail-albums-wrap${
               !showAlbumsSkeleton && activeFilter !== FILTER_ALL
                 ? ' artist-detail-section--filtered'
@@ -908,6 +1006,7 @@ const ArtistDetail = () => {
           ((activeFilter === FILTER_ALL || activeFilter === FILTER_KLIP) &&
             artistClips.length > 0)) && (
           <div
+            ref={clipsSectionRef}
             className={`artist-detail-clips-wrap clips-cards${
               !showClipsSkeleton && activeFilter !== FILTER_ALL
                 ? ' artist-detail-section--filtered'
@@ -1020,6 +1119,7 @@ const ArtistDetail = () => {
           ((activeFilter === FILTER_ALL || activeFilter === FILTER_SHORTS) &&
             artistShorts.length > 0)) && (
           <div
+            ref={shortsSectionRef}
             className={`artist-detail-clips-wrap clips-cards artist-detail-shorts-wrap${
               !showShortsSkeleton && activeFilter !== FILTER_ALL
                 ? ' artist-detail-section--filtered'
@@ -1108,6 +1208,7 @@ const ArtistDetail = () => {
           ((activeFilter === FILTER_ALL || activeFilter === FILTER_KONSERT) &&
             artistConcerts.length > 0)) && (
           <div
+            ref={concertsSectionRef}
             className={`artist-detail-clips-wrap clips-cards${
               !showConcertsSkeleton && activeFilter !== FILTER_ALL
                 ? ' artist-detail-section--filtered'
@@ -1220,6 +1321,7 @@ const ArtistDetail = () => {
           ((activeFilter === FILTER_ALL || activeFilter === FILTER_MOVIES) &&
             artistMovies.length > 0)) && (
           <div
+            ref={moviesSectionRef}
             className={`artist-detail-clips-wrap artist-detail-movies-wrap${
               !showMoviesSkeleton && activeFilter !== FILTER_ALL
                 ? ' artist-detail-section--filtered'

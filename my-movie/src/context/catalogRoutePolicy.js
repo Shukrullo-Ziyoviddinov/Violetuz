@@ -18,7 +18,7 @@ export function catalogRoutePolicy(pathname, search = '') {
   const musicVideoDetail = /^\/music\/video\/[^/]+\/?$/i.test(pathname);
   const isolatedRoute = chatRoute || channelRoute || trillerRoute || trailerRoute || musicRoute;
   const onDemand = home || movieDetail || similarPage || pagedMoviePage || isolatedRoute;
-  const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail
+  const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail
     ? [
         'musicCatalog',
         ...(musicHome ? ['videoBanners'] : []),
