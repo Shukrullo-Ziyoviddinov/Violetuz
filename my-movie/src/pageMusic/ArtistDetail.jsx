@@ -26,6 +26,7 @@ import { formatMovieRating } from '../components/Rating/CalculateRating';
 import { getDominantColor } from '../utils/dominantColor';
 import { formatCount } from '../utils/utils';
 import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
+import ShortsVideoThumb from '../components/ShortsVideos/ShortsVideoThumb';
 import { useImageReady } from '../utils/useImageReady';
 import { formatArtistNames, hasArtistId } from './useArtistCycle';
 import '../Music/MusicCards/MusicCards.css';
@@ -1352,24 +1353,12 @@ const ArtistDetail = () => {
                       aria-label={`${getShortTitle(short, contentLang)} - ${artist?.name || ''}`}
                     >
                       <div className="music-cards-item-image-wrapper clips-image-wrapper artist-detail-shorts-thumb">
-                        {shortThumb ? (
-                          <img
-                            src={shortThumb}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="artist-detail-shorts-preview"
-                          />
-                        ) : (
-                          <video
-                            src={getShortVideo(short, contentLang)}
-                            muted
-                            loop
-                            playsInline
-                            preload="metadata"
-                            className="artist-detail-shorts-preview"
-                          />
-                        )}
+                        <ShortsVideoThumb
+                          videoSrc={getShortVideo(short, contentLang)}
+                          thumbImg={shortThumb}
+                          still
+                          className="shorts-video-thumb artist-detail-shorts-preview"
+                        />
                         <div className="music-cards-item-info artist-detail-shorts-info">
                           <h3 className="music-cards-item-title">{getShortTitle(short, contentLang)}</h3>
                           <p className="music-cards-item-artist">{artist?.name || ''}</p>
@@ -1398,24 +1387,12 @@ const ArtistDetail = () => {
                       aria-label={`${getShortTitle(short, contentLang)} - ${artist?.name || ''}`}
                     >
                       <div className="music-cards-item-image-wrapper clips-image-wrapper artist-detail-shorts-thumb">
-                        {shortThumb ? (
-                          <img
-                            src={shortThumb}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="artist-detail-shorts-preview"
-                          />
-                        ) : (
-                          <video
-                            src={getShortVideo(short, contentLang)}
-                            muted
-                            loop
-                            playsInline
-                            preload="metadata"
-                            className="artist-detail-shorts-preview"
-                          />
-                        )}
+                        <ShortsVideoThumb
+                          videoSrc={getShortVideo(short, contentLang)}
+                          thumbImg={shortThumb}
+                          still
+                          className="shorts-video-thumb artist-detail-shorts-preview"
+                        />
                         <div className="music-cards-item-info artist-detail-shorts-info">
                           <h3 className="music-cards-item-title">{getShortTitle(short, contentLang)}</h3>
                           <p className="music-cards-item-artist">{artist?.name || ''}</p>
