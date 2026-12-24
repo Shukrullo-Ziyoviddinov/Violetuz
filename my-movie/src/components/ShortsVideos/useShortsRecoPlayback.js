@@ -140,17 +140,19 @@ export const useShortsRecoPlayback = ({
       .then((page) => {
         if (cancelled || !page) return;
         const built = playbackFromFeed(catalogRef.current, page.items, shortId);
+        const initialCount = (page.items || []).length;
+        const initialDone = initialCount < 20;
         sessionRef.current = {
           sessionId: page.sessionId,
-          count: (page.items || []).length,
+          count: initialCount,
           pinned: built.pinned,
           loading: false,
-          done: (page.items || []).length === 0,
+          done: initialDone,
           pendingIndex: null,
           maxIndex: 0,
         };
         setList(built.list);
-        setDone((page.items || []).length === 0);
+        setDone(initialDone);
       })
       .catch(() => {
         if (cancelled) return;

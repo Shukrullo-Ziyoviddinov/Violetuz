@@ -947,17 +947,16 @@ const ShortsVideos = ({
     if (!modalOpen || isMobileView) return;
     desktopVideoRefs.current.forEach((video, index) => {
       if (!video) return;
-      const isLive = index === activeIndex
-        || index === slideState?.fromIndex
-        || index === slideState?.toIndex;
-      if (isLive) return;
+      if (index === foregroundIndex) return;
       video.muted = true;
       if (!video.paused) video.pause();
-      if (video.readyState >= 2 && (video.currentTime < 0.04 || video.currentTime > 0.5)) {
-        try { video.currentTime = 0.04; } catch (err) { /* kadr tayyor bo'lmasa */ }
+      if (index !== slideState?.fromIndex && index !== slideState?.toIndex) {
+        if (video.readyState >= 2 && (video.currentTime < 0.04 || video.currentTime > 0.5)) {
+          try { video.currentTime = 0.04; } catch (err) { /* kadr tayyor bo'lmasa */ }
+        }
       }
     });
-  }, [modalOpen, isMobileView, activeIndex, slideState, shortsList.length]);
+  }, [modalOpen, isMobileView, foregroundIndex, slideState, shortsList.length]);
 
   useEffect(() => {
     if (!modalOpen || !isMobileView) return;
@@ -1011,11 +1010,19 @@ const ShortsVideos = ({
     if (!modalOpen) return;
 
     const v = modalVideoRef.current;
-    if (!v) return;
+    if (!v) return undefined;
+    let cancelled = false;
     v.muted = modalVideoMuted;
     if (v.paused) {
       v.play()
-        .then(() => setModalVideoState((s) => ({ ...s, isPlaying: true })))
+        .then(() => {
+          if (cancelled || !modalOpenRef.current || modalClosingRef.current || modalVideoRef.current !== v) {
+            v.muted = true;
+            v.pause();
+            return;
+          }
+          setModalVideoState((s) => ({ ...s, isPlaying: true }));
+        })
         .catch(() => {});
     } else {
       setModalVideoState((s) => ({
@@ -1025,6 +1032,9 @@ const ShortsVideos = ({
         duration: v.duration || s.duration,
       }));
     }
+    return () => {
+      cancelled = true;
+    };
   }, [activeIndex, modalVideoMuted, modalOpen, shortsList.length]);
 
   useEffect(() => {
@@ -1346,8 +1356,22 @@ const ShortsVideos = ({
           onStalled={isCenter ? () => setModalVideoBuffering(true) : undefined}
           onCanPlay={isCenter ? () => setModalVideoBuffering(false) : undefined}
           onError={isCenter ? () => setModalVideoBuffering(false) : undefined}
-          onPlay={isCenter ? handleModalVideoPlay : undefined}
-          onPlaying={isCenter ? handleModalVideoPlay : undefined}
+          onPlay={(e) => {
+            if (!isCenter || !modalOpenRef.current || modalClosingRef.current) {
+              e.currentTarget.muted = true;
+              e.currentTarget.pause();
+              return;
+            }
+            handleModalVideoPlay();
+          }}
+          onPlaying={(e) => {
+            if (!isCenter || !modalOpenRef.current || modalClosingRef.current) {
+              e.currentTarget.muted = true;
+              e.currentTarget.pause();
+              return;
+            }
+            handleModalVideoPlay();
+          }}
           onPause={isCenter ? handleModalVideoPause : undefined}
           onTouchStart={isCenter ? (e) => {
             mobileVideoTapRef.current = { startY: e.touches[0].clientY, moved: false };
@@ -1709,8 +1733,22 @@ const ShortsVideos = ({
                   onStalled={isForeground ? () => setModalVideoBuffering(true) : undefined}
                   onCanPlay={isForeground ? () => setModalVideoBuffering(false) : undefined}
                   onError={isForeground ? () => setModalVideoBuffering(false) : undefined}
-                  onPlay={isForeground ? handleModalVideoPlay : undefined}
-                  onPlaying={isForeground ? handleModalVideoPlay : undefined}
+                  onPlay={(e) => {
+                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current) {
+                      e.currentTarget.muted = true;
+                      e.currentTarget.pause();
+                      return;
+                    }
+                    handleModalVideoPlay();
+                  }}
+                  onPlaying={(e) => {
+                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current) {
+                      e.currentTarget.muted = true;
+                      e.currentTarget.pause();
+                      return;
+                    }
+                    handleModalVideoPlay();
+                  }}
                   onPause={isForeground ? handleModalVideoPause : undefined}
                   onClick={isForeground ? () => { collapseDescription(); toggleModalVideoPlay(); } : undefined}
                 />
