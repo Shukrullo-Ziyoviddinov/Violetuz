@@ -267,6 +267,15 @@ const ArtistDetail = () => {
     [activeFilter, concertsColCount]
   );
   const moviesSectionRef = useRef(null);
+  const moviesCardRef = useRef(null);
+  const moviesColCount = useVisibleCount(moviesSectionRef, moviesCardRef);
+  const getMoviesLimit = useCallback(
+    () =>
+      activeFilter === FILTER_MOVIES
+        ? ARTIST_SECTION_LIMIT
+        : Math.min(40, Math.max(1, moviesColCount)),
+    [activeFilter, moviesColCount]
+  );
 
   const artistDetailQuery = useQuery({
     queryKey: ['artist-detail', String(id || '')],
@@ -515,6 +524,28 @@ const ArtistDetail = () => {
     activeFilter,
     filterType: FILTER_MOVIES,
     sectionRef: moviesSectionRef,
+    getLimit: getMoviesLimit,
+    readyToFetch: activeFilter === FILTER_MOVIES || moviesColCount > 0,
+  });
+  const { notifyNearEnd: notifyMoviesNearEnd } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALL &&
+      moviesSection.hasMore &&
+      !moviesSection.error &&
+      !moviesSection.isFetchingNextPage &&
+      !moviesSection.showSkeleton,
+    onLoadMore: (slots) => moviesSection.fetchNextPage(Math.min(40, Math.max(1, slots))),
+  });
+  const { sentinelRef: moviesGridSentinelRef } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_MOVIES &&
+      moviesSection.hasMore &&
+      !moviesSection.error &&
+      !moviesSection.isFetchingNextPage &&
+      !moviesSection.showSkeleton,
+    rootMargin: '200px 0px',
+    watch: moviesSection.items.length,
+    onLoadMore: () => moviesSection.fetchNextPage(ARTIST_SECTION_LIMIT),
   });
 
   const artistTracks = tracksSection.items;
@@ -1590,15 +1621,22 @@ const ArtistDetail = () => {
             )}
             {showMoviesSkeleton ? (
               <HorizontalScroll scrollAmount={220}>
-                {Array.from({ length: ARTIST_MOVIE_SKELETON_COUNT }, (_, i) => (
-                  <ArtistDetailMovieCardSkeleton key={`artist-movie-skel-${i}`} />
+                {Array.from({ length: Math.max(1, moviesColCount || ARTIST_MOVIE_SKELETON_COUNT) }, (_, i) => (
+                  <div key={`artist-movie-skel-${i}`} ref={i === 0 ? moviesCardRef : undefined} style={{ flexShrink: 0 }}>
+                    <ArtistDetailMovieCardSkeleton />
+                  </div>
                 ))}
               </HorizontalScroll>
             ) : activeFilter === FILTER_ALL ? (
-              <HorizontalScroll scrollAmount={220}>
-                {artistMovies.map((movie) => (
+              <HorizontalScroll
+                scrollAmount={220}
+                pendingSlots={moviesSection.hasMore && !moviesSection.error ? 2 : 0}
+                onVisibleSlots={notifyMoviesNearEnd}
+              >
+                {artistMovies.map((movie, index) => (
                   <div
                     key={movie.id}
+                    ref={index === 0 ? moviesCardRef : undefined}
                     className="music-cards-item artist-detail-movie-item"
                     onClick={() => navigate(`/movie/${movie.id}`)}
                     role="button"
@@ -1641,6 +1679,10 @@ const ArtistDetail = () => {
                     </div>
                   </div>
                 ))}
+                {moviesSection.hasMore && !moviesSection.error &&
+                  Array.from({ length: 2 }, (_, i) => (
+                    <ArtistDetailMovieCardSkeleton key={`artist-movie-tail-${i}`} />
+                  ))}
               </HorizontalScroll>
             ) : (
               <div className="artist-detail-albums-grid artist-detail-movies-grid">
@@ -1689,6 +1731,9 @@ const ArtistDetail = () => {
                     </div>
                   </div>
                 ))}
+                {moviesSection.hasMore && !moviesSection.error && (
+                  <div ref={moviesGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+                )}
               </div>
             )}
           </div>
