@@ -14,6 +14,7 @@ router.get(
   validateActorsGenreParam,
   asyncHandler(actorController.getActorsByGenre)
 );
+router.get('/:id/content', validateActorIdParam, asyncHandler(actorController.getActorContent));
 router.get('/:id', validateActorIdParam, asyncHandler(actorController.getActorById));
 router.get('/', validateActorListQuery, asyncHandler(actorController.getActors));
 

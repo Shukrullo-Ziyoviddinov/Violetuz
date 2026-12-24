@@ -137,7 +137,7 @@ const SimilarActorCard = ({
   );
 };
 
-const SimilarActors = ({ currentActorId, actorsGenre }) => {
+const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLoading: externalLoading }) => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
@@ -145,7 +145,10 @@ const SimilarActors = ({ currentActorId, actorsGenre }) => {
   const { allMovies } = useMoviesApi();
   const [modalOpen, setModalOpen] = useState(false);
 
+  const hasExternal = Array.isArray(externalItems);
+
   const videoCountByActorId = useMemo(() => {
+    if (hasExternal) return new Map();
     const map = new Map();
     for (const m of allMovies) {
       const ids = m.actors;
@@ -155,14 +158,15 @@ const SimilarActors = ({ currentActorId, actorsGenre }) => {
       }
     }
     return map;
-  }, [allMovies]);
+  }, [allMovies, hasExternal]);
 
   const list = useMemo(() => {
+    if (hasExternal) return externalItems.slice(0, 12);
     if (actorsGenre == null || actorsGenre === '') return [];
     return getActorsByGenre(actorsGenre)
       .filter((a) => a.id !== currentActorId)
       .slice(0, 12);
-  }, [currentActorId, actorsGenre, getActorsByGenre]);
+  }, [hasExternal, externalItems, currentActorId, actorsGenre, getActorsByGenre]);
 
   const visible = useMemo(() => list.slice(0, SIMILAR_VISIBLE), [list]);
   const hasMore = list.length > SIMILAR_VISIBLE;
@@ -183,7 +187,7 @@ const SimilarActors = ({ currentActorId, actorsGenre }) => {
   const renderActorRow = useCallback(
     (a) => {
       const name = a.name?.[contentLang] || a.name?.uz || a.name?.ru || '';
-      const n = videoCountByActorId.get(a.id) ?? 0;
+      const n = a.movieCount ?? videoCountByActorId.get(a.id) ?? 0;
       const videoCountLabel = `${n} ${i18n.language === 'uz' ? 'ta video' : 'видео'}`;
       return (
         <SimilarActorCard
@@ -198,7 +202,7 @@ const SimilarActors = ({ currentActorId, actorsGenre }) => {
     [contentLang, i18n.language, openActor, videoCountByActorId]
   );
 
-  if (actorsLoading) {
+  if (externalLoading !== undefined ? externalLoading : actorsLoading) {
     return <SimilarActorsSkeleton />;
   }
 

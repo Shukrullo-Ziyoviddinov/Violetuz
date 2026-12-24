@@ -48,7 +48,36 @@ export const fetchActorsByIds = async (ids = [], { signal } = {}) => {
   return normalizeActorsPayload(data);
 };
 
-export const fetchActorById = async (id) => {
-  const data = await fetchJson(`${API_BASE_URL}/actors/${id}`);
+export const fetchActorById = async (id, signal) => {
+  const data = await fetchJson(`${API_BASE_URL}/actors/${encodeURIComponent(id)}`, signal);
   return isActorLike(data?.data) ? data.data : null;
+};
+
+export const fetchActorContentSummary = async (id, signal) => {
+  const data = await fetchJson(
+    `${API_BASE_URL}/actors/${encodeURIComponent(id)}/content?summary=1`,
+    signal
+  );
+  return data?.data || {
+    hasSimilarActors: false,
+    hasTopRatedMovies: false,
+    hasMovies: false,
+    totalMovies: 0,
+  };
+};
+
+export const fetchActorContentWindow = async (
+  id,
+  { kind, offset = 0, limit = 24, signal } = {}
+) => {
+  const params = new URLSearchParams({
+    kind: String(kind || ''),
+    offset: String(offset),
+    limit: String(limit),
+  });
+  const data = await fetchJson(
+    `${API_BASE_URL}/actors/${encodeURIComponent(id)}/content?${params.toString()}`,
+    signal
+  );
+  return data?.data || { items: [], nextOffset: offset, hasMore: false, total: 0 };
 };

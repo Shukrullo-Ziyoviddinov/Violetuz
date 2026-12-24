@@ -23,7 +23,7 @@ export const ActorsApiProvider = ({ children }) => {
     retry: 1,
   });
   const labelsQuery = useQuery({
-    enabled: !(resources?.onDemand ?? resources?.home),
+    enabled: !(resources?.onDemand ?? resources?.home) || resources?.actorDetail === true,
     queryKey: ['actor-page-labels'],
     queryFn: fetchAllActorPageLabels,
     staleTime: 5 * 60_000,

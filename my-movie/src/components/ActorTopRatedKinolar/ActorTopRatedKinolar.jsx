@@ -124,25 +124,28 @@ const ActorTopRatedCard = ({ movie, name, poster, ratingImdb, onOpen }) => {
   );
 };
 
-const ActorTopRatedKinolar = ({ actorId }) => {
+const ActorTopRatedKinolar = ({ actorId, items: externalItems, isLoading: externalLoading }) => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { allMovies, moviesLoading } = useMoviesApi();
   const { actorPageSectionLabels } = useActorsApi();
 
+  const hasExternal = Array.isArray(externalItems);
+
   const list = useMemo(() => {
+    if (hasExternal) return externalItems;
     const aid = Number(actorId);
     if (Number.isNaN(aid)) return [];
     return [...allMovies]
       .filter((m) => Array.isArray(m.actors) && m.actors.includes(aid))
       .filter((m) => m.ratingImdb != null && Number(m.ratingImdb) > 0)
       .sort((a, b) => Number(b.ratingImdb) - Number(a.ratingImdb));
-  }, [actorId, allMovies]);
+  }, [hasExternal, externalItems, actorId, allMovies]);
 
   const visible = useMemo(() => list.slice(0, TOP_RATED_VISIBLE_COUNT), [list]);
   const hasMore = list.length > TOP_RATED_VISIBLE_COUNT;
 
-  if (moviesLoading) {
+  if (externalLoading !== undefined ? externalLoading : moviesLoading) {
     return <ActorTopRatedKinolarSkeleton />;
   }
 

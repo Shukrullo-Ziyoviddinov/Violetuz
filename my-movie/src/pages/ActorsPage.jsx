@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useActorsApi } from '../context/ActorsApiContext';
-import { useMoviesApi } from '../context/MoviesApiContext';
+import { fetchActorById, fetchActorContentSummary, fetchActorContentWindow } from '../api/actorsApi';
+import { useSectionInView } from '../paged-list/useSectionInView';
+import { usePagedList } from '../paged-list/usePagedList';
 import { useContentLanguage } from '../context/ContentLanguageContext';
 import Movies from '../components/Movies/Movies';
 import MoreText from '../components/MoreText/MoreText';
@@ -619,14 +622,47 @@ const ActorVideoDraphyItem = ({ item, openInModal, onOpenVideo }) => {
   );
 };
 
+const ACTOR_SECTION_LIMIT = 24;
+
+function useActorLazySection({
+  actorId,
+  kind,
+  hasContent,
+  summaryPending,
+  sectionRef,
+  limit = ACTOR_SECTION_LIMIT,
+}) {
+  const visible = useSectionInView(sectionRef);
+  const enabled = Boolean(actorId && hasContent && visible);
+  const list = usePagedList({
+    key: `actor:${actorId || ''}:${kind}`,
+    enabled,
+    fetchPage: ({ offset, limit: pageLimit, signal }) =>
+      fetchActorContentWindow(actorId, {
+        kind,
+        offset,
+        limit: pageLimit ?? limit,
+        signal,
+      }),
+    limit,
+  });
+  const showSkeleton =
+    (summaryPending || (hasContent && (list.isPending || !visible))) &&
+    list.items.length === 0 &&
+    !list.error;
+  return { ...list, visible, showSkeleton };
+}
+
 const ActorsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { getActorById, actorPageSectionLabels, actorsLoading } = useActorsApi();
-  const { allMovies, moviesLoading } = useMoviesApi();
+  const { getActorById, actorPageSectionLabels } = useActorsApi();
   const bioSectionRef = useRef(null);
+  const similarSectionRef = useRef(null);
+  const topRatedSectionRef = useRef(null);
+  const moviesSectionRef = useRef(null);
   const [bioLineClamp, setBioLineClamp] = useState(5);
   const [bioImgModalOpen, setBioImgModalOpen] = useState(false);
   const [bioImgModalIndex, setBioImgModalIndex] = useState(0);
@@ -641,7 +677,56 @@ const ActorsPage = () => {
   const [selectedAge, setSelectedAge] = useState(null);
   const [displaySubscribers, setDisplaySubscribers] = useState(0);
 
-  const actor = getActorById(id);
+  const actorDetailQuery = useQuery({
+    queryKey: ['actor-detail', String(id || '')],
+    queryFn: ({ signal }) => fetchActorById(id, signal),
+    enabled: Boolean(id),
+    initialData: () => getActorById(id) || undefined,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const actorSummaryQuery = useQuery({
+    queryKey: ['actor-content-summary', String(id || '')],
+    queryFn: ({ signal }) => fetchActorContentSummary(id, signal),
+    enabled: Boolean(id),
+    staleTime: 2 * 60_000,
+    retry: 1,
+  });
+
+  const actor = actorDetailQuery.data || getActorById(id);
+  const actorsLoading = actorDetailQuery.isPending && !actor;
+  const summary = actorSummaryQuery.data || {
+    hasSimilarActors: false,
+    hasTopRatedMovies: false,
+    hasMovies: false,
+    totalMovies: 0,
+  };
+  const summaryPending = actorSummaryQuery.isPending;
+
+  const similarSection = useActorLazySection({
+    actorId: id,
+    kind: 'similar',
+    hasContent: Boolean(summary.hasSimilarActors),
+    summaryPending,
+    sectionRef: similarSectionRef,
+    limit: 12,
+  });
+  const topRatedSection = useActorLazySection({
+    actorId: id,
+    kind: 'topRated',
+    hasContent: Boolean(summary.hasTopRatedMovies),
+    summaryPending,
+    sectionRef: topRatedSectionRef,
+    limit: 12,
+  });
+  const moviesSection = useActorLazySection({
+    actorId: id,
+    kind: 'movies',
+    hasContent: Boolean(summary.hasMovies),
+    summaryPending,
+    sectionRef: moviesSectionRef,
+    limit: 40,
+  });
   const profileImgSrc = actor?.image || '';
   const profileImg = useImageReady(profileImgSrc);
   const showProfileImgSkeleton = Boolean(actor) && profileImg.showSkeleton;
@@ -695,15 +780,9 @@ const ActorsPage = () => {
     setSelectedAge(null);
   }, [id]);
 
-  const actorMovies = useMemo(() => {
-    if (!actor) return [];
-    const actorId = String(actor.id);
-    return allMovies.filter(
-      (movie) =>
-        Array.isArray(movie.actors) &&
-        movie.actors.some((castId) => String(castId) === actorId)
-    );
-  }, [actor, allMovies]);
+  const actorMovies = moviesSection.items;
+  const moviesLoading = moviesSection.showSkeleton;
+  const totalMovieCount = summaryPending ? actorMovies.length : (summary.totalMovies ?? actorMovies.length);
 
   const filteredActorMovies = useMemo(() => {
     let list = actorMovies;
@@ -855,7 +934,7 @@ const ActorsPage = () => {
                     {formatCount(displaySubscribers)} {i18n.language === 'uz' ? 'obunachi' : 'подписчиков'}
                   </span>
                   <span className="actors-page-movies-title">
-                    {actorMovies.length} {i18n.language === 'uz' ? 'ta video' : 'видео'}
+                    {totalMovieCount} {i18n.language === 'uz' ? 'ta video' : 'видео'}
                   </span>
                   <div className="actors-page-follow-btn--desktop">
                     <FollowingButton
@@ -1055,34 +1134,55 @@ const ActorsPage = () => {
               ''
             }
           />
-          <SimilarActors currentActorId={actor.id} actorsGenre={actor.actorsGenre} />
-          <ActorTopRatedKinolar actorId={actor.id} />
+          <div ref={similarSectionRef}>
+            {(similarSection.showSkeleton || similarSection.items.length > 0) && (
+              <SimilarActors
+                currentActorId={actor.id}
+                actorsGenre={actor.actorsGenre}
+                items={similarSection.items}
+                isLoading={similarSection.showSkeleton}
+              />
+            )}
+          </div>
+          <div ref={topRatedSectionRef}>
+            {(topRatedSection.showSkeleton || topRatedSection.items.length > 0) && (
+              <ActorTopRatedKinolar
+                actorId={actor.id}
+                items={topRatedSection.items}
+                isLoading={topRatedSection.showSkeleton}
+              />
+            )}
+          </div>
         </div>
       )}
 
-      <div className="actors-page-movies">
-        <Filters
-          movies={actorMovies}
-          selectedRatingType={selectedRatingType}
-          selectedRating={selectedRating}
-          onRatingTypeSelect={setSelectedRatingType}
-          onRatingSelect={setSelectedRating}
-          selectedCountry={selectedCountry}
-          onCountrySelect={setSelectedCountry}
-          selectedGenres={selectedGenres}
-          onGenreSelect={setSelectedGenres}
-          selectedAge={selectedAge}
-          onAgeSelect={setSelectedAge}
-          isLoading={moviesLoading}
-        />
-        <Movies
-          sectionType="all"
-          limit={null}
-          filteredMovies={filteredActorMovies}
-          hideHeader
-          isLoading={moviesLoading}
-          showHorizontalScroll
-        />
+      <div ref={moviesSectionRef} className="actors-page-movies">
+        {(moviesLoading || actorMovies.length > 0) && (
+          <>
+            <Filters
+              movies={actorMovies}
+              selectedRatingType={selectedRatingType}
+              selectedRating={selectedRating}
+              onRatingTypeSelect={setSelectedRatingType}
+              onRatingSelect={setSelectedRating}
+              selectedCountry={selectedCountry}
+              onCountrySelect={setSelectedCountry}
+              selectedGenres={selectedGenres}
+              onGenreSelect={setSelectedGenres}
+              selectedAge={selectedAge}
+              onAgeSelect={setSelectedAge}
+              isLoading={moviesLoading}
+            />
+            <Movies
+              sectionType="all"
+              limit={null}
+              filteredMovies={filteredActorMovies}
+              hideHeader
+              isLoading={moviesLoading}
+              showHorizontalScroll
+            />
+          </>
+        )}
       </div>
 
       <ImgModal

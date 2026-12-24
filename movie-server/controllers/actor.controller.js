@@ -1,4 +1,5 @@
 const actorService = require('../services/actor.service');
+const actorContentService = require('../services/actorContent.service');
 const { sendSuccess } = require('../utils/response');
 
 const getActors = async (req, res) => {
@@ -26,6 +27,22 @@ const getActorById = async (req, res) => {
   sendSuccess(res, { data: actor });
 };
 
+const getActorContent = async (req, res) => {
+  const { id } = req.params;
+  const { summary, kind, offset = 0, limit = 24 } = req.query;
+  if (summary === '1' || summary === 'true') {
+    const data = await actorContentService.getActorContentSummary(id);
+    return sendSuccess(res, { data });
+  }
+  const data = await actorContentService.getActorContentWindow({
+    actorId: id,
+    kind,
+    offset,
+    limit,
+  });
+  return sendSuccess(res, { data });
+};
+
 const getActorsByGenre = async (req, res) => {
   const items = await actorService.getByGenre(req.params.actorsGenre);
   sendSuccess(res, {
@@ -38,5 +55,6 @@ const getActorsByGenre = async (req, res) => {
 module.exports = {
   getActors,
   getActorById,
+  getActorContent,
   getActorsByGenre,
 };
