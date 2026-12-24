@@ -35,6 +35,7 @@ import './ArtistDetail.css';
 
 const getShortTitle = (item, lang) => item?.title?.[lang] || item?.title?.uz || '';
 const getShortVideo = (item, lang) => item?.video?.[lang] || item?.video?.uz || '';
+const getShortThumbImg = (item, lang) => item?.thumbImg?.[lang] || item?.thumbImg?.uz || item?.thumbImg?.ru || '';
 
 const ARTIST_INFO_SKELETON_COUNT = 4;
 const ARTIST_STAT_SKELETON_COUNT = 6;
@@ -235,7 +236,25 @@ const ArtistDetail = () => {
     [activeFilter, albumsColCount]
   );
   const clipsSectionRef = useRef(null);
+  const clipsCardRef = useRef(null);
+  const clipsColCount = useVisibleCount(clipsSectionRef, clipsCardRef);
+  const getClipsLimit = useCallback(
+    () =>
+      activeFilter === FILTER_KLIP
+        ? ARTIST_SECTION_LIMIT
+        : Math.min(40, Math.max(1, clipsColCount)),
+    [activeFilter, clipsColCount]
+  );
   const shortsSectionRef = useRef(null);
+  const shortsCardRef = useRef(null);
+  const shortsColCount = useVisibleCount(shortsSectionRef, shortsCardRef);
+  const getShortsLimit = useCallback(
+    () =>
+      activeFilter === FILTER_SHORTS
+        ? ARTIST_SECTION_LIMIT
+        : Math.min(40, Math.max(1, shortsColCount)),
+    [activeFilter, shortsColCount]
+  );
   const concertsSectionRef = useRef(null);
   const moviesSectionRef = useRef(null);
 
@@ -393,6 +412,28 @@ const ArtistDetail = () => {
     activeFilter,
     filterType: FILTER_KLIP,
     sectionRef: clipsSectionRef,
+    getLimit: getClipsLimit,
+    readyToFetch: activeFilter === FILTER_KLIP || clipsColCount > 0,
+  });
+  const { notifyNearEnd: notifyClipsNearEnd } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALL &&
+      clipsSection.hasMore &&
+      !clipsSection.error &&
+      !clipsSection.isFetchingNextPage &&
+      !clipsSection.showSkeleton,
+    onLoadMore: (slots) => clipsSection.fetchNextPage(Math.min(40, Math.max(1, slots))),
+  });
+  const { sentinelRef: clipsGridSentinelRef } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_KLIP &&
+      clipsSection.hasMore &&
+      !clipsSection.error &&
+      !clipsSection.isFetchingNextPage &&
+      !clipsSection.showSkeleton,
+    rootMargin: '200px 0px',
+    watch: clipsSection.items.length,
+    onLoadMore: () => clipsSection.fetchNextPage(ARTIST_SECTION_LIMIT),
   });
   const shortsSection = useArtistLazySection({
     artistId: id,
@@ -402,6 +443,28 @@ const ArtistDetail = () => {
     activeFilter,
     filterType: FILTER_SHORTS,
     sectionRef: shortsSectionRef,
+    getLimit: getShortsLimit,
+    readyToFetch: activeFilter === FILTER_SHORTS || shortsColCount > 0,
+  });
+  const { notifyNearEnd: notifyShortsNearEnd } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALL &&
+      shortsSection.hasMore &&
+      !shortsSection.error &&
+      !shortsSection.isFetchingNextPage &&
+      !shortsSection.showSkeleton,
+    onLoadMore: (slots) => shortsSection.fetchNextPage(Math.min(40, Math.max(1, slots))),
+  });
+  const { sentinelRef: shortsGridSentinelRef } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_SHORTS &&
+      shortsSection.hasMore &&
+      !shortsSection.error &&
+      !shortsSection.isFetchingNextPage &&
+      !shortsSection.showSkeleton,
+    rootMargin: '200px 0px',
+    watch: shortsSection.items.length,
+    onLoadMore: () => shortsSection.fetchNextPage(ARTIST_SECTION_LIMIT),
   });
   const concertsSection = useArtistLazySection({
     artistId: id,
@@ -1136,21 +1199,28 @@ const ArtistDetail = () => {
             )}
             {showClipsSkeleton ? (
               <HorizontalScroll scrollAmount={260}>
-                {Array.from({ length: ARTIST_CLIP_SKELETON_COUNT }, (_, i) => (
-                  <ArtistDetailClipCardSkeleton key={`artist-clip-skel-${i}`} />
+                {Array.from({ length: Math.max(1, clipsColCount || ARTIST_CLIP_SKELETON_COUNT) }, (_, i) => (
+                  <div key={`artist-clip-skel-${i}`} ref={i === 0 ? clipsCardRef : undefined} style={{ flexShrink: 0 }}>
+                    <ArtistDetailClipCardSkeleton />
+                  </div>
                 ))}
               </HorizontalScroll>
             ) : activeFilter === FILTER_ALL ? (
-              <HorizontalScroll scrollAmount={260}>
-                {artistClips.map((clip) => (
+              <HorizontalScroll
+                scrollAmount={260}
+                pendingSlots={clipsSection.hasMore && !clipsSection.error ? 2 : 0}
+                onVisibleSlots={notifyClipsNearEnd}
+              >
+                {artistClips.map((clip, index) => (
                   <div
                     key={clip.id}
+                    ref={index === 0 ? clipsCardRef : undefined}
                     className="music-cards-item clips-item"
                     onClick={() => navigate(`/music/video/${clip.id}`)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${clip.id}`)}
-                    aria-label={`${clip.title} - ${artist.name}`}
+                    aria-label={`${clip.title} - ${artist?.name || ''}`}
                   >
                     <div className="music-cards-item-image-wrapper clips-image-wrapper">
                       <img
@@ -1175,11 +1245,15 @@ const ArtistDetail = () => {
                       </div>
                       <div className="music-cards-item-info">
                         <h3 className="music-cards-item-title">{clip.title}</h3>
-                        <p className="music-cards-item-artist">{artist.name}</p>
+                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
                       </div>
                     </div>
                   </div>
                 ))}
+                {clipsSection.hasMore && !clipsSection.error &&
+                  Array.from({ length: 2 }, (_, i) => (
+                    <ArtistDetailClipCardSkeleton key={`artist-clip-tail-${i}`} />
+                  ))}
               </HorizontalScroll>
             ) : (
               <div className="artist-detail-clips-grid">
@@ -1216,11 +1290,14 @@ const ArtistDetail = () => {
                       </div>
                       <div className="music-cards-item-info">
                         <h3 className="music-cards-item-title">{clip.title}</h3>
-                        <p className="music-cards-item-artist">{artist.name}</p>
+                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
                       </div>
                     </div>
                   </div>
                 ))}
+                {clipsSection.hasMore && !clipsSection.error && (
+                  <div ref={clipsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+                )}
               </div>
             )}
           </div>
@@ -1249,42 +1326,68 @@ const ArtistDetail = () => {
             )}
             {showShortsSkeleton ? (
               <HorizontalScroll scrollAmount={220}>
-                {Array.from({ length: ARTIST_SHORTS_SKELETON_COUNT }, (_, i) => (
-                  <ArtistDetailShortsCardSkeleton key={`artist-shorts-skel-${i}`} />
+                {Array.from({ length: Math.max(1, shortsColCount || ARTIST_SHORTS_SKELETON_COUNT) }, (_, i) => (
+                  <div key={`artist-shorts-skel-${i}`} ref={i === 0 ? shortsCardRef : undefined} style={{ flexShrink: 0 }}>
+                    <ArtistDetailShortsCardSkeleton />
+                  </div>
                 ))}
               </HorizontalScroll>
             ) : activeFilter === FILTER_ALL ? (
-              <HorizontalScroll scrollAmount={220}>
-                {artistShorts.map((short) => (
+              <HorizontalScroll
+                scrollAmount={220}
+                pendingSlots={shortsSection.hasMore && !shortsSection.error ? 2 : 0}
+                onVisibleSlots={notifyShortsNearEnd}
+              >
+                {artistShorts.map((short, index) => {
+                  const shortThumb = getShortThumbImg(short, contentLang);
+                  return (
                     <div
                       key={short.id}
+                      ref={index === 0 ? shortsCardRef : undefined}
                       className="artist-detail-shorts-card music-cards-item clips-item"
                       onClick={() => openArtistShort(short)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => e.key === 'Enter' && openArtistShort(short)}
-                      aria-label={`${getShortTitle(short, contentLang)} - ${artist.name}`}
+                      aria-label={`${getShortTitle(short, contentLang)} - ${artist?.name || ''}`}
                     >
                       <div className="music-cards-item-image-wrapper clips-image-wrapper artist-detail-shorts-thumb">
-                        <video
-                          src={getShortVideo(short, contentLang)}
-                          muted
-                          loop
-                          playsInline
-                          preload="metadata"
-                          className="artist-detail-shorts-preview"
-                        />
+                        {shortThumb ? (
+                          <img
+                            src={shortThumb}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="artist-detail-shorts-preview"
+                          />
+                        ) : (
+                          <video
+                            src={getShortVideo(short, contentLang)}
+                            muted
+                            loop
+                            playsInline
+                            preload="metadata"
+                            className="artist-detail-shorts-preview"
+                          />
+                        )}
                         <div className="music-cards-item-info artist-detail-shorts-info">
                           <h3 className="music-cards-item-title">{getShortTitle(short, contentLang)}</h3>
-                          <p className="music-cards-item-artist">{artist.name}</p>
+                          <p className="music-cards-item-artist">{artist?.name || ''}</p>
                         </div>
                       </div>
                     </div>
-                ))}
+                  );
+                })}
+                {shortsSection.hasMore && !shortsSection.error &&
+                  Array.from({ length: 2 }, (_, i) => (
+                    <ArtistDetailShortsCardSkeleton key={`artist-shorts-tail-${i}`} />
+                  ))}
               </HorizontalScroll>
             ) : (
               <div className="artist-detail-clips-grid artist-detail-shorts-grid">
-                {artistShorts.map((short) => (
+                {artistShorts.map((short) => {
+                  const shortThumb = getShortThumbImg(short, contentLang);
+                  return (
                     <div
                       key={short.id}
                       className="artist-detail-shorts-card music-cards-item clips-item"
@@ -1292,24 +1395,38 @@ const ArtistDetail = () => {
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => e.key === 'Enter' && openArtistShort(short)}
-                      aria-label={`${getShortTitle(short, contentLang)} - ${artist.name}`}
+                      aria-label={`${getShortTitle(short, contentLang)} - ${artist?.name || ''}`}
                     >
                       <div className="music-cards-item-image-wrapper clips-image-wrapper artist-detail-shorts-thumb">
-                        <video
-                          src={getShortVideo(short, contentLang)}
-                          muted
-                          loop
-                          playsInline
-                          preload="metadata"
-                          className="artist-detail-shorts-preview"
-                        />
+                        {shortThumb ? (
+                          <img
+                            src={shortThumb}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="artist-detail-shorts-preview"
+                          />
+                        ) : (
+                          <video
+                            src={getShortVideo(short, contentLang)}
+                            muted
+                            loop
+                            playsInline
+                            preload="metadata"
+                            className="artist-detail-shorts-preview"
+                          />
+                        )}
                         <div className="music-cards-item-info artist-detail-shorts-info">
                           <h3 className="music-cards-item-title">{getShortTitle(short, contentLang)}</h3>
-                          <p className="music-cards-item-artist">{artist.name}</p>
+                          <p className="music-cards-item-artist">{artist?.name || ''}</p>
                         </div>
                       </div>
                     </div>
-                ))}
+                  );
+                })}
+                {shortsSection.hasMore && !shortsSection.error && (
+                  <div ref={shortsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+                )}
               </div>
             )}
           </div>
