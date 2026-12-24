@@ -158,7 +158,7 @@ function CatalogProviders() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  const { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, musicHome, musicArtistDetail, onDemand, initialKeys } =
+  const { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, musicHome, musicArtistDetail, onDemand, initialKeys } =
     catalogRoutePolicy(pathname, search);
   const [demand, setDemand] = useState(null);
   const request = useCallback((keys) => {
@@ -171,7 +171,7 @@ function CatalogProviders() {
   }, [onDemand, key]);
   const keys = [...initialKeys, ...(demand?.routeKey === key ? demand.keys : [])];
   return (
-    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, musicHome, musicArtistDetail, onDemand, request, keys }}>
+    <HomeResourcesContext.Provider value={{ home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, musicHome, musicArtistDetail, onDemand, request, keys }}>
       <MoviesApiProvider>
         <ActorsApiProvider>
           <MusicApiProvider>
