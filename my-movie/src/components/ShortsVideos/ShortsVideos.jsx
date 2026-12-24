@@ -38,6 +38,7 @@ import {
 } from '../../store/slices/wishlistUtils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import ShortsVideoThumb from './ShortsVideoThumb';
+import ShortsVideoLoader from './ShortsVideoLoader';
 import ViewCount from '../ViewCount/ViewCount';
 import ShortsDownloadButton from './ShortsDownloadButton';
 import './ShortsVideos.css';
@@ -385,6 +386,7 @@ const ShortsVideos = ({
   const shortsCommentsRef = useRef(null);
   const shortsModalHistoryRef = useRef(false);
   const [modalVideoState, setModalVideoState] = useState({ isPlaying: true, currentTime: 0, duration: 0 });
+  const [modalVideoBuffering, setModalVideoBuffering] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [mobilePlayOverlayVisible, setMobilePlayOverlayVisible] = useState(false);
   const [modalVideoMuted, setModalVideoMuted] = useState(false);
@@ -857,8 +859,18 @@ const ShortsVideos = ({
   }, []);
 
   const handleModalVideoPlay = useCallback(() => {
+    setModalVideoBuffering(false);
     setModalVideoState((s) => ({ ...s, isPlaying: true }));
   }, []);
+
+  useEffect(() => {
+    if (!modalOpen) {
+      setModalVideoBuffering(false);
+      return;
+    }
+    const v = modalVideoRef.current;
+    setModalVideoBuffering(!v || v.readyState < 3);
+  }, [modalOpen, activeIndex]);
 
   const handleModalVideoPause = useCallback(() => {
     setModalVideoState((s) => ({ ...s, isPlaying: false }));
@@ -1272,6 +1284,7 @@ const ShortsVideos = ({
           onLoadedData={(e) => {
             const video = e.currentTarget;
             if (isCenter) {
+              setModalVideoBuffering(false);
               if (video.paused) video.play().catch(() => {});
               return;
             }
@@ -1281,6 +1294,11 @@ const ShortsVideos = ({
               try { video.currentTime = 0.04; } catch (err) { /* kadr tayyor bo'lmasa */ }
             }
           }}
+          onLoadStart={isCenter ? () => setModalVideoBuffering(true) : undefined}
+          onWaiting={isCenter ? () => setModalVideoBuffering(true) : undefined}
+          onStalled={isCenter ? () => setModalVideoBuffering(true) : undefined}
+          onCanPlay={isCenter ? () => setModalVideoBuffering(false) : undefined}
+          onError={isCenter ? () => setModalVideoBuffering(false) : undefined}
           onPlay={isCenter ? handleModalVideoPlay : undefined}
           onPlaying={isCenter ? handleModalVideoPlay : undefined}
           onPause={isCenter ? handleModalVideoPause : undefined}
@@ -1298,7 +1316,8 @@ const ShortsVideos = ({
             handleMobileVideoTap();
           } : undefined}
         />
-        {isCenter && mobilePlayOverlayVisible && (
+        {isCenter && modalVideoBuffering && <ShortsVideoLoader />}
+        {isCenter && mobilePlayOverlayVisible && !modalVideoBuffering && (
           <button
             type="button"
             className="shorts-modal-play-pause-center shorts-modal-play-pause-mobile"
@@ -1623,6 +1642,7 @@ const ShortsVideos = ({
                   onLoadedData={(e) => {
                     const video = e.currentTarget;
                     if (desktopVideoRefs.current.get(foregroundIndexRef.current) === video) {
+                      setModalVideoBuffering(false);
                       if (video.paused) video.play().catch(() => {});
                       return;
                     }
@@ -1632,12 +1652,18 @@ const ShortsVideos = ({
                       try { video.currentTime = 0.04; } catch (err) { /* kadr tayyor bo'lmasa */ }
                     }
                   }}
+                  onLoadStart={isForeground ? () => setModalVideoBuffering(true) : undefined}
+                  onWaiting={isForeground ? () => setModalVideoBuffering(true) : undefined}
+                  onStalled={isForeground ? () => setModalVideoBuffering(true) : undefined}
+                  onCanPlay={isForeground ? () => setModalVideoBuffering(false) : undefined}
+                  onError={isForeground ? () => setModalVideoBuffering(false) : undefined}
                   onPlay={isForeground ? handleModalVideoPlay : undefined}
                   onPlaying={isForeground ? handleModalVideoPlay : undefined}
                   onPause={isForeground ? handleModalVideoPause : undefined}
                   onClick={isForeground ? () => { collapseDescription(); toggleModalVideoPlay(); } : undefined}
                 />
-                {isForeground && desktopHover && !slideState && (
+                {isForeground && modalVideoBuffering && <ShortsVideoLoader />}
+                {isForeground && desktopHover && !slideState && !modalVideoBuffering && (
                   <button
                     className="shorts-modal-play-pause-center"
                     onClick={(e) => { e.stopPropagation(); collapseDescription(); toggleModalVideoPlay(); }}
