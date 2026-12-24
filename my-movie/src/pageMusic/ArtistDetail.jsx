@@ -257,6 +257,15 @@ const ArtistDetail = () => {
     [activeFilter, shortsColCount]
   );
   const concertsSectionRef = useRef(null);
+  const concertsCardRef = useRef(null);
+  const concertsColCount = useVisibleCount(concertsSectionRef, concertsCardRef);
+  const getConcertsLimit = useCallback(
+    () =>
+      activeFilter === FILTER_KONSERT
+        ? ARTIST_SECTION_LIMIT
+        : Math.min(40, Math.max(1, concertsColCount)),
+    [activeFilter, concertsColCount]
+  );
   const moviesSectionRef = useRef(null);
 
   const artistDetailQuery = useQuery({
@@ -475,6 +484,28 @@ const ArtistDetail = () => {
     activeFilter,
     filterType: FILTER_KONSERT,
     sectionRef: concertsSectionRef,
+    getLimit: getConcertsLimit,
+    readyToFetch: activeFilter === FILTER_KONSERT || concertsColCount > 0,
+  });
+  const { notifyNearEnd: notifyConcertsNearEnd } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALL &&
+      concertsSection.hasMore &&
+      !concertsSection.error &&
+      !concertsSection.isFetchingNextPage &&
+      !concertsSection.showSkeleton,
+    onLoadMore: (slots) => concertsSection.fetchNextPage(Math.min(40, Math.max(1, slots))),
+  });
+  const { sentinelRef: concertsGridSentinelRef } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_KONSERT &&
+      concertsSection.hasMore &&
+      !concertsSection.error &&
+      !concertsSection.isFetchingNextPage &&
+      !concertsSection.showSkeleton,
+    rootMargin: '200px 0px',
+    watch: concertsSection.items.length,
+    onLoadMore: () => concertsSection.fetchNextPage(ARTIST_SECTION_LIMIT),
   });
   const moviesSection = useArtistLazySection({
     artistId: id,
@@ -1432,21 +1463,28 @@ const ArtistDetail = () => {
             )}
             {showConcertsSkeleton ? (
               <HorizontalScroll scrollAmount={260}>
-                {Array.from({ length: ARTIST_CONCERT_SKELETON_COUNT }, (_, i) => (
-                  <ArtistDetailClipCardSkeleton key={`artist-concert-skel-${i}`} />
+                {Array.from({ length: Math.max(1, concertsColCount || ARTIST_CONCERT_SKELETON_COUNT) }, (_, i) => (
+                  <div key={`artist-concert-skel-${i}`} ref={i === 0 ? concertsCardRef : undefined} style={{ flexShrink: 0 }}>
+                    <ArtistDetailClipCardSkeleton />
+                  </div>
                 ))}
               </HorizontalScroll>
             ) : activeFilter === FILTER_ALL ? (
-              <HorizontalScroll scrollAmount={260}>
-                {artistConcerts.map((concert) => (
+              <HorizontalScroll
+                scrollAmount={260}
+                pendingSlots={concertsSection.hasMore && !concertsSection.error ? 2 : 0}
+                onVisibleSlots={notifyConcertsNearEnd}
+              >
+                {artistConcerts.map((concert, index) => (
                   <div
                     key={concert.id}
+                    ref={index === 0 ? concertsCardRef : undefined}
                     className="music-cards-item clips-item"
                     onClick={() => navigate(`/music/video/${concert.id}`)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${concert.id}`)}
-                    aria-label={`${concert.title} - ${artist.name}`}
+                    aria-label={`${concert.title} - ${artist?.name || ''}`}
                   >
                     <div className="music-cards-item-image-wrapper clips-image-wrapper">
                       <img
@@ -1471,11 +1509,15 @@ const ArtistDetail = () => {
                       </div>
                       <div className="music-cards-item-info">
                         <h3 className="music-cards-item-title">{concert.title}</h3>
-                        <p className="music-cards-item-artist">{artist.name}</p>
+                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
                       </div>
                     </div>
                   </div>
                 ))}
+                {concertsSection.hasMore && !concertsSection.error &&
+                  Array.from({ length: 2 }, (_, i) => (
+                    <ArtistDetailClipCardSkeleton key={`artist-concert-tail-${i}`} />
+                  ))}
               </HorizontalScroll>
             ) : (
               <div className="artist-detail-clips-grid">
@@ -1487,7 +1529,7 @@ const ArtistDetail = () => {
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${concert.id}`)}
-                    aria-label={`${concert.title} - ${artist.name}`}
+                    aria-label={`${concert.title} - ${artist?.name || ''}`}
                   >
                     <div className="music-cards-item-image-wrapper clips-image-wrapper">
                       <img
@@ -1512,11 +1554,14 @@ const ArtistDetail = () => {
                       </div>
                       <div className="music-cards-item-info">
                         <h3 className="music-cards-item-title">{concert.title}</h3>
-                        <p className="music-cards-item-artist">{artist.name}</p>
+                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
                       </div>
                     </div>
                   </div>
                 ))}
+                {concertsSection.hasMore && !concertsSection.error && (
+                  <div ref={concertsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+                )}
               </div>
             )}
           </div>
