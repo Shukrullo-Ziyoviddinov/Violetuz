@@ -1,8 +1,23 @@
 .movie-studio-banner {
+  position: relative;
   width: 100%;
   margin: 0;
   padding: 0;
   line-height: 0;
+}
+
+.movie-studio-banner--loading {
+  min-height: clamp(140px, 24vw, 320px);
+  overflow: hidden;
+}
+
+.movie-studio-banner-skeleton {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+  z-index: 1;
 }
 
 .movie-studio-banner-img {
@@ -13,4 +28,8 @@
   object-position: center top;
   pointer-events: none;
   vertical-align: bottom;
+}
+
+.movie-studio-banner-img--loading {
+  opacity: 0;
 }

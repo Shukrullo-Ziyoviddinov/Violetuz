@@ -9,6 +9,7 @@ const {
 const router = Router();
 
 router.get('/', validateStudioListQuery, asyncHandler(studioController.getStudios));
+router.get('/:id/movies', validateStudioIdParam, asyncHandler(studioController.getStudioMovies));
 router.get('/:id', validateStudioIdParam, asyncHandler(studioController.getStudioById));
 
 module.exports = router;

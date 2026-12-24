@@ -35,9 +35,38 @@ export const fetchAllStudios = async ({ signal } = {}) => {
   return normalizeStudiosPayload(data);
 };
 
-export const fetchStudioById = async (id) => {
+export const fetchStudioById = async (id, signal) => {
   const data = await fetchJson(
-    `${getApiBaseUrl()}/studios/${encodeURIComponent(id)}`
+    `${getApiBaseUrl()}/studios/${encodeURIComponent(id)}`,
+    signal
   );
   return isStudioLike(data?.data) ? data.data : null;
+};
+
+export const fetchStudioMoviesWindow = async (
+  id,
+  { offset = 0, limit = 24, filters, signal } = {}
+) => {
+  const params = new URLSearchParams({
+    offset: String(offset),
+    limit: String(limit),
+  });
+  if (filters?.rating != null && filters.rating !== '') {
+    params.set('ratingType', String(filters.ratingType || 'rating'));
+    params.set('rating', String(filters.rating));
+  }
+  if (filters?.country) {
+    params.set('country', String(filters.country));
+  }
+  if (Array.isArray(filters?.genres) && filters.genres.length > 0) {
+    params.set('genres', filters.genres.join(','));
+  }
+  if (filters?.age != null && filters.age !== '') {
+    params.set('age', String(filters.age));
+  }
+  const data = await fetchJson(
+    `${getApiBaseUrl()}/studios/${encodeURIComponent(id)}/movies?${params.toString()}`,
+    signal
+  );
+  return data?.data || { items: [], nextOffset: offset, hasMore: false, total: 0 };
 };

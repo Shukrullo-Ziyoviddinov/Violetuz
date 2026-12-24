@@ -5,8 +5,9 @@ export function catalogRoutePolicy(pathname, search = '') {
   const movieDetail = /^\/movie\/[^/]+\/?$/i.test(pathname);
   const similarPage = /^\/similar-movies\/[^/]+\/?$/i.test(pathname);
   const category = pathname.match(/^\/category\/([^/]+)\/?$/)?.[1];
+  const studioPage = /^\/studio\/[^/]+\/?$/i.test(pathname);
   const pagedMoviePage = (pathname === '/recommended' && !new URLSearchParams(search).get('genre')) ||
-    category === 'topRated' || isPagedMovieCategory(category);
+    category === 'topRated' || isPagedMovieCategory(category) || studioPage;
   const chatRoute = /^\/(?:messages\/?|chats\/[^/]+\/?|groups\/[^/]+\/?)$/i.test(pathname);
   const channelRoute = /^\/channel\/[^/]+\/?$/i.test(pathname);
   const trillerRoute = /^\/triller(?:\/[^/]+)?\/?$/i.test(pathname);

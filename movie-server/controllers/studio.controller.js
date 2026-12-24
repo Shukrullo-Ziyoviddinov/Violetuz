@@ -16,7 +16,28 @@ const getStudioById = async (req, res) => {
   sendSuccess(res, { data: item });
 };
 
+const getStudioMovies = async (req, res) => {
+  const { offset = 0, limit = 24, ratingType, rating, country, genres, age } = req.query;
+  const genreList = typeof genres === 'string' && genres.trim()
+    ? genres.split(',').map((g) => g.trim()).filter(Boolean)
+    : [];
+  const data = await studioService.getMoviesWindow({
+    studioId: req.params.id,
+    offset,
+    limit,
+    filters: {
+      ratingType,
+      rating,
+      country,
+      genres: genreList,
+      age,
+    },
+  });
+  sendSuccess(res, { data });
+};
+
 module.exports = {
   getStudios,
   getStudioById,
+  getStudioMovies,
 };

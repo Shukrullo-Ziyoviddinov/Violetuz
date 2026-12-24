@@ -10,7 +10,7 @@ import {
   fetchViewerCategoryRecommendations,
   resolveRecommendationCategoryKey,
 } from '../api/recommendationsApi';
-import { fetchAllStudios } from '../api/studiosApi';
+import { fetchAllStudios, fetchStudioMoviesWindow } from '../api/studiosApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 import Filters from '../components/Filters';
@@ -19,6 +19,7 @@ import { getStudioById, movieMatchesStudio, MovieStudioBanner } from '../compone
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { useMostWatchedMovies } from '../hooks/useMostWatchedMovies';
 import { useSimilarMovies } from '../hooks/useSimilarMovies';
+import { usePagedList } from '../paged-list/usePagedList';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { measureVisibleGridEnd } from '../paged-list/visibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
@@ -109,10 +110,13 @@ const RecommendedPage = () => {
   const isForYouPage = location.pathname === '/recommended';
   const isPlainForYou = isForYouPage && !genreFromUrl;
   const pagedCategory = categoryId === 'topRated' || isPagedMovieCategory(categoryId) ? categoryId : undefined;
-  const isPaged = isPlainForYou || Boolean(pagedCategory);
-  const categoryFilters = pagedCategory && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
+  const isPaged = isPlainForYou || Boolean(pagedCategory) || isStudioPage;
+  const activeFilters = (pagedCategory || isStudioPage) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
     ? { ratingType: selectedRatingType, rating: selectedRating, country: selectedCountry, genres: selectedGenres, age: selectedAge }
     : undefined;
+  const categoryFilters = pagedCategory ? activeFilters : undefined;
+  const studioFilters = isStudioPage ? activeFilters : undefined;
+  const studioFiltersKey = studioFilters ? JSON.stringify(studioFilters) : '';
   const isTrendingPage = location.pathname === '/recommended/hozir-trendda';
   const gridRef = useRef(null);
   const itemRef = useRef(null);
@@ -130,7 +134,7 @@ const RecommendedPage = () => {
     error: forYouError,
     refresh: refreshForYou,
   } = useForYouFeed({
-    enabled: isPaged,
+    enabled: isPlainForYou || Boolean(pagedCategory),
     getLimit,
     category: pagedCategory,
     filters: categoryFilters,
@@ -138,6 +142,22 @@ const RecommendedPage = () => {
       ? !categoryFilters && location.state?.continueCategory === pagedCategory
       : location.state?.continueForYou === true,
   });
+  const studioPaged = usePagedList({
+    queryKey: ['studio-movies', String(studioId || ''), studioFiltersKey],
+    enabled: isStudioPage && !studiosQuery.isPending && screenCount > 0,
+    getLimit,
+    fetchPage: ({ offset, limit, signal }) =>
+      fetchStudioMoviesWindow(studioId, { offset, limit, filters: studioFilters, signal }),
+  });
+  const pagedItems = isStudioPage ? studioPaged.items : forYouItems;
+  const pagedHasMore = isStudioPage ? studioPaged.hasMore : forYouHasMore;
+  const pagedLoading = isStudioPage
+    ? (studiosQuery.isPending || studioPaged.isLoading || !studioPaged.hasLoaded)
+    : forYouLoading;
+  const pagedFetching = isStudioPage ? studioPaged.isFetchingNextPage : forYouFetching;
+  const pagedError = isStudioPage ? studioPaged.error : forYouError;
+  const fetchPagedNext = isStudioPage ? studioPaged.fetchNextPage : fetchForYouNext;
+  const refreshPaged = isStudioPage ? studioPaged.refresh : refreshForYou;
   const { movies: trendingRows, loading: trendingLoading } = useMostWatchedMovies({
     enabled: isTrendingPage,
   });
@@ -302,20 +322,20 @@ const RecommendedPage = () => {
   }
 
   const measuring = screenCount === 0;
-  const forYouWaiting = !forYouError && forYouItems.length === 0 && (measuring || forYouLoading);
+  const forYouWaiting = !pagedError && pagedItems.length === 0 && (measuring || pagedLoading);
   const forYouSkeletonCount = measuring ? 1 : screenCount;
   const loadForYouMore = useCallback(() => {
-    const end = measureVisibleGridEnd(gridRef.current, itemRef.current, forYouItems.length, window.innerHeight);
-    const limit = Math.min(screenRef.current, Math.max(1, end - forYouItems.length));
+    const end = measureVisibleGridEnd(gridRef.current, itemRef.current, pagedItems.length, window.innerHeight);
+    const limit = Math.min(screenRef.current, Math.max(1, end - pagedItems.length));
     if (limit > 0) {
       requestedSlots.current = limit;
-      fetchForYouNext(limit);
+      fetchPagedNext(limit);
     }
-  }, [fetchForYouNext, forYouItems.length]);
+  }, [fetchPagedNext, pagedItems.length]);
   const { sentinelRef } = useLoadMoreTrigger({
     rootMargin: '0px',
-    watch: forYouItems.length,
-    enabled: isPaged && forYouHasMore && !forYouError && !forYouFetching && !forYouWaiting && screenCount > 0,
+    watch: pagedItems.length,
+    enabled: isPaged && pagedHasMore && !pagedError && !pagedFetching && !forYouWaiting && screenCount > 0,
     onLoadMore: loadForYouMore,
   });
 
@@ -329,11 +349,11 @@ const RecommendedPage = () => {
 
   return (
     <div className={`recommended-page${isStudioPage ? ' recommended-page--studio' : ''}`}>
-      {isStudioPage ? <MovieStudioBanner studio={studioConfig} /> : null}
-      {isPaged && forYouError && (
+      {isStudioPage ? <MovieStudioBanner studio={studioConfig} isLoading={studiosQuery.isPending} /> : null}
+      {isPaged && pagedError && (
         <div role="alert">
-          {forYouError.status === 409 ? t('movies.recommendationsChanged', 'Tavsiyalar yangilandi.') : t('trailerFeed.error', 'Tavsiyalarni yuklab bo‘lmadi.')}
-          {' '}<button type="button" onClick={refreshForYou}>{t('trailerFeed.refresh', 'Yangilash')}</button>
+          {pagedError.status === 409 ? t('movies.recommendationsChanged', 'Tavsiyalar yangilandi.') : t('trailerFeed.error', 'Tavsiyalarni yuklab bo‘lmadi.')}
+          {' '}<button type="button" onClick={refreshPaged}>{t('trailerFeed.refresh', 'Yangilash')}</button>
         </div>
       )}
       <Filters
@@ -355,12 +375,12 @@ const RecommendedPage = () => {
         <Movies
           sectionType="all"
           limit={forYouWaiting ? forYouSkeletonCount : null}
-          filteredMovies={forYouItems}
+          filteredMovies={pagedItems}
           hideHeader
           isLoading={forYouWaiting}
           gridRef={gridRef}
           itemRef={itemRef}
-          tailCount={forYouFetching ? requestedSlots.current : 0}
+          tailCount={pagedFetching ? requestedSlots.current : 0}
           endRef={sentinelRef}
         />
       ) : (
