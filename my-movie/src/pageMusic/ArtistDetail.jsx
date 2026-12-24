@@ -225,6 +225,15 @@ const ArtistDetail = () => {
     [activeFilter, tracksColCount]
   );
   const albumsSectionRef = useRef(null);
+  const albumsCardRef = useRef(null);
+  const albumsColCount = useVisibleCount(albumsSectionRef, albumsCardRef);
+  const getAlbumsLimit = useCallback(
+    () =>
+      activeFilter === FILTER_ALBUM
+        ? ARTIST_SECTION_LIMIT
+        : Math.min(40, Math.max(1, albumsColCount)),
+    [activeFilter, albumsColCount]
+  );
   const clipsSectionRef = useRef(null);
   const shortsSectionRef = useRef(null);
   const concertsSectionRef = useRef(null);
@@ -353,6 +362,28 @@ const ArtistDetail = () => {
     activeFilter,
     filterType: FILTER_ALBUM,
     sectionRef: albumsSectionRef,
+    getLimit: getAlbumsLimit,
+    readyToFetch: activeFilter === FILTER_ALBUM || albumsColCount > 0,
+  });
+  const { notifyNearEnd: notifyAlbumsNearEnd } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALL &&
+      albumsSection.hasMore &&
+      !albumsSection.error &&
+      !albumsSection.isFetchingNextPage &&
+      !albumsSection.showSkeleton,
+    onLoadMore: (slots) => albumsSection.fetchNextPage(Math.min(40, Math.max(1, slots))),
+  });
+  const { sentinelRef: albumsGridSentinelRef } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALBUM &&
+      albumsSection.hasMore &&
+      !albumsSection.error &&
+      !albumsSection.isFetchingNextPage &&
+      !albumsSection.showSkeleton,
+    rootMargin: '200px 0px',
+    watch: albumsSection.items.length,
+    onLoadMore: () => albumsSection.fetchNextPage(ARTIST_SECTION_LIMIT),
   });
   const clipsSection = useArtistLazySection({
     artistId: id,
@@ -978,21 +1009,28 @@ const ArtistDetail = () => {
             )}
             {showAlbumsSkeleton ? (
               <HorizontalScroll scrollAmount={220}>
-                {Array.from({ length: ARTIST_ALBUM_SKELETON_COUNT }, (_, i) => (
-                  <ArtistDetailAlbumCardSkeleton key={`artist-album-skel-${i}`} />
+                {Array.from({ length: Math.max(1, albumsColCount || ARTIST_ALBUM_SKELETON_COUNT) }, (_, i) => (
+                  <div key={`artist-album-skel-${i}`} ref={i === 0 ? albumsCardRef : undefined} style={{ flexShrink: 0 }}>
+                    <ArtistDetailAlbumCardSkeleton />
+                  </div>
                 ))}
               </HorizontalScroll>
             ) : activeFilter === FILTER_ALL ? (
-              <HorizontalScroll scrollAmount={220}>
-                {artistAlbums.map((album) => (
+              <HorizontalScroll
+                scrollAmount={220}
+                pendingSlots={albumsSection.hasMore && !albumsSection.error ? 2 : 0}
+                onVisibleSlots={notifyAlbumsNearEnd}
+              >
+                {artistAlbums.map((album, index) => (
                   <div
                     key={album.id}
+                    ref={index === 0 ? albumsCardRef : undefined}
                     className="music-cards-item"
                     onClick={() => navigate(`/music/album/${album.id}`)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/album/${album.id}`)}
-                    aria-label={`${album.title} - ${artist.name}`}
+                    aria-label={`${album.title} - ${artist?.name || ''}`}
                   >
                     <div className="music-cards-item-image-wrapper">
                       <img
@@ -1022,6 +1060,10 @@ const ArtistDetail = () => {
                     </div>
                   </div>
                 ))}
+                {albumsSection.hasMore && !albumsSection.error &&
+                  Array.from({ length: 2 }, (_, i) => (
+                    <ArtistDetailAlbumCardSkeleton key={`artist-album-tail-${i}`} />
+                  ))}
               </HorizontalScroll>
             ) : (
               <div className="artist-detail-albums-grid">
@@ -1063,6 +1105,9 @@ const ArtistDetail = () => {
                     </div>
                   </div>
                 ))}
+                {albumsSection.hasMore && !albumsSection.error && (
+                  <div ref={albumsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+                )}
               </div>
             )}
           </div>
