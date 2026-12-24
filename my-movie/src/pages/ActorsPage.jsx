@@ -635,8 +635,9 @@ function useActorLazySection({
   const visible = useSectionInView(sectionRef);
   const enabled = Boolean(actorId && hasContent && visible);
   const list = usePagedList({
-    key: `actor:${actorId || ''}:${kind}`,
+    queryKey: ['actor-content', String(actorId || ''), kind],
     enabled,
+    getLimit: () => limit,
     fetchPage: ({ offset, limit: pageLimit, signal }) =>
       fetchActorContentWindow(actorId, {
         kind,
@@ -644,7 +645,6 @@ function useActorLazySection({
         limit: pageLimit ?? limit,
         signal,
       }),
-    limit,
   });
   const showSkeleton =
     (summaryPending || (hasContent && (list.isPending || !visible))) &&
