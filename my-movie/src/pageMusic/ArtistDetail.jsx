@@ -166,6 +166,251 @@ const ArtistDetailMovieCardSkeleton = () => (
   </div>
 );
 
+const ArtistDetailTrackItem = ({
+  track,
+  title,
+  artistName,
+  imgSrc,
+  isCurrent,
+  isPlaying,
+  playingTrackColor,
+  onSelect,
+}) => {
+  const { showSkeleton, imgRef, onLoad, onError, failed } = useImageReady(imgSrc);
+  return (
+    <div
+      className={`artist-detail-track${showSkeleton ? ' artist-detail-track--skeleton' : ''}${isCurrent ? ' artist-detail-track--playing' : ''}${isCurrent && isPlaying ? ' artist-detail-track--spinning' : ''}`}
+      style={!showSkeleton && isCurrent && playingTrackColor ? {
+        background: `rgba(${playingTrackColor.r}, ${playingTrackColor.g}, ${playingTrackColor.b}, 0.35)`,
+        boxShadow: `0 0 20px rgba(${playingTrackColor.r}, ${playingTrackColor.g}, ${playingTrackColor.b}, 0.3)`,
+      } : undefined}
+      onClick={() => !showSkeleton && onSelect(track)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => !showSkeleton && e.key === 'Enter' && onSelect(track)}
+      aria-label={`${title} - ${isCurrent && isPlaying ? 'Pauza' : 'Ijro etish'}`}
+      aria-busy={showSkeleton || undefined}
+    >
+      <div className={`artist-detail-track-img-wrap${showSkeleton ? ' artist-detail-track-img-wrap--skeleton' : ''}`} style={{ position: 'relative' }}>
+        {showSkeleton && <SkeletonLoader variant="artist-detail-track-img" />}
+        {!failed && imgSrc && (
+          <img
+            ref={imgRef}
+            src={imgSrc}
+            alt={title}
+            className="artist-detail-track-img"
+            onLoad={onLoad}
+            onError={onError}
+            style={showSkeleton ? { opacity: 0, position: 'absolute', inset: 0, pointerEvents: 'none' } : undefined}
+          />
+        )}
+      </div>
+      {showSkeleton ? (
+        <>
+          <div className="artist-detail-track-info">
+            <span className="artist-detail-track-name artist-detail-track-name--skeleton">
+              <SkeletonLoader variant="artist-detail-track-name" />
+            </span>
+            <span className="artist-detail-track-title artist-detail-track-title--skeleton">
+              <SkeletonLoader variant="artist-detail-track-title" />
+            </span>
+          </div>
+          <span className="artist-detail-play-btn artist-detail-play-btn--skeleton" aria-hidden="true">
+            <SkeletonLoader variant="artist-detail-play-btn" />
+          </span>
+        </>
+      ) : (
+        <>
+          <div className="artist-detail-track-info">
+            <span className="artist-detail-track-name">{artistName}</span>
+            <span className="artist-detail-track-title">{title}</span>
+          </div>
+          <button
+            type="button"
+            className="artist-detail-play-btn"
+            onClick={(e) => { e.stopPropagation(); onSelect(track); }}
+            aria-label={isCurrent && isPlaying ? 'Pauza' : 'Ijro etish'}
+          >
+            {(isCurrent && isPlaying) ? (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" />
+                <rect x="14" y="4" width="4" height="16" />
+              </svg>
+            ) : (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21" />
+              </svg>
+            )}
+          </button>
+        </>
+      )}
+    </div>
+  );
+};
+
+const ArtistDetailMediaCard = React.forwardRef(({
+  item,
+  subtitle,
+  routePath,
+  wishlistType,
+  isClipLayout = false,
+  saved,
+  onToggleWishlist,
+  onNavigate,
+}, ref) => {
+  const imgSrc = item.img || '/img/movie1.jpg';
+  const { showSkeleton, imgRef, onLoad, onError, failed } = useImageReady(imgSrc);
+  const open = () => {
+    if (!showSkeleton) onNavigate(routePath);
+  };
+  return (
+    <div
+      ref={ref}
+      className={`music-cards-item${isClipLayout ? ' clips-item' : ''}${showSkeleton ? ' music-cards-item--loading' : ''}`}
+      onClick={open}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === 'Enter' && open()}
+      aria-label={`${item.title} - ${subtitle}`}
+      aria-busy={showSkeleton || undefined}
+    >
+      <div className={`music-cards-item-image-wrapper${isClipLayout ? ' clips-image-wrapper' : ''}`}>
+        {showSkeleton && (
+          <SkeletonLoader
+            variant="music-cards-image"
+            className="music-cards-item-image-skeleton"
+          />
+        )}
+        {!failed && imgSrc && (
+          <img
+            ref={imgRef}
+            src={imgSrc}
+            alt={item.title}
+            className={`music-cards-item-image${showSkeleton ? ' music-cards-item-image--loading' : ''}`}
+            onLoad={onLoad}
+            onError={onError}
+          />
+        )}
+        {showSkeleton ? (
+          <>
+            <span className="music-cards-item-wishlist-btn music-cards-item-wishlist-btn--skeleton" aria-hidden="true" />
+            <span className="music-cards-item-play music-cards-item-play--skeleton" aria-hidden="true" />
+            <div className="music-cards-item-info" aria-hidden="true">
+              <SkeletonLoader variant="music-cards-item-title" />
+              <SkeletonLoader variant="music-cards-item-artist" />
+            </div>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`music-cards-item-wishlist-btn ${saved ? 'active' : ''}`}
+              onClick={(e) => { e.stopPropagation(); onToggleWishlist(item.id, wishlistType); }}
+              aria-label={saved ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+            </button>
+            <div className="music-cards-item-play">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21" />
+              </svg>
+            </div>
+            <div className="music-cards-item-info">
+              <h3 className="music-cards-item-title">{item.title}</h3>
+              <p className="music-cards-item-artist">{subtitle}</p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+});
+
+const ArtistDetailMovieCard = React.forwardRef(({
+  movie,
+  title,
+  imgSrc,
+  soonLabel,
+  saved,
+  onToggleWishlist,
+  onNavigate,
+}, ref) => {
+  const { showSkeleton, imgRef, onLoad, onError, failed } = useImageReady(imgSrc);
+  const open = () => {
+    if (!showSkeleton) onNavigate(`/movie/${movie.id}`);
+  };
+  return (
+    <div
+      ref={ref}
+      className={`music-cards-item artist-detail-movie-item${showSkeleton ? ' music-cards-item--loading' : ''}`}
+      onClick={open}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === 'Enter' && open()}
+      aria-label={title}
+      aria-busy={showSkeleton || undefined}
+    >
+      <div className="music-cards-item-image-wrapper artist-detail-movie-image-wrapper">
+        {showSkeleton && (
+          <SkeletonLoader
+            variant="music-cards-image"
+            className="music-cards-item-image-skeleton"
+          />
+        )}
+        {!failed && imgSrc && (
+          <img
+            ref={imgRef}
+            src={imgSrc}
+            alt={title}
+            className={`music-cards-item-image${showSkeleton ? ' music-cards-item-image--loading' : ''}`}
+            onLoad={onLoad}
+            onError={onError}
+          />
+        )}
+        {showSkeleton ? (
+          <>
+            <span className="music-cards-item-wishlist-btn music-cards-item-wishlist-btn--skeleton" aria-hidden="true" />
+            <span className="movies-item-badge movies-item-badge-fhd movies-item-badge--skeleton" aria-hidden="true" />
+            <span className="movies-item-badge movies-item-badge-age movies-item-badge--skeleton" aria-hidden="true" />
+            <span className="movies-item-rating movies-item-rating--skeleton" aria-hidden="true" />
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`music-cards-item-wishlist-btn ${saved ? 'active' : ''}`}
+              onClick={(e) => { e.stopPropagation(); onToggleWishlist(movie.id, 'movie'); }}
+              aria-label={saved ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+            </button>
+            {movie.category === 'anonslar' ? (
+              <div className="movies-item-badge movies-item-badge-soon">{soonLabel}</div>
+            ) : (
+              <div className="movies-item-badge movies-item-badge-fhd">FHD</div>
+            )}
+            {movie.ageRestriction != null && (
+              <div className="movies-item-badge movies-item-badge-age">{movie.ageRestriction}+</div>
+            )}
+            {movie.category !== 'anonslar' && movie.rating != null && movie.rating !== '' && movie.rating !== 'none' && (
+              <div className="movies-item-rating">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="#ffd700" stroke="none">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span>{formatMovieRating(movie.rating)}</span>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+});
+
 const ARTIST_SECTION_LIMIT = 24;
 
 function useArtistLazySection({
@@ -1003,48 +1248,17 @@ const ArtistDetail = () => {
                 className="artist-detail-tracks-column"
               >
                 {column.map((track) => (
-                  <div
+                  <ArtistDetailTrackItem
                     key={track.id}
-                    className={`artist-detail-track${currentMusic?.id === track.id ? ' artist-detail-track--playing' : ''}${currentMusic?.id === track.id && isPlaying ? ' artist-detail-track--spinning' : ''}`}
-                    style={currentMusic?.id === track.id && playingTrackColor ? {
-                      background: `rgba(${playingTrackColor.r}, ${playingTrackColor.g}, ${playingTrackColor.b}, 0.35)`,
-                      boxShadow: `0 0 20px rgba(${playingTrackColor.r}, ${playingTrackColor.g}, ${playingTrackColor.b}, 0.3)`,
-                    } : undefined}
-                    onClick={() => handleTrackClick(track)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && handleTrackClick(track)}
-                    aria-label={`${getTitle(track)} - ${currentMusic?.id === track.id && isPlaying ? 'Pauza' : 'Ijro etish'}`}
-                  >
-                    <div className="artist-detail-track-img-wrap">
-                      <img
-                        src={track.img || artist.img || '/img/movie1.jpg'}
-                        alt={getTitle(track)}
-                        className="artist-detail-track-img"
-                      />
-                    </div>
-                    <div className="artist-detail-track-info">
-                      <span className="artist-detail-track-name">{artist.name}</span>
-                      <span className="artist-detail-track-title">{getTitle(track)}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="artist-detail-play-btn"
-                      onClick={(e) => { e.stopPropagation(); handleTrackClick(track); }}
-                      aria-label={currentMusic?.id === track.id && isPlaying ? 'Pauza' : 'Ijro etish'}
-                    >
-                      {(currentMusic?.id === track.id && isPlaying) ? (
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                          <rect x="6" y="4" width="4" height="16" />
-                          <rect x="14" y="4" width="4" height="16" />
-                        </svg>
-                      ) : (
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
+                    track={track}
+                    title={getTitle(track)}
+                    artistName={artist?.name || ''}
+                    imgSrc={track.img || artist?.img || '/img/movie1.jpg'}
+                    isCurrent={currentMusic?.id === track.id}
+                    isPlaying={isPlaying}
+                    playingTrackColor={playingTrackColor}
+                    onSelect={handleTrackClick}
+                  />
                 ))}
               </div>
             );
@@ -1061,48 +1275,17 @@ const ArtistDetail = () => {
           ) : (
           <div className="artist-detail-tracks-grid">
             {artistTracks.map((track) => (
-              <div
+              <ArtistDetailTrackItem
                 key={track.id}
-                className={`artist-detail-track${currentMusic?.id === track.id ? ' artist-detail-track--playing' : ''}${currentMusic?.id === track.id && isPlaying ? ' artist-detail-track--spinning' : ''}`}
-                style={currentMusic?.id === track.id && playingTrackColor ? {
-                  background: `rgba(${playingTrackColor.r}, ${playingTrackColor.g}, ${playingTrackColor.b}, 0.35)`,
-                  boxShadow: `0 0 20px rgba(${playingTrackColor.r}, ${playingTrackColor.g}, ${playingTrackColor.b}, 0.3)`,
-                } : undefined}
-                onClick={() => handleTrackClick(track)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && handleTrackClick(track)}
-                aria-label={`${getTitle(track)} - ${currentMusic?.id === track.id && isPlaying ? 'Pauza' : 'Ijro etish'}`}
-              >
-                <div className="artist-detail-track-img-wrap">
-                  <img
-                    src={track.img || artist.img || '/img/movie1.jpg'}
-                    alt={getTitle(track)}
-                    className="artist-detail-track-img"
-                  />
-                </div>
-                <div className="artist-detail-track-info">
-                  <span className="artist-detail-track-name">{artist.name}</span>
-                  <span className="artist-detail-track-title">{getTitle(track)}</span>
-                </div>
-                <button
-                  type="button"
-                  className="artist-detail-play-btn"
-                  onClick={(e) => { e.stopPropagation(); handleTrackClick(track); }}
-                  aria-label={currentMusic?.id === track.id && isPlaying ? 'Pauza' : 'Ijro etish'}
-                >
-                  {(currentMusic?.id === track.id && isPlaying) ? (
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                      <rect x="6" y="4" width="4" height="16" />
-                      <rect x="14" y="4" width="4" height="16" />
-                    </svg>
-                  ) : (
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                      <polygon points="5 3 19 12 5 21" />
-                    </svg>
-                  )}
-                </button>
-              </div>
+                track={track}
+                title={getTitle(track)}
+                artistName={artist?.name || ''}
+                imgSrc={track.img || artist?.img || '/img/movie1.jpg'}
+                isCurrent={currentMusic?.id === track.id}
+                isPlaying={isPlaying}
+                playingTrackColor={playingTrackColor}
+                onSelect={handleTrackClick}
+              />
             ))}
             {tracksSection.hasMore && !tracksSection.error && (
               <div ref={tracksGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
@@ -1148,43 +1331,17 @@ const ArtistDetail = () => {
                 onVisibleSlots={notifyAlbumsNearEnd}
               >
                 {artistAlbums.map((album, index) => (
-                  <div
+                  <ArtistDetailMediaCard
                     key={album.id}
                     ref={index === 0 ? albumsCardRef : undefined}
-                    className="music-cards-item"
-                    onClick={() => navigate(`/music/album/${album.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/album/${album.id}`)}
-                    aria-label={`${album.title} - ${artist?.name || ''}`}
-                  >
-                    <div className="music-cards-item-image-wrapper">
-                      <img
-                        src={album.img || '/img/movie1.jpg'}
-                        alt={album.title}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(album.id, 'album') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(album.id, 'album'); }}
-                        aria-label={isInWishlist(album.id, 'album') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(album.id, 'album') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      <div className="music-cards-item-play">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      </div>
-                      <div className="music-cards-item-info">
-                        <h3 className="music-cards-item-title">{album.title}</h3>
-                        <p className="music-cards-item-artist">{albumArtistLabel(album)}</p>
-                      </div>
-                    </div>
-                  </div>
+                    item={album}
+                    subtitle={albumArtistLabel(album)}
+                    routePath={`/music/album/${album.id}`}
+                    wishlistType="album"
+                    saved={isInWishlist(album.id, 'album')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {albumsSection.hasMore && !albumsSection.error &&
                   Array.from({ length: 2 }, (_, i) => (
@@ -1194,42 +1351,16 @@ const ArtistDetail = () => {
             ) : (
               <div className="artist-detail-albums-grid">
                 {artistAlbums.map((album) => (
-                  <div
+                  <ArtistDetailMediaCard
                     key={album.id}
-                    className="music-cards-item"
-                    onClick={() => navigate(`/music/album/${album.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/album/${album.id}`)}
-                    aria-label={`${album.title} - ${artist.name}`}
-                  >
-                    <div className="music-cards-item-image-wrapper">
-                      <img
-                        src={album.img || '/img/movie1.jpg'}
-                        alt={album.title}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(album.id, 'album') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(album.id, 'album'); }}
-                        aria-label={isInWishlist(album.id, 'album') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(album.id, 'album') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      <div className="music-cards-item-play">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      </div>
-                      <div className="music-cards-item-info">
-                        <h3 className="music-cards-item-title">{album.title}</h3>
-                        <p className="music-cards-item-artist">{albumArtistLabel(album)}</p>
-                      </div>
-                    </div>
-                  </div>
+                    item={album}
+                    subtitle={albumArtistLabel(album)}
+                    routePath={`/music/album/${album.id}`}
+                    wishlistType="album"
+                    saved={isInWishlist(album.id, 'album')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {albumsSection.hasMore && !albumsSection.error && (
                   <div ref={albumsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
@@ -1275,43 +1406,18 @@ const ArtistDetail = () => {
                 onVisibleSlots={notifyClipsNearEnd}
               >
                 {artistClips.map((clip, index) => (
-                  <div
+                  <ArtistDetailMediaCard
                     key={clip.id}
                     ref={index === 0 ? clipsCardRef : undefined}
-                    className="music-cards-item clips-item"
-                    onClick={() => navigate(`/music/video/${clip.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${clip.id}`)}
-                    aria-label={`${clip.title} - ${artist?.name || ''}`}
-                  >
-                    <div className="music-cards-item-image-wrapper clips-image-wrapper">
-                      <img
-                        src={clip.img || '/img/movie1.jpg'}
-                        alt={clip.title}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(clip.id, 'klip') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(clip.id, 'klip'); }}
-                        aria-label={isInWishlist(clip.id, 'klip') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(clip.id, 'klip') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      <div className="music-cards-item-play">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      </div>
-                      <div className="music-cards-item-info">
-                        <h3 className="music-cards-item-title">{clip.title}</h3>
-                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
-                      </div>
-                    </div>
-                  </div>
+                    item={clip}
+                    subtitle={artist?.name || ''}
+                    routePath={`/music/video/${clip.id}`}
+                    wishlistType="klip"
+                    isClipLayout
+                    saved={isInWishlist(clip.id, 'klip')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {clipsSection.hasMore && !clipsSection.error &&
                   Array.from({ length: 2 }, (_, i) => (
@@ -1321,42 +1427,17 @@ const ArtistDetail = () => {
             ) : (
               <div className="artist-detail-clips-grid">
                 {artistClips.map((clip) => (
-                  <div
+                  <ArtistDetailMediaCard
                     key={clip.id}
-                    className="music-cards-item clips-item"
-                    onClick={() => navigate(`/music/video/${clip.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${clip.id}`)}
-                    aria-label={`${clip.title} - ${artist.name}`}
-                  >
-                    <div className="music-cards-item-image-wrapper clips-image-wrapper">
-                      <img
-                        src={clip.img || '/img/movie1.jpg'}
-                        alt={clip.title}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(clip.id, 'klip') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(clip.id, 'klip'); }}
-                        aria-label={isInWishlist(clip.id, 'klip') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(clip.id, 'klip') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      <div className="music-cards-item-play">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      </div>
-                      <div className="music-cards-item-info">
-                        <h3 className="music-cards-item-title">{clip.title}</h3>
-                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
-                      </div>
-                    </div>
-                  </div>
+                    item={clip}
+                    subtitle={artist?.name || ''}
+                    routePath={`/music/video/${clip.id}`}
+                    wishlistType="klip"
+                    isClipLayout
+                    saved={isInWishlist(clip.id, 'klip')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {clipsSection.hasMore && !clipsSection.error && (
                   <div ref={clipsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
@@ -1507,43 +1588,18 @@ const ArtistDetail = () => {
                 onVisibleSlots={notifyConcertsNearEnd}
               >
                 {artistConcerts.map((concert, index) => (
-                  <div
+                  <ArtistDetailMediaCard
                     key={concert.id}
                     ref={index === 0 ? concertsCardRef : undefined}
-                    className="music-cards-item clips-item"
-                    onClick={() => navigate(`/music/video/${concert.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${concert.id}`)}
-                    aria-label={`${concert.title} - ${artist?.name || ''}`}
-                  >
-                    <div className="music-cards-item-image-wrapper clips-image-wrapper">
-                      <img
-                        src={concert.img || '/img/movie1.jpg'}
-                        alt={concert.title}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(concert.id, 'konsert') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(concert.id, 'konsert'); }}
-                        aria-label={isInWishlist(concert.id, 'konsert') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(concert.id, 'konsert') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      <div className="music-cards-item-play">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      </div>
-                      <div className="music-cards-item-info">
-                        <h3 className="music-cards-item-title">{concert.title}</h3>
-                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
-                      </div>
-                    </div>
-                  </div>
+                    item={concert}
+                    subtitle={artist?.name || ''}
+                    routePath={`/music/video/${concert.id}`}
+                    wishlistType="konsert"
+                    isClipLayout
+                    saved={isInWishlist(concert.id, 'konsert')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {concertsSection.hasMore && !concertsSection.error &&
                   Array.from({ length: 2 }, (_, i) => (
@@ -1553,42 +1609,17 @@ const ArtistDetail = () => {
             ) : (
               <div className="artist-detail-clips-grid">
                 {artistConcerts.map((concert) => (
-                  <div
+                  <ArtistDetailMediaCard
                     key={concert.id}
-                    className="music-cards-item clips-item"
-                    onClick={() => navigate(`/music/video/${concert.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/music/video/${concert.id}`)}
-                    aria-label={`${concert.title} - ${artist?.name || ''}`}
-                  >
-                    <div className="music-cards-item-image-wrapper clips-image-wrapper">
-                      <img
-                        src={concert.img || '/img/movie1.jpg'}
-                        alt={concert.title}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(concert.id, 'konsert') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(concert.id, 'konsert'); }}
-                        aria-label={isInWishlist(concert.id, 'konsert') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(concert.id, 'konsert') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      <div className="music-cards-item-play">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21" />
-                        </svg>
-                      </div>
-                      <div className="music-cards-item-info">
-                        <h3 className="music-cards-item-title">{concert.title}</h3>
-                        <p className="music-cards-item-artist">{artist?.name || ''}</p>
-                      </div>
-                    </div>
-                  </div>
+                    item={concert}
+                    subtitle={artist?.name || ''}
+                    routePath={`/music/video/${concert.id}`}
+                    wishlistType="konsert"
+                    isClipLayout
+                    saved={isInWishlist(concert.id, 'konsert')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {concertsSection.hasMore && !concertsSection.error && (
                   <div ref={concertsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
@@ -1634,50 +1665,17 @@ const ArtistDetail = () => {
                 onVisibleSlots={notifyMoviesNearEnd}
               >
                 {artistMovies.map((movie, index) => (
-                  <div
+                  <ArtistDetailMovieCard
                     key={movie.id}
                     ref={index === 0 ? moviesCardRef : undefined}
-                    className="music-cards-item artist-detail-movie-item"
-                    onClick={() => navigate(`/movie/${movie.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/movie/${movie.id}`)}
-                    aria-label={getMovieTitle(movie)}
-                  >
-                    <div className="music-cards-item-image-wrapper artist-detail-movie-image-wrapper">
-                      <img
-                        src={getMovieImage(movie)}
-                        alt={getMovieTitle(movie)}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(movie.id, 'movie') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(movie.id, 'movie'); }}
-                        aria-label={isInWishlist(movie.id, 'movie') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(movie.id, 'movie') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      {movie.category === 'anonslar' ? (
-                        <div className="movies-item-badge movies-item-badge-soon">{t('searchModal.tezOrada', 'Tez orada')}</div>
-                      ) : (
-                        <div className="movies-item-badge movies-item-badge-fhd">FHD</div>
-                      )}
-                      {movie.ageRestriction != null && (
-                        <div className="movies-item-badge movies-item-badge-age">{movie.ageRestriction}+</div>
-                      )}
-                      {movie.category !== 'anonslar' && movie.rating != null && movie.rating !== '' && movie.rating !== 'none' && (
-                        <div className="movies-item-rating">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="#ffd700" stroke="none">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                          </svg>
-                          <span>{formatMovieRating(movie.rating)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                    movie={movie}
+                    title={getMovieTitle(movie)}
+                    imgSrc={getMovieImage(movie)}
+                    soonLabel={t('searchModal.tezOrada', 'Tez orada')}
+                    saved={isInWishlist(movie.id, 'movie')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {moviesSection.hasMore && !moviesSection.error &&
                   Array.from({ length: 2 }, (_, i) => (
@@ -1687,49 +1685,16 @@ const ArtistDetail = () => {
             ) : (
               <div className="artist-detail-albums-grid artist-detail-movies-grid">
                 {artistMovies.map((movie) => (
-                  <div
+                  <ArtistDetailMovieCard
                     key={movie.id}
-                    className="music-cards-item artist-detail-movie-item"
-                    onClick={() => navigate(`/movie/${movie.id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/movie/${movie.id}`)}
-                    aria-label={getMovieTitle(movie)}
-                  >
-                    <div className="music-cards-item-image-wrapper artist-detail-movie-image-wrapper">
-                      <img
-                        src={getMovieImage(movie)}
-                        alt={getMovieTitle(movie)}
-                        className="music-cards-item-image"
-                      />
-                      <button
-                        type="button"
-                        className={`music-cards-item-wishlist-btn ${isInWishlist(movie.id, 'movie') ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); toggleWishlist(movie.id, 'movie'); }}
-                        aria-label={isInWishlist(movie.id, 'movie') ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill={isInWishlist(movie.id, 'movie') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </button>
-                      {movie.category === 'anonslar' ? (
-                        <div className="movies-item-badge movies-item-badge-soon">{t('searchModal.tezOrada', 'Tez orada')}</div>
-                      ) : (
-                        <div className="movies-item-badge movies-item-badge-fhd">FHD</div>
-                      )}
-                      {movie.ageRestriction != null && (
-                        <div className="movies-item-badge movies-item-badge-age">{movie.ageRestriction}+</div>
-                      )}
-                      {movie.category !== 'anonslar' && movie.rating != null && movie.rating !== '' && movie.rating !== 'none' && (
-                        <div className="movies-item-rating">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="#ffd700" stroke="none">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                          </svg>
-                          <span>{formatMovieRating(movie.rating)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                    movie={movie}
+                    title={getMovieTitle(movie)}
+                    imgSrc={getMovieImage(movie)}
+                    soonLabel={t('searchModal.tezOrada', 'Tez orada')}
+                    saved={isInWishlist(movie.id, 'movie')}
+                    onToggleWishlist={toggleWishlist}
+                    onNavigate={navigate}
+                  />
                 ))}
                 {moviesSection.hasMore && !moviesSection.error && (
                   <div ref={moviesGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
