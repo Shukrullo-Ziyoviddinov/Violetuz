@@ -44,8 +44,9 @@ const ActorTopRatedCardSkeleton = () => (
   </li>
 );
 
-export const ActorTopRatedKinolarSkeleton = ({ count = TOP_RATED_VISIBLE_COUNT }) => (
+export const ActorTopRatedKinolarSkeleton = ({ count = TOP_RATED_VISIBLE_COUNT, sectionRef }) => (
   <section
+    ref={sectionRef}
     className="actor-toprated actor-extra-block actor-extra-block--top-rated actor-extra-block--skeleton"
     aria-busy="true"
   >
@@ -124,7 +125,7 @@ const ActorTopRatedCard = ({ movie, name, poster, ratingImdb, onOpen }) => {
   );
 };
 
-const ActorTopRatedKinolar = ({ actorId, items: externalItems, isLoading: externalLoading }) => {
+const ActorTopRatedKinolar = ({ actorId, items: externalItems, isLoading: externalLoading, sectionRef }) => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { allMovies, moviesLoading } = useMoviesApi();
@@ -146,13 +147,13 @@ const ActorTopRatedKinolar = ({ actorId, items: externalItems, isLoading: extern
   const hasMore = list.length > TOP_RATED_VISIBLE_COUNT;
 
   if (externalLoading !== undefined ? externalLoading : moviesLoading) {
-    return <ActorTopRatedKinolarSkeleton />;
+    return <ActorTopRatedKinolarSkeleton sectionRef={sectionRef} />;
   }
 
   if (!list.length) return null;
 
   return (
-    <section className="actor-toprated actor-extra-block actor-extra-block--top-rated">
+    <section ref={sectionRef} className="actor-toprated actor-extra-block actor-extra-block--top-rated">
       <div className="actor-toprated-head">
         <h3 className="actor-extra-block__title">
           {actorPageSectionLabels?.topRatedKinolar?.[contentLang] ||

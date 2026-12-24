@@ -52,8 +52,9 @@ const SimilarActorCardSkeleton = () => (
   </li>
 );
 
-export const SimilarActorsSkeleton = ({ count = SIMILAR_VISIBLE }) => (
+export const SimilarActorsSkeleton = ({ count = SIMILAR_VISIBLE, sectionRef }) => (
   <section
+    ref={sectionRef}
     className="actor-extra-block actor-extra-block--similar actor-extra-block--skeleton"
     aria-busy="true"
   >
@@ -137,7 +138,7 @@ const SimilarActorCard = ({
   );
 };
 
-const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLoading: externalLoading }) => {
+const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLoading: externalLoading, sectionRef }) => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
@@ -203,13 +204,13 @@ const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLo
   );
 
   if (externalLoading !== undefined ? externalLoading : actorsLoading) {
-    return <SimilarActorsSkeleton />;
+    return <SimilarActorsSkeleton sectionRef={sectionRef} />;
   }
 
   if (!list.length) return null;
 
   return (
-    <section className="actor-extra-block actor-extra-block--similar">
+    <section ref={sectionRef} className="actor-extra-block actor-extra-block--similar">
       <div className="actor-similar-head">
         <h3 className="actor-extra-block__title">{sectionTitle}</h3>
         {hasMore && (

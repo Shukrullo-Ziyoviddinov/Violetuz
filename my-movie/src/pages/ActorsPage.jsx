@@ -1134,25 +1134,23 @@ const ActorsPage = () => {
               ''
             }
           />
-          <div ref={similarSectionRef}>
-            {(similarSection.showSkeleton || similarSection.items.length > 0) && (
-              <SimilarActors
-                currentActorId={actor.id}
-                actorsGenre={actor.actorsGenre}
-                items={similarSection.items}
-                isLoading={similarSection.showSkeleton}
-              />
-            )}
-          </div>
-          <div ref={topRatedSectionRef}>
-            {(topRatedSection.showSkeleton || topRatedSection.items.length > 0) && (
-              <ActorTopRatedKinolar
-                actorId={actor.id}
-                items={topRatedSection.items}
-                isLoading={topRatedSection.showSkeleton}
-              />
-            )}
-          </div>
+          {(similarSection.showSkeleton || similarSection.items.length > 0) && (
+            <SimilarActors
+              sectionRef={similarSectionRef}
+              currentActorId={actor.id}
+              actorsGenre={actor.actorsGenre}
+              items={similarSection.items}
+              isLoading={similarSection.showSkeleton}
+            />
+          )}
+          {(topRatedSection.showSkeleton || topRatedSection.items.length > 0) && (
+            <ActorTopRatedKinolar
+              sectionRef={topRatedSectionRef}
+              actorId={actor.id}
+              items={topRatedSection.items}
+              isLoading={topRatedSection.showSkeleton}
+            />
+          )}
         </div>
       )}
 
