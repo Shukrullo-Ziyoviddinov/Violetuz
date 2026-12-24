@@ -3,12 +3,10 @@
  * (Eslatma: opacity + --ready bilan yashirish ishlatilmaydi — rVFC ba’zan ishlamay qolardi.)
  */
 
-function computeMiddleTime(video) {
+function computePreviewTime(video) {
   const d = video.duration;
   if (!Number.isFinite(d) || d <= 0) return 0.05;
-  let t = d / 2;
-  if (d > 0.1) t = Math.min(t, d - 0.04);
-  return t;
+  return Math.min(0.15, Math.max(0.05, d - 0.04));
 }
 
 export function primeVideoDraphyThumb(video) {
@@ -17,7 +15,7 @@ export function primeVideoDraphyThumb(video) {
   video.dataset.draphyPrime = '1';
 
   const doSeek = () => {
-    const t = computeMiddleTime(video);
+    const t = computePreviewTime(video);
     try {
       video.currentTime = t;
     } catch {

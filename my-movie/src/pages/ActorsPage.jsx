@@ -488,28 +488,49 @@ const markDraphyThumbError = () => {
 };
 
 const ActorVideoDraphyItem = ({ item, openInModal, onOpenVideo }) => {
-  const [durationSec, setDurationSec] = useState(null);
+  const thumbSrc = String(item.thumbImg || item.poster || '').trim();
+  const hasThumbImg = Boolean(thumbSrc);
+  const presetDuration = Number(item.duration);
+  const [durationSec, setDurationSec] = useState(
+    Number.isFinite(presetDuration) && presetDuration > 0 ? presetDuration : null
+  );
   const [mediaReady, setMediaReady] = useState(false);
   const { contentLang } = useContentLanguage();
+  const thumbImgReady = useImageReady(thumbSrc);
   const title = item.title?.[contentLang] || item.title?.uz || item.title?.ru || '';
-  const showSkeleton = Boolean(item.src) && !mediaReady;
+  const showSkeleton = hasThumbImg
+    ? thumbImgReady.showSkeleton
+    : Boolean(item.src) && !mediaReady;
 
   useEffect(() => {
     setMediaReady(false);
-    setDurationSec(null);
-  }, [item.src]);
+    setDurationSec(
+      Number.isFinite(presetDuration) && presetDuration > 0 ? presetDuration : null
+    );
+  }, [item.src, thumbSrc, presetDuration]);
 
   useEffect(() => {
-    if (!item.src || mediaReady) return undefined;
+    if (hasThumbImg || !item.src || mediaReady) return undefined;
     const soft = window.setTimeout(() => setMediaReady(true), 12000);
     return () => window.clearTimeout(soft);
-  }, [item.src, mediaReady]);
+  }, [hasThumbImg, item.src, mediaReady]);
 
   const handleLoadedMetadata = (e) => {
     const el = e.target;
     setDurationSec(el.duration);
-    if (openInModal) primeVideoDraphyThumb(el);
-    setMediaReady(true);
+    if (openInModal) {
+      primeVideoDraphyThumb(el);
+    }
+    if (el.readyState >= 2) {
+      setMediaReady(true);
+    }
+  };
+
+  const handleFrameReady = (e) => {
+    const el = e.target;
+    if (el.readyState >= 2) {
+      setMediaReady(true);
+    }
   };
 
   const openModal = () => {
@@ -535,7 +556,20 @@ const ActorVideoDraphyItem = ({ item, openInModal, onOpenVideo }) => {
           className="actors-page-video-draphy-thumb-skeleton"
         />
       )}
-      {item.src ? (
+      {hasThumbImg ? (
+        !thumbImgReady.failed && (
+          <img
+            ref={thumbImgReady.imgRef}
+            src={thumbSrc}
+            alt={title}
+            className={`actors-page-video-draphy-video${
+              showSkeleton ? ' actors-page-video-draphy-video--loading' : ''
+            }`}
+            onLoad={thumbImgReady.onLoad}
+            onError={thumbImgReady.onError}
+          />
+        )
+      ) : item.src ? (
         <video
           className={`actors-page-video-draphy-video${
             showSkeleton ? ' actors-page-video-draphy-video--loading' : ''
@@ -544,8 +578,11 @@ const ActorVideoDraphyItem = ({ item, openInModal, onOpenVideo }) => {
           muted={openInModal || undefined}
           controls={!openInModal || undefined}
           playsInline
-          preload={openInModal ? 'auto' : 'metadata'}
+          preload="metadata"
           onLoadedMetadata={handleLoadedMetadata}
+          onLoadedData={handleFrameReady}
+          onSeeked={handleFrameReady}
+          onCanPlay={handleFrameReady}
           onError={() => {
             markDraphyThumbError();
             setMediaReady(true);
@@ -647,7 +684,7 @@ function useActorLazySection({
       }),
   });
   const showSkeleton =
-    (summaryPending || (hasContent && (list.isPending || !visible))) &&
+    (summaryPending || (hasContent && (list.isLoading || !list.hasLoaded || !visible))) &&
     list.items.length === 0 &&
     !list.error;
   return { ...list, visible, showSkeleton };

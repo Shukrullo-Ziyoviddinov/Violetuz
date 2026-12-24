@@ -12,6 +12,8 @@ const videoDraphyItemSchema = new mongoose.Schema(
   {
     id: { type: Number, default: null },
     src: { type: String, trim: true, default: '' },
+    thumbImg: { type: String, trim: true, default: '' },
+    duration: { type: Number, default: null },
     title: { type: localizedStringSchema, default: () => ({}) },
     like: { type: String, trim: true, default: '' },
     dislike: { type: String, trim: true, default: '' },
