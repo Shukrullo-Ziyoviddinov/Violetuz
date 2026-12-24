@@ -10,6 +10,8 @@ import {
 } from '../api/artistsApi';
 import { usePagedList } from '../paged-list/usePagedList';
 import { useSectionInView } from '../paged-list/useSectionInView';
+import { useVisibleCount } from '../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
 import HorizontalScroll from '../components/HorizontalScroll/HorizontalScroll';
 import ImgModal from '../components/ImgModal/ImgModal';
@@ -172,14 +174,17 @@ function useArtistLazySection({
   activeFilter,
   filterType,
   sectionRef,
+  getLimit: customGetLimit,
+  readyToFetch = true,
 }) {
   const visible = useSectionInView(sectionRef);
   const isSelected = activeFilter === filterType;
   const shouldShow = isSelected || (activeFilter === FILTER_ALL && (summaryPending || hasContent));
   const shouldFetch = Boolean(
-    artistId && (isSelected || (activeFilter === FILTER_ALL && hasContent && visible))
+    artistId && readyToFetch && (isSelected || (activeFilter === FILTER_ALL && hasContent && visible))
   );
-  const getLimit = useCallback(() => ARTIST_SECTION_LIMIT, []);
+  const defaultGetLimit = useCallback(() => ARTIST_SECTION_LIMIT, []);
+  const getLimit = customGetLimit || defaultGetLimit;
   const paged = usePagedList({
     queryKey: ['artist-section', String(artistId || ''), kind],
     enabled: shouldFetch,
@@ -192,6 +197,9 @@ function useArtistLazySection({
   const showSkeleton = shouldShow && !paged.hasLoaded && !paged.error;
   return {
     items: paged.items,
+    hasMore: paged.hasMore,
+    isFetchingNextPage: paged.isFetchingNextPage,
+    fetchNextPage: paged.fetchNextPage,
     showSkeleton,
     error: paged.error,
     refresh: paged.refresh,
@@ -206,6 +214,15 @@ const ArtistDetail = () => {
   const { loadAndPlayTrack, togglePlay, currentMusic, isPlaying } = useMusicPlayer();
   const { getArtistById } = useMusicApi();
   const tracksSectionRef = useRef(null);
+  const tracksColRef = useRef(null);
+  const tracksColCount = useVisibleCount(tracksSectionRef, tracksColRef);
+  const getTracksLimit = useCallback(
+    () =>
+      activeFilter === FILTER_MUSIC
+        ? ARTIST_SECTION_LIMIT
+        : Math.min(40, Math.max(1, tracksColCount) * ARTIST_TRACKS_PER_COLUMN),
+    [activeFilter, tracksColCount]
+  );
   const albumsSectionRef = useRef(null);
   const clipsSectionRef = useRef(null);
   const shortsSectionRef = useRef(null);
@@ -302,6 +319,31 @@ const ArtistDetail = () => {
     activeFilter,
     filterType: FILTER_MUSIC,
     sectionRef: tracksSectionRef,
+    getLimit: getTracksLimit,
+    readyToFetch: activeFilter === FILTER_MUSIC || tracksColCount > 0,
+  });
+  const { notifyNearEnd: notifyTracksNearEnd } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_ALL &&
+      tracksSection.hasMore &&
+      !tracksSection.error &&
+      !tracksSection.isFetchingNextPage &&
+      !tracksSection.showSkeleton,
+    onLoadMore: (slots) =>
+      tracksSection.fetchNextPage(
+        Math.min(40, Math.max(1, slots) * ARTIST_TRACKS_PER_COLUMN)
+      ),
+  });
+  const { sentinelRef: tracksGridSentinelRef } = useLoadMoreTrigger({
+    enabled:
+      activeFilter === FILTER_MUSIC &&
+      tracksSection.hasMore &&
+      !tracksSection.error &&
+      !tracksSection.isFetchingNextPage &&
+      !tracksSection.showSkeleton,
+    rootMargin: '200px 0px',
+    watch: tracksSection.items.length,
+    onLoadMore: () => tracksSection.fetchNextPage(ARTIST_SECTION_LIMIT),
   });
   const albumsSection = useArtistLazySection({
     artistId: id,
@@ -778,8 +820,12 @@ const ArtistDetail = () => {
           )}
           {showTracksSkeleton ? (
           <HorizontalScroll scrollAmount={280}>
-            {Array.from({ length: ARTIST_TRACK_SKELETON_COLUMNS }, (_, colIndex) => (
-              <div key={`artist-track-col-skel-${colIndex}`} className="artist-detail-tracks-column">
+            {Array.from({ length: Math.max(1, tracksColCount || ARTIST_TRACK_SKELETON_COLUMNS) }, (_, colIndex) => (
+              <div
+                key={`artist-track-col-skel-${colIndex}`}
+                ref={colIndex === 0 ? tracksColRef : undefined}
+                className="artist-detail-tracks-column"
+              >
                 {Array.from({ length: ARTIST_TRACKS_PER_COLUMN }, (_, rowIndex) => (
                   <ArtistDetailTrackSkeleton key={`artist-track-skel-${colIndex}-${rowIndex}`} />
                 ))}
@@ -787,10 +833,18 @@ const ArtistDetail = () => {
             ))}
           </HorizontalScroll>
           ) : activeFilter === FILTER_ALL ? (
-          <HorizontalScroll scrollAmount={280}>
+          <HorizontalScroll
+            scrollAmount={280}
+            pendingSlots={tracksSection.hasMore && !tracksSection.error ? 2 : 0}
+            onVisibleSlots={notifyTracksNearEnd}
+          >
             {chunkedTracks.map((column, colIndex) => {
               return (
-              <div key={colIndex} className="artist-detail-tracks-column">
+              <div
+                key={colIndex}
+                ref={colIndex === 0 ? tracksColRef : undefined}
+                className="artist-detail-tracks-column"
+              >
                 {column.map((track) => (
                   <div
                     key={track.id}
@@ -838,6 +892,14 @@ const ArtistDetail = () => {
               </div>
             );
           })}
+            {tracksSection.hasMore && !tracksSection.error &&
+              Array.from({ length: 2 }, (_, colIndex) => (
+                <div key={`artist-track-tail-${colIndex}`} className="artist-detail-tracks-column">
+                  {Array.from({ length: ARTIST_TRACKS_PER_COLUMN }, (_, rowIndex) => (
+                    <ArtistDetailTrackSkeleton key={`artist-track-tail-${colIndex}-${rowIndex}`} />
+                  ))}
+                </div>
+              ))}
           </HorizontalScroll>
           ) : (
           <div className="artist-detail-tracks-grid">
@@ -885,6 +947,9 @@ const ArtistDetail = () => {
                 </button>
               </div>
             ))}
+            {tracksSection.hasMore && !tracksSection.error && (
+              <div ref={tracksGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+            )}
           </div>
           )}
         </div>
