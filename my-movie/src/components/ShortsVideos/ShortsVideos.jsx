@@ -224,6 +224,9 @@ const ShortsVideos = ({
   const [modalOpen, setModalOpen] = useState(
     () => startIndex != null && startIndex >= 0
   );
+  const modalOpenRef = useRef(modalOpen);
+  modalOpenRef.current = modalOpen;
+  const modalClosingRef = useRef(false);
   const [feedRefresh, setFeedRefresh] = useState(0);
   const [openedFocus, setOpenedFocus] = useState(shortId ?? null);
   const pendingWatchesRef = useRef(new Map());
@@ -632,6 +635,13 @@ const ShortsVideos = ({
     flushWatchesRef.current({ refresh: false });
   }, []);
 
+  useEffect(() => {
+    if (!modalOpen || !recoEnabled || artistSeqMode || lockToOpened) return;
+    if (shortsList.length - activeIndex <= 4) {
+      loadMoreReco(activeIndex);
+    }
+  }, [modalOpen, activeIndex, shortsList.length, recoEnabled, artistSeqMode, lockToOpened, loadMoreReco]);
+
   // Aktiv short modalda — ko‘rish hisobi (bir user = bir marta)
   useEffect(() => {
     if (!modalOpen || !isLoggedIn) return undefined;
@@ -762,7 +772,7 @@ const ShortsVideos = ({
       if (direction === 'up' && linear && index <= 0) return;
       if (direction === 'down' && linear && index >= list.length - 1) return;
       accum = 0;
-      wheelLockRef.current = now + 640;
+      wheelLockRef.current = now + 360;
       if (window.innerWidth <= MOBILE_BREAKPOINT) {
         const next = direction === 'down' ? index + 1 : index - 1;
         mobileCommitRef.current(next);
@@ -790,9 +800,17 @@ const ShortsVideos = ({
   }, [onCloseFromHome]);
 
   const stopModalPlayback = useCallback(() => {
+    modalClosingRef.current = true;
     const stop = (el) => {
       if (!el || typeof el.pause !== 'function') return;
-      try { el.pause(); } catch (err) { /* element yopilishda yo'qolgan bo'lishi mumkin */ }
+      try {
+        el.muted = true;
+        el.pause();
+        if (el.tagName === 'VIDEO') {
+          el.removeAttribute('src');
+          el.load();
+        }
+      } catch (err) { /* element yopilishda yo'qolgan bo'lishi mumkin */ }
     };
     desktopVideoRefs.current.forEach(stop);
     mobileVideoRefs.current.forEach(stop);
@@ -800,6 +818,23 @@ const ShortsVideos = ({
     stop(musicAudioRef.current);
     stop(musicClipVideoRef.current);
   }, []);
+
+  useEffect(() => {
+    if (modalOpen) {
+      modalClosingRef.current = false;
+      return undefined;
+    }
+    if (slideTimeoutRef.current) clearTimeout(slideTimeoutRef.current);
+    if (slideRafRef.current) cancelAnimationFrame(slideRafRef.current);
+    slideBusyRef.current = false;
+    return undefined;
+  }, [modalOpen]);
+
+  useEffect(() => () => {
+    stopModalPlayback();
+    if (slideTimeoutRef.current) clearTimeout(slideTimeoutRef.current);
+    if (slideRafRef.current) cancelAnimationFrame(slideRafRef.current);
+  }, [stopModalPlayback]);
 
   const finishCloseModal = useCallback(() => {
     stopModalPlayback();
@@ -813,8 +848,8 @@ const ShortsVideos = ({
   }, [stopModalPlayback]);
 
   const closeModal = useCallback(() => {
+    stopModalPlayback();
     if (onCloseFromHome) {
-      stopModalPlayback();
       flushWatchesRef.current({ refresh: false });
       onCloseFromHome();
       return;
@@ -1283,6 +1318,11 @@ const ShortsVideos = ({
           className="shorts-modal-video shorts-modal-mobile-video-el"
           onLoadedData={(e) => {
             const video = e.currentTarget;
+            if (!modalOpenRef.current || modalClosingRef.current) {
+              video.muted = true;
+              video.pause();
+              return;
+            }
             if (isCenter) {
               setModalVideoBuffering(false);
               if (video.paused) video.play().catch(() => {});
@@ -1641,6 +1681,11 @@ const ShortsVideos = ({
                   className="shorts-modal-video shorts-modal-desktop-video-el"
                   onLoadedData={(e) => {
                     const video = e.currentTarget;
+                    if (!modalOpenRef.current || modalClosingRef.current) {
+                      video.muted = true;
+                      video.pause();
+                      return;
+                    }
                     if (desktopVideoRefs.current.get(foregroundIndexRef.current) === video) {
                       setModalVideoBuffering(false);
                       if (video.paused) video.play().catch(() => {});
