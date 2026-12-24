@@ -213,6 +213,7 @@ const ArtistDetail = () => {
   const { contentLang } = useContentLanguage();
   const { loadAndPlayTrack, togglePlay, currentMusic, isPlaying } = useMusicPlayer();
   const { getArtistById } = useMusicApi();
+  const [activeFilter, setActiveFilter] = useState(FILTER_ALL);
   const tracksSectionRef = useRef(null);
   const tracksColRef = useRef(null);
   const tracksColCount = useVisibleCount(tracksSectionRef, tracksColRef);
@@ -258,7 +259,6 @@ const ArtistDetail = () => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [playingTrackColor, setPlayingTrackColor] = useState(null);
   const [artistHeaderColor, setArtistHeaderColor] = useState(null);
-  const [activeFilter, setActiveFilter] = useState(FILTER_ALL);
   const [imgModalOpen, setImgModalOpen] = useState(false);
   const [imgModalIndex, setImgModalIndex] = useState(0);
   const bioSectionRef = useRef(null);
