@@ -89,11 +89,23 @@ const cardOf = (doc) => {
  * strongest unseen matches, not the next swipe.
  * @param {object} [options]
  */
+const PAGE_CACHE_TTL_MS = 60_000;
+const PAGE_CACHE_MAX = 100;
+
 const createShelfService = (options = {}) => {
   const catalog = options.catalogRepo || createCatalogRepo(options.connection);
   const watchesRepo = options.watchRepo || createWatchStateRepo(options.connection);
   const profiles = options.profileRepo || createProfileRepo(options.connection);
   const stats = options.statsRepo || createStatsRepo(options.connection);
+  const pageCache = new Map();
+
+  const rememberPage = (key, ordered, nowMs) => {
+    if (pageCache.size >= PAGE_CACHE_MAX) {
+      const oldest = pageCache.keys().next().value;
+      if (oldest !== undefined) pageCache.delete(oldest);
+    }
+    pageCache.set(key, { ordered, expiresAt: nowMs + PAGE_CACHE_TTL_MS });
+  };
 
   return {
     /**
@@ -144,35 +156,61 @@ const createShelfService = (options = {}) => {
     async servePage(input) {
       const request = input || {};
       const clock = request.now || new Date();
+      const nowMs = clock.getTime();
       const userId = request.userId ? String(request.userId) : null;
-      const watchList = userId
-        ? await watchesRepo.listByUser(userId, config.pageReadLimit)
-        : [];
-      const warm = Boolean(userId) && watchList.length >= config.coldStartMinViews;
-      const stored = warm ? await profiles.findByUserId(userId) : null;
-      const profile = warm
-        ? hydrateProfile(stored, userId, clock)
-        : emptyProfile(userId || 'guest', clock);
-      const watchMap = new Map(watchList.map((row) => [row.shortId, row]));
-      const docs = await catalog.findMatching(
-        {},
-        config.pageReadLimit,
-        { catalogAddedAt: -1, shortId: 1 }
-      );
-      const statRows = await stats.listTop(config.pageReadLimit);
-      const statsByShortId = new Map(statRows.map((row) => [row.shortId, row]));
-      const unseen = [];
-      const repeats = [];
-      (docs || []).forEach((doc) => {
-        if (!doc || !doc.shortId) return;
-        const status = seenStatus(watchMap.get(doc.shortId), clock);
-        if (status === 'blocked') return;
-        if (status === 'repeat') repeats.push(doc);
-        else unseen.push(doc);
-      });
-      const ordered = mixNeighbors(rankDocs(unseen, profile, statsByShortId, clock))
-        .concat(mixNeighbors(rankDocs(repeats, profile, statsByShortId, clock)));
-      return { items: ordered.map(cardOf) };
+      const hasWindow = request.offset != null || request.limit != null;
+      const start = hasWindow ? Math.max(0, Math.floor(Number(request.offset) || 0)) : 0;
+      const cacheKey = userId || 'guest';
+      const cached = hasWindow && start > 0 ? pageCache.get(cacheKey) : null;
+
+      let ordered;
+      if (cached && nowMs < cached.expiresAt) {
+        ordered = cached.ordered;
+      } else {
+        const watchList = userId
+          ? await watchesRepo.listByUser(userId, config.pageReadLimit)
+          : [];
+        const warm = Boolean(userId) && watchList.length >= config.coldStartMinViews;
+        const stored = warm ? await profiles.findByUserId(userId) : null;
+        const profile = warm
+          ? hydrateProfile(stored, userId, clock)
+          : emptyProfile(userId || 'guest', clock);
+        const watchMap = new Map(watchList.map((row) => [row.shortId, row]));
+        const docs = await catalog.findMatching(
+          {},
+          config.pageReadLimit,
+          { catalogAddedAt: -1, shortId: 1 }
+        );
+        const statRows = await stats.listTop(config.pageReadLimit);
+        const statsByShortId = new Map(statRows.map((row) => [row.shortId, row]));
+        const unseen = [];
+        const repeats = [];
+        (docs || []).forEach((doc) => {
+          if (!doc || !doc.shortId) return;
+          const status = seenStatus(watchMap.get(doc.shortId), clock);
+          if (status === 'blocked') return;
+          if (status === 'repeat') repeats.push(doc);
+          else unseen.push(doc);
+        });
+        ordered = mixNeighbors(rankDocs(unseen, profile, statsByShortId, clock))
+          .concat(mixNeighbors(rankDocs(repeats, profile, statsByShortId, clock)));
+        if (hasWindow) {
+          rememberPage(cacheKey, ordered, nowMs);
+        }
+      }
+
+      if (!hasWindow) {
+        return { items: ordered.map(cardOf) };
+      }
+      const take = Math.min(48, Math.max(1, Math.floor(Number(request.limit) || 24)));
+      const sliced = ordered.slice(start, start + take).map(cardOf);
+      const nextOffset = start + sliced.length;
+      return {
+        items: sliced,
+        nextOffset,
+        hasMore: nextOffset < ordered.length,
+        total: ordered.length,
+      };
     },
   };
 };

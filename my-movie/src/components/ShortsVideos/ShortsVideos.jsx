@@ -10,6 +10,9 @@ import { addWatch } from '../../api/shortsWatchHistory';
 import { postShortsRecoEvent } from '../../api/shortsRecoApi';
 import { useShortsRecoPlayback } from './useShortsRecoPlayback';
 import { useShortsPageOrder } from './useShortsPageOrder';
+import { useVisibleScreen } from '../../paged-list/useVisibleCount';
+import { measureVisibleGridEnd } from '../../paged-list/visibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import {
   createWatch,
   notePlayback,
@@ -231,6 +234,20 @@ const ShortsVideos = ({
   const gridListRef = useRef([]);
   const activeIndexRef = useRef(0);
   const playerFocus = openedFocus ?? shortId ?? null;
+  const shortsGridRef = useRef(null);
+  const shortsGridItemRef = useRef(null);
+  const shortsScreenRef = useRef(0);
+  const shortsRequestedSlotsRef = useRef(0);
+  const shortsScreenCount = useVisibleScreen(
+    shortsGridRef,
+    shortsGridItemRef,
+    recoEnabled && !onCloseFromHome
+  );
+  shortsScreenRef.current = shortsScreenCount;
+  const getPageLimit = useCallback(
+    () => (recoEnabled ? shortsScreenRef.current : 0),
+    [recoEnabled]
+  );
   const { list: recoList, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
     enabled: recoEnabled && !artistSeq && (modalOpen || (playerFocus != null && String(playerFocus) !== '')),
     catalog: mixedCatalog,
@@ -238,17 +255,54 @@ const ShortsVideos = ({
     refreshKey: feedRefresh,
     locked: modalOpen,
   });
-  const { list: pageList, failed: pageFailed } = useShortsPageOrder({
-    enabled: recoEnabled,
+  const {
+    list: pageList,
+    failed: pageFailed,
+    hasMore: pageHasMore,
+    isFetchingNextPage: pageFetching,
+    fetchNextPage: fetchPageNext,
+  } = useShortsPageOrder({
+    enabled: recoEnabled && !onCloseFromHome && shortsScreenCount > 0,
     catalog: mixedCatalog,
     refreshKey: feedRefresh,
+    getLimit: getPageLimit,
   });
   const baseList = initialShorts || (isMusicShorts ? musicShortsCatalog : mixedCatalog);
   const isDataLoading = isMusicShorts
     ? musicShortsLoading
     : shortsLoading || moviesLoading || musicShortsLoading;
-  const waitingForPage = recoEnabled && baseList.length > 0 && pageList == null && !pageFailed;
+  const waitingForPage =
+    recoEnabled &&
+    !onCloseFromHome &&
+    (shortsScreenCount === 0 || (baseList.length > 0 && pageList == null && !pageFailed));
   const showGridSkeleton = !initialShorts && (isDataLoading || waitingForPage);
+  const loadMoreShortsPage = useCallback(() => {
+    const loaded = pageList?.length || 0;
+    const end = measureVisibleGridEnd(
+      shortsGridRef.current,
+      shortsGridItemRef.current,
+      loaded,
+      window.innerHeight
+    );
+    const limit = Math.min(shortsScreenRef.current, Math.max(1, end - loaded));
+    if (limit > 0) {
+      shortsRequestedSlotsRef.current = limit;
+      fetchPageNext(limit);
+    }
+  }, [fetchPageNext, pageList?.length]);
+  const { sentinelRef: shortsGridSentinelRef } = useLoadMoreTrigger({
+    rootMargin: '0px',
+    watch: pageList?.length || 0,
+    enabled:
+      recoEnabled &&
+      !onCloseFromHome &&
+      pageHasMore &&
+      !pageFailed &&
+      !pageFetching &&
+      !showGridSkeleton &&
+      shortsScreenCount > 0,
+    onLoadMore: loadMoreShortsPage,
+  });
   const openedItem = useMemo(() => {
     if (playerFocus == null || String(playerFocus) === '') return null;
     if (shortsType) {
@@ -1889,11 +1943,12 @@ const ShortsVideos = ({
     <div className="shorts-videos" aria-busy={showGridSkeleton || undefined}>
       {!onCloseFromHome && (
         <div className="shorts-videos-container">
-          <div className="shorts-videos-grid">
+          <div className="shorts-videos-grid" ref={shortsGridRef}>
             {showGridSkeleton
-              ? Array.from({ length: GRID_SKELETON_COUNT }, (_, index) => (
+              ? Array.from({ length: shortsScreenCount > 0 ? shortsScreenCount : GRID_SKELETON_COUNT }, (_, index) => (
                   <div
                     key={`shorts-grid-skeleton-${index}`}
+                    ref={index === 0 ? shortsGridItemRef : undefined}
                     className="shorts-video-card shorts-video-card--skeleton"
                     aria-hidden="true"
                   >
@@ -1905,25 +1960,52 @@ const ShortsVideos = ({
                     </div>
                   </div>
                 ))
-              : gridList.map((item, index) => (
-              <div key={`${item.type || 'short'}-${item.id}`} className="shorts-video-card">
-                <ShortsVideoThumb
-                  videoSrc={getVideo(item)}
-                  still
-                  onClick={() => openModal(index)}
-                >
-                  {item?.id != null ? (
-                    <ViewCount
-                      itemId={item.id}
-                      type={item?.type === 'musicshorts' ? 'musicshorts' : 'movieShorts'}
-                      variant="icon"
-                      record={false}
-                      className="shorts-video-card-views"
-                    />
-                  ) : null}
-                </ShortsVideoThumb>
-              </div>
-            ))}
+              : (
+                <>
+                  {gridList.map((item, index) => (
+                    <div
+                      key={`${item.type || 'short'}-${item.id}`}
+                      ref={index === 0 ? shortsGridItemRef : undefined}
+                      className="shorts-video-card"
+                    >
+                      <ShortsVideoThumb
+                        videoSrc={getVideo(item)}
+                        thumbImg={item.thumbImg?.[contentLang] || item.thumbImg?.uz || item.thumbImg?.ru || ''}
+                        still
+                        onClick={() => openModal(index)}
+                      >
+                        {item?.id != null ? (
+                          <ViewCount
+                            itemId={item.id}
+                            type={item?.type === 'musicshorts' ? 'musicshorts' : 'movieShorts'}
+                            variant="icon"
+                            record={false}
+                            className="shorts-video-card-views"
+                          />
+                        ) : null}
+                      </ShortsVideoThumb>
+                    </div>
+                  ))}
+                  {pageFetching &&
+                    Array.from({ length: Math.max(1, shortsRequestedSlotsRef.current || 3) }, (_, index) => (
+                      <div
+                        key={`shorts-grid-tail-${index}`}
+                        className="shorts-video-card shorts-video-card--skeleton"
+                        aria-hidden="true"
+                      >
+                        <div className="shorts-video-thumb">
+                          <SkeletonLoader
+                            variant="shorts-thumb"
+                            className="shorts-video-thumb-skeleton"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  {recoEnabled && pageHasMore && !pageFailed && (
+                    <div ref={shortsGridSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+                  )}
+                </>
+              )}
           </div>
         </div>
       )}

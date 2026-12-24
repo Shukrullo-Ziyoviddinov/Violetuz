@@ -108,12 +108,19 @@ const createHttpHandlers = (deps) => {
   };
 
   const getPage = async (req, res) => {
+    const offset = req.query.offset != null ? Number(req.query.offset) : undefined;
+    const limit = req.query.limit != null ? Number(req.query.limit) : undefined;
     const page = await deps.servePage({
       userId: userIdOf(req, deps.getUserId),
+      ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
+      ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
     });
     return res.status(200).json({
       success: true,
       items: page.items,
+      ...(page.nextOffset !== undefined ? { nextOffset: page.nextOffset } : {}),
+      ...(page.hasMore !== undefined ? { hasMore: page.hasMore } : {}),
+      ...(page.total !== undefined ? { total: page.total } : {}),
     });
   };
 

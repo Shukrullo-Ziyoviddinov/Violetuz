@@ -27,9 +27,15 @@ export const fetchShortsShelf = async ({ type, block = 0, limit = 10, signal }) 
   return fetchJson(`${API_BASE_URL}/shorts-reco/shelf?${params.toString()}`, { signal });
 };
 
-export const fetchShortsRecoPage = async () => (
-  fetchJson(`${API_BASE_URL}/shorts-reco/page`)
-);
+export const fetchShortsRecoPage = async ({ offset, limit, signal } = {}) => {
+  if (offset == null && limit == null) {
+    return fetchJson(`${API_BASE_URL}/shorts-reco/page`, signal ? { signal } : undefined);
+  }
+  const params = new URLSearchParams();
+  if (offset != null) params.set('offset', String(offset));
+  if (limit != null) params.set('limit', String(limit));
+  return fetchJson(`${API_BASE_URL}/shorts-reco/page?${params.toString()}`, signal ? { signal } : undefined);
+};
 
 export const fetchShortsRecoFeed = async ({ sessionId, position = 0, limit = 20, focus } = {}) => {
   const params = new URLSearchParams({
