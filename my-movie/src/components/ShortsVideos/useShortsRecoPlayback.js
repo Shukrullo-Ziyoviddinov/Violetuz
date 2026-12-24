@@ -88,6 +88,7 @@ export const useShortsRecoPlayback = ({
 }) => {
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [done, setDone] = useState(false);
   const sessionRef = useRef({
     sessionId: null,
     count: 0,
@@ -114,6 +115,7 @@ export const useShortsRecoPlayback = ({
       };
       setList(null);
       setFailed(false);
+      setDone(false);
       return undefined;
     }
     if (!catalogRef.current.length) return undefined;
@@ -124,6 +126,7 @@ export const useShortsRecoPlayback = ({
     if (sameShort && sessionRef.current.sessionId && lockedRef.current) return undefined;
     sessionKeyRef.current = key;
     setFailed(false);
+    setDone(false);
     setList(null);
     let cancelled = false;
     sessionRef.current = {
@@ -147,6 +150,7 @@ export const useShortsRecoPlayback = ({
           maxIndex: 0,
         };
         setList(built.list);
+        setDone((page.items || []).length === 0);
       })
       .catch(() => {
         if (cancelled) return;
@@ -186,7 +190,10 @@ export const useShortsRecoPlayback = ({
           (page.items || []).map((row) => matchCatalogShort(catalogRef.current, row))
         );
         const nextCount = (page.items || []).length;
-        if (nextCount <= state.count && sessionIndex >= state.count - 4) state.done = true;
+        if (nextCount <= state.count && sessionIndex >= state.count - 4) {
+          state.done = true;
+          setDone(true);
+        }
         state.count = Math.max(state.count, nextCount);
         if (mapped.length) {
           setList((current) => mergeTail(current, mapped, index, furthestIndex));
@@ -203,5 +210,5 @@ export const useShortsRecoPlayback = ({
   }, [enabled]);
   syncAtRef.current = syncAt;
 
-  return { list, failed, loadMore: syncAt, syncAt };
+  return { list, failed, done, loadMore: syncAt, syncAt };
 };

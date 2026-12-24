@@ -252,7 +252,7 @@ const ShortsVideos = ({
     () => (recoEnabled ? shortsScreenRef.current : 0),
     [recoEnabled]
   );
-  const { list: recoList, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
+  const { list: recoList, done: recoDone, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
     enabled: recoEnabled && !artistSeq && (modalOpen || (playerFocus != null && String(playerFocus) !== '')),
     catalog: mixedCatalog,
     shortId: playerFocus,
@@ -671,9 +671,10 @@ const ShortsVideos = ({
     const linearPlay = recoEnabled || artistSeqMode;
     if (linearPlay && direction === 'up' && activeIndex <= 0) return;
     if (recoEnabled && !artistSeqMode && direction === 'down') loadMoreReco(activeIndex);
-    if (linearPlay && direction === 'down' && activeIndex >= count - 1) return;
+    const canWrapAtEnd = recoEnabled && !artistSeqMode && recoDone && count > 1;
+    if (linearPlay && direction === 'down' && activeIndex >= count - 1 && !canWrapAtEnd) return;
     const toIndex = direction === 'down'
-      ? (linearPlay ? activeIndex + 1 : (activeIndex + 1) % count)
+      ? (linearPlay && !canWrapAtEnd ? activeIndex + 1 : (activeIndex + 1) % count)
       : (linearPlay ? activeIndex - 1 : (activeIndex - 1 + count) % count);
     if (toIndex === activeIndex) return;
     slideBusyRef.current = true;
@@ -692,6 +693,11 @@ const ShortsVideos = ({
     if (slideRafRef.current) cancelAnimationFrame(slideRafRef.current);
 
     setSlideState({ fromIndex: activeIndex, toIndex, direction, phase: 'prep' });
+    slideTimeoutRef.current = setTimeout(() => {
+      slideBusyRef.current = false;
+      setActiveIndex(toIndex);
+      setSlideState(null);
+    }, SLIDE_DURATION + 120);
     slideRafRef.current = requestAnimationFrame(() => {
       slideRafRef.current = requestAnimationFrame(() => {
         setSlideState((current) => (
@@ -699,6 +705,7 @@ const ShortsVideos = ({
             ? { ...current, phase: 'animating' }
             : current
         ));
+        if (slideTimeoutRef.current) clearTimeout(slideTimeoutRef.current);
         slideTimeoutRef.current = setTimeout(() => {
           slideBusyRef.current = false;
           setActiveIndex(toIndex);
@@ -706,7 +713,7 @@ const ShortsVideos = ({
         }, SLIDE_DURATION);
       });
     });
-  }, [lockToOpened, activeIndex, modalVideoMuted, slideState, shortsList.length, recoEnabled, artistSeqMode, loadMoreReco]);
+  }, [lockToOpened, activeIndex, modalVideoMuted, slideState, shortsList.length, recoEnabled, recoDone, artistSeqMode, loadMoreReco]);
 
   useEffect(() => {
     if (!shortsList.length) return;
@@ -770,7 +777,7 @@ const ShortsVideos = ({
       const linear = recoEnabled || artistSeqMode;
       if (list.length < 2) return;
       if (direction === 'up' && linear && index <= 0) return;
-      if (direction === 'down' && linear && index >= list.length - 1) return;
+      if (direction === 'down' && linear && index >= list.length - 1 && !(recoEnabled && !artistSeqMode && recoDone && list.length > 1)) return;
       accum = 0;
       wheelLockRef.current = now + 360;
       if (window.innerWidth <= MOBILE_BREAKPOINT) {
@@ -784,7 +791,7 @@ const ShortsVideos = ({
     };
     window.addEventListener('wheel', onWheel, { passive: false, capture: true });
     return () => window.removeEventListener('wheel', onWheel, { capture: true });
-  }, [modalOpen, recoEnabled, artistSeqMode]);
+  }, [modalOpen, recoEnabled, recoDone, artistSeqMode]);
 
   const openModal = useCallback((index) => {
     const item = gridListRef.current[index];
