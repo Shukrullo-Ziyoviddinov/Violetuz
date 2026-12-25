@@ -1,6 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import MusicCards from '../MusicCards/MusicCards';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { usePopularAlbums } from '../../hooks/usePopularAlbums';
 
 const POPULAR_ALBUMS_SECTION = {
@@ -19,6 +21,9 @@ const POPULAR_ALBUMS_SECTION = {
  * UI: MusicCards — oddiy albom kartochka, rank PNG yo‘q.
  */
 const PopularAlbums = () => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  useHomeResourceRequest(visible ? ['albums'] : null);
   const { items, loading } = usePopularAlbums();
   const { allAlbums, albumsLoading } = useMusicApi();
 
@@ -34,16 +39,18 @@ const PopularAlbums = () => {
   }, [allAlbums, items]);
 
   const waiting =
-    loading || (items.length > 0 && albumsLoading && displayAlbums.length === 0);
+    !visible || loading || (items.length > 0 && albumsLoading && displayAlbums.length === 0);
 
-  if (!waiting && displayAlbums.length === 0) return null;
+  if (visible && !waiting && displayAlbums.length === 0) return null;
 
   return (
-    <MusicCards
-      section={POPULAR_ALBUMS_SECTION}
-      items={waiting ? [] : displayAlbums}
-      isLoading={waiting}
-    />
+    <div ref={sectionRef}>
+      <MusicCards
+        section={POPULAR_ALBUMS_SECTION}
+        items={waiting ? [] : displayAlbums}
+        isLoading={waiting}
+      />
+    </div>
   );
 };
 

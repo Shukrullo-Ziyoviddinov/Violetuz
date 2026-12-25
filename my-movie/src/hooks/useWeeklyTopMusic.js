@@ -7,11 +7,12 @@ import { loadMusicTopChartsOnce } from './musicTopChartsShared';
  *
  * @returns {{ items: Array<{ contentKey: string, contentId: string, viewCount: number, listenedSeconds: number, rank: number }>, loading: boolean }}
  */
-export function useWeeklyTopMusic() {
+export function useWeeklyTopMusic(enabled = true) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
 
     (async () => {
@@ -29,7 +30,7 @@ export function useWeeklyTopMusic() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 
   return { items, loading };
 }

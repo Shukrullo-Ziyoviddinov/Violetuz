@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../store/hooks';
 import { selectIsLoggedIn, selectAuthReady, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerMusicCategoryRecommendations } from '../api/musicRecommendationsApi';
@@ -54,9 +54,11 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
   const [byKey, setByKey] = useState({});
-  // true by default — authReady oldin katalog flash yo‘q
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadingByKey, setLoadingByKey] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
   const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
+  const fetchedScopeRef = useRef('');
+  const doneKeysRef = useRef(new Set());
 
   useEffect(() => {
     const onHistory = () => setGuestHistoryEpoch((n) => n + 1);
@@ -91,30 +93,52 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
     });
   }, [requestsKey]);
 
+  const scopeKey = `${authReady ? 1 : 0}|${isLoggedIn ? 1 : 0}|${profile?.id || ''}|${guestHistoryEpoch}`;
+
+  useEffect(() => {
+    if (fetchedScopeRef.current !== scopeKey) {
+      fetchedScopeRef.current = scopeKey;
+      doneKeysRef.current = new Set();
+      setByKey({});
+      setLoadingByKey({});
+    }
+  }, [scopeKey]);
+
   useEffect(() => {
     let cancelled = false;
     const retryTimers = [];
 
     if (!authReady) {
-      setByKey({});
       setIsLoading(requests.length > 0);
       return undefined;
     }
 
     if (!requests.length) {
-      setByKey({});
       setIsLoading(false);
       return undefined;
     }
 
     if (isLoggedIn && !profile?.id) {
-      setByKey({});
       setIsLoading(true);
       return undefined;
     }
 
-    setByKey({});
+    const pendingRequests = requests.filter(
+      (req) => !doneKeysRef.current.has(musicHomeRecKey(req.category, req.contentType))
+    );
+    if (!pendingRequests.length) {
+      setIsLoading(false);
+      return undefined;
+    }
+
     setIsLoading(true);
+    setLoadingByKey((prev) => {
+      const next = { ...prev };
+      pendingRequests.forEach((req) => {
+        next[musicHomeRecKey(req.category, req.contentType)] = true;
+      });
+      return next;
+    });
 
     const guestHistory = isLoggedIn ? null : getListenHistory();
 
@@ -123,6 +147,17 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
       setByKey((prev) => {
         if (prev[key] === items) return prev;
         return { ...prev, [key]: items };
+      });
+    };
+
+    const markKeyDone = (key) => {
+      doneKeysRef.current.add(key);
+      if (cancelled) return;
+      setLoadingByKey((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
       });
     };
 
@@ -142,6 +177,7 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
         const items = Array.isArray(result.itemsHydrated) ? result.itemsHydrated : [];
         if (items.length) {
           applyKey(key, items);
+          markKeyDone(key);
           if (
             isLoggedIn &&
             attempt === 0 &&
@@ -156,14 +192,23 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
           return;
         }
 
-        if (!isLoggedIn) return;
+        if (!isLoggedIn) {
+          markKeyDone(key);
+          return;
+        }
 
         const pending =
           result.source === 'pending' || Boolean(result.queuedRefresh);
-        if (!pending) return;
+        if (!pending) {
+          markKeyDone(key);
+          return;
+        }
 
         const nextAttempt = attempt + 1;
-        if (nextAttempt > HOME_PENDING_RETRY_DELAYS_MS.length) return;
+        if (nextAttempt > HOME_PENDING_RETRY_DELAYS_MS.length) {
+          markKeyDone(key);
+          return;
+        }
 
         const delay =
           HOME_PENDING_RETRY_DELAYS_MS[
@@ -174,12 +219,12 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
         }, delay);
         retryTimers.push(timer);
       } catch {
-        /* katalog fallback */
+        markKeyDone(key);
       }
     };
 
     void (async () => {
-      await runPool(requests, HOME_FETCH_CONCURRENCY, (req) => loadOne(req, 0));
+      await runPool(pendingRequests, HOME_FETCH_CONCURRENCY, (req) => loadOne(req, 0));
       if (!cancelled) setIsLoading(false);
     })();
 
@@ -187,7 +232,8 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
       cancelled = true;
       retryTimers.forEach((id) => clearTimeout(id));
     };
-  }, [authReady, isLoggedIn, profile?.id, requestsKey, requests, guestHistoryEpoch]);
+  }, [authReady, isLoggedIn, profile?.id, scopeKey, requestsKey, requests, guestHistoryEpoch]);
 
-  return { byKey, isLoading };
+  const isAuthWaiting = !authReady || (isLoggedIn && !profile?.id);
+  return { byKey, loadingByKey, isLoading, isAuthWaiting };
 }

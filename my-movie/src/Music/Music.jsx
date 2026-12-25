@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MusicBanner from './MusicBanner/MusicBanner';
 import VideoBanner from '../components/VideoBanner';
 import MusicCards from './MusicCards/MusicCards';
@@ -16,6 +16,8 @@ import ForYouMusic from './ForYouMusic/ForYouMusic';
 import YourMixes from './YourMixes/YourMixes';
 import { ActiveClipProvider } from '../components/cartochkaHoverModal/ActiveClipContext';
 import { useMusicApi } from '../context/MusicApiContext';
+import { useHomeResourceRequest } from '../context/HomeResourcesContext';
+import { useSectionInView } from '../paged-list/useSectionInView';
 import {
   useHomeMusicCategoryRecommendations,
   musicHomeRecKey,
@@ -30,6 +32,57 @@ const MUSIC_SKELETON_SECTION = {
   titleDefault: '',
   wishlistType: 'music',
   initialCount: 10,
+};
+
+const LazyMusicHomeBlock = ({
+  resourceKey,
+  categoryNameMusic,
+  wishlistType,
+  catalogItems,
+  onBecameVisible,
+  isRecRegistered,
+  personalizedByKey,
+  loadingByKey,
+  isAuthWaiting,
+  children,
+}) => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  useHomeResourceRequest(visible && resourceKey ? [resourceKey] : null);
+
+  const contentType = wishlistTypeToContentType(wishlistType);
+  const recKey =
+    categoryNameMusic && contentType
+      ? musicHomeRecKey(categoryNameMusic, contentType)
+      : '';
+
+  useEffect(() => {
+    if (visible && categoryNameMusic && contentType) {
+      onBecameVisible(categoryNameMusic, contentType);
+    }
+  }, [visible, categoryNameMusic, contentType, onBecameVisible]);
+
+  const personalized = recKey ? personalizedByKey[recKey] : null;
+  const hasPersonalized = personalized?.length > 0;
+  const recPending =
+    !visible ||
+    (Boolean(recKey) &&
+      (!isRecRegistered || isAuthWaiting || Boolean(loadingByKey?.[recKey])));
+
+  const items = hasPersonalized
+    ? personalized
+    : recPending
+      ? []
+      : catalogItems == null
+        ? null
+        : catalogItems;
+  const waitingRecs = !hasPersonalized && recPending;
+
+  return (
+    <div ref={sectionRef}>
+      {children({ items, waitingRecs })}
+    </div>
+  );
 };
 
 const Music = () => {
@@ -49,78 +102,27 @@ const Music = () => {
   const blocks = Array.isArray(pageContent) ? pageContent : [];
   const showMusicSectionSkeletons = pageContentLoading && blocks.length === 0;
 
-  const homeRecRequests = useMemo(() => {
-    const requests = [];
-    for (const block of blocks) {
-      if (block?.type === 'music' && block.sectionId) {
-        const section = getSectionById(block.sectionId);
-        if (section?.categoryNameMusic) {
-          const contentType = wishlistTypeToContentType(
-            section.wishlistType || 'music'
-          );
-          if (contentType) {
-            requests.push({
-              category: section.categoryNameMusic,
-              contentType,
-            });
-          }
-        }
-      }
-      if (block?.type === 'clips' && block.sectionId) {
-        const clipSection = getClipSectionById(block.sectionId);
-        if (clipSection?.categoryNameMusic) {
-          const contentType = wishlistTypeToContentType(
-            clipSection.wishlistType || 'klip'
-          );
-          if (contentType) {
-            requests.push({
-              category: clipSection.categoryNameMusic,
-              contentType,
-            });
-          }
-          continue;
-        }
-        const concertSection = getConcertSectionById(block.sectionId);
-        if (concertSection?.categoryNameMusic) {
-          const contentType = wishlistTypeToContentType(
-            concertSection.wishlistType || 'konsert'
-          );
-          if (contentType) {
-            requests.push({
-              category: concertSection.categoryNameMusic,
-              contentType,
-            });
-          }
-        }
-      }
-    }
-    return requests;
-  }, [blocks, getSectionById, getClipSectionById, getConcertSectionById]);
+  const [visibleRecMap, setVisibleRecMap] = useState({});
 
-  const { byKey: personalizedByKey, isLoading: recsLoading } =
-    useHomeMusicCategoryRecommendations(homeRecRequests);
+  const registerVisibleRec = useCallback((category, contentType) => {
+    const key = musicHomeRecKey(category, contentType);
+    if (!key) return;
+    setVisibleRecMap((prev) => {
+      if (prev[key]) return prev;
+      return { ...prev, [key]: { category, contentType } };
+    });
+  }, []);
 
-  /**
-   * API birinchi; katalog faqat fetch tugagach / bo‘sh / xato.
-   * authReady/recsLoading paytida waiting — katalog flash yo‘q.
-   */
-  const resolveSectionItems = (categoryNameMusic, wishlistType, catalogItems) => {
-    const contentType = wishlistTypeToContentType(wishlistType);
-    const personalized =
-      contentType &&
-      personalizedByKey[musicHomeRecKey(categoryNameMusic, contentType)];
-    const hasPersonalized = personalized?.length > 0;
-    if (hasPersonalized) {
-      return { items: personalized, waitingRecs: false };
-    }
-    if (recsLoading) {
-      return { items: [], waitingRecs: true };
-    }
-    return {
-      items: catalogItems == null ? null : catalogItems,
-      waitingRecs: false,
-    };
-  };
+  const homeRecRequests = useMemo(
+    () => Object.values(visibleRecMap),
+    [visibleRecMap]
+  );
+
+  const {
+    byKey: personalizedByKey,
+    loadingByKey,
+    isAuthWaiting,
+  } = useHomeMusicCategoryRecommendations(homeRecRequests);
 
   return (
     <ActiveClipProvider>
@@ -165,20 +167,33 @@ const Music = () => {
                   const clipSection = getClipSectionById(block.sectionId);
                   if (clipSection) {
                     const catalog = getClipsByCategory(clipSection.categoryNameMusic);
-                    const { items: data, waitingRecs } = resolveSectionItems(
+                    const clipRecKey = musicHomeRecKey(
                       clipSection.categoryNameMusic,
-                      clipSection.wishlistType || 'klip',
-                      catalog
+                      wishlistTypeToContentType(clipSection.wishlistType || 'klip')
                     );
                     return (
                       <React.Fragment key={clipSection.id}>
-                        <ClipsCards
-                          section={{
-                            ...clipSection,
-                            data: data || [],
-                          }}
-                          isLoading={waitingRecs}
-                        />
+                        <LazyMusicHomeBlock
+                          resourceKey="clips"
+                          categoryNameMusic={clipSection.categoryNameMusic}
+                          wishlistType={clipSection.wishlistType || 'klip'}
+                          catalogItems={catalog}
+                          onBecameVisible={registerVisibleRec}
+                          isRecRegistered={Boolean(visibleRecMap[clipRecKey])}
+                          personalizedByKey={personalizedByKey}
+                          loadingByKey={loadingByKey}
+                          isAuthWaiting={isAuthWaiting}
+                        >
+                          {({ items: data, waitingRecs }) => (
+                            <ClipsCards
+                              section={{
+                                ...clipSection,
+                                data: data || [],
+                              }}
+                              isLoading={waitingRecs}
+                            />
+                          )}
+                        </LazyMusicHomeBlock>
                         {clipSection.id === 'trend-clips' ? (
                           <>
                             <PopularArtists />
@@ -198,20 +213,33 @@ const Music = () => {
                     const catalog = getConcertsByCategory(
                       concertSection.categoryNameMusic
                     );
-                    const { items: data, waitingRecs } = resolveSectionItems(
+                    const concertRecKey = musicHomeRecKey(
                       concertSection.categoryNameMusic,
-                      concertSection.wishlistType || 'konsert',
-                      catalog
+                      wishlistTypeToContentType(concertSection.wishlistType || 'konsert')
                     );
                     return (
                       <React.Fragment key={concertSection.id}>
-                        <ClipsCards
-                          section={{
-                            ...concertSection,
-                            data: data || [],
-                          }}
-                          isLoading={waitingRecs}
-                        />
+                        <LazyMusicHomeBlock
+                          resourceKey="concerts"
+                          categoryNameMusic={concertSection.categoryNameMusic}
+                          wishlistType={concertSection.wishlistType || 'konsert'}
+                          catalogItems={catalog}
+                          onBecameVisible={registerVisibleRec}
+                          isRecRegistered={Boolean(visibleRecMap[concertRecKey])}
+                          personalizedByKey={personalizedByKey}
+                          loadingByKey={loadingByKey}
+                          isAuthWaiting={isAuthWaiting}
+                        >
+                          {({ items: data, waitingRecs }) => (
+                            <ClipsCards
+                              section={{
+                                ...concertSection,
+                                data: data || [],
+                              }}
+                              isLoading={waitingRecs}
+                            />
+                          )}
+                        </LazyMusicHomeBlock>
                         {concertSection.id === 'jaxon-concerts' ? (
                           <MonthlyTopMusic />
                         ) : null}
@@ -242,18 +270,31 @@ const Music = () => {
                 if (block.type === 'music') {
                   const section = getSectionById(block.sectionId);
                   if (section) {
-                    const { items, waitingRecs } = resolveSectionItems(
+                    const musicRecKey = musicHomeRecKey(
                       section.categoryNameMusic,
-                      section.wishlistType || 'music',
-                      null
+                      wishlistTypeToContentType(section.wishlistType || 'music')
                     );
                     return (
                       <React.Fragment key={section.id}>
-                        <MusicCards
-                          section={section}
-                          items={items == null ? undefined : items}
-                          isLoading={waitingRecs}
-                        />
+                        <LazyMusicHomeBlock
+                          resourceKey="music"
+                          categoryNameMusic={section.categoryNameMusic}
+                          wishlistType={section.wishlistType || 'music'}
+                          catalogItems={null}
+                          onBecameVisible={registerVisibleRec}
+                          isRecRegistered={Boolean(visibleRecMap[musicRecKey])}
+                          personalizedByKey={personalizedByKey}
+                          loadingByKey={loadingByKey}
+                          isAuthWaiting={isAuthWaiting}
+                        >
+                          {({ items, waitingRecs }) => (
+                            <MusicCards
+                              section={section}
+                              items={items == null ? undefined : items}
+                              isLoading={waitingRecs}
+                            />
+                          )}
+                        </LazyMusicHomeBlock>
                         {section.id === 'music-drops' ? <TopArtist /> : null}
                         {section.id === 'music-library' ? <PopularClips /> : null}
                       </React.Fragment>

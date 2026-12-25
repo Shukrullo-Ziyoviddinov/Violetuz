@@ -31,6 +31,7 @@ export const MusicApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const resources = useHomeResources();
   const enabled = !(resources?.onDemand ?? resources?.home) || resources.keys.includes('musicCatalog');
+  const homeMetaEnabled = enabled || Boolean(resources?.keys.includes('musicHomeMeta'));
 
   const musicQuery = useQuery({
     enabled: enabled || Boolean(resources?.keys.includes('music')),
@@ -41,7 +42,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const albumsQuery = useQuery({
-    enabled,
+    enabled: enabled || Boolean(resources?.keys.includes('albums')),
     queryKey: ['albums'],
     queryFn: fetchAllAlbums,
     staleTime: 60_000,
@@ -80,14 +81,14 @@ export const MusicApiProvider = ({ children }) => {
     retry: 1,
   });
   const musicShortsQuery = useQuery({
-    enabled,
+    enabled: enabled || Boolean(resources?.keys.includes('musicShorts')),
     queryKey: ['music-shorts'],
     queryFn: fetchAllMusicShorts,
     staleTime: 60_000,
     retry: 1,
   });
   const musicBannersQuery = useQuery({
-    enabled,
+    enabled: homeMetaEnabled,
     queryKey: ['music-banners'],
     queryFn: fetchAllMusicBanners,
     staleTime: 60_000,
@@ -95,7 +96,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const sectionsQuery = useQuery({
-    enabled,
+    enabled: homeMetaEnabled,
     queryKey: ['music-sections'],
     queryFn: fetchMusicSections,
     staleTime: 5 * 60_000,
@@ -103,7 +104,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const clipSectionsQuery = useQuery({
-    enabled,
+    enabled: homeMetaEnabled,
     queryKey: ['clip-sections'],
     queryFn: fetchClipSections,
     staleTime: 5 * 60_000,
@@ -111,7 +112,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const concertSectionsQuery = useQuery({
-    enabled,
+    enabled: homeMetaEnabled,
     queryKey: ['concert-sections'],
     queryFn: fetchConcertSections,
     staleTime: 5 * 60_000,
@@ -119,7 +120,7 @@ export const MusicApiProvider = ({ children }) => {
   });
 
   const pageContentQuery = useQuery({
-    enabled,
+    enabled: homeMetaEnabled,
     queryKey: ['music-page-content'],
     queryFn: fetchMusicPageContent,
     staleTime: 5 * 60_000,

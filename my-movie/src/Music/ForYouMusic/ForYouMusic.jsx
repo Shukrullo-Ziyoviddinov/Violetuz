@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useMusicHomeFeed } from '../../hooks/useMusicHomeFeed';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import MusicButtonMore from '../MusicButtonMore/MusicButtonMore';
@@ -27,6 +29,9 @@ const titleOf = (item, contentLang) => {
 };
 
 const ForYouMusic = () => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  useHomeResourceRequest(visible ? ['music', 'artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
@@ -44,13 +49,13 @@ const ForYouMusic = () => {
     return out;
   }, [allMusic, items]);
 
-  const waiting = (isLoading || musicLoading) && tracks.length === 0;
-  if (!waiting && tracks.length === 0) return null;
+  const waiting = !visible || ((isLoading || musicLoading) && tracks.length === 0);
+  if (visible && !waiting && tracks.length === 0) return null;
 
-  const visible = tracks.slice(0, HOME_LIMIT);
+  const visibleTracks = tracks.slice(0, HOME_LIMIT);
 
   return (
-    <div className="music-cards music-cards--sizga-mos-musiqalar" aria-busy={waiting || undefined}>
+    <div ref={sectionRef} className="music-cards music-cards--sizga-mos-musiqalar" aria-busy={waiting || undefined}>
       <div className="music-cards-container">
         <div className="music-cards-header">
           {waiting ? (
@@ -69,7 +74,7 @@ const ForYouMusic = () => {
               ? Array.from({ length: HOME_LIMIT }, (_, index) => (
                   <ForYouMusicCardSkeleton key={`for-you-music-skel-${index}`} />
                 ))
-              : visible.map((item) => (
+              : visibleTracks.map((item) => (
                   <CartochkaHoverModal
                     key={item.id}
                     item={item}

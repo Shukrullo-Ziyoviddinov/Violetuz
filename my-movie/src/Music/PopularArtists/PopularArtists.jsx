@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { usePopularArtists } from '../../hooks/usePopularArtists';
 import '../RecommendedArtists/RecommendedArtists.css';
 
@@ -13,9 +15,12 @@ import '../RecommendedArtists/RecommendedArtists.css';
  * Data: usePopularArtists — TopArtistsCarousel / rank PNG emas.
  */
 const PopularArtists = () => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  useHomeResourceRequest(visible ? ['artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { allArtists } = useMusicApi();
+  const { allArtists, artistsLoading } = useMusicApi();
   const { items, loading } = usePopularArtists(20);
 
   const displayArtists = useMemo(() => {
@@ -29,10 +34,15 @@ const PopularArtists = () => {
     return out;
   }, [allArtists, items]);
 
-  if (!loading && displayArtists.length === 0) return null;
+  const waiting =
+    !visible ||
+    loading ||
+    (items.length > 0 && artistsLoading && displayArtists.length === 0);
+
+  if (visible && !waiting && displayArtists.length === 0) return null;
 
   return (
-    <div className="recommended-artists" aria-busy={loading || undefined}>
+    <div ref={sectionRef} className="recommended-artists" aria-busy={waiting || undefined}>
       <div className="recommended-artists-container">
         <div className="recommended-artists-header">
           <h2 className="recommended-artists-title">
@@ -41,7 +51,7 @@ const PopularArtists = () => {
         </div>
         <div className="recommended-artists-content">
           <HorizontalScroll scrollAmount={140}>
-            {loading
+            {waiting
               ? Array.from({ length: 8 }, (_, i) => (
                   <div
                     key={`popular-artist-skel-${i}`}

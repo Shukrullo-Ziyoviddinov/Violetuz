@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import FollowingButton from '../../Music/FollowingButton/FollowingButton';
 import { useRecommendedArtistsRanking } from '../../hooks/useRecommendedArtistsRanking';
 import { useTrendingArtistsRanking } from '../../hooks/useTrendingArtistsRanking';
@@ -52,6 +54,9 @@ const mergeArtistsByPersonalAndTrending = (catalogArtists, ranked, trending) => 
 const RecommendedArtists = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  useHomeResourceRequest(visible ? ['artists'] : null);
   const { allArtists } = useMusicApi();
   const authReady = useAppSelector(selectAuthReady);
   const { ranked, loading: rankingLoading } = useRecommendedArtistsRanking();
@@ -64,14 +69,14 @@ const RecommendedArtists = () => {
   // Login + guest: shaxsiy ranking kelguncha skeleton (trending flash yo‘q)
   // Merge tartibi o‘zgarmaydi: shaxsiy → trending
   const waitingPersonalized = !authReady || rankingLoading;
-  const waitingAny = waitingPersonalized || trendingLoading;
+  const waitingAny = !visible || waitingPersonalized || trendingLoading;
 
   const handleArtistClick = (artistId) => {
     navigate(`/music/artist/${artistId}`);
   };
 
   return (
-    <div className="recommended-artists" aria-busy={waitingAny || undefined}>
+    <div ref={sectionRef} className="recommended-artists" aria-busy={waitingAny || undefined}>
       <div className="recommended-artists-container">
         <div className="recommended-artists-header">
           <h2 className="recommended-artists-title">

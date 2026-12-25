@@ -6,11 +6,12 @@ const WEEKLY_TOP_LIMIT = 10;
 /**
  * Haftaning Top-N artists (public, rolling 7 days).
  */
-export function useWeeklyTopArtists(limit = WEEKLY_TOP_LIMIT) {
+export function useWeeklyTopArtists(limit = WEEKLY_TOP_LIMIT, enabled = true) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
     setLoading(true);
 
@@ -29,7 +30,7 @@ export function useWeeklyTopArtists(limit = WEEKLY_TOP_LIMIT) {
     return () => {
       cancelled = true;
     };
-  }, [limit]);
+  }, [limit, enabled]);
 
   return { items, loading };
 }

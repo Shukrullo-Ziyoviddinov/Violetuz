@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResources } from '../../context/HomeResourcesContext';
+import { useHomeResources, useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { fetchShortsByIds } from '../../api/shortsApi';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../../store/slices/userSlice';
@@ -53,12 +53,13 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
 
   const isMusic = source === 'music';
   const isMovieHome = useHomeResources()?.home && !isMusic;
+  useHomeResourceRequest(isMusic && visible ? ['musicShorts'] : null);
   const blockIndex = blockIndexMap[variant] ?? 0;
   const ready = !isMovieHome || (authReady && (!isLoggedIn || Boolean(accountId)));
   const shelfType = isMusic ? 'musicshorts' : 'movieShorts';
   const shelfQueryMeta = useQuery({
     queryKey: ['home-shorts-shelf', viewer, shelfType, blockIndex, shelfRetry],
-    enabled: Boolean(ready && (!isMovieHome || visible)),
+    enabled: Boolean(ready && (visible || (!isMovieHome && !isMusic))),
     staleTime: 5 * 60_000,
     retry: 1,
     queryFn: ({ signal }) => {

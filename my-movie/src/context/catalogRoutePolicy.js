@@ -22,7 +22,7 @@ export function catalogRoutePolicy(pathname, search = '') {
   const onDemand = home || movieDetail || similarPage || pagedMoviePage || isolatedRoute;
   const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail
     ? [
-        'musicCatalog',
+        musicHome ? 'musicHomeMeta' : 'musicCatalog',
         ...(musicHome ? ['videoBanners'] : []),
       ]
     : [];

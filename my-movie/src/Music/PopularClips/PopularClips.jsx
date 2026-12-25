@@ -1,6 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import ClipsCards from '../ClipsCards/ClipsCards';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
 import { usePopularClips } from '../../hooks/usePopularClips';
 
 const POPULAR_CLIPS_SECTION = {
@@ -18,6 +20,9 @@ const POPULAR_CLIPS_SECTION = {
  * UI: ClipsCards — oddiy klip kartochka, rank PNG yo‘q.
  */
 const PopularClips = () => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef);
+  useHomeResourceRequest(visible ? ['clips'] : null);
   const { items, loading } = usePopularClips();
   const { allClips, clipsLoading } = useMusicApi();
 
@@ -33,18 +38,20 @@ const PopularClips = () => {
   }, [allClips, items]);
 
   const waiting =
-    loading || (items.length > 0 && clipsLoading && displayClips.length === 0);
+    !visible || loading || (items.length > 0 && clipsLoading && displayClips.length === 0);
 
-  if (!waiting && displayClips.length === 0) return null;
+  if (visible && !waiting && displayClips.length === 0) return null;
 
   return (
-    <ClipsCards
-      section={{
-        ...POPULAR_CLIPS_SECTION,
-        data: waiting ? [] : displayClips,
-      }}
-      isLoading={waiting}
-    />
+    <div ref={sectionRef}>
+      <ClipsCards
+        section={{
+          ...POPULAR_CLIPS_SECTION,
+          data: waiting ? [] : displayClips,
+        }}
+        isLoading={waiting}
+      />
+    </div>
   );
 };
 

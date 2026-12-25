@@ -7,11 +7,12 @@ const TOP_ARTISTS_LIMIT = 10;
  * Global Top-N artists leaderboard (public).
  * @returns {{ items: Array<{ artistId: string, score: number, rank: number }>, loading: boolean }}
  */
-export function useTopArtists(limit = TOP_ARTISTS_LIMIT) {
+export function useTopArtists(limit = TOP_ARTISTS_LIMIT, enabled = true) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
     setLoading(true);
 
@@ -30,7 +31,7 @@ export function useTopArtists(limit = TOP_ARTISTS_LIMIT) {
     return () => {
       cancelled = true;
     };
-  }, [limit]);
+  }, [limit, enabled]);
 
   return { items, loading };
 }

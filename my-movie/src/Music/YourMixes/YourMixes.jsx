@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useMusicMixes } from '../../hooks/useMusicMixes';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
@@ -17,6 +18,7 @@ const isClipMix = (mix) => {
 };
 
 const YourMixes = () => {
+  useHomeResourceRequest(['music', 'clips']);
   const { t } = useTranslation();
   const { allMusic, allClips, musicLoading, clipsLoading } = useMusicApi();
   const { mixes, isLoading } = useMusicMixes();
