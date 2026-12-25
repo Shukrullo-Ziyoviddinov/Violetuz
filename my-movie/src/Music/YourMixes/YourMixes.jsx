@@ -64,7 +64,7 @@ const YourMixes = () => {
 
   const effectiveLimit = Math.min(
     cards.length,
-    renderedCount || visibleCount || SKELETON_COUNT
+    renderedCount || visibleCount
   );
   const visibleCards = waiting ? [] : cards.slice(0, effectiveLimit);
   const pendingSlots = !waiting ? Math.max(0, cards.length - visibleCards.length) : 0;

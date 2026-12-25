@@ -65,7 +65,7 @@ const ForYouMusic = () => {
   const visibleTracks = tracks.slice(0, HOME_LIMIT);
   const effectiveLimit = Math.min(
     visibleTracks.length,
-    renderedCount || visibleCount || HOME_LIMIT
+    renderedCount || visibleCount
   );
   const shownTracks = waiting ? [] : visibleTracks.slice(0, effectiveLimit);
   const pendingSlots = !waiting ? Math.max(0, visibleTracks.length - shownTracks.length) : 0;

@@ -217,7 +217,7 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
   const showSectionSkeleton = Boolean(isLoading) && displayItems.length === 0;
   const effectiveLimit = Math.min(
     displayItems.length,
-    renderedCount || visibleCount || skeletonCount
+    renderedCount || visibleCount
   );
   const shownItems = showSectionSkeleton ? [] : displayItems.slice(0, effectiveLimit);
   const pendingSlots = !showSectionSkeleton

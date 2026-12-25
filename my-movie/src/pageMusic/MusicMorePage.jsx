@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useContentLanguage } from '../context/ContentLanguageContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useMusicApi } from '../context/MusicApiContext';
+import { useVisibleScreen } from '../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import {
   fetchMostListenedMusic,
   fetchPopularAlbums,
@@ -268,8 +270,8 @@ const SECTIONS = {
   },
 };
 
-const MusicMoreItemSkeleton = ({ isArtist }) => (
-  <div className="music-more-page-item music-more-page-item--skeleton" aria-hidden="true">
+const MusicMoreItemSkeleton = ({ isArtist, itemRef }) => (
+  <div ref={itemRef} className="music-more-page-item music-more-page-item--skeleton" aria-hidden="true">
     <div className="music-more-page-item-image-wrapper">
       <SkeletonLoader
         variant="music-more-page-image"
@@ -310,6 +312,7 @@ const MusicMoreItem = ({
   onCardClick,
   onWishlistClick,
   blockClick,
+  itemRef,
 }) => {
   const imgSrc = item.img || item.imgArtist || '/img/movie1.jpg';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError } = useImageReady(imgSrc);
@@ -318,6 +321,7 @@ const MusicMoreItem = ({
 
   return (
     <div
+      ref={itemRef}
       className={`music-more-page-item${showImgSkeleton ? ' music-more-page-item--loading' : ''}`}
       onClick={() => !blockClick && !showImgSkeleton && onCardClick(item)}
       aria-busy={showImgSkeleton || undefined}
@@ -628,12 +632,45 @@ const MusicMorePage = () => {
 
   const [filteredItems, setFilteredItems] = useState(safeSectionData);
   const allItems = filteredItems;
+  const gridRef = useRef(null);
+  const itemRef = useRef(null);
+  const screenCount = useVisibleScreen(gridRef, itemRef, allItems.length);
+  const [renderedCount, setRenderedCount] = useState(0);
 
   useEffect(() => {
     setFilteredItems(safeSectionData);
   }, [safeSectionData]);
 
+  useEffect(() => {
+    setRenderedCount(0);
+  }, [section]);
+
+  useEffect(() => {
+    if (screenCount > 0) {
+      setRenderedCount((prev) => (prev < screenCount ? screenCount : prev));
+    }
+  }, [screenCount]);
+
   const showPageSkeleton = Boolean(catalogLoading) && safeSectionData.length === 0;
+  const effectiveLimit = Math.min(
+    allItems.length,
+    renderedCount || screenCount || SKELETON_COUNT
+  );
+  const visibleItems = showPageSkeleton ? [] : allItems.slice(0, effectiveLimit);
+  const hasMore = !showPageSkeleton && visibleItems.length < allItems.length;
+
+  const { sentinelRef } = useLoadMoreTrigger({
+    rootMargin: '200px',
+    watch: visibleItems.length,
+    enabled: !showPageSkeleton && hasMore,
+    onLoadMore: () => {
+      const step = Math.max(1, screenCount || SKELETON_COUNT);
+      setRenderedCount((prev) => {
+        const base = prev || screenCount || SKELETON_COUNT;
+        return Math.min(allItems.length, base + step);
+      });
+    },
+  });
   const skeletonItems = useMemo(
     () =>
       Array.from({ length: SKELETON_COUNT }, (_, i) => ({
@@ -711,12 +748,16 @@ const MusicMorePage = () => {
           forceSkeleton={showPageSkeleton}
         />
 
-        <div className="music-more-page-grid">
+        <div ref={gridRef} className="music-more-page-grid">
           {showPageSkeleton
-            ? skeletonItems.map((item) => (
-                <MusicMoreItemSkeleton key={item.id} isArtist={isArtist} />
+            ? skeletonItems.map((item, index) => (
+                <MusicMoreItemSkeleton
+                  key={item.id}
+                  isArtist={isArtist}
+                  itemRef={index === 0 ? itemRef : undefined}
+                />
               ))
-            : allItems.map((item) => (
+            : visibleItems.map((item, index) => (
                 <MusicMoreItem
                   key={`${resolveWishlistType(item)}-${item.id}`}
                   item={item}
@@ -728,9 +769,13 @@ const MusicMorePage = () => {
                   onCardClick={handleCardClick}
                   onWishlistClick={handleWishlistClick}
                   blockClick={catalogLoading}
+                  itemRef={index === 0 ? itemRef : undefined}
                 />
               ))}
         </div>
+        {hasMore && (
+          <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />
+        )}
       </div>
     </div>
   );
