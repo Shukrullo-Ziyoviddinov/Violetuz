@@ -341,7 +341,12 @@ const ShortsVideos = ({
     }
     if (artistSeq) return artistSeqList;
     if (!recoEnabled) return gridList;
-    if (recoList && recoList.length > 1) return recoList;
+    if (recoList && recoList.length > 1) {
+      if (!recoDone || !gridList.length) return recoList;
+      const seen = new Set(recoList.map((item) => `${item?.type || ''}:${item?.id}`));
+      const extra = gridList.filter((item) => !seen.has(`${item?.type || ''}:${item?.id}`));
+      return extra.length ? [...recoList, ...extra] : recoList;
+    }
     if (openedItem && gridList.length) {
       const rest = gridList.filter((item) => (
         item.type !== openedItem.type || String(item.id) !== String(openedItem.id)
@@ -351,7 +356,7 @@ const ShortsVideos = ({
     if (recoList && recoList.length) return recoList;
     if (openedItem) return [openedItem];
     return [];
-  }, [lockToOpened, artistSeq, artistSeqList, recoEnabled, gridList, recoList, openedItem]);
+  }, [lockToOpened, artistSeq, artistSeqList, recoEnabled, gridList, recoList, recoDone, openedItem]);
   const [isMobileView, setIsMobileView] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT
   );
