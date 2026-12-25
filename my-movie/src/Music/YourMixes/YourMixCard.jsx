@@ -14,7 +14,7 @@ const mixContentType = (value) => {
   return 'music';
 };
 
-export const YourMixCard = ({ mix, covers }) => {
+export const YourMixCard = ({ mix, covers, cardRef }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { toggleWishlist, isInWishlist } = useWishlist();
@@ -47,6 +47,7 @@ export const YourMixCard = ({ mix, covers }) => {
 
   return (
     <div
+      ref={cardRef}
       className="your-mixes-card"
       role="button"
       tabIndex={0}
@@ -136,8 +137,8 @@ export const YourMixCard = ({ mix, covers }) => {
   );
 };
 
-export const YourMixCardSkeleton = () => (
-  <div className="your-mixes-card your-mixes-card--skeleton" aria-hidden="true">
+export const YourMixCardSkeleton = ({ cardRef }) => (
+  <div ref={cardRef} className="your-mixes-card your-mixes-card--skeleton" aria-hidden="true">
     <div className="your-mixes-cover">
       <SkeletonLoader variant="music-cards-image" className="music-cards-item-image-skeleton" />
     </div>
