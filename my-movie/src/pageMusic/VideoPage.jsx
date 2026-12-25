@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useWishlist } from '../context/WishlistContext';
 import { useMusicApi } from '../context/MusicApiContext';
 import { useHomeResourceRequest, useHomeResources } from '../context/HomeResourcesContext';
+import { useVisibleScreen } from '../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import { matchId } from '../utils/musicDataUtils';
 import ShareButton from '../components/ShareButton/ShareButton';
 import ScrollTouch from '../components/ScrollTouch/ScrollTouch';
@@ -64,8 +66,8 @@ const trendSkeletonItems = Array.from({ length: TREND_SKELETON_COUNT }, (_, i) =
   id: `video-trend-skel-${i}`,
 }));
 
-const VideoTrendCardSkeleton = () => (
-  <div className="video-detail-trend-card video-detail-trend-card--skeleton" aria-hidden="true">
+const VideoTrendCardSkeleton = ({ cardRef }) => (
+  <div ref={cardRef} className="video-detail-trend-card video-detail-trend-card--skeleton" aria-hidden="true">
     <div className="video-detail-trend-card-img-wrap">
       <SkeletonLoader
         variant="video-detail-trend-img"
@@ -335,9 +337,54 @@ const VideoPage = () => {
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
     ((Boolean(videosLoading) || Boolean(recsLoading)) && relatedList.length === 0);
+  const trendGridRef = useRef(null);
+  const trendItemRef = useRef(null);
+  const trendScreenCount = useVisibleScreen(
+    trendGridRef,
+    trendItemRef,
+    showTrendSectionSkeleton || listResetting ? trendSkeletonItems.length : filteredRelatedList.length
+  );
+  const [trendRenderedCount, setTrendRenderedCount] = useState(0);
+
+  useEffect(() => {
+    setTrendRenderedCount(0);
+  }, [id, selectedGenre]);
+
+  useEffect(() => {
+    if (trendScreenCount > 0) {
+      setTrendRenderedCount((prev) => (prev < trendScreenCount ? trendScreenCount : prev));
+    }
+  }, [trendScreenCount]);
+
+  const trendEffectiveLimit = Math.min(
+    filteredRelatedList.length,
+    trendRenderedCount || trendScreenCount || TREND_SKELETON_COUNT
+  );
+  const visibleRelatedList =
+    showTrendSectionSkeleton || listResetting
+      ? []
+      : filteredRelatedList.slice(0, trendEffectiveLimit);
+  const hasMoreTrend =
+    !showTrendSectionSkeleton &&
+    !listResetting &&
+    visibleRelatedList.length < filteredRelatedList.length;
+
+  const { sentinelRef: trendSentinelRef } = useLoadMoreTrigger({
+    rootMargin: '200px',
+    watch: visibleRelatedList.length,
+    enabled: !showTrendSectionSkeleton && !listResetting && hasMoreTrend,
+    onLoadMore: () => {
+      const step = Math.max(1, trendScreenCount || TREND_SKELETON_COUNT);
+      setTrendRenderedCount((prev) => {
+        const base = prev || trendScreenCount || TREND_SKELETON_COUNT;
+        return Math.min(filteredRelatedList.length, base + step);
+      });
+    },
+  });
+
   const trendItemsToRender = showTrendSectionSkeleton || listResetting
     ? trendSkeletonItems
-    : filteredRelatedList;
+    : visibleRelatedList;
 
   useEffect(() => {
     setSelectedGenre('all');
@@ -619,21 +666,28 @@ const VideoPage = () => {
           {t(relatedTitleKey, relatedTitleDefault)}
         </h3>
       )}
-      <div className="video-detail-trend-grid">
+      <div ref={trendGridRef} className="video-detail-trend-grid">
         {showTrendSectionSkeleton || listResetting
-          ? trendItemsToRender.map((item) => (
-              <VideoTrendCardSkeleton key={item.id} />
+          ? trendItemsToRender.map((item, index) => (
+              <VideoTrendCardSkeleton
+                key={item.id}
+                cardRef={index === 0 ? trendItemRef : undefined}
+              />
             ))
-          : trendItemsToRender.map((item) => (
+          : trendItemsToRender.map((item, index) => (
               <VideoDetailTrendCard
                 key={item.id}
                 item={item}
                 isActive={item.id === video?.id}
                 onClick={() => handleCardClick(item.id)}
                 getArtistName={getArtistName}
+                cardRef={index === 0 ? trendItemRef : undefined}
               />
             ))}
       </div>
+      {hasMoreTrend && (
+        <div ref={trendSentinelRef} aria-hidden="true" style={{ height: 1 }} />
+      )}
     </>
   );
 

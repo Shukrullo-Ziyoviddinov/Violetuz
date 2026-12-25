@@ -9,7 +9,7 @@ import { formatCount } from '../utils/utils';
 import { useImageReady } from '../utils/useImageReady';
 import './VideoPage.css';
 
-const VideoDetailTrendCard = ({ item, isActive, onClick, getArtistName }) => {
+const VideoDetailTrendCard = ({ item, isActive, onClick, getArtistName, cardRef }) => {
   const [dominantColor, setDominantColor] = useState(null);
   const imgSrc = item?.img || '/img/movie1.jpg';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError } = useImageReady(imgSrc);
@@ -62,6 +62,7 @@ const VideoDetailTrendCard = ({ item, isActive, onClick, getArtistName }) => {
 
   return (
     <div
+      ref={cardRef}
       className={`video-detail-trend-card${isActive ? ' video-detail-trend-card-active' : ''}${
         showImgSkeleton ? ' video-detail-trend-card--loading' : ''
       }`}
