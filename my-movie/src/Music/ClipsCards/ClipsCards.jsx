@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useWishlist } from '../../context/WishlistContext';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import CartochkaHoverModal from '../../components/cartochkaHoverModal';
 import CartochkaMobileAutoPlay from '../../components/cartochkaHoverModal/CartochkaMobileAutoPlay';
@@ -23,6 +25,7 @@ const ClipsCardItem = ({
   isInWishlist,
   onWishlistClick,
   blockClick,
+  cardRef,
 }) => {
   const imgSrc = item.img || '';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError, failed: imgFailed } =
@@ -30,6 +33,7 @@ const ClipsCardItem = ({
 
   return (
     <div
+      ref={cardRef}
       className={`music-cards-item clips-item${
         showImgSkeleton ? ' music-cards-item--loading' : ''
       }`}
@@ -157,6 +161,11 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
     toggleWishlist(itemId, wishlistType);
   };
 
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const [renderedCount, setRenderedCount] = useState(0);
+
   const displayItems = safeData.slice(0, initialCount);
 
   const skeletonCount =
@@ -170,8 +179,35 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
     [skeletonCount, id]
   );
 
+  useEffect(() => {
+    if (visibleCount > 0) {
+      setRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
+    }
+  }, [visibleCount]);
+
   const showSectionSkeleton = Boolean(isLoading) && displayItems.length === 0;
-  const itemsToRender = showSectionSkeleton ? skeletonItems : displayItems;
+  const effectiveLimit = Math.min(
+    displayItems.length,
+    renderedCount || visibleCount
+  );
+  const shownItems = showSectionSkeleton ? [] : displayItems.slice(0, effectiveLimit);
+  const pendingSlots = !showSectionSkeleton
+    ? Math.max(0, displayItems.length - shownItems.length)
+    : 0;
+  const hasMore = pendingSlots > 0;
+
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: !showSectionSkeleton && hasMore,
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleCount || skeletonCount);
+      setRenderedCount((prev) => {
+        const base = prev || visibleCount || skeletonCount;
+        return Math.min(displayItems.length, base + step);
+      });
+    },
+  });
+
+  const itemsToRender = showSectionSkeleton ? skeletonItems : shownItems;
   const showTitleSkeleton = showSectionSkeleton;
 
   const [isMobile, setIsMobile] = useState(false);
@@ -182,9 +218,10 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  const renderSkeletonCard = (item) => (
+  const renderSkeletonCard = (item, refProp) => (
     <div
       key={item.id}
+      ref={refProp}
       className="music-cards-item clips-item music-cards-item--skeleton"
       aria-hidden="true"
     >
@@ -209,7 +246,7 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
     </div>
   );
 
-  const renderCard = (item) => (
+  const renderCard = (item, refProp) => (
     <ClipsCardItem
       item={item}
       wishlistType={wishlistType}
@@ -218,6 +255,7 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
       isInWishlist={isInWishlist}
       onWishlistClick={handleWishlistClick}
       blockClick={Boolean(isLoading)}
+      cardRef={refProp}
     />
   );
 
@@ -226,7 +264,7 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
       className={`music-cards clips-cards clips-cards--${id}`}
       aria-busy={isLoading || showSectionSkeleton || undefined}
     >
-      <div className="music-cards-container">
+      <div ref={containerRef} className="music-cards-container">
         <div className="music-cards-header">
           {showTitleSkeleton ? (
             <SkeletonLoader
@@ -242,9 +280,13 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
           )}
         </div>
         <div className="music-cards-content">
-          <HorizontalScroll>
-            {itemsToRender.map((item) => {
-              if (item._skeleton) return renderSkeletonCard(item);
+          <HorizontalScroll
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
+            {itemsToRender.map((item, index) => {
+              const refProp = index === 0 ? firstCardRef : undefined;
+              if (item._skeleton) return renderSkeletonCard(item, refProp);
 
               return isMobile ? (
                 <CartochkaMobileAutoPlay
@@ -252,7 +294,7 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
                   item={item}
                   onCardClick={handleCardClick}
                 >
-                  {renderCard(item)}
+                  {renderCard(item, refProp)}
                 </CartochkaMobileAutoPlay>
               ) : (
                 <CartochkaHoverModal
@@ -260,11 +302,21 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
                   item={item}
                   getArtistText={(i) => getArtistName(i.artistId)}
                 >
-                  {renderCard(item)}
+                  {renderCard(item, refProp)}
                 </CartochkaHoverModal>
               );
             })}
-            {moreTo && !showSectionSkeleton && (
+            {!showSectionSkeleton &&
+              Array.from({ length: pendingSlots }, (_, index) =>
+                renderSkeletonCard(
+                  {
+                    id: `clips-card-pending-${id || 'section'}-${index}`,
+                    _skeleton: true,
+                  },
+                  shownItems.length === 0 && index === 0 ? firstCardRef : undefined
+                )
+              )}
+            {moreTo && !showSectionSkeleton && !hasMore && (
               <div
                 className="music-button-more music-cards-item"
                 onClick={() => navigate(moreTo)}
