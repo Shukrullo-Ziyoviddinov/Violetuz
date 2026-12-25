@@ -18,6 +18,7 @@ export const ForYouMusicCard = ({
   artistText,
   onOpen,
   blockClick,
+  cardRef,
 }) => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const imgSrc = item.img || '';
@@ -27,6 +28,7 @@ export const ForYouMusicCard = ({
 
   return (
     <div
+      ref={cardRef}
       className={`music-cards-item${showSkeleton ? ' music-cards-item--loading' : ''}`}
       onClick={() => !blockClick && item.id != null && onOpen?.(item.id)}
       aria-busy={showSkeleton || undefined}
@@ -100,8 +102,8 @@ export const ForYouMusicCard = ({
   );
 };
 
-export const ForYouMusicCardSkeleton = () => (
-  <div className="music-cards-item music-cards-item--skeleton" aria-hidden="true">
+export const ForYouMusicCardSkeleton = ({ cardRef }) => (
+  <div ref={cardRef} className="music-cards-item music-cards-item--skeleton" aria-hidden="true">
     <div className="music-cards-item-image-wrapper">
       <SkeletonLoader
         variant="music-cards-image"
