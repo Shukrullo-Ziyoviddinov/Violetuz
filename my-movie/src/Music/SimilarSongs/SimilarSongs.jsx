@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useSimilarSongs } from '../../services/similarSongsService';
 import { useDetailRecommendSongs } from '../../hooks/useDetailRecommendSongs';
@@ -14,9 +16,10 @@ import './SimilarSongs.css';
 
 const DEFAULT_SKELETON_COUNT = 8;
 
-const SimilarSongSkeletonCard = ({ id }) => (
+const SimilarSongSkeletonCard = ({ id, cardRef }) => (
   <div
     key={id}
+    ref={cardRef}
     className="similar-songs-item similar-songs-item--skeleton"
     aria-hidden="true"
   >
@@ -50,12 +53,14 @@ const SimilarSongItem = ({
   isInWishlist,
   onWishlistClick,
   blockClick,
+  cardRef,
 }) => {
   const imgSrc = item.img || '';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError } = useImageReady(imgSrc);
 
   return (
     <div
+      ref={cardRef}
       className={`similar-songs-item${showImgSkeleton ? ' similar-songs-item--loading' : ''}`}
       onClick={() => !blockClick && item.id != null && onOpen?.(item.id, item.sectionId)}
       aria-busy={showImgSkeleton || undefined}
@@ -155,14 +160,16 @@ const SimilarSongs = ({
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { getArtistById } = useMusicApi();
 
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const item = music || album || klip;
   const detailRecommend = source === 'detailRecommend';
   const { items: similarSongs, isLoading: similarLoading } = useSimilarSongs(
-    detailRecommend ? null : item,
+    detailRecommend || !visible ? null : item,
     { source }
   );
   const { items: recommendedSongs, isLoading: recommendLoading } = useDetailRecommendSongs({
-    enabled: detailRecommend,
+    enabled: detailRecommend && visible,
     pageType: klip?.type,
     pageId: klip?.id,
   });
@@ -200,20 +207,36 @@ const SimilarSongs = ({
 
   /* Feed/similar loading → skeleton; tayyor + bo'sh → null */
   const showSectionSkeleton =
+    !visible ||
     Boolean(forceSkeleton) ||
     (Boolean(isLoading) && songs.length === 0);
-  const itemsToRender = showSectionSkeleton ? skeletonItems : songs;
+
+  const {
+    containerRef,
+    firstCardRef,
+    shownItems: shownSongs,
+    pendingSlots,
+    hasMore,
+    notifyNearEnd,
+  } = useHorizontalSlicePaging({
+    items: songs,
+    isWaiting: showSectionSkeleton,
+    fallbackStep: DEFAULT_SKELETON_COUNT,
+  });
+
+  const itemsToRender = showSectionSkeleton ? skeletonItems : shownSongs;
   const showTitleSkeleton = showSectionSkeleton;
 
   if (music && music.type !== 'music') return null;
   if (album && album.type !== 'musicAlbom') return null;
   if (klip && klip.type !== 'klip' && klip.type !== 'konsert') return null;
-  if (!item && !showSectionSkeleton) return null;
-  if (!showSectionSkeleton && !songs.length) return null;
+  if (visible && !item && !showSectionSkeleton) return null;
+  if (visible && !showSectionSkeleton && !songs.length) return null;
 
-  const renderCard = (song) => {
+  const renderCard = (song, index) => {
+    const refProp = index === 0 ? firstCardRef : undefined;
     if (song._skeleton) {
-      return <SimilarSongSkeletonCard key={song.id} id={song.id} />;
+      return <SimilarSongSkeletonCard key={song.id} id={song.id} cardRef={refProp} />;
     }
 
     return (
@@ -226,16 +249,18 @@ const SimilarSongs = ({
         isInWishlist={isInWishlist}
         onWishlistClick={handleWishlistClick}
         blockClick={Boolean(isLoading) || showSectionSkeleton}
+        cardRef={refProp}
       />
     );
   };
 
   return (
     <div
+      ref={sectionRef}
       className="similar-songs"
       aria-busy={showSectionSkeleton || isLoading || undefined}
     >
-      <div className="similar-songs-container">
+      <div ref={containerRef} className="similar-songs-container">
         {showTitleSkeleton ? (
           <SkeletonLoader
             variant="similar-songs-title"
@@ -245,7 +270,20 @@ const SimilarSongs = ({
           <h2 className="similar-songs-title">{t(titleKey, "O'xshash musiqalar")}</h2>
         )}
         <div className="similar-songs-content">
-          <HorizontalScroll>{itemsToRender.map((song) => renderCard(song))}</HorizontalScroll>
+          <HorizontalScroll
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
+            {itemsToRender.map((song, index) => renderCard(song, index))}
+            {!showSectionSkeleton &&
+              Array.from({ length: pendingSlots }, (_, index) => (
+                <SimilarSongSkeletonCard
+                  key={`similar-songs-pending-${index}`}
+                  id={`similar-songs-pending-${index}`}
+                  cardRef={shownSongs.length === 0 && index === 0 ? firstCardRef : undefined}
+                />
+              ))}
+          </HorizontalScroll>
         </div>
       </div>
     </div>

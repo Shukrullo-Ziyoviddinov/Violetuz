@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useRecommendedAlbums } from '../../services/recommendedAlbumsService';
 import { useAlbumHomeFeed } from '../../hooks/useAlbumHomeFeed';
@@ -21,8 +23,9 @@ const SECTION_BY_CATEGORY = {
   hitCollectionsData: 'hit-collections',
 };
 
-const AlbumsForYouSkeletonCard = ({ id }) => (
+const AlbumsForYouSkeletonCard = ({ id, cardRef }) => (
   <div
+    ref={cardRef}
     className="albums-for-you-item albums-for-you-item--skeleton"
     aria-hidden="true"
   >
@@ -56,6 +59,7 @@ const AlbumsForYouItem = ({
   isInWishlist,
   onWishlistClick,
   blockClick,
+  cardRef,
 }) => {
   const imgSrc = item.img || '';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError } = useImageReady(imgSrc);
@@ -161,13 +165,15 @@ const AlbumsForYou = ({
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { getArtistById, allAlbums, albumsLoading } = useMusicApi();
 
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const fromAlbumHomeFeed = source === 'albumHomeFeed';
   const item = music || album || klip;
   const { items: feedRows, isLoading: feedLoading } = useAlbumHomeFeed({
-    enabled: fromAlbumHomeFeed,
+    enabled: fromAlbumHomeFeed && visible,
   });
   const { items: recommendedAlbums, isLoading: localLoading } = useRecommendedAlbums(
-    fromAlbumHomeFeed ? null : item,
+    fromAlbumHomeFeed || !visible ? null : item,
     album ? { excludeId: album.id } : {}
   );
 
@@ -230,21 +236,36 @@ const AlbumsForYou = ({
   );
 
   const awaitingCatalog =
-    Boolean(forceSkeleton) || (!item && Boolean(isLoading));
+    !visible || Boolean(forceSkeleton) || (!item && Boolean(isLoading));
   const showSectionSkeleton =
     awaitingCatalog || (Boolean(isLoading) && displayAlbums.length === 0);
-  const itemsToRender = showSectionSkeleton ? skeletonItems : displayAlbums;
+
+  const {
+    containerRef,
+    firstCardRef,
+    shownItems: shownAlbums,
+    pendingSlots,
+    hasMore,
+    notifyNearEnd,
+  } = useHorizontalSlicePaging({
+    items: displayAlbums,
+    isWaiting: showSectionSkeleton,
+    fallbackStep: DEFAULT_SKELETON_COUNT,
+  });
+
+  const itemsToRender = showSectionSkeleton ? skeletonItems : shownAlbums;
   const showTitleSkeleton = showSectionSkeleton;
 
   if (music && music.type !== 'music') return null;
   if (album && album.type !== 'musicAlbom') return null;
   if (klip && klip.type !== 'klip' && klip.type !== 'konsert') return null;
-  if (!item && !showSectionSkeleton) return null;
-  if (!showSectionSkeleton && !displayAlbums.length) return null;
+  if (visible && !item && !showSectionSkeleton) return null;
+  if (visible && !showSectionSkeleton && !displayAlbums.length) return null;
 
-  const renderCard = (albumItem) => {
+  const renderCard = (albumItem, index) => {
+    const refProp = index === 0 ? firstCardRef : undefined;
     if (albumItem._skeleton) {
-      return <AlbumsForYouSkeletonCard key={albumItem.id} id={albumItem.id} />;
+      return <AlbumsForYouSkeletonCard key={albumItem.id} id={albumItem.id} cardRef={refProp} />;
     }
 
     return (
@@ -257,16 +278,18 @@ const AlbumsForYou = ({
         isInWishlist={isInWishlist}
         onWishlistClick={handleWishlistClick}
         blockClick={Boolean(isLoading) || showSectionSkeleton}
+        cardRef={refProp}
       />
     );
   };
 
   return (
     <div
+      ref={sectionRef}
       className="albums-for-you"
       aria-busy={showSectionSkeleton || isLoading || undefined}
     >
-      <div className="albums-for-you-container">
+      <div ref={containerRef} className="albums-for-you-container">
         {showTitleSkeleton ? (
           <SkeletonLoader
             variant="albums-for-you-title"
@@ -276,8 +299,19 @@ const AlbumsForYou = ({
           <h2 className="albums-for-you-title">{t(titleKey, 'Siz uchun albomlar')}</h2>
         )}
         <div className="albums-for-you-content">
-          <HorizontalScroll>
-            {itemsToRender.map((albumItem) => renderCard(albumItem))}
+          <HorizontalScroll
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
+            {itemsToRender.map((albumItem, index) => renderCard(albumItem, index))}
+            {!showSectionSkeleton &&
+              Array.from({ length: pendingSlots }, (_, index) => (
+                <AlbumsForYouSkeletonCard
+                  key={`albums-for-you-pending-${index}`}
+                  id={`albums-for-you-pending-${index}`}
+                  cardRef={shownAlbums.length === 0 && index === 0 ? firstCardRef : undefined}
+                />
+              ))}
           </HorizontalScroll>
         </div>
       </div>

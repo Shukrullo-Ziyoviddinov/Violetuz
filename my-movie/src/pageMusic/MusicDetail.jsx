@@ -6,6 +6,8 @@ import { useWishlist } from '../context/WishlistContext';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 import { useMusicApi } from '../context/MusicApiContext';
 import { useHomeResourceRequest, useHomeResources } from '../context/HomeResourcesContext';
+import { useVisibleScreen } from '../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import { ensureArray, matchId } from '../utils/musicDataUtils';
 import AudioDuration from '../Music/AudioDuration/AudioDuration';
 import ShareButton from '../components/ShareButton/ShareButton';
@@ -42,8 +44,9 @@ import { useModalHardwareBack } from '../useModalHardwareBack';
 const TREND_SKELETON_COUNT = 8;
 const MUSIC_DETAIL_RESOURCES = ['musicCatalog'];
 
-const MusicDetailTrendCardSkeleton = ({ mix = false }) => (
+const MusicDetailTrendCardSkeleton = ({ mix = false, cardRef }) => (
   <div
+    ref={cardRef}
     className={`music-detail-trend-card music-detail-trend-card--skeleton${
       mix ? ' music-detail-trend-card--mix' : ''
     }`}
@@ -89,12 +92,14 @@ const MusicDetailTrendCard = ({
   audioGraphReady,
   blockClick,
   mix = false,
+  cardRef,
 }) => {
   const imgSrc = item.img || '/img/movie1.jpg';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError } = useImageReady(imgSrc);
 
   return (
     <div
+      ref={cardRef}
       className={`music-detail-trend-card${
         mix ? ' music-detail-trend-card--mix' : ''
       }${isPlayingTrack ? ' music-detail-trend-card-active' : ''}${
@@ -473,6 +478,49 @@ const MusicDetail = () => {
   const channelSubscribers = (channel?.subscribers ?? 0) + (isChannelSubscribed ? 1 : 0);
 
   const showHeroDataSkeleton = !music && waitingForMusic;
+  const showTrendSectionSkeleton =
+    showHeroDataSkeleton || (Boolean(musicLoading) && trendList.length === 0);
+  const trendGridRef = useRef(null);
+  const trendItemRef = useRef(null);
+  const trendScreenCount = useVisibleScreen(
+    trendGridRef,
+    trendItemRef,
+    showTrendSectionSkeleton ? trendSkeletonItems.length : trendList.length
+  );
+  const [trendRenderedCount, setTrendRenderedCount] = useState(0);
+
+  useEffect(() => {
+    setTrendRenderedCount(0);
+  }, [id, resolvedSection]);
+
+  useEffect(() => {
+    if (trendScreenCount > 0) {
+      setTrendRenderedCount((prev) => (prev < trendScreenCount ? trendScreenCount : prev));
+    }
+  }, [trendScreenCount]);
+
+  const trendEffectiveLimit = Math.min(
+    trendList.length,
+    trendRenderedCount || trendScreenCount || TREND_SKELETON_COUNT
+  );
+  const visibleTrendList = showTrendSectionSkeleton
+    ? []
+    : trendList.slice(0, trendEffectiveLimit);
+  const hasMoreTrend =
+    !showTrendSectionSkeleton && visibleTrendList.length < trendList.length;
+
+  const { sentinelRef: trendSentinelRef } = useLoadMoreTrigger({
+    rootMargin: '200px',
+    watch: visibleTrendList.length,
+    enabled: !showTrendSectionSkeleton && hasMoreTrend,
+    onLoadMore: () => {
+      const step = Math.max(1, trendScreenCount || TREND_SKELETON_COUNT);
+      setTrendRenderedCount((prev) => {
+        const base = prev || trendScreenCount || TREND_SKELETON_COUNT;
+        return Math.min(trendList.length, base + step);
+      });
+    },
+  });
   const heroAwaitingCover = Boolean(music) && coverImg.showSkeleton;
   const showCoverSkeleton = showHeroDataSkeleton || coverImg.showSkeleton;
   /* API yoki cover — title/lyrics refreshda miltillamasin */
@@ -779,11 +827,9 @@ const MusicDetail = () => {
     ? t(sectionConfig.titleKey, sectionConfig.titleDefault)
     : t('music.trendMusic', 'Trend Musiqa');
 
-  const showTrendSectionSkeleton =
-    showHeroDataSkeleton || (Boolean(musicLoading) && trendList.length === 0);
   const trendItemsToRender = showTrendSectionSkeleton
     ? trendSkeletonItems
-    : trendList;
+    : visibleTrendList;
 
   const topColor = isCurrentTrack ? (pageDominantColor || dominantColor) : null;
   const topStyle =
@@ -855,12 +901,14 @@ const MusicDetail = () => {
         <h3 className="music-detail-trend-title">{sectionTitle}</h3>
       )}
       <div
+        ref={trendGridRef}
         className="music-detail-trend-grid"
         aria-busy={showTrendSectionSkeleton || undefined}
       >
-        {trendItemsToRender.map((item) => {
+        {trendItemsToRender.map((item, index) => {
+          const cardRef = index === 0 ? trendItemRef : undefined;
           if (item._skeleton) {
-            return <MusicDetailTrendCardSkeleton key={item.id} />;
+            return <MusicDetailTrendCardSkeleton key={item.id} cardRef={cardRef} />;
           }
           const itemArtist = { name: formatArtistNames(item.artistId, getArtistById) };
           const isPlayingTrack = item.id === currentMusic?.id;
@@ -892,10 +940,14 @@ const MusicDetail = () => {
               isPlaying={isPlaying}
               audioGraphReady={audioGraphReady}
               blockClick={showTrendSectionSkeleton}
+              cardRef={cardRef}
             />
           );
         })}
       </div>
+      {hasMoreTrend && (
+        <div ref={trendSentinelRef} aria-hidden="true" style={{ height: 1 }} />
+      )}
     </>
   );
 

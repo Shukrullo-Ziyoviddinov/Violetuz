@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useRecommendedClips } from '../../services/recommendedClipsService';
 import { useDetailRecommendClips } from '../../hooks/useDetailRecommendClips';
@@ -24,8 +26,9 @@ const wishlistTypeForVideoItem = (item) => {
   return t === 'konsert' || t === 'concert' ? 'konsert' : 'klip';
 };
 
-const RecommendedClipSkeletonCard = ({ id }) => (
+const RecommendedClipSkeletonCard = ({ id, cardRef }) => (
   <div
+    ref={cardRef}
     className="recommended-clips-item recommended-clips-item--skeleton"
     aria-hidden="true"
   >
@@ -166,15 +169,17 @@ const RecommendedClips = ({
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { getArtistById } = useMusicApi();
 
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const item = music || album || klip;
   const detailRecommend = source === 'detailRecommend';
   const page = music || album;
   const { items: localClips, isLoading: localLoading } = useRecommendedClips(
-    detailRecommend ? null : item,
+    detailRecommend || !visible ? null : item,
     klip ? { excludeId: klip.id } : {}
   );
   const { items: routeClips, isLoading: routeLoading } = useDetailRecommendClips({
-    enabled: detailRecommend,
+    enabled: detailRecommend && visible,
     pageType: page?.type,
     pageId: page?.id,
   });
@@ -210,21 +215,36 @@ const RecommendedClips = ({
   );
 
   const awaitingCatalog =
-    Boolean(forceSkeleton) || (!item && Boolean(isLoading));
+    !visible || Boolean(forceSkeleton) || (!item && Boolean(isLoading));
   const showSectionSkeleton =
     awaitingCatalog || (Boolean(isLoading) && recommendedClips.length === 0);
-  const itemsToRender = showSectionSkeleton ? skeletonItems : recommendedClips;
+
+  const {
+    containerRef,
+    firstCardRef,
+    shownItems: shownClips,
+    pendingSlots,
+    hasMore,
+    notifyNearEnd,
+  } = useHorizontalSlicePaging({
+    items: recommendedClips,
+    isWaiting: showSectionSkeleton,
+    fallbackStep: DEFAULT_SKELETON_COUNT,
+  });
+
+  const itemsToRender = showSectionSkeleton ? skeletonItems : shownClips;
   const showTitleSkeleton = showSectionSkeleton;
 
   if (music && music.type !== 'music') return null;
   if (album && album.type !== 'musicAlbom') return null;
   if (klip && !isClipOrConcertItem(klip)) return null;
-  if (!item && !showSectionSkeleton) return null;
-  if (!showSectionSkeleton && !recommendedClips.length) return null;
+  if (visible && !item && !showSectionSkeleton) return null;
+  if (visible && !showSectionSkeleton && !recommendedClips.length) return null;
 
-  const renderCard = (clipItem) => {
+  const renderCard = (clipItem, index) => {
+    const refProp = index === 0 ? firstCardRef : undefined;
     if (clipItem._skeleton) {
-      return <RecommendedClipSkeletonCard key={clipItem.id} id={clipItem.id} />;
+      return <RecommendedClipSkeletonCard key={clipItem.id} id={clipItem.id} cardRef={refProp} />;
     }
 
     return (
@@ -238,16 +258,18 @@ const RecommendedClips = ({
         onWishlistClick={handleWishlistClick}
         wishlistType={wishlistTypeForVideoItem(clipItem)}
         blockClick={Boolean(isLoading) || showSectionSkeleton}
+        cardRef={refProp}
       />
     );
   };
 
   return (
     <div
+      ref={sectionRef}
       className="recommended-clips"
       aria-busy={showSectionSkeleton || isLoading || undefined}
     >
-      <div className="recommended-clips-container">
+      <div ref={containerRef} className="recommended-clips-container">
         {showTitleSkeleton ? (
           <SkeletonLoader
             variant="recommended-clips-title"
@@ -259,8 +281,19 @@ const RecommendedClips = ({
           </h2>
         )}
         <div className="recommended-clips-content">
-          <HorizontalScroll>
-            {itemsToRender.map((clipItem) => renderCard(clipItem))}
+          <HorizontalScroll
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
+            {itemsToRender.map((clipItem, index) => renderCard(clipItem, index))}
+            {!showSectionSkeleton &&
+              Array.from({ length: pendingSlots }, (_, index) => (
+                <RecommendedClipSkeletonCard
+                  key={`recommended-clips-pending-${index}`}
+                  id={`recommended-clips-pending-${index}`}
+                  cardRef={shownClips.length === 0 && index === 0 ? firstCardRef : undefined}
+                />
+              ))}
           </HorizontalScroll>
         </div>
       </div>
