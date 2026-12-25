@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import MusicButtonMore from '../MusicButtonMore/MusicButtonMore';
 import CartochkaHoverModal from '../../components/cartochkaHoverModal';
@@ -24,6 +26,7 @@ const MusicCardItem = ({
   isInWishlist,
   onWishlistClick,
   rankSrc = '',
+  cardRef,
 }) => {
   const imgSrc = item.img || '';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError, failed: imgFailed } =
@@ -31,6 +34,7 @@ const MusicCardItem = ({
 
   return (
     <div
+      ref={cardRef}
       className={`music-cards-item${showImgSkeleton ? ' music-cards-item--loading' : ''}`}
       onClick={() => item.id != null && onOpen?.(item.id)}
       aria-busy={showImgSkeleton || undefined}
@@ -185,6 +189,11 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
     toggleWishlist(itemId, wishlistType);
   };
 
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const [renderedCount, setRenderedCount] = useState(0);
+
   const safeData = Array.isArray(resolvedData) ? resolvedData : [];
   const displayItems = safeData.slice(0, initialCount);
 
@@ -199,15 +208,44 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
     [skeletonCount, id]
   );
 
+  useEffect(() => {
+    if (visibleCount > 0) {
+      setRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
+    }
+  }, [visibleCount]);
+
   const showSectionSkeleton = Boolean(isLoading) && displayItems.length === 0;
-  const itemsToRender = showSectionSkeleton ? skeletonItems : displayItems;
+  const effectiveLimit = Math.min(
+    displayItems.length,
+    renderedCount || visibleCount || skeletonCount
+  );
+  const shownItems = showSectionSkeleton ? [] : displayItems.slice(0, effectiveLimit);
+  const pendingSlots = !showSectionSkeleton
+    ? Math.max(0, displayItems.length - shownItems.length)
+    : 0;
+  const hasMore = pendingSlots > 0;
+
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: !showSectionSkeleton && hasMore,
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleCount || skeletonCount);
+      setRenderedCount((prev) => {
+        const base = prev || visibleCount || skeletonCount;
+        return Math.min(displayItems.length, base + step);
+      });
+    },
+  });
+
+  const itemsToRender = showSectionSkeleton ? skeletonItems : shownItems;
   const showTitleSkeleton = showSectionSkeleton;
 
-  const renderCard = (item) => {
+  const renderCard = (item, index) => {
+    const refProp = index === 0 ? firstCardRef : undefined;
     if (item._skeleton) {
       return (
         <div
           key={item.id}
+          ref={refProp}
           className="music-cards-item music-cards-item--skeleton"
           aria-hidden="true"
         >
@@ -249,6 +287,7 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
           isInWishlist={isInWishlist}
           onWishlistClick={handleWishlistClick}
           rankSrc={item.weeklyRankSrc || ''}
+          cardRef={refProp}
         />
       </CartochkaHoverModal>
     );
@@ -259,7 +298,7 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
       className={`music-cards music-cards--${id}`}
       aria-busy={isLoading || showSectionSkeleton || undefined}
     >
-      <div className="music-cards-container">
+      <div ref={containerRef} className="music-cards-container">
         <div className="music-cards-header">
           {showTitleSkeleton ? (
             <SkeletonLoader
@@ -275,9 +314,22 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
           )}
         </div>
         <div className="music-cards-content">
-          <HorizontalScroll>
-            {itemsToRender.map((item) => renderCard(item))}
-            {moreTo && safeData.length > 0 && !showSectionSkeleton && (
+          <HorizontalScroll
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
+            {itemsToRender.map((item, index) => renderCard(item, index))}
+            {!showSectionSkeleton &&
+              Array.from({ length: pendingSlots }, (_, index) =>
+                renderCard(
+                  {
+                    id: `music-card-pending-${id || 'section'}-${index}`,
+                    _skeleton: true,
+                  },
+                  shownItems.length === 0 && index === 0 ? 0 : -1
+                )
+              )}
+            {moreTo && safeData.length > 0 && !showSectionSkeleton && !hasMore && (
               <MusicButtonMore to={moreTo} />
             )}
           </HorizontalScroll>
