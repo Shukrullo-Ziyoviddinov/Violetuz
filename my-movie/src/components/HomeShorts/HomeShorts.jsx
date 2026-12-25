@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DeferredSectionContext } from '../../context/DeferredSectionContext';
 import { Link } from 'react-router-dom';
@@ -52,6 +52,13 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const accountId = useAppSelector(selectProfile)?.id;
   const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
   const [shelfRetry, setShelfRetry] = useState(0);
+  const [musicRenderedCount, setMusicRenderedCount] = useState(0);
+
+  useEffect(() => {
+    if (isMusic && visibleCount > 0) {
+      setMusicRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
+    }
+  }, [isMusic, visibleCount]);
 
   const isMovieHome = useHomeResources()?.home && !isMusic;
   useHomeResourceRequest(isMusic && visible ? ['musicShorts'] : null);
@@ -128,10 +135,39 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const showHeaderSkeleton = shelfLoading || isDataLoading;
   const pageError = isMovieHome && !useFallback ? shelfQuery.error : null;
   const canPage = Boolean(isMovieHome && !useFallback);
-  const pendingSlots = canPage && shelfQuery.hasMore ? ids.length - homeShorts.length : 0;
+  const musicCappedShorts = isMusic ? homeShorts.slice(0, SHELF_SIZE) : [];
+  const musicEffectiveLimit = Math.min(
+    musicCappedShorts.length,
+    musicRenderedCount || visibleCount
+  );
+  const displayedShorts = isMusic
+    ? (showSectionSkeleton ? [] : musicCappedShorts.slice(0, musicEffectiveLimit))
+    : homeShorts.slice(0, SHELF_SIZE);
+  const musicPendingSlots =
+    isMusic && !showSectionSkeleton
+      ? Math.max(0, musicCappedShorts.length - displayedShorts.length)
+      : 0;
+  const hasMusicMore = isMusic && musicPendingSlots > 0;
+  const pendingSlots = isMusic
+    ? musicPendingSlots
+    : canPage && shelfQuery.hasMore
+      ? ids.length - homeShorts.length
+      : 0;
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: canPage && visible && shelfQuery.hasMore && !shelfQuery.isFetchingNextPage && !pageError,
-    onLoadMore: (limit) => shelfQuery.fetchNextPage(limit),
+    enabled:
+      (canPage && visible && shelfQuery.hasMore && !shelfQuery.isFetchingNextPage && !pageError) ||
+      (hasMusicMore && visible && !showSectionSkeleton),
+    onLoadMore: (limit) => {
+      if (isMusic) {
+        const step = Math.max(1, Number(limit) || visibleCount || HOME_SHORTS_SKELETON_COUNT);
+        setMusicRenderedCount((prev) => {
+          const base = prev || visibleCount || HOME_SHORTS_SKELETON_COUNT;
+          return Math.min(musicCappedShorts.length, base + step);
+        });
+        return;
+      }
+      shelfQuery.fetchNextPage(limit);
+    },
   });
 
   const getVideo = (item) => item.video?.[contentLang] || item.video?.uz || '';
@@ -178,14 +214,14 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
           )}
         </div>
         <HorizontalScroll
-          key={canPage ? `${viewer}:${blockIndex}` : 'catalog'}
+          key={canPage ? `${viewer}:${blockIndex}` : isMusic ? `music:${blockIndex}` : 'catalog'}
           scrollAmount={200}
           pendingSlots={pendingSlots}
-          onVisibleSlots={canPage ? notifyNearEnd : undefined}
+          onVisibleSlots={canPage || hasMusicMore ? notifyNearEnd : undefined}
         >
           {showSectionSkeleton
             ? renderSkeletons(isMovieHome ? ids.length || 1 : HOME_SHORTS_SKELETON_COUNT, true)
-            : homeShorts.slice(0, SHELF_SIZE).map((item, index) => {
+            : displayedShorts.map((item, index) => {
                 return (
                   <Link
                     key={`${item.type || 'short'}-${item.id}`}
@@ -217,7 +253,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
                   </Link>
                 );
               })}
-          {!showSectionSkeleton && renderSkeletons(pendingSlots, homeShorts.length === 0)}
+          {!showSectionSkeleton && renderSkeletons(pendingSlots, displayedShorts.length === 0)}
         </HorizontalScroll>
         {pageError && <button type="button" onClick={shelfQuery.refresh}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
         {isMovieHome && shelfFailed && <button type="button" onClick={() => setShelfRetry((value) => value + 1)}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
