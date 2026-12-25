@@ -5,11 +5,12 @@ import { fetchTrendingArtists } from '../api/recommendedArtistsApi';
  * Public trending artists for cold-start / guest.
  * Returns [] when no data yet.
  */
-export function useTrendingArtistsRanking() {
+export function useTrendingArtistsRanking(enabled = true) {
   const [trending, setTrending] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
     setLoading(true);
 
@@ -28,7 +29,7 @@ export function useTrendingArtistsRanking() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 
   return { trending, loading };
 }

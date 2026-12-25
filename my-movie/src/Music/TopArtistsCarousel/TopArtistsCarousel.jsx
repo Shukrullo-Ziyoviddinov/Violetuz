@@ -4,6 +4,7 @@ import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import '../TopArtist/TopArtist.css';
 
 /**
@@ -46,52 +47,75 @@ const TopArtistsCarousel = ({
   const isWaiting =
     loading || (items.length > 0 && artistsLoading && displayArtists.length === 0);
 
+  const {
+    containerRef,
+    firstCardRef,
+    shownItems: shownArtists,
+    pendingSlots,
+    hasMore,
+    notifyNearEnd,
+  } = useHorizontalSlicePaging({
+    items: displayArtists,
+    isWaiting,
+    fallbackStep: 8,
+  });
+
   if (!isWaiting && displayArtists.length === 0) return null;
+
+  const renderSkeletonCard = (key, refProp) => (
+    <div
+      key={key}
+      ref={refProp}
+      className="top-artist-item"
+      aria-hidden="true"
+    >
+      <div className="top-artist-img-wrap" style={{ overflow: 'hidden' }}>
+        <SkeletonLoader
+          style={{ width: '100%', height: '100%', borderRadius: '50%' }}
+        />
+      </div>
+      <SkeletonLoader
+        style={{
+          width: '75%',
+          height: '0.95rem',
+          marginTop: '0.35rem',
+          borderRadius: '4px',
+        }}
+      />
+      <SkeletonLoader
+        style={{
+          width: '100%',
+          height: '1.65rem',
+          marginTop: '0.5rem',
+          borderRadius: '999px',
+        }}
+      />
+    </div>
+  );
 
   return (
     <div className="top-artist" aria-busy={isWaiting || undefined}>
-      <div className="top-artist-container">
+      <div ref={containerRef} className="top-artist-container">
         <div className="top-artist-header">
           <h2 className="top-artist-title">{title}</h2>
         </div>
         <div className="top-artist-content">
-          <HorizontalScroll scrollAmount={130}>
+          <HorizontalScroll
+            scrollAmount={130}
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
             {isWaiting
-              ? Array.from({ length: 8 }, (_, i) => (
-                  <div
-                    key={`${skeletonKey}-skel-${i}`}
-                    className="top-artist-item"
-                    aria-hidden="true"
-                  >
-                    <div className="top-artist-img-wrap" style={{ overflow: 'hidden' }}>
-                      <SkeletonLoader
-                        style={{ width: '100%', height: '100%', borderRadius: '50%' }}
-                      />
-                    </div>
-                    <SkeletonLoader
-                      style={{
-                        width: '75%',
-                        height: '0.95rem',
-                        marginTop: '0.35rem',
-                        borderRadius: '4px',
-                      }}
-                    />
-                    <SkeletonLoader
-                      style={{
-                        width: '100%',
-                        height: '1.65rem',
-                        marginTop: '0.5rem',
-                        borderRadius: '999px',
-                      }}
-                    />
-                  </div>
-                ))
-              : displayArtists.map((artist) => {
+              ? Array.from({ length: 8 }, (_, i) =>
+                  renderSkeletonCard(`${skeletonKey}-skel-${i}`, i === 0 ? firstCardRef : undefined)
+                )
+              : shownArtists.map((artist, i) => {
                   const rankImage =
                     typeof rankSrc === 'function' ? rankSrc(artist.rank) : '';
                   return (
                     <div
                       key={artist.id}
+                      ref={i === 0 ? firstCardRef : undefined}
                       className="top-artist-item"
                       onClick={() => navigate(`/music/artist/${artist.id}`)}
                       role="button"
@@ -129,6 +153,13 @@ const TopArtistsCarousel = ({
                     </div>
                   );
                 })}
+            {!isWaiting &&
+              Array.from({ length: pendingSlots }, (_, i) =>
+                renderSkeletonCard(
+                  `${skeletonKey}-pending-${i}`,
+                  shownArtists.length === 0 && i === 0 ? firstCardRef : undefined
+                )
+              )}
           </HorizontalScroll>
         </div>
       </div>

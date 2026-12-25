@@ -13,7 +13,7 @@ import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/
  *
  * @returns {{ ranked: Array<{ artistId: string, score: number }>|null, loading: boolean }}
  */
-export function useRecommendedArtistsRanking() {
+export function useRecommendedArtistsRanking(enabled = true) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
@@ -29,6 +29,7 @@ export function useRecommendedArtistsRanking() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
 
     if (!authReady) {
@@ -66,7 +67,7 @@ export function useRecommendedArtistsRanking() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, isLoggedIn, profile?.id, guestHistoryEpoch]);
+  }, [authReady, enabled, isLoggedIn, profile?.id, guestHistoryEpoch]);
 
   return { ranked, loading };
 }

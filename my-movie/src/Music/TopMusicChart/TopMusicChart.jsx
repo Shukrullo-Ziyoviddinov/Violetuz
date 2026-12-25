@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import ViewCount from '../../components/ViewCount/ViewCount';
+import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useMusicPlayer } from '../../context/MusicPlayerContext';
@@ -93,6 +94,19 @@ const TopMusicChart = ({
   const waiting =
     loading || (items.length > 0 && musicLoading && displayItems.length === 0);
 
+  const {
+    containerRef,
+    firstCardRef,
+    shownItems,
+    pendingSlots,
+    hasMore,
+    notifyNearEnd,
+  } = useHorizontalSlicePaging({
+    items: displayItems,
+    isWaiting: waiting,
+    fallbackStep: 6,
+  });
+
   const getTitle = (item) => {
     if (typeof getPlayerTitle === 'function') {
       const fromPlayer = getPlayerTitle(item);
@@ -149,34 +163,43 @@ const TopMusicChart = ({
   const resolveRankSrc =
     typeof rankSrc === 'function' ? rankSrc : () => '';
 
+  const renderSkeletonCard = (key, refProp) => (
+    <div
+      key={key}
+      ref={refProp}
+      className="top-music-chart-card top-music-chart-card--skeleton"
+      aria-hidden="true"
+    >
+      <span className="top-music-chart-rank top-music-chart-rank--skeleton" />
+      <span className="top-music-chart-cover top-music-chart-cover--skeleton" />
+      <div className="top-music-chart-info">
+        <SkeletonLoader variant="music-cards-item-title" />
+        <SkeletonLoader variant="music-cards-item-artist" />
+      </div>
+      <span className="top-music-chart-play top-music-chart-play--skeleton" />
+    </div>
+  );
+
   return (
     <div
       className={`top-music-chart${className ? ` ${className}` : ''}`}
       aria-busy={waiting || undefined}
     >
-      <div className="top-music-chart-container">
+      <div ref={containerRef} className="top-music-chart-container">
         <div className="top-music-chart-header">
           <h2 className="top-music-chart-title">{title}</h2>
         </div>
         <div className="top-music-chart-content">
-          <HorizontalScroll scrollAmount={300}>
+          <HorizontalScroll
+            scrollAmount={300}
+            pendingSlots={pendingSlots}
+            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+          >
             {waiting
-              ? Array.from({ length: 6 }, (_, i) => (
-                  <div
-                    key={`${skeletonKey}-skel-${i}`}
-                    className="top-music-chart-card top-music-chart-card--skeleton"
-                    aria-hidden="true"
-                  >
-                    <span className="top-music-chart-rank top-music-chart-rank--skeleton" />
-                    <span className="top-music-chart-cover top-music-chart-cover--skeleton" />
-                    <div className="top-music-chart-info">
-                      <SkeletonLoader variant="music-cards-item-title" />
-                      <SkeletonLoader variant="music-cards-item-artist" />
-                    </div>
-                    <span className="top-music-chart-play top-music-chart-play--skeleton" />
-                  </div>
-                ))
-              : displayItems.map((item) => {
+              ? Array.from({ length: 6 }, (_, i) =>
+                  renderSkeletonCard(`${skeletonKey}-skel-${i}`, i === 0 ? firstCardRef : undefined)
+                )
+              : shownItems.map((item, i) => {
                   const active =
                     currentMusic && String(currentMusic.id) === String(item.id);
                   const playing = active && isPlaying;
@@ -185,6 +208,7 @@ const TopMusicChart = ({
                   return (
                     <div
                       key={item.id}
+                      ref={i === 0 ? firstCardRef : undefined}
                       className={`top-music-chart-card${
                         active ? ' top-music-chart-card--active' : ''
                       }`}
@@ -304,6 +328,13 @@ const TopMusicChart = ({
                     </div>
                   );
                 })}
+            {!waiting &&
+              Array.from({ length: pendingSlots }, (_, i) =>
+                renderSkeletonCard(
+                  `${skeletonKey}-pending-${i}`,
+                  shownItems.length === 0 && i === 0 ? firstCardRef : undefined
+                )
+              )}
           </HorizontalScroll>
         </div>
       </div>
