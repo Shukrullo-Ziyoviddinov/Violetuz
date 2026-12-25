@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
+import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
 import '../TopArtist/TopArtist.css';
@@ -62,7 +63,27 @@ const TopArtistsCarousel = ({
                     className="top-artist-item"
                     aria-hidden="true"
                   >
-                    <div className="top-artist-img-wrap" />
+                    <div className="top-artist-img-wrap" style={{ overflow: 'hidden' }}>
+                      <SkeletonLoader
+                        style={{ width: '100%', height: '100%', borderRadius: '50%' }}
+                      />
+                    </div>
+                    <SkeletonLoader
+                      style={{
+                        width: '75%',
+                        height: '0.95rem',
+                        marginTop: '0.35rem',
+                        borderRadius: '4px',
+                      }}
+                    />
+                    <SkeletonLoader
+                      style={{
+                        width: '100%',
+                        height: '1.65rem',
+                        marginTop: '0.5rem',
+                        borderRadius: '999px',
+                      }}
+                    />
                   </div>
                 ))
               : displayArtists.map((artist) => {

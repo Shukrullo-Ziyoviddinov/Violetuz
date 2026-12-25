@@ -12,7 +12,7 @@ import TopArtistsCarousel from '../TopArtistsCarousel/TopArtistsCarousel';
  */
 const WeeklyTopArtist = () => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['artists'] : null);
   const { t } = useTranslation();
   const { items, loading } = useWeeklyTopArtists(10, visible);

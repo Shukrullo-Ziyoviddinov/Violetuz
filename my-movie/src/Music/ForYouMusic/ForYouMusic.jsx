@@ -30,7 +30,7 @@ const titleOf = (item, contentLang) => {
 
 const ForYouMusic = () => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['music', 'artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();

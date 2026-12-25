@@ -41,10 +41,11 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     musicShortsLoading,
     musicShortsResolved,
   } = useMusicApi();
+  const isMusic = source === 'music';
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const sectionVisible = useContext(DeferredSectionContext);
-  const visible = useSectionInView(containerRef, sectionVisible);
+  const visible = useSectionInView(containerRef, sectionVisible, { once: isMusic });
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
@@ -52,7 +53,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
   const [shelfRetry, setShelfRetry] = useState(0);
 
-  const isMusic = source === 'music';
   const isMovieHome = useHomeResources()?.home && !isMusic;
   useHomeResourceRequest(isMusic && visible ? ['musicShorts'] : null);
   const blockIndex = blockIndexMap[variant] ?? 0;

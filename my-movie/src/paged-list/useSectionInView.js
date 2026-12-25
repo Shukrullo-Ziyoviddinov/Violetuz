@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useSectionInView(ref, inheritedVisibility) {
+export function useSectionInView(ref, inheritedVisibility, { once = false } = {}) {
   const [visible, setVisible] = useState(false);
   const observation = useRef(null);
   useEffect(() => {
     if (inheritedVisibility !== undefined) {
+      observation.current?.observer?.disconnect();
+      observation.current = null;
+      return;
+    }
+    if (once && visible) {
       observation.current?.observer?.disconnect();
       observation.current = null;
       return;
@@ -23,7 +28,16 @@ export function useSectionInView(ref, inheritedVisibility) {
     }
     const observer = new IntersectionObserver((entries) => {
       if (observation.current?.observer === observer) {
-        setVisible(entries.some((entry) => entry.isIntersecting));
+        const isIntersecting = entries.some((entry) => entry.isIntersecting);
+        if (once) {
+          if (isIntersecting) {
+            setVisible(true);
+            observer.disconnect();
+            observation.current = null;
+          }
+          return;
+        }
+        setVisible(isIntersecting);
       }
     }, { rootMargin: '250px 0px' });
     observation.current.observer = observer;

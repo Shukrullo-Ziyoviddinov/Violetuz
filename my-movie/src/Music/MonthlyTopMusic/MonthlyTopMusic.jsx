@@ -12,7 +12,7 @@ import TopMusicChart from '../TopMusicChart/TopMusicChart';
  */
 const MonthlyTopMusic = () => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['music', 'artists'] : null);
   const { t } = useTranslation();
   const { items, loading } = useMonthlyTopMusic(visible);

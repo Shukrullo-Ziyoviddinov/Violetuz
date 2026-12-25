@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
+import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
@@ -16,7 +17,7 @@ import '../RecommendedArtists/RecommendedArtists.css';
  */
 const PopularArtists = () => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -58,7 +59,27 @@ const PopularArtists = () => {
                     className="recommended-artists-item"
                     aria-hidden="true"
                   >
-                    <div className="recommended-artists-img-wrap" />
+                    <div className="recommended-artists-img-wrap">
+                      <SkeletonLoader
+                        style={{ width: '100%', height: '100%', borderRadius: '50%' }}
+                      />
+                    </div>
+                    <SkeletonLoader
+                      style={{
+                        width: '75%',
+                        height: '1rem',
+                        marginTop: '0.35rem',
+                        borderRadius: '4px',
+                      }}
+                    />
+                    <SkeletonLoader
+                      style={{
+                        width: '100%',
+                        height: '1.65rem',
+                        marginTop: '0.5rem',
+                        borderRadius: '999px',
+                      }}
+                    />
                   </div>
                 ))
               : displayArtists.map((artist) => (

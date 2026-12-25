@@ -47,7 +47,7 @@ const LazyMusicHomeBlock = ({
   children,
 }) => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible && resourceKey ? [resourceKey] : null);
 
   const contentType = wishlistTypeToContentType(wishlistType);
@@ -277,7 +277,7 @@ const Music = () => {
                     return (
                       <React.Fragment key={section.id}>
                         <LazyMusicHomeBlock
-                          resourceKey="music"
+                          resourceKey={section.wishlistType === 'album' ? 'albums' : 'music'}
                           categoryNameMusic={section.categoryNameMusic}
                           wishlistType={section.wishlistType || 'music'}
                           catalogItems={null}

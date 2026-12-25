@@ -21,7 +21,7 @@ const POPULAR_CLIPS_SECTION = {
  */
 const PopularClips = () => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['clips'] : null);
   const { items, loading } = usePopularClips();
   const { allClips, clipsLoading } = useMusicApi();
