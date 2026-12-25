@@ -9,6 +9,8 @@ import { useAlbumTotalDuration } from '../hooks/useAlbumTotalDuration';
 import { useAlbumTrackDurations } from '../hooks/useAlbumTrackDurations';
 import { matchId } from '../utils/musicDataUtils';
 import { useMusicApi } from '../context/MusicApiContext';
+import { useVisibleScreen } from '../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import ShareButton from '../components/ShareButton/ShareButton';
 import AlbumsForYou from '../Music/AlbumsForYou/AlbumsForYou';
 import SimilarSongs from '../Music/SimilarSongs/SimilarSongs';
@@ -35,8 +37,9 @@ import { useModalHardwareBack } from '../useModalHardwareBack';
 const TREND_SKELETON_COUNT = 8;
 const SONGS_SKELETON_COUNT = 6;
 
-const AlbumTrendCardSkeleton = () => (
+const AlbumTrendCardSkeleton = ({ cardRef }) => (
   <div
+    ref={cardRef}
     className="music-detail-trend-card music-album-detail-card music-detail-trend-card--skeleton"
     aria-hidden="true"
   >
@@ -69,6 +72,7 @@ const AlbumTrendCard = ({
   isPlaying,
   audioGraphReady,
   blockClick,
+  cardRef,
 }) => {
   const { getArtistById } = useMusicApi();
   const imgSrc = item.img || '/img/movie1.jpg';
@@ -79,6 +83,7 @@ const AlbumTrendCard = ({
 
   return (
     <div
+      ref={cardRef}
       className={`music-detail-trend-card music-album-detail-card${
         isActiveAlbum ? ' music-detail-trend-card-active' : ''
       }${showImgSkeleton ? ' music-detail-trend-card--loading' : ''}`}
@@ -456,7 +461,51 @@ const MusicAlbumDetail = () => {
 
   const showTrendSectionSkeleton =
     showHeroDataSkeleton || (Boolean(albumsLoading) && albumList.length === 0);
-  const trendItemsToRender = showTrendSectionSkeleton ? trendSkeletonItems : albumList;
+  const trendGridRef = useRef(null);
+  const trendItemRef = useRef(null);
+  const trendScreenCount = useVisibleScreen(
+    trendGridRef,
+    trendItemRef,
+    showTrendSectionSkeleton ? trendSkeletonItems.length : albumList.length
+  );
+  const [trendRenderedCount, setTrendRenderedCount] = useState(0);
+
+  useEffect(() => {
+    setTrendRenderedCount(0);
+  }, [id]);
+
+  useEffect(() => {
+    if (trendScreenCount > 0) {
+      setTrendRenderedCount((prev) => (prev < trendScreenCount ? trendScreenCount : prev));
+    }
+  }, [trendScreenCount]);
+
+  const trendEffectiveLimit = Math.min(
+    albumList.length,
+    trendRenderedCount || trendScreenCount || TREND_SKELETON_COUNT
+  );
+  const visibleAlbumList = showTrendSectionSkeleton
+    ? []
+    : albumList.slice(0, trendEffectiveLimit);
+  const hasMoreTrend =
+    !showTrendSectionSkeleton && visibleAlbumList.length < albumList.length;
+
+  const { sentinelRef: trendSentinelRef } = useLoadMoreTrigger({
+    rootMargin: '200px',
+    watch: visibleAlbumList.length,
+    enabled: !showTrendSectionSkeleton && hasMoreTrend,
+    onLoadMore: () => {
+      const step = Math.max(1, trendScreenCount || TREND_SKELETON_COUNT);
+      setTrendRenderedCount((prev) => {
+        const base = prev || trendScreenCount || TREND_SKELETON_COUNT;
+        return Math.min(albumList.length, base + step);
+      });
+    },
+  });
+
+  const trendItemsToRender = showTrendSectionSkeleton
+    ? trendSkeletonItems
+    : visibleAlbumList;
 
   const formatTime = (sec) => {
     if (!sec || isNaN(sec)) return '0:00';
@@ -971,12 +1020,14 @@ const MusicAlbumDetail = () => {
               <h3 className="music-detail-trend-title">{sectionTitle}</h3>
             )}
             <div
+              ref={trendGridRef}
               className="music-detail-trend-grid"
               aria-busy={showTrendSectionSkeleton || undefined}
             >
-              {trendItemsToRender.map((item) => {
+              {trendItemsToRender.map((item, index) => {
+                const cardRef = index === 0 ? trendItemRef : undefined;
                 if (item._skeleton) {
-                  return <AlbumTrendCardSkeleton key={item.id} />;
+                  return <AlbumTrendCardSkeleton key={item.id} cardRef={cardRef} />;
                 }
                 const isActiveAlbum = item.id === album?.id;
                 return (
@@ -990,10 +1041,14 @@ const MusicAlbumDetail = () => {
                     isPlaying={isCurrentTrack && isPlaying}
                     audioGraphReady={audioGraphReady}
                     blockClick={showTrendSectionSkeleton}
+                    cardRef={cardRef}
                   />
                 );
               })}
             </div>
+            {hasMoreTrend && (
+              <div ref={trendSentinelRef} aria-hidden="true" style={{ height: 1 }} />
+            )}
           </div>
         </div>
       </div>
