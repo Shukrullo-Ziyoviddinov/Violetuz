@@ -667,6 +667,11 @@ const ShortsVideos = ({
     [contentLang]
   );
 
+  const getThumbImg = useCallback(
+    (item) => item?.thumbImg?.[contentLang] || item?.thumbImg?.uz || item?.thumbImg?.ru || '',
+    [contentLang]
+  );
+
   // Desktop: animatsiya bilan o'tish
   const desktopNavigate = useCallback((direction) => {
     if (lockToOpened) return;
@@ -916,7 +921,7 @@ const ShortsVideos = ({
       return;
     }
     const v = modalVideoRef.current;
-    setModalVideoBuffering(!v || v.readyState < 3);
+    setModalVideoBuffering(!v || v.readyState < 2);
   }, [modalOpen, activeIndex]);
 
   const handleModalVideoPause = useCallback(() => {
@@ -1332,11 +1337,12 @@ const ShortsVideos = ({
             }
           }}
           src={getVideo(item)}
+          poster={getThumbImg(item) || undefined}
           autoPlay={isCenter}
           playsInline
           loop
           muted={isCenter ? modalVideoMuted : true}
-          preload="auto"
+          preload={isCenter ? 'auto' : 'metadata'}
           className="shorts-modal-video shorts-modal-mobile-video-el"
           onLoadedData={(e) => {
             const video = e.currentTarget;
@@ -1709,11 +1715,12 @@ const ShortsVideos = ({
                     else desktopVideoRefs.current.delete(index);
                   }}
                   src={getVideo(item)}
+                  poster={getThumbImg(item) || undefined}
                   autoPlay={isForeground}
                   playsInline
                   loop
                   muted={isForeground ? modalVideoMuted : true}
-                  preload="auto"
+                  preload={isForeground ? 'auto' : 'metadata'}
                   className="shorts-modal-video shorts-modal-desktop-video-el"
                   onLoadedData={(e) => {
                     const video = e.currentTarget;

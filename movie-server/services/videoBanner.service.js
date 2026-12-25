@@ -1,5 +1,6 @@
 const VideoBannerModel = require('../models/VideoBanner.model');
 const { badRequest, notFound } = require('../utils/errors');
+const { scheduleR2Faststart } = require('../utils/mp4Faststart');
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -67,6 +68,7 @@ class VideoBannerService {
 
     const item = new VideoBannerModel(rest);
     await item.save();
+    scheduleR2Faststart(rest.videoUrl || rest.video);
     return stripMongoId(item);
   }
 }

@@ -1,6 +1,7 @@
 const MusicShortModel = require('../models/MusicShort.model');
 const { badRequest, notFound } = require('../utils/errors');
 const { resolveLocalizedThumbImg } = require('../utils/shortThumbExtractor');
+const { scheduleR2Faststart } = require('../utils/mp4Faststart');
 
 const storedArtistId = (value) => {
   if (value == null || value === '') return [];
@@ -114,6 +115,7 @@ class MusicShortService {
 
     const item = new MusicShortModel(rest);
     await item.save();
+    scheduleR2Faststart(rest.video);
     return stripMongoId(item);
   }
 }

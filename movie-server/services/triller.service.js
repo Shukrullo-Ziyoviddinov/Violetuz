@@ -1,5 +1,6 @@
 const TrillerModel = require('../models/Triller.model');
 const { badRequest, notFound } = require('../utils/errors');
+const { scheduleR2Faststart } = require('../utils/mp4Faststart');
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -182,6 +183,7 @@ class TrillerService {
 
     const item = new TrillerModel(payload);
     await item.save();
+    scheduleR2Faststart(payload.video);
     return stripMongoId(item);
   }
 }

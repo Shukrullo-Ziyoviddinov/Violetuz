@@ -10,6 +10,7 @@ const {
   NODE_ENV,
 } = require('../config/env');
 const { badRequest, createHttpError } = require('../utils/errors');
+const { faststartBuffer } = require('../utils/mp4Faststart');
 
 /** Default: presigned PUT expires in 10 minutes */
 const DEFAULT_PRESIGN_EXPIRES_IN = 600;
@@ -216,14 +217,19 @@ const putObject = async ({ key, body, contentType }) => {
   }
 
   const client = getR2Client();
+  const resolvedType = contentType || 'application/octet-stream';
+  const payload =
+    resolvedType === 'video/mp4' && Buffer.isBuffer(body)
+      ? await faststartBuffer(body)
+      : body;
 
   try {
     await client.send(
       new PutObjectCommand({
         Bucket: R2_BUCKET_NAME,
         Key: objectKey,
-        Body: body,
-        ContentType: contentType || 'application/octet-stream',
+        Body: payload,
+        ContentType: resolvedType,
         CacheControl: OBJECT_CACHE_CONTROL,
       })
     );
