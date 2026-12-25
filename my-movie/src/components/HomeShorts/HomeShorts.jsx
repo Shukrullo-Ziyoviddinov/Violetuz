@@ -39,6 +39,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     allConcerts,
     musicShortsCatalog,
     musicShortsLoading,
+    musicShortsResolved,
   } = useMusicApi();
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
@@ -103,7 +104,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const allShorts = isMusic ? musicShortsCatalog : movieShortsCatalog;
   /* API + bog‘liq kataloglar tugaguncha skeleton */
   const isDataLoading = isMusic
-    ? musicShortsLoading
+    ? !visible || musicShortsLoading || !musicShortsResolved
     : isMovieHome ? useFallback ? shortsLoading : ids.length > 0 && !shelfQuery.hasLoaded && !shelfQuery.error
       : shortsLoading || moviesLoading;
 

@@ -147,7 +147,10 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
 
   const dataLoading = wishlistType === 'album' ? albumsLoading : musicLoading;
   const isLoading =
-    isLoadingProp ?? (dataLoading || sectionsLoading || pageContentLoading);
+    Boolean(isLoadingProp) ||
+    (itemsProp == null && dataLoading) ||
+    sectionsLoading ||
+    pageContentLoading;
 
   const getDetailPath = (itemId) =>
     detailPathType === 'album' ? `/music/album/${itemId}` : `/music/${itemId}`;

@@ -137,10 +137,14 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
     pageContentLoading,
   } = useMusicApi();
 
+  const safeData = Array.isArray(data) ? data : [];
   const dataLoading = wishlistType === 'konsert' ? concertsLoading : clipsLoading;
   const isLoading =
-    isLoadingProp ??
-    (dataLoading || clipSectionsLoading || concertSectionsLoading || pageContentLoading);
+    Boolean(isLoadingProp) ||
+    (safeData.length === 0 && dataLoading) ||
+    clipSectionsLoading ||
+    concertSectionsLoading ||
+    pageContentLoading;
 
   const getArtistName = (artistId) => formatArtistNames(artistId, getArtistById);
 
@@ -153,7 +157,6 @@ const ClipsCards = ({ section, isLoading: isLoadingProp = null }) => {
     toggleWishlist(itemId, wishlistType);
   };
 
-  const safeData = Array.isArray(data) ? data : [];
   const displayItems = safeData.slice(0, initialCount);
 
   const skeletonCount =

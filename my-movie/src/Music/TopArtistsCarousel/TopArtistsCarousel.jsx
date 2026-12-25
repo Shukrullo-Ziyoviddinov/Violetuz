@@ -25,7 +25,7 @@ const TopArtistsCarousel = ({
   skeletonKey = 'top-artist',
 }) => {
   const navigate = useNavigate();
-  const { allArtists } = useMusicApi();
+  const { allArtists, artistsLoading } = useMusicApi();
 
   const displayArtists = useMemo(() => {
     const byId = new Map((allArtists || []).map((a) => [String(a.id), a]));
@@ -42,17 +42,20 @@ const TopArtistsCarousel = ({
     return out;
   }, [allArtists, items]);
 
-  if (!loading && displayArtists.length === 0) return null;
+  const isWaiting =
+    loading || (items.length > 0 && artistsLoading && displayArtists.length === 0);
+
+  if (!isWaiting && displayArtists.length === 0) return null;
 
   return (
-    <div className="top-artist" aria-busy={loading || undefined}>
+    <div className="top-artist" aria-busy={isWaiting || undefined}>
       <div className="top-artist-container">
         <div className="top-artist-header">
           <h2 className="top-artist-title">{title}</h2>
         </div>
         <div className="top-artist-content">
           <HorizontalScroll scrollAmount={130}>
-            {loading
+            {isWaiting
               ? Array.from({ length: 8 }, (_, i) => (
                   <div
                     key={`${skeletonKey}-skel-${i}`}

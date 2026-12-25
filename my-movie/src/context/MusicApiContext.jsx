@@ -198,6 +198,7 @@ export const MusicApiProvider = ({ children }) => {
     isAwaiting(concertSectionsQuery) ||
     isAwaiting(pageContentQuery);
   const musicShortsLoading = isAwaiting(musicShortsQuery);
+  const musicShortsResolved = musicShortsQuery.isSuccess || musicShortsQuery.isError;
   const musicBannersLoading = isAwaiting(musicBannersQuery);
   const musicLoading = isAwaiting(musicQuery);
   const albumsLoading = isAwaiting(albumsQuery);
@@ -240,12 +241,14 @@ export const MusicApiProvider = ({ children }) => {
     pageContent,
     loading,
     musicShortsLoading,
+    musicShortsResolved,
     musicBannersLoading,
     musicLoading,
     albumsLoading,
     clipsLoading,
     concertsLoading,
     artistsLoading,
+    musicShortsResolved,
     artistMusicStoriesLoading,
     sectionsLoading,
     clipSectionsLoading,
@@ -376,12 +379,14 @@ export const MusicApiProvider = ({ children }) => {
     pageContent,
     loading,
     musicShortsLoading,
+    musicShortsResolved,
     musicBannersLoading,
     musicLoading,
     albumsLoading,
     clipsLoading,
     concertsLoading,
     artistsLoading,
+    musicShortsResolved,
     artistMusicStoriesLoading,
     sectionsLoading,
     clipSectionsLoading,

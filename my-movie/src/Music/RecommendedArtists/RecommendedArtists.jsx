@@ -57,7 +57,7 @@ const RecommendedArtists = () => {
   const sectionRef = useRef(null);
   const visible = useSectionInView(sectionRef);
   useHomeResourceRequest(visible ? ['artists'] : null);
-  const { allArtists } = useMusicApi();
+  const { allArtists, artistsLoading } = useMusicApi();
   const authReady = useAppSelector(selectAuthReady);
   const { ranked, loading: rankingLoading } = useRecommendedArtistsRanking();
   const { trending, loading: trendingLoading } = useTrendingArtistsRanking();
@@ -69,7 +69,11 @@ const RecommendedArtists = () => {
   // Login + guest: shaxsiy ranking kelguncha skeleton (trending flash yo‘q)
   // Merge tartibi o‘zgarmaydi: shaxsiy → trending
   const waitingPersonalized = !authReady || rankingLoading;
-  const waitingAny = !visible || waitingPersonalized || trendingLoading;
+  const waitingAny =
+    !visible ||
+    waitingPersonalized ||
+    trendingLoading ||
+    (displayArtists.length === 0 && artistsLoading);
 
   const handleArtistClick = (artistId) => {
     navigate(`/music/artist/${artistId}`);
@@ -86,7 +90,15 @@ const RecommendedArtists = () => {
         <div className="recommended-artists-content">
           <HorizontalScroll scrollAmount={140}>
             {waitingAny
-              ? null
+              ? Array.from({ length: 8 }, (_, i) => (
+                  <div
+                    key={`recommended-artist-skel-${i}`}
+                    className="recommended-artists-item"
+                    aria-hidden="true"
+                  >
+                    <div className="recommended-artists-img-wrap" />
+                  </div>
+                ))
               : displayArtists.map((artist) => (
                   <div
                     key={artist.id}
