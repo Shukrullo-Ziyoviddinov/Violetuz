@@ -24,7 +24,7 @@ const PopularAlbums = () => {
   const sectionRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['albums', 'artists'] : null);
-  const { items, loading } = usePopularAlbums();
+  const { items, loading } = usePopularAlbums(visible);
   const { allAlbums, albumsLoading } = useMusicApi();
 
   const displayAlbums = useMemo(() => {

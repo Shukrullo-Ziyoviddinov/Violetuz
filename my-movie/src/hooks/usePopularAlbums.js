@@ -7,12 +7,14 @@ import { fetchPopularAlbums } from '../api/musicRecommendationsApi';
  *
  * @returns {{ items: Array<{ contentKey: string, contentId: string, viewCount: number, listenedSeconds: number, rank: number }>, loading: boolean }}
  */
-export function usePopularAlbums() {
+export function usePopularAlbums(enabled = true) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
+    setLoading(true);
 
     (async () => {
       try {
@@ -29,7 +31,7 @@ export function usePopularAlbums() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 
   return { items, loading };
 }
