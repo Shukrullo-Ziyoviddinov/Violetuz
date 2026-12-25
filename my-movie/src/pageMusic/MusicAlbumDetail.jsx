@@ -460,7 +460,8 @@ const MusicAlbumDetail = () => {
   const trackDurations = useAlbumTrackDurations(album?.songs);
 
   const showTrendSectionSkeleton =
-    showHeroDataSkeleton || (Boolean(albumsLoading) && albumList.length === 0);
+    showHeroDataSkeleton ||
+    ((Boolean(albumsLoading) || Boolean(recsLoading)) && albumList.length === 0);
   const trendGridRef = useRef(null);
   const trendItemRef = useRef(null);
   const trendScreenCount = useVisibleScreen(
