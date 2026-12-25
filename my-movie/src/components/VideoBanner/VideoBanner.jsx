@@ -428,7 +428,7 @@ const VideoBannerCard = ({
   );
 };
 
-const VideoBanner = ({ typeFilter }) => {
+const VideoBanner = ({ typeFilter, awaitingResource = false }) => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const {
@@ -437,8 +437,6 @@ const VideoBanner = ({ typeFilter }) => {
     videoBannersLoading,
     moviesLoading,
   } = useMoviesApi();
-  const videoRefs = useRef({});
-  const cardRefs = useRef({});
   const scrollToIndexRef = useRef(null);
   const [unmutedIds, setUnmutedIds] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -452,10 +450,11 @@ const VideoBanner = ({ typeFilter }) => {
   const bannerMoviesLoading = homeCards.movies ? homeCards.loading : moviesLoading;
 
   const showSectionSkeleton =
-    filteredBanners.length === 0 &&
-    (typeFilter === 'music'
-      ? videoBannersLoading
-      : videoBannersLoading || bannerMoviesLoading);
+    awaitingResource ||
+    (filteredBanners.length === 0 &&
+      (typeFilter === 'music'
+        ? videoBannersLoading
+        : videoBannersLoading || bannerMoviesLoading));
 
   const getNavigatePath = (banner) => {
     if (banner.type === 'movie') return `/movie/${banner.refId}`;
@@ -467,34 +466,6 @@ const VideoBanner = ({ typeFilter }) => {
     const path = getNavigatePath(banner);
     if (path) navigate(path);
   };
-
-  useEffect(() => {
-    const entries = Object.entries(cardRefs.current).filter(([, el]) => el);
-    if (entries.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (observationEntries) => {
-        observationEntries.forEach((entry) => {
-          const bannerId = Number(entry.target.dataset.bannerId);
-          const video = videoRefs.current[bannerId];
-          if (!video) return;
-          if (entry.isIntersecting) {
-            video.play().catch(() => {});
-          } else {
-            video.pause();
-            video.currentTime = 0;
-          }
-        });
-      },
-      { threshold: 0.3, rootMargin: '0px' }
-    );
-
-    entries.forEach(([, el]) => {
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
-  }, [filteredBanners, showSectionSkeleton]);
 
   const toggleMute = (e, bannerId) => {
     e.stopPropagation();
@@ -583,18 +554,12 @@ const VideoBanner = ({ typeFilter }) => {
                     movie={movie}
                     contentLang={contentLang}
                     moviesLoading={bannerMoviesLoading}
-                    deferMedia={Boolean(homeCards.movies)}
+                    deferMedia={Boolean(homeCards.movies) || typeFilter === 'music'}
                     isCurrent={index === currentIndex}
                     unmuted={Boolean(unmutedIds[banner.id])}
                     onToggleMute={toggleMute}
                     onEnded={handleVideoEnded}
                     onOpen={handleBannerClick}
-                    cardRef={(el) => {
-                      cardRefs.current[banner.id] = el;
-                    }}
-                    videoRef={(el) => {
-                      videoRefs.current[banner.id] = el;
-                    }}
                   />
                 );
               })}

@@ -34,6 +34,18 @@ const MUSIC_SKELETON_SECTION = {
   initialCount: 10,
 };
 
+const LazyMusicVideoBanner = ({ typeFilter = 'music' }) => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
+  useHomeResourceRequest(visible ? ['videoBanners'] : null);
+
+  return (
+    <div ref={sectionRef}>
+      <VideoBanner typeFilter={typeFilter} awaitingResource={!visible} />
+    </div>
+  );
+};
+
 const LazyMusicHomeBlock = ({
   resourceKey,
   categoryNameMusic,
@@ -152,7 +164,7 @@ const Music = () => {
 
                 if (block.type === 'videoBanner') {
                   return (
-                    <VideoBanner
+                    <LazyMusicVideoBanner
                       key={`video-banner-${idx}`}
                       typeFilter={block.typeFilter || 'music'}
                     />

@@ -21,10 +21,7 @@ export function catalogRoutePolicy(pathname, search = '') {
   const isolatedRoute = chatRoute || channelRoute || trillerRoute || trailerRoute || actorDetail || musicRoute;
   const onDemand = home || movieDetail || similarPage || pagedMoviePage || isolatedRoute;
   const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail
-    ? [
-        musicHome ? 'musicHomeMeta' : 'musicCatalog',
-        ...(musicHome ? ['videoBanners'] : []),
-      ]
+    ? [musicHome ? 'musicHomeMeta' : 'musicCatalog']
     : [];
 
   return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, musicHome, musicArtistDetail, onDemand, initialKeys };

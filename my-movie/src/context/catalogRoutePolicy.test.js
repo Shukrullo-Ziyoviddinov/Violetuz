@@ -12,7 +12,7 @@ test.each(['/messages', '/chats/42', '/groups/7', '/triller', '/triller/9'])(
 
 test('music home requests music home metadata and video banners only', () => {
   const policy = catalogRoutePolicy('/music');
-  expect(policy.initialKeys).toEqual(['musicHomeMeta', 'videoBanners']);
+  expect(policy.initialKeys).toEqual(['musicHomeMeta']);
   expect(policy.musicHome).toBe(true);
 });
 
