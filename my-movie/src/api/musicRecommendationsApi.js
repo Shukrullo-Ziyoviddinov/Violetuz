@@ -446,3 +446,82 @@ export const wishlistTypeToContentType = (wishlistType) => {
   if (raw === 'music') return 'music';
   return '';
 };
+
+const normalizePagedRec = (data) => ({
+  items: Array.isArray(data?.items) ? data.items : [],
+  hasMore: Boolean(data?.hasMore),
+  nextOffset: Number(data?.nextOffset) || 0,
+  version: data?.version || null,
+  status: data?.status || 'ready',
+  source: data?.source || 'ready',
+});
+
+export const fetchPagedMusicRecommendationList = async (
+  endpoint,
+  { offset = 0, limit, totalLimit, version, signal } = {}
+) => {
+  const query = new URLSearchParams();
+  query.set('offset', String(Math.max(0, Number(offset) || 0)));
+  if (limit != null) query.set('limit', String(Math.max(1, Number(limit) || 1)));
+  if (totalLimit != null) query.set('totalLimit', String(Math.max(1, Number(totalLimit) || 1)));
+  if (version) query.set('version', String(version));
+
+  const res = await musicRecFetch(`/music-recommendations/${endpoint}?${query.toString()}`, {
+    signal,
+  });
+  return normalizePagedRec(await parseJson(res));
+};
+
+export const fetchPagedViewerMusicCategoryRecommendations = async ({
+  category,
+  contentType,
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit,
+  totalLimit = 120,
+  version,
+  hydrate = false,
+  lazy = true,
+  signal,
+} = {}) => {
+  const categoryKey = String(category || '').trim();
+  if (!categoryKey) throw new Error('categoryNameMusic is required');
+
+  const typeKey = String(contentType || '').trim();
+  const query = new URLSearchParams();
+  query.set('offset', String(Math.max(0, Number(offset) || 0)));
+  if (limit != null) query.set('limit', String(Math.max(1, Number(limit) || 1)));
+  if (totalLimit != null) query.set('totalLimit', String(totalLimit));
+  if (version) query.set('version', String(version));
+  if (typeKey) query.set('contentType', typeKey);
+
+  if (isLoggedIn) {
+    if (hydrate === false) query.set('hydrate', 'false');
+    if (lazy) query.set('lazy', '1');
+    const res = await musicRecFetch(
+      `/music-recommendations/${encodeURIComponent(categoryKey)}?${query.toString()}`,
+      { signal }
+    );
+    return normalizePagedRec(await parseJson(res));
+  }
+
+  const history = localHistory != null ? localHistory : getMusicGuestListenHistory();
+  const res = await musicRecFetch(
+    `/music-recommendations/${encodeURIComponent(categoryKey)}/guest?${query.toString()}`,
+    {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({
+        localHistory: Array.isArray(history) ? history : [],
+        contentType: typeKey || undefined,
+        offset: Math.max(0, Number(offset) || 0),
+        ...(limit != null ? { limit: Math.max(1, Number(limit) || 1) } : {}),
+        ...(totalLimit != null ? { totalLimit } : {}),
+        ...(version ? { version } : {}),
+        hydrate,
+      }),
+    }
+  );
+  return normalizePagedRec(await parseJson(res));
+};

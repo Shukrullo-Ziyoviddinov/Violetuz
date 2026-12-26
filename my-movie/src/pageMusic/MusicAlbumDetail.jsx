@@ -23,10 +23,7 @@ import { formatCount } from '../utils/utils';
 import { fetchChannelById } from '../api/channelsApi';
 import { useIsFollowing } from '../context/FollowingContext';
 import { albumSongToTrack } from '../utils/albumSongToTrack';
-import {
-  useHomeMusicCategoryRecommendations,
-  musicHomeRecKey,
-} from '../hooks/useHomeMusicCategoryRecommendations';
+import { usePagedMusicCategory } from '../hooks/usePagedMusicSections';
 import { wishlistTypeToContentType } from '../api/musicRecommendationsApi';
 import ViewCount from '../components/ViewCount/ViewCount';
 import './MusicDetail.css';
@@ -230,17 +227,30 @@ const MusicAlbumDetail = () => {
 
   const resolvedSection = fromSection || sectionConfig?.id || sectionConfig?.slug;
 
-  const detailRecRequests = useMemo(() => {
-    const category = sectionConfig?.categoryNameMusic;
-    const contentType = wishlistTypeToContentType(
-      sectionConfig?.wishlistType || 'album'
-    );
-    if (!category || !contentType) return [];
-    return [{ category, contentType }];
-  }, [sectionConfig?.categoryNameMusic, sectionConfig?.wishlistType]);
-
-  const { byKey: personalizedByKey, isLoading: recsLoading } =
-    useHomeMusicCategoryRecommendations(detailRecRequests);
+  const trendGridRef = useRef(null);
+  const trendItemRef = useRef(null);
+  const trendScreenRef = useRef(TREND_SKELETON_COUNT);
+  const getTrendLimit = useCallback(
+    () => Math.max(1, trendScreenRef.current || TREND_SKELETON_COUNT),
+    []
+  );
+  const recCategory = sectionConfig?.categoryNameMusic;
+  const recContentType = wishlistTypeToContentType(
+    sectionConfig?.wishlistType || 'album'
+  );
+  const hasRecConfig = Boolean(recCategory && recContentType);
+  const pagedRecs = usePagedMusicCategory({
+    category: recCategory,
+    contentType: recContentType,
+    enabled: hasRecConfig,
+    totalLimit: 120,
+    getLimit: getTrendLimit,
+  });
+  const recsLoading = hasRecConfig && !pagedRecs.hasLoaded && pagedRecs.isLoading;
+  const useRecFallback =
+    !hasRecConfig ||
+    (pagedRecs.hasLoaded && !pagedRecs.hasMore && pagedRecs.items.length === 0);
+  const isAlbumServerPaged = hasRecConfig && !useRecFallback;
 
   const catalogAlbumList = useMemo(() => {
     if (sectionConfig?.categoryNameMusic) {
@@ -250,18 +260,17 @@ const MusicAlbumDetail = () => {
   }, [sectionConfig?.categoryNameMusic, getAlbumsByCategory, topAlbums]);
 
   const albumList = useMemo(() => {
-    const contentType = wishlistTypeToContentType(
-      sectionConfig?.wishlistType || 'album'
-    );
-    const category = sectionConfig?.categoryNameMusic;
-    if (category && contentType) {
-      const personalized =
-        personalizedByKey[musicHomeRecKey(category, contentType)];
-      if (personalized?.length) return personalized;
-      if (recsLoading) return [];
+    if (isAlbumServerPaged) {
+      const byId = new Map((allAlbums || []).map((item) => [String(item.id), item]));
+      const out = [];
+      for (const row of pagedRecs.items) {
+        const found = byId.get(String(row.contentId ?? row.id ?? ''));
+        if (found) out.push(found);
+      }
+      return out;
     }
     return catalogAlbumList;
-  }, [sectionConfig, personalizedByKey, catalogAlbumList, recsLoading]);
+  }, [isAlbumServerPaged, allAlbums, pagedRecs.items, catalogAlbumList]);
 
   const [lyricsModalOpen, setLyricsModalOpen] = useState(false);
   const [lyricsSheetOpen, setLyricsSheetOpen] = useState(false);
@@ -462,13 +471,12 @@ const MusicAlbumDetail = () => {
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
     ((Boolean(albumsLoading) || Boolean(recsLoading)) && albumList.length === 0);
-  const trendGridRef = useRef(null);
-  const trendItemRef = useRef(null);
   const trendScreenCount = useVisibleScreen(
     trendGridRef,
     trendItemRef,
-    showTrendSectionSkeleton ? trendSkeletonItems.length : albumList.length
+    showTrendSectionSkeleton ? trendSkeletonItems.length : albumList.length || TREND_SKELETON_COUNT
   );
+  trendScreenRef.current = trendScreenCount || TREND_SKELETON_COUNT;
   const [trendRenderedCount, setTrendRenderedCount] = useState(0);
 
   useEffect(() => {
@@ -476,10 +484,10 @@ const MusicAlbumDetail = () => {
   }, [id]);
 
   useEffect(() => {
-    if (trendScreenCount > 0) {
+    if (!isAlbumServerPaged && trendScreenCount > 0) {
       setTrendRenderedCount((prev) => (prev < trendScreenCount ? trendScreenCount : prev));
     }
-  }, [trendScreenCount]);
+  }, [isAlbumServerPaged, trendScreenCount]);
 
   const trendEffectiveLimit = Math.min(
     albumList.length,
@@ -487,16 +495,26 @@ const MusicAlbumDetail = () => {
   );
   const visibleAlbumList = showTrendSectionSkeleton
     ? []
-    : albumList.slice(0, trendEffectiveLimit);
+    : isAlbumServerPaged
+      ? albumList
+      : albumList.slice(0, trendEffectiveLimit);
   const hasMoreTrend =
-    !showTrendSectionSkeleton && visibleAlbumList.length < albumList.length;
+    !showTrendSectionSkeleton &&
+    (isAlbumServerPaged ? Boolean(pagedRecs.hasMore) : visibleAlbumList.length < albumList.length);
+  const isFetchingNextTrend = Boolean(isAlbumServerPaged && pagedRecs.isFetchingNextPage);
 
   const { sentinelRef: trendSentinelRef } = useLoadMoreTrigger({
     rootMargin: '200px',
-    watch: visibleAlbumList.length,
-    enabled: !showTrendSectionSkeleton && hasMoreTrend,
+    watch: isAlbumServerPaged
+      ? `${visibleAlbumList.length}:${pagedRecs.items.length}:${isFetchingNextTrend}`
+      : visibleAlbumList.length,
+    enabled: !showTrendSectionSkeleton && hasMoreTrend && !isFetchingNextTrend,
     onLoadMore: () => {
-      const step = Math.max(1, trendScreenCount || TREND_SKELETON_COUNT);
+      const step = Math.max(1, trendScreenRef.current || TREND_SKELETON_COUNT);
+      if (isAlbumServerPaged) {
+        pagedRecs.fetchNextPage(step);
+        return;
+      }
       setTrendRenderedCount((prev) => {
         const base = prev || trendScreenCount || TREND_SKELETON_COUNT;
         return Math.min(albumList.length, base + step);
@@ -1046,6 +1064,10 @@ const MusicAlbumDetail = () => {
                   />
                 );
               })}
+              {!showTrendSectionSkeleton && isFetchingNextTrend &&
+                Array.from({ length: 3 }, (_, idx) => (
+                  <AlbumTrendCardSkeleton key={`album-trend-next-${idx}`} />
+                ))}
             </div>
             {hasMoreTrend && (
               <div ref={trendSentinelRef} aria-hidden="true" style={{ height: 1 }} />

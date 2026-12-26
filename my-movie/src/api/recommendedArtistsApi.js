@@ -218,3 +218,64 @@ export const fetchPopularArtists = async ({ limit = 20 } = {}) => {
     source: data?.source || (artists.length ? 'popular_artists' : 'empty'),
   };
 };
+
+const normalizePagedArtists = (data) => ({
+  items: Array.isArray(data?.items) ? data.items : [],
+  hasMore: Boolean(data?.hasMore),
+  nextOffset: Number(data?.nextOffset) || 0,
+  version: data?.version || null,
+  source: data?.source || 'ready',
+});
+
+export const fetchPagedPublicArtists = async (
+  endpoint,
+  { offset = 0, limit, totalLimit, version, signal } = {}
+) => {
+  const query = new URLSearchParams();
+  query.set('offset', String(Math.max(0, Number(offset) || 0)));
+  if (limit != null) query.set('limit', String(Math.max(1, Number(limit) || 1)));
+  if (totalLimit != null) query.set('totalLimit', String(Math.max(1, Number(totalLimit) || 1)));
+  if (version) query.set('version', String(version));
+
+  const res = await recommendedArtistsFetch(`/recommended-artists/${endpoint}?${query.toString()}`, {
+    signal,
+  });
+  return normalizePagedArtists(await parseJson(res));
+};
+
+export const fetchPagedViewerRecommendedArtists = async ({
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit,
+  totalLimit = 40,
+  version,
+  signal,
+} = {}) => {
+  const query = new URLSearchParams();
+  query.set('offset', String(Math.max(0, Number(offset) || 0)));
+  if (limit != null) query.set('limit', String(Math.max(1, Number(limit) || 1)));
+  if (totalLimit != null) query.set('totalLimit', String(totalLimit));
+  if (version) query.set('version', String(version));
+
+  if (isLoggedIn) {
+    const res = await recommendedArtistsFetch(`/recommended-artists?${query.toString()}`, {
+      signal,
+    });
+    return normalizePagedArtists(await parseJson(res));
+  }
+
+  const history = localHistory != null ? localHistory : getMusicGuestListenHistory();
+  const res = await recommendedArtistsFetch(`/recommended-artists/guest?${query.toString()}`, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      localHistory: Array.isArray(history) ? history : [],
+      offset: Math.max(0, Number(offset) || 0),
+      ...(limit != null ? { limit: Math.max(1, Number(limit) || 1) } : {}),
+      ...(totalLimit != null ? { totalLimit } : {}),
+      ...(version ? { version } : {}),
+    }),
+  });
+  return normalizePagedArtists(await parseJson(res));
+};

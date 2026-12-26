@@ -1,9 +1,10 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import ClipsCards from '../ClipsCards/ClipsCards';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
-import { usePopularClips } from '../../hooks/usePopularClips';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { usePagedMusicEndpoint } from '../../hooks/usePagedMusicSections';
 
 const POPULAR_CLIPS_SECTION = {
   id: 'popular-clips',
@@ -21,9 +22,30 @@ const POPULAR_CLIPS_SECTION = {
  */
 const PopularClips = () => {
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['clips', 'artists'] : null);
-  const { items, loading } = usePopularClips(visible);
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => Math.min(visibleRef.current || 8, 10), []);
+
+  const {
+    items,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePagedMusicEndpoint({
+    queryKey: ['music-popular-clips'],
+    endpoint: 'popular-clips',
+    enabled: visible,
+    maxItems: 10,
+    totalLimit: 20,
+    getLimit,
+  });
   const { allClips, clipsLoading } = useMusicApi();
 
   const displayClips = useMemo(() => {
@@ -38,9 +60,22 @@ const PopularClips = () => {
   }, [allClips, items]);
 
   const waiting =
-    !visible || loading || (items.length > 0 && clipsLoading && displayClips.length === 0);
+    !visible ||
+    ((!hasLoaded || isLoading) && displayClips.length === 0) ||
+    (items.length > 0 && clipsLoading && displayClips.length === 0);
 
-  if (visible && !waiting && displayClips.length === 0) return null;
+  const onLoadMore = useCallback(
+    (limit) => {
+      const step = Math.min(
+        Math.max(1, Number(limit) || visibleRef.current || 8),
+        Math.max(0, 10 - items.length)
+      );
+      if (step > 0) fetchNextPage(step);
+    },
+    [fetchNextPage, items.length]
+  );
+
+  if (visible && !waiting && displayClips.length === 0 && !hasMore) return null;
 
   return (
     <div ref={sectionRef}>
@@ -50,6 +85,14 @@ const PopularClips = () => {
           data: waiting ? [] : displayClips,
         }}
         isLoading={waiting}
+        serverPaging={{
+          containerRef,
+          firstCardRef,
+          visibleCount,
+          hasMore,
+          isFetchingNextPage,
+          onLoadMore,
+        }}
       />
     </div>
   );

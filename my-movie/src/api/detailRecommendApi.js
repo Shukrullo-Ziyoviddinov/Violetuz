@@ -130,3 +130,59 @@ export const fetchViewerDetailClips = async ({
   });
   return { resultType: 'klip', items: clipsFrom(data) };
 };
+
+export const fetchPagedViewerDetailRecommend = async ({
+  pageType,
+  pageId,
+  expectedResultType = 'music',
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit,
+  version,
+  signal,
+} = {}) => {
+  const type = String(pageType || '').trim();
+  const id = String(pageId ?? '').trim();
+  const filterFn = expectedResultType === 'klip' ? isClip : isSong;
+  const rowsFn = expectedResultType === 'klip' ? clipRows : musicRows;
+
+  let data;
+  if (isLoggedIn) {
+    const params = new URLSearchParams({
+      type,
+      id,
+      offset: String(Math.max(0, Number(offset) || 0)),
+    });
+    if (limit != null) params.set('limit', String(Math.max(1, Number(limit) || 1)));
+    if (version) params.set('version', String(version));
+    const res = await detailRecommendFetch(`/detail-recommend?${params.toString()}`, { signal });
+    data = await parseJson(res);
+  } else {
+    const history = localHistory != null ? localHistory : getListenHistory();
+    const res = await detailRecommendFetch('/detail-recommend/guest', {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({
+        type,
+        id: pageId,
+        localHistory: rowsFn(history),
+        offset: Math.max(0, Number(offset) || 0),
+        ...(limit != null ? { limit: Math.max(1, Number(limit) || 1) } : {}),
+        ...(version ? { version } : {}),
+      }),
+    });
+    data = await parseJson(res);
+  }
+
+  const rawItems = data?.resultType === expectedResultType && Array.isArray(data?.items)
+    ? data.items.filter(filterFn)
+    : [];
+
+  return {
+    items: rawItems,
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number(data?.nextOffset) || 0,
+    version: data?.version || null,
+  };
+};

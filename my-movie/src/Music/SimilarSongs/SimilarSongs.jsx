@@ -1,13 +1,19 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useSimilarSongs } from '../../services/similarSongsService';
-import { useDetailRecommendSongs } from '../../hooks/useDetailRecommendSongs';
+import { usePagedMusicHomeFeed } from '../../hooks/useMusicHomeFeed';
+import {
+  usePagedSimilarMusic,
+  usePagedDetailRecommend,
+} from '../../hooks/usePagedMusicSections';
 import { useMusicApi } from '../../context/MusicApiContext';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
@@ -158,23 +164,72 @@ const SimilarSongs = ({
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
-  const { getArtistById } = useMusicApi();
+  const { allMusic, musicLoading, getArtistById } = useMusicApi();
 
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   const item = music || album || klip;
   const detailRecommend = source === 'detailRecommend';
-  const { items: similarSongs, isLoading: similarLoading } = useSimilarSongs(
-    detailRecommend || !visible ? null : item,
+  const homeFeedMode = source === 'homeFeed';
+  const musicSimilarMode = !detailRecommend && !homeFeedMode && music?.type === 'music';
+  const isServerPaged = detailRecommend || homeFeedMode || musicSimilarMode;
+
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current || DEFAULT_SKELETON_COUNT, []);
+
+  const { items: localSongs, isLoading: localLoading } = useSimilarSongs(
+    isServerPaged || !visible ? null : item,
     { source }
   );
-  const { items: recommendedSongs, isLoading: recommendLoading } = useDetailRecommendSongs({
-    enabled: detailRecommend && visible,
+
+  const pagedDetail = usePagedDetailRecommend({
     pageType: klip?.type,
     pageId: klip?.id,
+    expectedResultType: 'music',
+    enabled: detailRecommend && visible,
+    getLimit,
   });
-  const songs = detailRecommend ? recommendedSongs : similarSongs;
-  const isLoading = detailRecommend ? recommendLoading : similarLoading;
+  const pagedHomeFeed = usePagedMusicHomeFeed({
+    enabled: homeFeedMode && visible,
+    maxItems: 12,
+    getLimit,
+  });
+  const pagedSimilar = usePagedSimilarMusic({
+    id: music?.id,
+    type: 'music',
+    enabled: musicSimilarMode && visible,
+    getLimit,
+  });
+
+  const activePaged = detailRecommend
+    ? pagedDetail
+    : homeFeedMode
+    ? pagedHomeFeed
+    : pagedSimilar;
+
+  const joinedServerSongs = useMemo(() => {
+    if (!isServerPaged) return [];
+    if (musicSimilarMode) return activePaged.items;
+    const byId = new Map(
+      (Array.isArray(allMusic) ? allMusic : []).map((track) => [String(track.id), track])
+    );
+    const out = [];
+    for (const row of activePaged.items) {
+      const track = byId.get(String(row.contentId ?? row.id ?? ''));
+      if (track) out.push(track);
+    }
+    return out;
+  }, [activePaged.items, allMusic, isServerPaged, musicSimilarMode]);
+
+  const songs = isServerPaged ? joinedServerSongs : localSongs;
+  const isLoading = isServerPaged
+    ? ((!activePaged.hasLoaded && activePaged.isLoading) ||
+      (!musicSimilarMode && activePaged.items.length > 0 && musicLoading && joinedServerSongs.length === 0))
+    : localLoading;
 
   const getTitleText = (song) => {
     if (!song?.title) return '';
@@ -211,18 +266,33 @@ const SimilarSongs = ({
     Boolean(forceSkeleton) ||
     (Boolean(isLoading) && songs.length === 0);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems: shownSongs,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: songs,
-    isWaiting: showSectionSkeleton,
+  const localPaging = useHorizontalSlicePaging({
+    items: isServerPaged ? [] : songs,
+    isWaiting: isServerPaged || showSectionSkeleton,
     fallbackStep: DEFAULT_SKELETON_COUNT,
   });
+
+  const { notifyNearEnd: notifyServerNearEnd } = useLoadMoreTrigger({
+    enabled: Boolean(
+      isServerPaged &&
+      !showSectionSkeleton &&
+      activePaged.hasMore &&
+      !activePaged.isFetchingNextPage
+    ),
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || DEFAULT_SKELETON_COUNT);
+      activePaged.fetchNextPage(step);
+    },
+  });
+
+  const activeContainerRef = isServerPaged ? containerRef : localPaging.containerRef;
+  const activeFirstCardRef = isServerPaged ? firstCardRef : localPaging.firstCardRef;
+  const shownSongs = isServerPaged ? (showSectionSkeleton ? [] : songs) : localPaging.shownItems;
+  const hasMore = isServerPaged ? Boolean(activePaged.hasMore) : localPaging.hasMore;
+  const pendingSlots = isServerPaged
+    ? (!showSectionSkeleton && hasMore ? Math.max(1, visibleCount || DEFAULT_SKELETON_COUNT) : 0)
+    : localPaging.pendingSlots;
+  const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
   const itemsToRender = showSectionSkeleton ? skeletonItems : shownSongs;
   const showTitleSkeleton = showSectionSkeleton;
@@ -231,10 +301,10 @@ const SimilarSongs = ({
   if (album && album.type !== 'musicAlbom') return null;
   if (klip && klip.type !== 'klip' && klip.type !== 'konsert') return null;
   if (visible && !item && !showSectionSkeleton) return null;
-  if (visible && !showSectionSkeleton && !songs.length) return null;
+  if (visible && !showSectionSkeleton && !songs.length && !hasMore) return null;
 
   const renderCard = (song, index) => {
-    const refProp = index === 0 ? firstCardRef : undefined;
+    const refProp = index === 0 ? activeFirstCardRef : undefined;
     if (song._skeleton) {
       return <SimilarSongSkeletonCard key={song.id} id={song.id} cardRef={refProp} />;
     }
@@ -260,7 +330,7 @@ const SimilarSongs = ({
       className="similar-songs"
       aria-busy={showSectionSkeleton || isLoading || undefined}
     >
-      <div ref={containerRef} className="similar-songs-container">
+      <div ref={activeContainerRef} className="similar-songs-container">
         {showTitleSkeleton ? (
           <SkeletonLoader
             variant="similar-songs-title"
@@ -280,7 +350,7 @@ const SimilarSongs = ({
                 <SimilarSongSkeletonCard
                   key={`similar-songs-pending-${index}`}
                   id={`similar-songs-pending-${index}`}
-                  cardRef={shownSongs.length === 0 && index === 0 ? firstCardRef : undefined}
+                  cardRef={shownSongs.length === 0 && index === 0 ? activeFirstCardRef : undefined}
                 />
               ))}
           </HorizontalScroll>

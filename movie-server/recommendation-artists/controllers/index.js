@@ -9,6 +9,10 @@
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
 const {
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
+const {
   getRecommendedArtists,
   getTrendingArtists,
 } = require('../services/artistWatchCount.service');
@@ -19,14 +23,28 @@ const {
 } = require('../services/guestRecommendedArtists.service');
 const { scoringWeights } = require('../config/scoringWeights');
 
+const artistKey = (item) => String(item?.artistId ?? item?.id ?? '');
+
 /**
  * GET /api/recommended-artists
  */
 const listRecommendedArtists = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getRecommendedArtists(req.authUser._id, {
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
     minScore: req.query?.minScore,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.artists || [], {
+      offset,
+      limit,
+      version,
+      getKey: artistKey,
+    });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -37,11 +55,25 @@ const listRecommendedArtists = asyncHandler(async (req, res) => {
  * Auth YO‘Q. DB’ga yozilmaydi — localHistory → distinct artist scores.
  */
 const postGuestRecommendedArtists = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined || req.body?.offset !== undefined;
   const result = await getGuestRecommendedArtists({
     localHistory: req.body?.localHistory,
-    limit: req.body?.limit ?? req.query?.limit,
+    limit: hasOffset
+      ? (req.body?.totalLimit ?? req.query?.totalLimit)
+      : (req.body?.limit ?? req.query?.limit),
     minScore: req.body?.minScore ?? req.query?.minScore,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query, req.body);
+    const page = paginateArray(result.artists || [], {
+      offset,
+      limit,
+      version,
+      getKey: artistKey,
+    });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -51,10 +83,21 @@ const postGuestRecommendedArtists = asyncHandler(async (req, res) => {
  * Public global trending artists.
  */
 const listTrendingArtists = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getTrendingArtists({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
     windowDays: req.query?.windowDays,
   });
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.artists || [], {
+      offset,
+      limit,
+      version,
+      getKey: artistKey,
+    });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
   return sendSuccess(res, { data: result });
 });
 
@@ -63,10 +106,21 @@ const listTrendingArtists = asyncHandler(async (req, res) => {
  * Public Top-N artists leaderboard (default 10).
  */
 const listTopArtists = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getTopArtists({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
     windowDays: req.query?.windowDays,
   });
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.artists || [], {
+      offset,
+      limit,
+      version,
+      getKey: artistKey,
+    });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
   return sendSuccess(res, { data: result });
 });
 
@@ -75,10 +129,21 @@ const listTopArtists = asyncHandler(async (req, res) => {
  * Public weekly Top-N (rolling 7 days).
  */
 const listWeeklyTopArtists = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getWeeklyTopArtists({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
     windowDays: req.query?.windowDays,
   });
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.artists || [], {
+      offset,
+      limit,
+      version,
+      getKey: artistKey,
+    });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
   return sendSuccess(res, { data: result });
 });
 
@@ -87,9 +152,20 @@ const listWeeklyTopArtists = asyncHandler(async (req, res) => {
  * Public Mashhur artistlar (rolling 30 days, limit 20). Oyna configdan.
  */
 const listPopularArtists = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getPopularArtists({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
   });
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.artists || [], {
+      offset,
+      limit,
+      version,
+      getKey: artistKey,
+    });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
   return sendSuccess(res, { data: result });
 });
 

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useRef, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -45,10 +45,7 @@ import { mixSectionLabel } from '../Music/YourMixes/mixSectionLabel';
 import { takeMixTrack } from '../Music/YourMixes/mixPlaybackQueue';
 import useImmersiveSheetDrag from '../hooks/useImmersiveSheetDrag';
 import '../Music/YourMixes/YourMixes.css';
-import {
-  useHomeMusicCategoryRecommendations,
-  musicHomeRecKey,
-} from '../hooks/useHomeMusicCategoryRecommendations';
+import { usePagedMusicCategory } from '../hooks/usePagedMusicSections';
 import './VideoPage.css';
 
 const formatGenreLabel = (genre) => {
@@ -257,46 +254,51 @@ const VideoPage = () => {
     getConcertsByCategory,
   ]);
 
-  const detailRecRequests = useMemo(() => {
-    const category = String(video?.categoryNameMusic || '').trim();
-    if (!category || !video) return [];
-    return [
-      {
-        category,
-        contentType: isConcertVideo ? 'concert' : 'clip',
-      },
-    ];
-  }, [video, isConcertVideo]);
-
-  const { byKey: personalizedByKey, isLoading: recsLoading } =
-    useHomeMusicCategoryRecommendations(detailRecRequests);
+  const trendGridRef = useRef(null);
+  const trendItemRef = useRef(null);
+  const trendScreenRef = useRef(TREND_SKELETON_COUNT);
+  const getTrendLimit = useCallback(
+    () => Math.max(1, trendScreenRef.current || TREND_SKELETON_COUNT),
+    []
+  );
+  const recCategory = String(video?.categoryNameMusic || '').trim();
+  const recContentType = isConcertVideo ? 'concert' : 'clip';
+  const hasRecConfig = Boolean(recCategory && video);
+  const pagedRecs = usePagedMusicCategory({
+    category: recCategory,
+    contentType: recContentType,
+    enabled: hasRecConfig,
+    totalLimit: 120,
+    getLimit: getTrendLimit,
+  });
+  const recsLoading = hasRecConfig && !pagedRecs.hasLoaded && pagedRecs.isLoading;
+  const useRecFallback =
+    !hasRecConfig ||
+    (pagedRecs.hasLoaded && !pagedRecs.hasMore && pagedRecs.items.length === 0);
+  const isRelatedServerPaged = hasRecConfig && !useRecFallback;
 
   const relatedMeta = useMemo(() => {
-    const category = String(video?.categoryNameMusic || '').trim();
-    const contentType = isConcertVideo ? 'concert' : 'clip';
-    if (category && video) {
-      const personalized =
-        personalizedByKey[musicHomeRecKey(category, contentType)];
-      if (personalized?.length) {
-        return {
-          ...catalogRelatedMeta,
-          list: personalized,
-        };
+    if (isRelatedServerPaged) {
+      const sourceCatalog = isConcertVideo ? allConcerts : allClips;
+      const byId = new Map((sourceCatalog || []).map((item) => [String(item.id), item]));
+      const out = [];
+      for (const row of pagedRecs.items) {
+        const found = byId.get(String(row.contentId ?? row.id ?? ''));
+        if (found) out.push(found);
       }
-      if (recsLoading) {
-        return {
-          ...catalogRelatedMeta,
-          list: [],
-        };
-      }
+      return {
+        ...catalogRelatedMeta,
+        list: out,
+      };
     }
     return catalogRelatedMeta;
   }, [
-    video,
+    isRelatedServerPaged,
     isConcertVideo,
-    personalizedByKey,
+    allConcerts,
+    allClips,
+    pagedRecs.items,
     catalogRelatedMeta,
-    recsLoading,
   ]);
 
   const relatedList = Array.isArray(relatedMeta.list) ? relatedMeta.list : [];
@@ -340,13 +342,14 @@ const VideoPage = () => {
       Boolean(videosLoading) ||
       Boolean(recsLoading)) &&
       relatedList.length === 0);
-  const trendGridRef = useRef(null);
-  const trendItemRef = useRef(null);
   const trendScreenCount = useVisibleScreen(
     trendGridRef,
     trendItemRef,
-    showTrendSectionSkeleton || listResetting ? trendSkeletonItems.length : filteredRelatedList.length
+    showTrendSectionSkeleton || listResetting
+      ? trendSkeletonItems.length
+      : filteredRelatedList.length || TREND_SKELETON_COUNT
   );
+  trendScreenRef.current = trendScreenCount || TREND_SKELETON_COUNT;
   const [trendRenderedCount, setTrendRenderedCount] = useState(0);
 
   useEffect(() => {
@@ -354,10 +357,10 @@ const VideoPage = () => {
   }, [id, selectedGenre]);
 
   useEffect(() => {
-    if (trendScreenCount > 0) {
+    if (!isRelatedServerPaged && trendScreenCount > 0) {
       setTrendRenderedCount((prev) => (prev < trendScreenCount ? trendScreenCount : prev));
     }
-  }, [trendScreenCount]);
+  }, [isRelatedServerPaged, trendScreenCount]);
 
   const trendEffectiveLimit = Math.min(
     filteredRelatedList.length,
@@ -366,18 +369,29 @@ const VideoPage = () => {
   const visibleRelatedList =
     showTrendSectionSkeleton || listResetting
       ? []
-      : filteredRelatedList.slice(0, trendEffectiveLimit);
+      : isRelatedServerPaged
+        ? filteredRelatedList
+        : filteredRelatedList.slice(0, trendEffectiveLimit);
   const hasMoreTrend =
     !showTrendSectionSkeleton &&
     !listResetting &&
-    visibleRelatedList.length < filteredRelatedList.length;
+    (isRelatedServerPaged
+      ? Boolean(pagedRecs.hasMore)
+      : visibleRelatedList.length < filteredRelatedList.length);
+  const isFetchingNextRelated = Boolean(isRelatedServerPaged && pagedRecs.isFetchingNextPage);
 
   const { sentinelRef: trendSentinelRef } = useLoadMoreTrigger({
     rootMargin: '200px',
-    watch: visibleRelatedList.length,
-    enabled: !showTrendSectionSkeleton && !listResetting && hasMoreTrend,
+    watch: isRelatedServerPaged
+      ? `${visibleRelatedList.length}:${pagedRecs.items.length}:${isFetchingNextRelated}`
+      : visibleRelatedList.length,
+    enabled: !showTrendSectionSkeleton && !listResetting && hasMoreTrend && !isFetchingNextRelated,
     onLoadMore: () => {
-      const step = Math.max(1, trendScreenCount || TREND_SKELETON_COUNT);
+      const step = Math.max(1, trendScreenRef.current || TREND_SKELETON_COUNT);
+      if (isRelatedServerPaged) {
+        pagedRecs.fetchNextPage(step);
+        return;
+      }
       setTrendRenderedCount((prev) => {
         const base = prev || trendScreenCount || TREND_SKELETON_COUNT;
         return Math.min(filteredRelatedList.length, base + step);
@@ -687,6 +701,10 @@ const VideoPage = () => {
                 cardRef={index === 0 ? trendItemRef : undefined}
               />
             ))}
+        {!showTrendSectionSkeleton && !listResetting && isFetchingNextRelated &&
+          Array.from({ length: 3 }, (_, idx) => (
+            <VideoTrendCardSkeleton key={`video-related-next-${idx}`} />
+          ))}
       </div>
       {hasMoreTrend && (
         <div ref={trendSentinelRef} aria-hidden="true" style={{ height: 1 }} />

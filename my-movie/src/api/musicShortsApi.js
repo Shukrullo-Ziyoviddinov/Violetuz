@@ -20,17 +20,25 @@ export const normalizeMusicShortsPayload = (payload) => {
   return list.filter(isMusicShortLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url, { credentials: 'include' });
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, { credentials: 'include', signal });
   if (!res.ok) {
     throw new Error(`Music shorts API error: ${res.status}`);
   }
   return res.json();
 };
 
-export const fetchAllMusicShorts = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/music-shorts`);
+export const fetchAllMusicShorts = async ({ signal } = {}) => {
+  const data = await fetchJson(`${API_BASE_URL}/music-shorts`, signal);
   return normalizeMusicShortsPayload(data);
+};
+
+export const fetchMusicShortsByIds = async (ids, signal) => {
+  const query = new URLSearchParams({ ids: ids.join(','), view: 'home' });
+  const wanted = new Set(ids.map(String));
+  return normalizeMusicShortsPayload(
+    await fetchJson(`${API_BASE_URL}/music-shorts?${query}`, signal)
+  ).filter((short) => wanted.has(String(short.id)));
 };
 
 export const fetchMusicShortsByArtist = async (artistId) => {

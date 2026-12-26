@@ -91,3 +91,59 @@ test('failed Home shelf offers retry without downloading the full Shorts catalog
     global.fetch = originalFetch;
   }
 });
+
+test('Music Home Shorts pages visible windows from /music-shorts without MAX_ACTIVE queue', async () => {
+  const originalFetch = global.fetch;
+  const originalObserver = global.IntersectionObserver;
+  global.IntersectionObserver = class { observe() {} disconnect() {} };
+  global.fetch = jest.fn(async (url) => ({
+    ok: true,
+    json: async () => url.includes('/shorts-reco/shelf')
+      ? { items: [{ id: 12 }, { id: 5 }, { id: 19 }, { id: 2 }] }
+      : {
+        data: url.includes('12%2C5')
+          ? [
+            { id: 5, musicId: 201, contentType: 'music', video: { uz: '/five.mp4' } },
+            { id: 12, musicId: 202, contentType: 'klip', video: { uz: '/twelve.mp4' } },
+          ]
+          : [
+            { id: 2, musicId: 203, contentType: 'konsert', video: { uz: '/two.mp4' } },
+            { id: 19, musicId: 204, contentType: 'music', video: { uz: '/nineteen.mp4' } },
+          ],
+      },
+  }));
+  const client = new QueryClient();
+  try {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <HomeResourcesContext.Provider value={{ home: false, keys: [], request: jest.fn() }}>
+          <HomeShorts source="music" variant="secondary" />
+        </HomeResourcesContext.Provider>
+      </QueryClientProvider>
+    );
+    await waitFor(() =>
+      expect(view.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+        '/shorts?shortId=12',
+        '/shorts?shortId=5',
+      ])
+    );
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/shorts-reco/shelf?type=musicshorts&block=1&limit=10',
+      '/api/music-shorts?ids=12%2C5&view=home',
+    ]);
+    fireEvent.click(view.getByRole('button', { name: 'Scroll right' }));
+    await waitFor(() =>
+      expect(view.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+        '/shorts?shortId=12',
+        '/shorts?shortId=5',
+        '/shorts?shortId=19',
+        '/shorts?shortId=2',
+      ])
+    );
+    expect(fetch.mock.calls[2][0]).toBe('/api/music-shorts?ids=19%2C2&view=home');
+  } finally {
+    client.clear();
+    global.fetch = originalFetch;
+    global.IntersectionObserver = originalObserver;
+  }
+});

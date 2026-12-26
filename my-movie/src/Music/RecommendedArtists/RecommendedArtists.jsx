@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
@@ -6,10 +6,13 @@ import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
-import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import FollowingButton from '../../Music/FollowingButton/FollowingButton';
-import { useRecommendedArtistsRanking } from '../../hooks/useRecommendedArtistsRanking';
-import { useTrendingArtistsRanking } from '../../hooks/useTrendingArtistsRanking';
+import {
+  usePagedRecommendedArtists,
+  usePagedArtistEndpoint,
+} from '../../hooks/usePagedMusicSections';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady } from '../../store/slices/userSlice';
 import './RecommendedArtists.css';
@@ -50,45 +53,87 @@ const mergeArtistsByPersonalAndTrending = (catalogArtists, ranked, trending) => 
   for (const row of rankedList) pushId(row?.artistId);
   for (const row of trendingList) pushId(row?.artistId);
 
-  return ordered.length ? ordered : unique;
+  return ordered;
 };
 
 const RecommendedArtists = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['artists'] : null);
   const { allArtists, artistsLoading } = useMusicApi();
   const authReady = useAppSelector(selectAuthReady);
-  const { ranked, loading: rankingLoading } = useRecommendedArtistsRanking(visible);
-  const { trending, loading: trendingLoading } = useTrendingArtistsRanking(visible);
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current || 8, []);
 
-  const displayArtists = useMemo(
-    () => mergeArtistsByPersonalAndTrending(allArtists, ranked, trending),
-    [allArtists, ranked, trending]
-  );
+  const {
+    items: ranked,
+    hasMore: recHasMore,
+    hasLoaded: recHasLoaded,
+    isLoading: rankingLoading,
+    isFetchingNextPage: recFetchingNext,
+    fetchNextPage: recFetchNext,
+  } = usePagedRecommendedArtists({
+    enabled: visible,
+    totalLimit: 40,
+    getLimit,
+  });
+
+  const needTrending = Boolean(visible && recHasLoaded && !recHasMore);
+  const {
+    items: trending,
+    hasMore: trendHasMore,
+    hasLoaded: trendHasLoaded,
+    isLoading: trendingLoading,
+    isFetchingNextPage: trendFetchingNext,
+    fetchNextPage: trendFetchNext,
+  } = usePagedArtistEndpoint({
+    queryKey: ['music-trending-artists', 40],
+    endpoint: 'trending',
+    enabled: needTrending,
+    totalLimit: 40,
+    getLimit,
+  });
+
+  const displayArtists = useMemo(() => {
+    const merged = mergeArtistsByPersonalAndTrending(allArtists, ranked, trending);
+    if (merged.length > 0) return merged;
+    if (needTrending && trendHasLoaded) return uniqueArtistsById(allArtists);
+    return [];
+  }, [allArtists, ranked, trending, needTrending, trendHasLoaded]);
+
   // Login + guest: shaxsiy ranking kelguncha skeleton (trending flash yo‘q)
-  // Merge tartibi o‘zgarmaydi: shaxsiy → trending
-  const waitingPersonalized = !authReady || rankingLoading;
+  const waitingPersonalized = !authReady || (!recHasLoaded && rankingLoading);
+  const waitingTrendingFallback =
+    needTrending && ranked.length === 0 && !trendHasLoaded && trendingLoading;
   const waitingAny =
     !visible ||
     waitingPersonalized ||
-    trendingLoading ||
+    waitingTrendingFallback ||
     (displayArtists.length === 0 && artistsLoading);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems: shownArtists,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: displayArtists,
-    isWaiting: waitingAny,
-    fallbackStep: 8,
+  const hasMore = recHasMore || (needTrending ? trendHasMore : false);
+  const isFetchingNextPage = recFetchingNext || trendFetchingNext;
+  const pendingSlots = !waitingAny && hasMore ? Math.max(1, visibleCount || 8) : 0;
+
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: visible && !waitingAny && hasMore && !isFetchingNextPage,
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || 8);
+      if (recHasMore) {
+        recFetchNext(step);
+      } else if (trendHasMore) {
+        trendFetchNext(step);
+      }
+    },
   });
+
+  const shownArtists = waitingAny ? [] : displayArtists;
 
   const handleArtistClick = (artistId) => {
     navigate(`/music/artist/${artistId}`);

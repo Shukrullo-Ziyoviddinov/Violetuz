@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
@@ -7,23 +7,45 @@ import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
-import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
-import { usePopularArtists } from '../../hooks/usePopularArtists';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
+import { usePagedArtistEndpoint } from '../../hooks/usePagedMusicSections';
 import '../RecommendedArtists/RecommendedArtists.css';
 
 /**
  * Mashhur artistlar — thin product wrapper (30 kun, limit 20).
  * Kartochka UI: Tavsiya etilgan artistlar bilan bir xil (+ Following).
- * Data: usePopularArtists — TopArtistsCarousel / rank PNG emas.
+ * Data: usePagedArtistEndpoint('popular') — TopArtistsCarousel / rank PNG emas.
  */
 const PopularArtists = () => {
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { allArtists, artistsLoading } = useMusicApi();
-  const { items, loading } = usePopularArtists(20, visible);
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current || 8, []);
+
+  const {
+    items,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePagedArtistEndpoint({
+    queryKey: ['music-popular-artists', 20],
+    endpoint: 'popular',
+    enabled: visible,
+    maxItems: 20,
+    totalLimit: 20,
+    getLimit,
+  });
 
   const displayArtists = useMemo(() => {
     const byId = new Map((allArtists || []).map((a) => [String(a.id), a]));
@@ -38,23 +60,22 @@ const PopularArtists = () => {
 
   const waiting =
     !visible ||
-    loading ||
+    ((!hasLoaded || isLoading) && displayArtists.length === 0) ||
     (items.length > 0 && artistsLoading && displayArtists.length === 0);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems: shownArtists,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: displayArtists,
-    isWaiting: waiting,
-    fallbackStep: 8,
+  const pendingSlots = !waiting && hasMore ? Math.max(1, visibleCount || 8) : 0;
+
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: visible && !waiting && hasMore && !isFetchingNextPage,
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || 8);
+      fetchNextPage(step);
+    },
   });
 
-  if (visible && !waiting && displayArtists.length === 0) return null;
+  const shownArtists = waiting ? [] : displayArtists;
+
+  if (visible && !waiting && displayArtists.length === 0 && !hasMore) return null;
 
   const renderSkeletonCard = (key, refProp) => (
     <div

@@ -606,7 +606,15 @@ const validateMusicShortIdParam = (req, _res, next) => {
 };
 
 const validateMusicShortListQuery = (req, _res, next) => {
-  const { contentType, artistId, musicId, movieId } = req.query;
+  const { contentType, artistId, musicId, movieId, ids } = req.query;
+
+  if (ids != null) {
+    const list = String(ids).split(',').map((v) => Number(v.trim()));
+    if (list.length === 0 || list.length > 50 || list.some((n) => !Number.isSafeInteger(n) || n <= 0)) {
+      return next(badRequest('ids query must be 1..50 positive integers.'));
+    }
+    req.query.ids = list.join(',');
+  }
 
   if (contentType != null) {
     const normalized = String(contentType).trim().toLowerCase();

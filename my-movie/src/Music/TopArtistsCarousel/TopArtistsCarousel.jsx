@@ -4,6 +4,7 @@ import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import '../TopArtist/TopArtist.css';
 
@@ -25,6 +26,7 @@ const TopArtistsCarousel = ({
   loading = false,
   rankSrc,
   skeletonKey = 'top-artist',
+  serverPaging = null,
 }) => {
   const navigate = useNavigate();
   const { allArtists, artistsLoading } = useMusicApi();
@@ -47,20 +49,33 @@ const TopArtistsCarousel = ({
   const isWaiting =
     loading || (items.length > 0 && artistsLoading && displayArtists.length === 0);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems: shownArtists,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: displayArtists,
-    isWaiting,
+  const isServerPaged = Boolean(serverPaging);
+  const localPaging = useHorizontalSlicePaging({
+    items: isServerPaged ? [] : displayArtists,
+    isWaiting: isServerPaged || isWaiting,
     fallbackStep: 8,
   });
 
-  if (!isWaiting && displayArtists.length === 0) return null;
+  const { notifyNearEnd: notifyServerNearEnd } = useLoadMoreTrigger({
+    enabled: Boolean(
+      isServerPaged &&
+      !isWaiting &&
+      serverPaging?.hasMore &&
+      !serverPaging?.isFetchingNextPage
+    ),
+    onLoadMore: (limit) => serverPaging?.onLoadMore?.(limit),
+  });
+
+  const containerRef = isServerPaged ? serverPaging.containerRef : localPaging.containerRef;
+  const firstCardRef = isServerPaged ? serverPaging.firstCardRef : localPaging.firstCardRef;
+  const shownArtists = isServerPaged ? (isWaiting ? [] : displayArtists) : localPaging.shownItems;
+  const hasMore = isServerPaged ? Boolean(serverPaging.hasMore) : localPaging.hasMore;
+  const pendingSlots = isServerPaged
+    ? (!isWaiting && hasMore ? Math.max(1, serverPaging.visibleCount || 8) : 0)
+    : localPaging.pendingSlots;
+  const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
+
+  if (!isWaiting && displayArtists.length === 0 && !hasMore) return null;
 
   const renderSkeletonCard = (key, refProp) => (
     <div

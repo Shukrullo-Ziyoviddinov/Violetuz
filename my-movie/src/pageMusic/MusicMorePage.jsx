@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useContentLanguage } from '../context/ContentLanguageContext';
@@ -6,12 +6,12 @@ import { useWishlist } from '../context/WishlistContext';
 import { useMusicApi } from '../context/MusicApiContext';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
+import { wishlistTypeToContentType } from '../api/musicRecommendationsApi';
+import { usePagedMusicHomeFeed } from '../hooks/useMusicHomeFeed';
 import {
-  fetchMostListenedMusic,
-  fetchPopularAlbums,
-  fetchPopularClips,
-} from '../api/musicRecommendationsApi';
-import { useMusicHomeFeed } from '../hooks/useMusicHomeFeed';
+  usePagedMusicCategory,
+  usePagedMusicEndpoint,
+} from '../hooks/usePagedMusicSections';
 import { useRecentlyUploadedMusic } from '../hooks/useRecentlyUploadedMusic';
 import MusicFilter from '../Music/MusicFilter/MusicFilter';
 import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
@@ -422,8 +422,17 @@ const MusicMorePage = () => {
   const [searchParams] = useSearchParams();
   const isForYouMusicPage = section === 'sizga-mos-musiqalar';
   const fromSearchForYou = isForYouMusicPage && searchParams.get('from') === 'search';
-  const { items: forYouFeed, isLoading: forYouFeedLoading } = useMusicHomeFeed({
+  const gridRef = useRef(null);
+  const itemRef = useRef(null);
+  const screenCountRef = useRef(SKELETON_COUNT);
+  const getLimit = useCallback(
+    () => Math.max(1, screenCountRef.current || SKELETON_COUNT),
+    []
+  );
+
+  const pagedForYou = usePagedMusicHomeFeed({
     enabled: isForYouMusicPage,
+    getLimit,
   });
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
@@ -455,66 +464,80 @@ const MusicMorePage = () => {
     isAggregate,
   } = config;
 
-  const [popularRanked, setPopularRanked] = useState([]);
-  const [popularLoading, setPopularLoading] = useState(false);
   const isPopularRanked = Boolean(
     config.isPopularAlbums || config.isPopularClips || config.isMostListened
   );
+  const popularEndpoint = config.isPopularClips
+    ? 'popular-clips'
+    : config.isMostListened
+      ? 'most-listened'
+      : 'popular-albums';
+  const popularQueryKey = useMemo(
+    () => ['music-more-popular', popularEndpoint],
+    [popularEndpoint]
+  );
+  const pagedPopular = usePagedMusicEndpoint({
+    queryKey: popularQueryKey,
+    endpoint: popularEndpoint,
+    enabled: isPopularRanked,
+    totalLimit: 100,
+    getLimit,
+  });
 
-  useEffect(() => {
-    if (!isPopularRanked) {
-      setPopularRanked([]);
-      setPopularLoading(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setPopularLoading(true);
-    (async () => {
-      try {
-        const data = config.isPopularClips
-          ? await fetchPopularClips()
-          : config.isMostListened
-            ? await fetchMostListenedMusic()
-            : await fetchPopularAlbums();
-        const list = Array.isArray(data?.items) ? data.items : [];
-        if (!cancelled) setPopularRanked(list);
-      } catch {
-        if (!cancelled) setPopularRanked([]);
-      } finally {
-        if (!cancelled) setPopularLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isPopularRanked, config.isPopularAlbums, config.isPopularClips, config.isMostListened]);
+  const recContentType = wishlistTypeToContentType(wishlistType);
+  const isCategoryRecSection = Boolean(
+    categoryNameMusic && !isAggregate && !isForYouMusicPage && !isPopularRanked && recContentType
+  );
+  const pagedCategory = usePagedMusicCategory({
+    category: categoryNameMusic,
+    contentType: recContentType,
+    enabled: isCategoryRecSection,
+    totalLimit: 120,
+    getLimit,
+  });
+
+  const useCategoryFallback =
+    isCategoryRecSection &&
+    pagedCategory.hasLoaded &&
+    !pagedCategory.hasMore &&
+    pagedCategory.items.length === 0;
+
+  const isServerPagedActive = Boolean(
+    isForYouMusicPage || isPopularRanked || (isCategoryRecSection && !useCategoryFallback)
+  );
+  const activePaged = isForYouMusicPage
+    ? pagedForYou
+    : isPopularRanked
+      ? pagedPopular
+      : pagedCategory;
 
   const catalogLoading = useMemo(() => {
     if (config.isMusicHomeFeed) {
-      return Boolean(forYouFeedLoading) || Boolean(musicLoading);
+      return (!pagedForYou.hasLoaded && pagedForYou.isLoading) || Boolean(musicLoading);
     }
     if (config.isMostListened) {
-      return Boolean(popularLoading) || Boolean(musicLoading);
+      return (!pagedPopular.hasLoaded && pagedPopular.isLoading) || Boolean(musicLoading);
     }
     if (config.isRecentlyUploaded) {
       return Boolean(recentLoading) || Boolean(musicLoading);
     }
     if (config.isPopularAlbums) {
-      return Boolean(popularLoading) || Boolean(albumsLoading);
+      return (!pagedPopular.hasLoaded && pagedPopular.isLoading) || Boolean(albumsLoading);
     }
     if (config.isPopularClips) {
-      return Boolean(popularLoading) || Boolean(clipsLoading);
+      return (!pagedPopular.hasLoaded && pagedPopular.isLoading) || Boolean(clipsLoading);
     }
     if (config.isAllArtists) return Boolean(artistsLoading);
     if (categoryNameMusic === '__all__') return Boolean(musicLoading);
     if (categoryNameMusic === '__all_albums__') return Boolean(albumsLoading);
     if (categoryNameMusic === '__all_clips__') return Boolean(clipsLoading);
     if (categoryNameMusic === '__all_concerts__') return Boolean(concertsLoading);
-    if (wishlistType === 'album') return Boolean(albumsLoading);
-    if (wishlistType === 'klip') return Boolean(clipsLoading);
-    if (wishlistType === 'konsert') return Boolean(concertsLoading);
+    const recWaiting = isCategoryRecSection && !pagedCategory.hasLoaded && pagedCategory.isLoading;
+    if (wishlistType === 'album') return recWaiting || Boolean(albumsLoading);
+    if (wishlistType === 'klip') return recWaiting || Boolean(clipsLoading);
+    if (wishlistType === 'konsert') return recWaiting || Boolean(concertsLoading);
     if (wishlistType === 'artist') return Boolean(artistsLoading);
-    return Boolean(musicLoading);
+    return recWaiting || Boolean(musicLoading);
   }, [
     config.isMusicHomeFeed,
     config.isMostListened,
@@ -524,14 +547,19 @@ const MusicMorePage = () => {
     config.isAllArtists,
     categoryNameMusic,
     wishlistType,
-    popularLoading,
+    isCategoryRecSection,
+    pagedForYou.hasLoaded,
+    pagedForYou.isLoading,
+    pagedPopular.hasLoaded,
+    pagedPopular.isLoading,
+    pagedCategory.hasLoaded,
+    pagedCategory.isLoading,
     recentLoading,
     musicLoading,
     albumsLoading,
     clipsLoading,
     concertsLoading,
     artistsLoading,
-    forYouFeedLoading,
   ]);
 
   /* filter() har renderda yangi massiv — useMemo yo‘q bo‘lsa useEffect loop → navbar ishlamaydi */
@@ -539,8 +567,8 @@ const MusicMorePage = () => {
     if (config.isMusicHomeFeed) {
       const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
       const out = [];
-      for (const row of forYouFeed) {
-        const track = byId.get(String(row.contentId));
+      for (const row of pagedForYou.items) {
+        const track = byId.get(String(row.contentId ?? row.id ?? ''));
         if (!track) continue;
         out.push(track);
       }
@@ -549,8 +577,8 @@ const MusicMorePage = () => {
     if (config.isMostListened) {
       const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
       const out = [];
-      for (const row of popularRanked) {
-        const track = byId.get(String(row.contentId));
+      for (const row of pagedPopular.items) {
+        const track = byId.get(String(row.contentId ?? row.id ?? ''));
         if (!track) continue;
         out.push(track);
       }
@@ -571,8 +599,8 @@ const MusicMorePage = () => {
         (allAlbums || []).map((album) => [String(album.id), album])
       );
       const out = [];
-      for (const row of popularRanked) {
-        const album = byId.get(String(row.contentId));
+      for (const row of pagedPopular.items) {
+        const album = byId.get(String(row.contentId ?? row.id ?? ''));
         if (!album) continue;
         out.push(album);
       }
@@ -583,8 +611,8 @@ const MusicMorePage = () => {
         (allClips || []).map((clip) => [String(clip.id), clip])
       );
       const out = [];
-      for (const row of popularRanked) {
-        const clip = byId.get(String(row.contentId));
+      for (const row of pagedPopular.items) {
+        const clip = byId.get(String(row.contentId ?? row.id ?? ''));
         if (!clip) continue;
         out.push(clip);
       }
@@ -598,16 +626,26 @@ const MusicMorePage = () => {
     if (categoryNameMusic === '__all_clips__') return allClips;
     if (categoryNameMusic === '__all_concerts__') return allConcerts;
     if (categoryNameMusic) {
-      if (wishlistType === 'album') {
-        return allAlbums.filter((item) => item.categoryNameMusic === categoryNameMusic);
+      const sourceCatalog =
+        wishlistType === 'album'
+          ? allAlbums
+          : wishlistType === 'klip'
+            ? allClips
+            : wishlistType === 'konsert'
+              ? allConcerts
+              : allMusic;
+      if (isCategoryRecSection && !useCategoryFallback) {
+        const byId = new Map((sourceCatalog || []).map((item) => [String(item.id), item]));
+        const out = [];
+        for (const row of pagedCategory.items) {
+          const found = byId.get(String(row.contentId ?? row.id ?? ''));
+          if (found) out.push(found);
+        }
+        return out;
       }
-      if (wishlistType === 'klip') {
-        return allClips.filter((item) => item.categoryNameMusic === categoryNameMusic);
-      }
-      if (wishlistType === 'konsert') {
-        return allConcerts.filter((item) => item.categoryNameMusic === categoryNameMusic);
-      }
-      return allMusic.filter((item) => item.categoryNameMusic === categoryNameMusic);
+      return (sourceCatalog || []).filter(
+        (item) => item.categoryNameMusic === categoryNameMusic
+      );
     }
     return ensureArray(sectionData);
   }, [
@@ -619,7 +657,11 @@ const MusicMorePage = () => {
     config.isAllArtists,
     categoryNameMusic,
     wishlistType,
-    popularRanked,
+    isCategoryRecSection,
+    useCategoryFallback,
+    pagedForYou.items,
+    pagedPopular.items,
+    pagedCategory.items,
     recentUploaded,
     allMusic,
     allAlbums,
@@ -627,14 +669,12 @@ const MusicMorePage = () => {
     allConcerts,
     allArtists,
     sectionData,
-    forYouFeed,
   ]);
 
   const [filteredItems, setFilteredItems] = useState(safeSectionData);
   const allItems = filteredItems;
-  const gridRef = useRef(null);
-  const itemRef = useRef(null);
-  const screenCount = useVisibleScreen(gridRef, itemRef, allItems.length);
+  const screenCount = useVisibleScreen(gridRef, itemRef, allItems.length || SKELETON_COUNT);
+  screenCountRef.current = screenCount || SKELETON_COUNT;
   const [renderedCount, setRenderedCount] = useState(0);
 
   useEffect(() => {
@@ -646,25 +686,40 @@ const MusicMorePage = () => {
   }, [section]);
 
   useEffect(() => {
-    if (screenCount > 0) {
+    if (!isServerPagedActive && screenCount > 0) {
       setRenderedCount((prev) => (prev < screenCount ? screenCount : prev));
     }
-  }, [screenCount]);
+  }, [isServerPagedActive, screenCount]);
 
   const showPageSkeleton = Boolean(catalogLoading) && safeSectionData.length === 0;
   const effectiveLimit = Math.min(
     allItems.length,
     renderedCount || screenCount || SKELETON_COUNT
   );
-  const visibleItems = showPageSkeleton ? [] : allItems.slice(0, effectiveLimit);
-  const hasMore = !showPageSkeleton && visibleItems.length < allItems.length;
+  const visibleItems = showPageSkeleton
+    ? []
+    : isServerPagedActive
+      ? allItems
+      : allItems.slice(0, effectiveLimit);
+  const hasMore = !showPageSkeleton && (
+    isServerPagedActive
+      ? Boolean(activePaged.hasMore)
+      : visibleItems.length < allItems.length
+  );
+  const isFetchingNext = Boolean(isServerPagedActive && activePaged.isFetchingNextPage);
 
   const { sentinelRef } = useLoadMoreTrigger({
     rootMargin: '200px',
-    watch: visibleItems.length,
-    enabled: !showPageSkeleton && hasMore,
+    watch: isServerPagedActive
+      ? `${visibleItems.length}:${activePaged.items.length}:${isFetchingNext}`
+      : visibleItems.length,
+    enabled: !showPageSkeleton && hasMore && !isFetchingNext,
     onLoadMore: () => {
-      const step = Math.max(1, screenCount || SKELETON_COUNT);
+      const step = Math.max(1, screenCountRef.current || SKELETON_COUNT);
+      if (isServerPagedActive) {
+        activePaged.fetchNextPage(step);
+        return;
+      }
       setRenderedCount((prev) => {
         const base = prev || screenCount || SKELETON_COUNT;
         return Math.min(allItems.length, base + step);
@@ -746,6 +801,7 @@ const MusicMorePage = () => {
           data={safeSectionData}
           onFilteredChange={setFilteredItems}
           forceSkeleton={showPageSkeleton}
+          resetKey={section}
         />
 
         <div ref={gridRef} className="music-more-page-grid">
@@ -772,6 +828,13 @@ const MusicMorePage = () => {
                   itemRef={index === 0 ? itemRef : undefined}
                 />
               ))}
+          {!showPageSkeleton && isFetchingNext &&
+            Array.from({ length: Math.min(4, Math.max(2, screenCount || 4)) }, (_, idx) => (
+              <MusicMoreItemSkeleton
+                key={`music-more-next-skel-${idx}`}
+                isArtist={isArtist}
+              />
+            ))}
         </div>
         {hasMore && (
           <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />

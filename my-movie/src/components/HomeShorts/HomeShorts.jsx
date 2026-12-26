@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DeferredSectionContext } from '../../context/DeferredSectionContext';
 import { Link } from 'react-router-dom';
@@ -6,8 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResources, useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { useHomeResources } from '../../context/HomeResourcesContext';
 import { fetchShortsByIds } from '../../api/shortsApi';
+import { fetchMusicShortsByIds } from '../../api/musicShortsApi';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../../store/slices/userSlice';
 import { usePagedList } from '../../paged-list/usePagedList';
@@ -37,9 +38,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     allMusic,
     allClips,
     allConcerts,
-    musicShortsCatalog,
-    musicShortsLoading,
-    musicShortsResolved,
   } = useMusicApi();
   const isMusic = source === 'music';
   const containerRef = useRef(null);
@@ -52,24 +50,17 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const accountId = useAppSelector(selectProfile)?.id;
   const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
   const [shelfRetry, setShelfRetry] = useState(0);
-  const [musicRenderedCount, setMusicRenderedCount] = useState(0);
 
-  useEffect(() => {
-    if (isMusic && visibleCount > 0) {
-      setMusicRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
-    }
-  }, [isMusic, visibleCount]);
-
-  const isMovieHome = useHomeResources()?.home && !isMusic;
-  useHomeResourceRequest(isMusic && visible ? ['musicShorts'] : null);
+  const isMovieHome = Boolean(useHomeResources()?.home && !isMusic);
+  const isPagedHome = isMovieHome || isMusic;
   const blockIndex = blockIndexMap[variant] ?? 0;
-  const ready = !isMovieHome || (authReady && (!isLoggedIn || Boolean(accountId)));
+  const ready = !isPagedHome || (authReady && (!isLoggedIn || Boolean(accountId)));
   const shelfType = isMusic ? 'musicshorts' : 'movieShorts';
   const shelfQueryMeta = useQuery({
-    queryKey: ['home-shorts-shelf', viewer, shelfType, blockIndex, shelfRetry],
-    enabled: Boolean(ready && (visible || (!isMovieHome && !isMusic))),
+    queryKey: [isMusic ? 'music-home-shorts-shelf' : 'home-shorts-shelf', viewer, shelfType, blockIndex, shelfRetry],
+    enabled: Boolean(ready && (visible || !isPagedHome)),
     staleTime: 5 * 60_000,
-    retry: 1,
+    retry: false,
     queryFn: ({ signal }) => {
       const request = () => fetchShortsShelf({
         type: shelfType,
@@ -84,13 +75,20 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const rank = Array.isArray(shelfQueryMeta.data?.items) ? shelfQueryMeta.data.items : null;
   const ids = (rank ?? []).filter(({ id }) => Number.isSafeInteger(Number(id)) && Number(id) > 0);
   const shelfQuery = usePagedList({
-    queryKey: ['home-short-cards', viewer, blockIndex, ids.map(({ id, type }) => [id, type])],
-    enabled: Boolean(isMovieHome && ready && visible && visibleCount && ids.length),
+    queryKey: [
+      isMusic ? 'music-home-short-cards' : 'home-short-cards',
+      viewer,
+      blockIndex,
+      ids.map(({ id, type }) => [id, type]),
+    ],
+    enabled: Boolean(isPagedHome && ready && visible && visibleCount && ids.length),
     getLimit: () => visibleCount,
+    staleTime: 5 * 60_000,
     homePriorityRef: isMovieHome ? containerRef : undefined,
     fetchPage: async ({ offset, limit, signal }) => {
       const slice = ids.slice(offset, offset + limit);
-      const cards = await fetchShortsByIds(slice.map(({ id }) => id), signal);
+      const fetchByIds = isMusic ? fetchMusicShortsByIds : fetchShortsByIds;
+      const cards = await fetchByIds(slice.map(({ id }) => id), signal);
       const items = slice.map((row) => cards.find((card) =>
         String(card.id) === String(row.id) && (!row.type || !card.type || row.type === card.type)
       )).filter(Boolean);
@@ -98,27 +96,25 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
       return { items, nextOffset, hasMore: nextOffset < ids.length };
     },
   });
-  const useFallback = shelfFailed && !isMovieHome;
-  const rawShorts = isMovieHome
-    ? useFallback ? getShortsForHomeBlock(allShortsVideos, [], blockIndex).slice(0, SHELF_SIZE) : shelfQuery.items
+  const useFallback = shelfFailed && !isPagedHome;
+  const rawShorts = isPagedHome
+    ? shelfQuery.items
     : allShortsVideos;
-  const movieShortsCatalog = useMemo(
-    () => isMovieHome
+  const allShorts = useMemo(
+    () => isPagedHome
       ? rawShorts ?? []
       : resolveShortsWithMovies(rawShorts, allMovies, allMusic, allClips, allConcerts),
-    [isMovieHome, rawShorts, allMovies, allMusic, allClips, allConcerts]
+    [isPagedHome, rawShorts, allMovies, allMusic, allClips, allConcerts]
   );
-  const allShorts = isMusic ? musicShortsCatalog : movieShortsCatalog;
   /* API + bog‘liq kataloglar tugaguncha skeleton */
-  const isDataLoading = isMusic
-    ? !visible || musicShortsLoading || !musicShortsResolved
-    : isMovieHome ? useFallback ? shortsLoading : ids.length > 0 && !shelfQuery.hasLoaded && !shelfQuery.error
-      : shortsLoading || moviesLoading;
+  const isDataLoading = isPagedHome
+    ? !visible || (ids.length > 0 && !shelfQuery.hasLoaded && !shelfQuery.error)
+    : shortsLoading || moviesLoading;
 
   const homeShorts = useMemo(() => {
     const fallback = () => getShortsForHomeBlock(allShorts, [], blockIndex).slice(0, SHELF_SIZE);
-    if (useFallback) return isMovieHome ? allShorts : fallback();
-    if (isMovieHome) return allShorts;
+    if (useFallback) return fallback();
+    if (isPagedHome) return allShorts;
     if (!rank) return [];
     return rank
       .map((row) => allShorts.find((item) => {
@@ -128,44 +124,20 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
       }))
       .filter(Boolean)
       .slice(0, SHELF_SIZE);
-  }, [allShorts, blockIndex, isMovieHome, useFallback, rank]);
+  }, [allShorts, blockIndex, isPagedHome, useFallback, rank]);
 
-  const shelfLoading = !shelfFailed && rank == null;
+  const shelfLoading = !visible || (!shelfFailed && rank == null);
   const showSectionSkeleton = shelfLoading || (isDataLoading && homeShorts.length === 0);
   const showHeaderSkeleton = shelfLoading || isDataLoading;
-  const pageError = isMovieHome && !useFallback ? shelfQuery.error : null;
-  const canPage = Boolean(isMovieHome && !useFallback);
-  const musicCappedShorts = isMusic ? homeShorts.slice(0, SHELF_SIZE) : [];
-  const musicEffectiveLimit = Math.min(
-    musicCappedShorts.length,
-    musicRenderedCount || visibleCount
-  );
-  const displayedShorts = isMusic
-    ? (showSectionSkeleton ? [] : musicCappedShorts.slice(0, musicEffectiveLimit))
-    : homeShorts.slice(0, SHELF_SIZE);
-  const musicPendingSlots =
-    isMusic && !showSectionSkeleton
-      ? Math.max(0, musicCappedShorts.length - displayedShorts.length)
-      : 0;
-  const hasMusicMore = isMusic && musicPendingSlots > 0;
-  const pendingSlots = isMusic
-    ? musicPendingSlots
-    : canPage && shelfQuery.hasMore
-      ? ids.length - homeShorts.length
-      : 0;
+  const pageError = isPagedHome && !useFallback ? shelfQuery.error : null;
+  const canPage = Boolean(isPagedHome && !useFallback);
+  const displayedShorts = homeShorts.slice(0, SHELF_SIZE);
+  const pendingSlots = canPage && shelfQuery.hasMore
+    ? Math.max(0, ids.length - displayedShorts.length)
+    : 0;
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled:
-      (canPage && visible && shelfQuery.hasMore && !shelfQuery.isFetchingNextPage && !pageError) ||
-      (hasMusicMore && visible && !showSectionSkeleton),
+    enabled: canPage && visible && shelfQuery.hasMore && !shelfQuery.isFetchingNextPage && !pageError,
     onLoadMore: (limit) => {
-      if (isMusic) {
-        const step = Math.max(1, Number(limit) || visibleCount || HOME_SHORTS_SKELETON_COUNT);
-        setMusicRenderedCount((prev) => {
-          const base = prev || visibleCount || HOME_SHORTS_SKELETON_COUNT;
-          return Math.min(musicCappedShorts.length, base + step);
-        });
-        return;
-      }
       shelfQuery.fetchNextPage(limit);
     },
   });
@@ -214,10 +186,10 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
           )}
         </div>
         <HorizontalScroll
-          key={canPage ? `${viewer}:${blockIndex}` : isMusic ? `music:${blockIndex}` : 'catalog'}
+          key={canPage ? `${shelfType}:${viewer}:${blockIndex}` : 'catalog'}
           scrollAmount={200}
           pendingSlots={pendingSlots}
-          onVisibleSlots={canPage || hasMusicMore ? notifyNearEnd : undefined}
+          onVisibleSlots={canPage ? notifyNearEnd : undefined}
         >
           {showSectionSkeleton
             ? renderSkeletons(isMovieHome ? ids.length || 1 : HOME_SHORTS_SKELETON_COUNT, true)
@@ -233,7 +205,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
                     <ShortsVideoThumb
                       videoSrc={getVideo(item)}
                       thumbImg={getThumbImg(item)}
-                      deferMedia={Boolean(isMovieHome)}
+                      deferMedia={Boolean(isPagedHome)}
                       still
                     >
                       {item?.id != null ? (
@@ -256,7 +228,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
           {!showSectionSkeleton && renderSkeletons(pendingSlots, displayedShorts.length === 0)}
         </HorizontalScroll>
         {pageError && <button type="button" onClick={shelfQuery.refresh}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
-        {isMovieHome && shelfFailed && <button type="button" onClick={() => setShelfRetry((value) => value + 1)}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
+        {isPagedHome && shelfFailed && <button type="button" onClick={() => setShelfRetry((value) => value + 1)}>{t('trailerFeed.refresh', 'Yangilash')}</button>}
       </div>
     </section>
   );

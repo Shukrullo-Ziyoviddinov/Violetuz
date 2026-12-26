@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
@@ -7,7 +7,7 @@ import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
-import { useMusicHomeFeed } from '../../hooks/useMusicHomeFeed';
+import { usePagedMusicHomeFeed } from '../../hooks/useMusicHomeFeed';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import MusicButtonMore from '../MusicButtonMore/MusicButtonMore';
 import CartochkaHoverModal from '../../components/cartochkaHoverModal';
@@ -40,9 +40,24 @@ const ForYouMusic = () => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { allMusic, getArtistById, musicLoading } = useMusicApi();
-  const { items, isLoading } = useMusicHomeFeed({ enabled: visible });
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
-  const [renderedCount, setRenderedCount] = useState(0);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => Math.min(visibleRef.current, HOME_LIMIT), []);
+
+  const {
+    scrollKey,
+    items,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePagedMusicHomeFeed({
+    enabled: visible,
+    maxItems: HOME_LIMIT,
+    getLimit,
+  });
 
   const tracks = useMemo(() => {
     const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
@@ -55,37 +70,32 @@ const ForYouMusic = () => {
     return out;
   }, [allMusic, items]);
 
-  useEffect(() => {
-    if (visibleCount > 0) {
-      setRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
-    }
-  }, [visibleCount]);
+  const waiting =
+    !visible ||
+    ((!hasLoaded || isLoading || musicLoading) && tracks.length === 0);
+  const room = Math.max(0, HOME_LIMIT - items.length);
+  const pendingSlots = !waiting && hasMore ? room : 0;
 
-  const waiting = !visible || ((isLoading || musicLoading) && tracks.length === 0);
-  const visibleTracks = tracks.slice(0, HOME_LIMIT);
-  const effectiveLimit = Math.min(
-    visibleTracks.length,
-    renderedCount || visibleCount
+  const loadMore = useCallback(
+    (visibleSlots) => {
+      const limit = Math.min(
+        Number.isFinite(visibleSlots) ? visibleSlots : visibleRef.current,
+        HOME_LIMIT - items.length
+      );
+      if (limit > 0) fetchNextPage(limit);
+    },
+    [fetchNextPage, items.length]
   );
-  const shownTracks = waiting ? [] : visibleTracks.slice(0, effectiveLimit);
-  const pendingSlots = !waiting ? Math.max(0, visibleTracks.length - shownTracks.length) : 0;
-  const hasMore = pendingSlots > 0;
 
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: visible && !waiting && hasMore,
-    onLoadMore: (limit) => {
-      const step = Math.max(1, Number(limit) || visibleCount || HOME_LIMIT);
-      setRenderedCount((prev) => {
-        const base = prev || visibleCount || HOME_LIMIT;
-        return Math.min(visibleTracks.length, base + step);
-      });
-    },
+    enabled: visible && !waiting && hasMore && !isFetchingNextPage && room > 0,
+    onLoadMore: loadMore,
   });
 
-  if (visible && !waiting && tracks.length === 0) return null;
+  if (visible && !waiting && tracks.length === 0 && !hasMore) return null;
 
   return (
-    <div ref={sectionRef} className="music-cards music-cards--sizga-mos-musiqalar" aria-busy={waiting || undefined}>
+    <div ref={sectionRef} className="music-cards music-cards--sizga-mos-musiqalar" aria-busy={waiting || isFetchingNextPage || undefined}>
       <div ref={containerRef} className="music-cards-container">
         <div className="music-cards-header">
           {waiting ? (
@@ -100,6 +110,7 @@ const ForYouMusic = () => {
         </div>
         <div className="music-cards-content">
           <HorizontalScroll
+            key={scrollKey}
             pendingSlots={pendingSlots}
             onVisibleSlots={hasMore ? notifyNearEnd : undefined}
           >
@@ -110,7 +121,7 @@ const ForYouMusic = () => {
                     cardRef={index === 0 ? firstCardRef : undefined}
                   />
                 ))
-              : shownTracks.map((item, index) => (
+              : tracks.map((item, index) => (
                   <CartochkaHoverModal
                     key={item.id}
                     item={item}
@@ -130,7 +141,7 @@ const ForYouMusic = () => {
               Array.from({ length: pendingSlots }, (_, index) => (
                 <ForYouMusicCardSkeleton
                   key={`for-you-music-pending-${index}`}
-                  cardRef={shownTracks.length === 0 && index === 0 ? firstCardRef : undefined}
+                  cardRef={tracks.length === 0 && index === 0 ? firstCardRef : undefined}
                 />
               ))}
             {!waiting && !hasMore && tracks.length > 0 ? <MusicButtonMore to={MORE_PATH} /> : null}

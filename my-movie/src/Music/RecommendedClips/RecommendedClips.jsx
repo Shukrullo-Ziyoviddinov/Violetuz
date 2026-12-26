@@ -1,13 +1,18 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useRecommendedClips } from '../../services/recommendedClipsService';
-import { useDetailRecommendClips } from '../../hooks/useDetailRecommendClips';
+import {
+  usePagedDetailRecommend,
+  usePagedSimilarMusic,
+} from '../../hooks/usePagedMusicSections';
 import { useMusicApi } from '../../context/MusicApiContext';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
@@ -167,24 +172,69 @@ const RecommendedClips = ({
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { toggleWishlist, isInWishlist } = useWishlist();
-  const { getArtistById } = useMusicApi();
+  const { allClips, clipsLoading, getArtistById } = useMusicApi();
 
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   const item = music || album || klip;
   const detailRecommend = source === 'detailRecommend';
+  const clipSimilarMode = !detailRecommend && String(klip?.type || '').toLowerCase() === 'klip';
+  const isServerPaged = detailRecommend || clipSimilarMode;
   const page = music || album;
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current || DEFAULT_SKELETON_COUNT, []);
+
   const { items: localClips, isLoading: localLoading } = useRecommendedClips(
-    detailRecommend || !visible ? null : item,
+    isServerPaged || !visible ? null : item,
     klip ? { excludeId: klip.id } : {}
   );
-  const { items: routeClips, isLoading: routeLoading } = useDetailRecommendClips({
-    enabled: detailRecommend && visible,
+  const pagedClips = usePagedDetailRecommend({
     pageType: page?.type,
     pageId: page?.id,
+    expectedResultType: 'klip',
+    enabled: detailRecommend && visible,
+    getLimit,
   });
-  const recommendedClips = detailRecommend ? routeClips : localClips;
-  const isLoading = detailRecommend ? routeLoading : localLoading;
+  const pagedSimilarClips = usePagedSimilarMusic({
+    id: klip?.id,
+    type: 'klip',
+    enabled: clipSimilarMode && visible,
+    getLimit,
+  });
+
+  const joinedClips = useMemo(() => {
+    if (!detailRecommend) return [];
+    const byId = new Map(
+      (Array.isArray(allClips) ? allClips : [])
+        .filter((row) => {
+          const t = String(row?.type || '').trim().toLowerCase();
+          return t === 'klip' || t === 'clip';
+        })
+        .map((clip) => [String(clip.id), clip])
+    );
+    const out = [];
+    for (const row of pagedClips.items) {
+      const clip = byId.get(String(row.contentId ?? row.id ?? ''));
+      if (clip) out.push(clip);
+    }
+    return out;
+  }, [allClips, detailRecommend, pagedClips.items]);
+
+  const recommendedClips = detailRecommend
+    ? joinedClips
+    : clipSimilarMode
+    ? pagedSimilarClips.items
+    : localClips;
+  const isLoading = detailRecommend
+    ? ((!pagedClips.hasLoaded && pagedClips.isLoading) ||
+      (pagedClips.items.length > 0 && clipsLoading && joinedClips.length === 0))
+    : clipSimilarMode
+    ? (!pagedSimilarClips.hasLoaded && pagedSimilarClips.isLoading)
+    : localLoading;
 
   const getTitleText = (it) => {
     if (!it?.title) return '';
@@ -219,18 +269,35 @@ const RecommendedClips = ({
   const showSectionSkeleton =
     awaitingCatalog || (Boolean(isLoading) && recommendedClips.length === 0);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems: shownClips,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: recommendedClips,
-    isWaiting: showSectionSkeleton,
+  const localPaging = useHorizontalSlicePaging({
+    items: isServerPaged ? [] : recommendedClips,
+    isWaiting: isServerPaged || showSectionSkeleton,
     fallbackStep: DEFAULT_SKELETON_COUNT,
   });
+
+  const activeServerPaged = detailRecommend ? pagedClips : pagedSimilarClips;
+
+  const { notifyNearEnd: notifyServerNearEnd } = useLoadMoreTrigger({
+    enabled: Boolean(
+      isServerPaged &&
+      !showSectionSkeleton &&
+      activeServerPaged.hasMore &&
+      !activeServerPaged.isFetchingNextPage
+    ),
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || DEFAULT_SKELETON_COUNT);
+      activeServerPaged.fetchNextPage(step);
+    },
+  });
+
+  const activeContainerRef = isServerPaged ? containerRef : localPaging.containerRef;
+  const activeFirstCardRef = isServerPaged ? firstCardRef : localPaging.firstCardRef;
+  const shownClips = isServerPaged ? (showSectionSkeleton ? [] : recommendedClips) : localPaging.shownItems;
+  const hasMore = isServerPaged ? Boolean(activeServerPaged.hasMore) : localPaging.hasMore;
+  const pendingSlots = isServerPaged
+    ? (!showSectionSkeleton && hasMore ? Math.max(1, visibleCount || DEFAULT_SKELETON_COUNT) : 0)
+    : localPaging.pendingSlots;
+  const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
   const itemsToRender = showSectionSkeleton ? skeletonItems : shownClips;
   const showTitleSkeleton = showSectionSkeleton;
@@ -239,10 +306,10 @@ const RecommendedClips = ({
   if (album && album.type !== 'musicAlbom') return null;
   if (klip && !isClipOrConcertItem(klip)) return null;
   if (visible && !item && !showSectionSkeleton) return null;
-  if (visible && !showSectionSkeleton && !recommendedClips.length) return null;
+  if (visible && !showSectionSkeleton && !recommendedClips.length && !hasMore) return null;
 
   const renderCard = (clipItem, index) => {
-    const refProp = index === 0 ? firstCardRef : undefined;
+    const refProp = index === 0 ? activeFirstCardRef : undefined;
     if (clipItem._skeleton) {
       return <RecommendedClipSkeletonCard key={clipItem.id} id={clipItem.id} cardRef={refProp} />;
     }
@@ -269,7 +336,7 @@ const RecommendedClips = ({
       className="recommended-clips"
       aria-busy={showSectionSkeleton || isLoading || undefined}
     >
-      <div ref={containerRef} className="recommended-clips-container">
+      <div ref={activeContainerRef} className="recommended-clips-container">
         {showTitleSkeleton ? (
           <SkeletonLoader
             variant="recommended-clips-title"
@@ -291,7 +358,7 @@ const RecommendedClips = ({
                 <RecommendedClipSkeletonCard
                   key={`recommended-clips-pending-${index}`}
                   id={`recommended-clips-pending-${index}`}
-                  cardRef={shownClips.length === 0 && index === 0 ? firstCardRef : undefined}
+                  cardRef={shownClips.length === 0 && index === 0 ? activeFirstCardRef : undefined}
                 />
               ))}
           </HorizontalScroll>

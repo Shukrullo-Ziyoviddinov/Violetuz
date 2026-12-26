@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
-import { useMusicMixes } from '../../hooks/useMusicMixes';
+import { usePagedMusicMixes } from '../../hooks/useMusicMixes';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
@@ -28,9 +28,17 @@ const YourMixes = () => {
   useHomeResourceRequest(visible ? ['music', 'clips'] : null);
   const { t } = useTranslation();
   const { allMusic, allClips, musicLoading, clipsLoading } = useMusicApi();
-  const { mixes, isLoading } = useMusicMixes({ enabled: visible });
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
-  const [renderedCount, setRenderedCount] = useState(0);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current || SKELETON_COUNT, []);
+  const {
+    mixes,
+    hasMore,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePagedMusicMixes({ enabled: visible, getLimit });
 
   const cards = useMemo(() => {
     const musicById = new Map((allMusic || []).map((track) => [String(track.id), track]));
@@ -47,12 +55,6 @@ const YourMixes = () => {
     });
   }, [allClips, allMusic, mixes]);
 
-  useEffect(() => {
-    if (visibleCount > 0) {
-      setRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
-    }
-  }, [visibleCount]);
-
   const coversStillLoading = cards.some(({ mix, covers }) => {
     if (covers.length > 0 || !(mix?.tracks || []).length) return false;
     return isClipMix(mix) ? clipsLoading : musicLoading;
@@ -62,29 +64,20 @@ const YourMixes = () => {
     (isLoading && cards.length === 0) ||
     (coversStillLoading && cards.every((card) => card.covers.length === 0));
 
-  const effectiveLimit = Math.min(
-    cards.length,
-    renderedCount || visibleCount
-  );
-  const visibleCards = waiting ? [] : cards.slice(0, effectiveLimit);
-  const pendingSlots = !waiting ? Math.max(0, cards.length - visibleCards.length) : 0;
-  const hasMore = pendingSlots > 0;
+  const pendingSlots = !waiting && hasMore ? Math.max(1, visibleCount || SKELETON_COUNT) : 0;
 
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: visible && !waiting && hasMore,
+    enabled: visible && !waiting && hasMore && !isFetchingNextPage,
     onLoadMore: (limit) => {
-      const step = Math.max(1, Number(limit) || visibleCount || SKELETON_COUNT);
-      setRenderedCount((prev) => {
-        const base = prev || visibleCount || SKELETON_COUNT;
-        return Math.min(cards.length, base + step);
-      });
+      const step = Math.max(1, Number(limit) || visibleRef.current || SKELETON_COUNT);
+      fetchNextPage(step);
     },
   });
 
-  if (visible && !waiting && cards.length === 0) return null;
+  if (visible && !waiting && cards.length === 0 && !hasMore) return null;
 
   return (
-    <div ref={sectionRef} className="music-cards music-cards--your-mixes" aria-busy={waiting || undefined}>
+    <div ref={sectionRef} className="music-cards music-cards--your-mixes" aria-busy={waiting || isFetchingNextPage || undefined}>
       <div ref={containerRef} className="music-cards-container">
         <div className="music-cards-header">
           {waiting ? (
@@ -109,7 +102,7 @@ const YourMixes = () => {
                     cardRef={index === 0 ? firstCardRef : undefined}
                   />
                 ))
-              : visibleCards.map(({ mix, covers }, index) => (
+              : cards.map(({ mix, covers }, index) => (
                   <YourMixCard
                     key={`${mix.contentType || 'music'}-${mix.genre}`}
                     mix={mix}
@@ -121,7 +114,7 @@ const YourMixes = () => {
               Array.from({ length: pendingSlots }, (_, index) => (
                 <YourMixCardSkeleton
                   key={`your-mix-pending-${index}`}
-                  cardRef={visibleCards.length === 0 && index === 0 ? firstCardRef : undefined}
+                  cardRef={cards.length === 0 && index === 0 ? firstCardRef : undefined}
                 />
               ))}
           </HorizontalScroll>

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
-import { fetchMusicMixes } from '../api/musicMixApi';
+import { fetchMusicMixes, fetchPagedMusicMixes } from '../api/musicMixApi';
+import { usePagedList } from '../paged-list/usePagedList';
 import { getGuestMixes } from '../utils/musicMix/assembleGuestMixes';
 import { GUEST_MUSIC_MIX_PLAYS_CHANGED } from '../utils/localStorage/guestHistory/events';
 
@@ -53,5 +54,100 @@ export function useMusicMixes({ enabled = true } = {}) {
   return {
     mixes: Array.isArray(query.data) ? query.data : [],
     isLoading: query.isPending,
+  };
+}
+
+/**
+ * Sahifalangan Mixlar (login: server pagination; mehmon: local getGuestMixes).
+ */
+export function usePagedMusicMixes({
+  enabled = true,
+  getLimit,
+} = {}) {
+  const authReady = useAppSelector(selectAuthReady);
+  const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const profileId = useAppSelector(selectProfile)?.id;
+  const [guestMixEpoch, setGuestMixEpoch] = useState(0);
+
+  useEffect(() => {
+    const onGuestMix = () => setGuestMixEpoch((n) => n + 1);
+    window.addEventListener(GUEST_MUSIC_MIX_PLAYS_CHANGED, onGuestMix);
+    return () => window.removeEventListener(GUEST_MUSIC_MIX_PLAYS_CHANGED, onGuestMix);
+  }, []);
+
+  const canFetchLogin = Boolean(enabled && authReady && isLoggedIn && profileId);
+  const queryKey = useMemo(
+    () => ['music-mixes', 'paged', `user:${profileId || ''}`],
+    [profileId]
+  );
+
+  const paged = usePagedList({
+    queryKey,
+    enabled: canFetchLogin,
+    staleTime: 5 * 60_000,
+    getLimit,
+    fetchPage: ({ offset, limit, version, signal }) =>
+      fetchPagedMusicMixes({ offset, limit, version, signal }),
+  });
+
+  const guestMixes = useMemo(() => {
+    if (!enabled || !authReady || isLoggedIn) return [];
+    return getGuestMixes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, authReady, isLoggedIn, guestMixEpoch]);
+
+  if (!enabled) {
+    return {
+      mixes: [],
+      hasMore: false,
+      isLoading: false,
+      hasLoaded: false,
+      isFetchingNextPage: false,
+      fetchNextPage: () => Promise.resolve(undefined),
+      isGuest: false,
+    };
+  }
+  if (!authReady) {
+    return {
+      mixes: [],
+      hasMore: false,
+      isLoading: true,
+      hasLoaded: false,
+      isFetchingNextPage: false,
+      fetchNextPage: () => Promise.resolve(undefined),
+      isGuest: false,
+    };
+  }
+  if (!isLoggedIn) {
+    return {
+      mixes: guestMixes,
+      hasMore: false,
+      isLoading: false,
+      hasLoaded: true,
+      isFetchingNextPage: false,
+      fetchNextPage: () => Promise.resolve(undefined),
+      isGuest: true,
+    };
+  }
+  if (!profileId) {
+    return {
+      mixes: [],
+      hasMore: false,
+      isLoading: true,
+      hasLoaded: false,
+      isFetchingNextPage: false,
+      fetchNextPage: () => Promise.resolve(undefined),
+      isGuest: false,
+    };
+  }
+
+  return {
+    mixes: paged.items,
+    hasMore: paged.hasMore,
+    isLoading: paged.isLoading,
+    hasLoaded: paged.hasLoaded,
+    isFetchingNextPage: paged.isFetchingNextPage,
+    fetchNextPage: paged.fetchNextPage,
+    isGuest: false,
   };
 }

@@ -8,6 +8,10 @@
 
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
+const {
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
 const { scoringWeights } = require('../config/scoringWeights');
 const { getRecommendationsByCategory } = require('../services/serve.service');
 const { reportMusicProgress } = require('../services/progress.service');
@@ -56,9 +60,16 @@ const getProgressConfig = asyncHandler(async (_req, res) => {
  * Public. Faqat ListenEvent o‘qiydi — progress/affinity yozilmaydi.
  */
 const getWeeklyTopMusic = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getWeeklyTopMusicFromListenEvents({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.items, { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -80,9 +91,16 @@ const getChannelWeeklyTopMusicHandler = asyncHandler(async (req, res) => {
  * Public. Hafta bilan bir xil ranker, oyna 30 kun. Yozuv yo‘q.
  */
 const getMonthlyTopMusic = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getMonthlyTopMusicFromListenEvents({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.items, { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -104,9 +122,16 @@ const getTopMusicCharts = asyncHandler(async (req, res) => {
  * Public. ListenEvent album, oyna 30 kun, limit 20. Yozuv yo‘q.
  */
 const getPopularAlbums = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getPopularAlbumsFromListenEvents({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.items, { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -116,9 +141,16 @@ const getPopularAlbums = asyncHandler(async (req, res) => {
  * Public. ListenEvent clip, oyna 30 kun, limit 20. Yozuv yo‘q.
  */
 const getPopularClips = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getPopularClipsFromListenEvents({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.items, { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -128,9 +160,16 @@ const getPopularClips = asyncHandler(async (req, res) => {
  * Public. Oxirgi 7 kun, limit 20. Yozuv yo‘q, oyna suriladi.
  */
 const getMostListenedMusic = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getMostListenedMusicFromListenEvents({
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.items, { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -139,14 +178,21 @@ const getMostListenedMusic = asyncHandler(async (req, res) => {
  * GET /api/music-recommendations/:categoryNameMusic?limit=&lazy=&contentType=
  */
 const getByCategory = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getRecommendationsByCategory({
     userId: req.authUser._id,
     category: req.params.categoryNameMusic,
     contentType: req.query?.contentType ?? req.query?.type,
-    limit: req.query?.limit,
+    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
     hydrate: req.query?.hydrate !== 'false',
     lazy: req.query?.lazy,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.items || [], { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });
@@ -157,14 +203,23 @@ const getByCategory = asyncHandler(async (req, res) => {
  * Auth YO‘Q. DB yozuv yo‘q.
  */
 const postGuestByCategory = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined || req.body?.offset !== undefined;
   const result = await getGuestRecommendationsByCategory({
     category: req.params.categoryNameMusic,
     contentType:
       req.body?.contentType ?? req.query?.contentType ?? req.query?.type,
     localHistory: req.body?.localHistory,
-    limit: req.body?.limit ?? req.query?.limit,
+    limit: hasOffset
+      ? (req.body?.totalLimit ?? req.query?.totalLimit)
+      : (req.body?.limit ?? req.query?.limit),
     hydrate: req.body?.hydrate !== false && req.query?.hydrate !== 'false',
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query, req.body);
+    const page = paginateArray(result.items || [], { offset, limit, version });
+    return sendSuccess(res, { data: { ...result, ...page } });
+  }
 
   return sendSuccess(res, { data: result });
 });

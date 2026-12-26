@@ -1,13 +1,16 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import { useRecommendedAlbums } from '../../services/recommendedAlbumsService';
-import { useAlbumHomeFeed } from '../../hooks/useAlbumHomeFeed';
+import { usePagedAlbumHomeFeed } from '../../hooks/useAlbumHomeFeed';
+import { usePagedSimilarMusic } from '../../hooks/usePagedMusicSections';
 import { useMusicApi } from '../../context/MusicApiContext';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
@@ -166,14 +169,42 @@ const AlbumsForYou = ({
   const { getArtistById, allAlbums, albumsLoading } = useMusicApi();
 
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   const fromAlbumHomeFeed = source === 'albumHomeFeed';
+  const albumSimilarMode = !fromAlbumHomeFeed && album?.type === 'musicAlbom';
+  const isServerPaged = fromAlbumHomeFeed || albumSimilarMode;
   const item = music || album || klip;
-  const { items: feedRows, isLoading: feedLoading } = useAlbumHomeFeed({
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current || DEFAULT_SKELETON_COUNT, []);
+  const {
+    items: feedRows,
+    hasMore: feedHasMore,
+    isLoading: feedLoading,
+    isFetchingNextPage: feedFetchingNext,
+    fetchNextPage: feedFetchNext,
+  } = usePagedAlbumHomeFeed({
     enabled: fromAlbumHomeFeed && visible,
+    getLimit,
+  });
+  const {
+    items: similarAlbumRows,
+    hasMore: similarHasMore,
+    hasLoaded: similarHasLoaded,
+    isLoading: similarLoading,
+    isFetchingNextPage: similarFetchingNext,
+    fetchNextPage: similarFetchNext,
+  } = usePagedSimilarMusic({
+    id: album?.id,
+    type: 'album',
+    enabled: albumSimilarMode && visible,
+    getLimit,
   });
   const { items: recommendedAlbums, isLoading: localLoading } = useRecommendedAlbums(
-    fromAlbumHomeFeed || !visible ? null : item,
+    isServerPaged || !visible ? null : item,
     album ? { excludeId: album.id } : {}
   );
 
@@ -194,9 +225,23 @@ const AlbumsForYou = ({
     return out;
   }, [fromAlbumHomeFeed, allAlbums, feedRows]);
 
-  const displayAlbums = fromAlbumHomeFeed ? homeFeedAlbums : recommendedAlbums;
+  const similarAlbums = useMemo(() => {
+    if (!albumSimilarMode) return [];
+    return (similarAlbumRows || []).map((albumItem) => ({
+      ...albumItem,
+      sectionId: SECTION_BY_CATEGORY[albumItem.categoryNameMusic] || 'albums',
+    }));
+  }, [albumSimilarMode, similarAlbumRows]);
+
+  const displayAlbums = fromAlbumHomeFeed
+    ? homeFeedAlbums
+    : albumSimilarMode
+    ? similarAlbums
+    : recommendedAlbums;
   const isLoading = fromAlbumHomeFeed
     ? feedLoading || (feedRows.length > 0 && albumsLoading && homeFeedAlbums.length === 0)
+    : albumSimilarMode
+    ? (!similarHasLoaded && similarLoading)
     : localLoading;
 
   const getTitleText = (albumItem) => {
@@ -240,18 +285,37 @@ const AlbumsForYou = ({
   const showSectionSkeleton =
     awaitingCatalog || (Boolean(isLoading) && displayAlbums.length === 0);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems: shownAlbums,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: displayAlbums,
-    isWaiting: showSectionSkeleton,
+  const localPaging = useHorizontalSlicePaging({
+    items: isServerPaged ? [] : displayAlbums,
+    isWaiting: isServerPaged || showSectionSkeleton,
     fallbackStep: DEFAULT_SKELETON_COUNT,
   });
+
+  const activeServerHasMore = fromAlbumHomeFeed ? feedHasMore : similarHasMore;
+  const activeServerFetching = fromAlbumHomeFeed ? feedFetchingNext : similarFetchingNext;
+
+  const { notifyNearEnd: notifyFeedNearEnd } = useLoadMoreTrigger({
+    enabled: isServerPaged && visible && !showSectionSkeleton && activeServerHasMore && !activeServerFetching,
+    onLoadMore: (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || DEFAULT_SKELETON_COUNT);
+      if (fromAlbumHomeFeed) {
+        feedFetchNext(step);
+      } else if (albumSimilarMode) {
+        similarFetchNext(step);
+      }
+    },
+  });
+
+  const shownAlbums = isServerPaged
+    ? (showSectionSkeleton ? [] : displayAlbums)
+    : localPaging.shownItems;
+  const pendingSlots = isServerPaged
+    ? (!showSectionSkeleton && activeServerHasMore ? Math.max(1, visibleCount || DEFAULT_SKELETON_COUNT) : 0)
+    : localPaging.pendingSlots;
+  const hasMore = isServerPaged ? activeServerHasMore : localPaging.hasMore;
+  const notifyNearEnd = isServerPaged ? notifyFeedNearEnd : localPaging.notifyNearEnd;
+  const activeContainerRef = isServerPaged ? containerRef : localPaging.containerRef;
+  const activeFirstCardRef = isServerPaged ? firstCardRef : localPaging.firstCardRef;
 
   const itemsToRender = showSectionSkeleton ? skeletonItems : shownAlbums;
   const showTitleSkeleton = showSectionSkeleton;
@@ -260,10 +324,10 @@ const AlbumsForYou = ({
   if (album && album.type !== 'musicAlbom') return null;
   if (klip && klip.type !== 'klip' && klip.type !== 'konsert') return null;
   if (visible && !item && !showSectionSkeleton) return null;
-  if (visible && !showSectionSkeleton && !displayAlbums.length) return null;
+  if (visible && !showSectionSkeleton && !displayAlbums.length && !hasMore) return null;
 
   const renderCard = (albumItem, index) => {
-    const refProp = index === 0 ? firstCardRef : undefined;
+    const refProp = index === 0 ? activeFirstCardRef : undefined;
     if (albumItem._skeleton) {
       return <AlbumsForYouSkeletonCard key={albumItem.id} id={albumItem.id} cardRef={refProp} />;
     }
@@ -289,7 +353,7 @@ const AlbumsForYou = ({
       className="albums-for-you"
       aria-busy={showSectionSkeleton || isLoading || undefined}
     >
-      <div ref={containerRef} className="albums-for-you-container">
+      <div ref={activeContainerRef} className="albums-for-you-container">
         {showTitleSkeleton ? (
           <SkeletonLoader
             variant="albums-for-you-title"
@@ -309,7 +373,7 @@ const AlbumsForYou = ({
                 <AlbumsForYouSkeletonCard
                   key={`albums-for-you-pending-${index}`}
                   id={`albums-for-you-pending-${index}`}
-                  cardRef={shownAlbums.length === 0 && index === 0 ? firstCardRef : undefined}
+                  cardRef={shownAlbums.length === 0 && index === 0 ? activeFirstCardRef : undefined}
                 />
               ))}
           </HorizontalScroll>

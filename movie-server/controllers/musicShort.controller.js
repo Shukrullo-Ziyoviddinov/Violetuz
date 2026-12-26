@@ -17,9 +17,19 @@ const attachShortSocial = async (type, doc, userId) => {
 };
 
 const getMusicShorts = async (req, res) => {
-  const { contentType, artistId, musicId, movieId } = req.query;
-  const items = await musicShortService.getAll({ contentType, artistId, musicId, movieId });
-  const data = await attachShortsSocial('musicshorts', items, req.authUser?._id);
+  const { contentType, artistId, musicId, movieId, ids, view } = req.query;
+  const homeCards = view === 'home' && ids != null;
+  const items = await musicShortService.getAll({
+    contentType,
+    artistId,
+    musicId,
+    movieId,
+    ids,
+    homeCards,
+  });
+  const data = homeCards
+    ? items
+    : await attachShortsSocial('musicshorts', items, req.authUser?._id);
 
   sendSuccess(res, {
     count: data.length,

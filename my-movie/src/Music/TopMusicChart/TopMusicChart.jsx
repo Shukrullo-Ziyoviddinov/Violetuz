@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import ViewCount from '../../components/ViewCount/ViewCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMusicApi } from '../../context/MusicApiContext';
@@ -58,6 +59,7 @@ const TopMusicChart = ({
   showTextRank = false,
   className = '',
   skeletonKey = 'top-music-chart',
+  serverPaging = null,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -94,18 +96,31 @@ const TopMusicChart = ({
   const waiting =
     loading || (items.length > 0 && musicLoading && displayItems.length === 0);
 
-  const {
-    containerRef,
-    firstCardRef,
-    shownItems,
-    pendingSlots,
-    hasMore,
-    notifyNearEnd,
-  } = useHorizontalSlicePaging({
-    items: displayItems,
-    isWaiting: waiting,
+  const isServerPaged = Boolean(serverPaging);
+  const localPaging = useHorizontalSlicePaging({
+    items: isServerPaged ? [] : displayItems,
+    isWaiting: isServerPaged || waiting,
     fallbackStep: 6,
   });
+
+  const { notifyNearEnd: notifyServerNearEnd } = useLoadMoreTrigger({
+    enabled: Boolean(
+      isServerPaged &&
+      !waiting &&
+      serverPaging?.hasMore &&
+      !serverPaging?.isFetchingNextPage
+    ),
+    onLoadMore: (limit) => serverPaging?.onLoadMore?.(limit),
+  });
+
+  const containerRef = isServerPaged ? serverPaging.containerRef : localPaging.containerRef;
+  const firstCardRef = isServerPaged ? serverPaging.firstCardRef : localPaging.firstCardRef;
+  const shownItems = isServerPaged ? (waiting ? [] : displayItems) : localPaging.shownItems;
+  const hasMore = isServerPaged ? Boolean(serverPaging.hasMore) : localPaging.hasMore;
+  const pendingSlots = isServerPaged
+    ? (!waiting && hasMore ? Math.max(1, serverPaging.visibleCount || 6) : 0)
+    : localPaging.pendingSlots;
+  const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
   const getTitle = (item) => {
     if (typeof getPlayerTitle === 'function') {

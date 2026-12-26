@@ -14,6 +14,10 @@ const rateLimit = require('express-rate-limit');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { optionalAuth } = require('../../middleware/auth.middleware');
 const { sendSuccess, sendError } = require('../../utils/response');
+const {
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
 const { buildDetailRecommend } = require('../detailRecommend');
 
 const router = Router();
@@ -49,6 +53,11 @@ router.get(
       userId: req.authUser?._id || null,
     });
     if (!result) return sendError(res, 'Sahifa topilmadi', 404);
+    if (req.query?.offset !== undefined) {
+      const { offset, limit, version } = readPaginationParams(req.query);
+      const page = paginateArray(result.items || [], { offset, limit, version });
+      return sendSuccess(res, { data: { ...result, ...page } });
+    }
     return sendSuccess(res, { data: result });
   })
 );
@@ -64,6 +73,11 @@ router.post(
       localHistory: req.body?.localHistory,
     });
     if (!result) return sendError(res, 'Sahifa topilmadi', 404);
+    if (req.query?.offset !== undefined || req.body?.offset !== undefined) {
+      const { offset, limit, version } = readPaginationParams(req.query, req.body);
+      const page = paginateArray(result.items || [], { offset, limit, version });
+      return sendSuccess(res, { data: { ...result, ...page } });
+    }
     return sendSuccess(res, { data: result });
   })
 );

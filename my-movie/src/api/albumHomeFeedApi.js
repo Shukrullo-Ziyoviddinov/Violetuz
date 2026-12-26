@@ -65,3 +65,46 @@ export const fetchViewerAlbumHomeFeed = async ({ isLoggedIn, localHistory } = {}
   const history = localHistory != null ? localHistory : getListenHistory();
   return fetchGuestAlbumHomeFeed(history);
 };
+
+const toPageQuery = ({ offset = 0, limit, version } = {}) => {
+  const params = new URLSearchParams();
+  params.set('offset', String(Math.max(0, Number(offset) || 0)));
+  if (limit != null) params.set('limit', String(Math.max(1, Number(limit) || 1)));
+  if (version) params.set('version', String(version));
+  return params.toString();
+};
+
+const normalizePagedAlbums = (data) => ({
+  items: Array.isArray(data?.items) ? data.items : [],
+  hasMore: Boolean(data?.hasMore),
+  nextOffset: Number(data?.nextOffset) || 0,
+  version: data?.version || null,
+  source: data?.source || 'computed',
+});
+
+export const fetchPagedViewerAlbumHomeFeed = async ({
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit,
+  version,
+  signal,
+} = {}) => {
+  const query = toPageQuery({ offset, limit, version });
+  if (isLoggedIn) {
+    const res = await albumHomeFeedFetch(`/album-home-feed?${query}`, { signal });
+    return normalizePagedAlbums(await parseJson(res));
+  }
+  const history = localHistory != null ? localHistory : getListenHistory();
+  const res = await albumHomeFeedFetch(`/album-home-feed/guest?${query}`, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      localHistory: albumRows(history),
+      offset: Math.max(0, Number(offset) || 0),
+      ...(limit != null ? { limit: Math.max(1, Number(limit) || 1) } : {}),
+      ...(version ? { version } : {}),
+    }),
+  });
+  return normalizePagedAlbums(await parseJson(res));
+};

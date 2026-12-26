@@ -39,6 +39,14 @@ class MusicShortService {
   async getAll(filters = {}) {
     const query = {};
 
+    if (filters.ids != null) {
+      const ids = String(filters.ids).split(',').map(Number);
+      if (ids.length > 50 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+        throw badRequest('Invalid music shorts ids');
+      }
+      query.id = { $in: ids };
+    }
+
     if (filters.contentType != null) {
       query.contentType = normalizeContentType(filters.contentType);
     }
@@ -67,7 +75,10 @@ class MusicShortService {
       query.movieId = numericId;
     }
 
-    const items = await MusicShortModel.find(query).sort({ id: 1 }).lean();
+    const fields = filters.homeCards
+      ? { id: 1, musicId: 1, movieId: 1, contentType: 1, type: 1, video: 1, thumbImg: 1 }
+      : undefined;
+    const items = await MusicShortModel.find(query, fields).sort({ id: 1 }).lean();
     return items.map(stripMongoId);
   }
 

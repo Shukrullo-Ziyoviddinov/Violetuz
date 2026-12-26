@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import MusicBanner from './MusicBanner/MusicBanner';
 import VideoBanner from '../components/VideoBanner';
 import MusicCards from './MusicCards/MusicCards';
@@ -18,10 +18,8 @@ import { ActiveClipProvider } from '../components/cartochkaHoverModal/ActiveClip
 import { useMusicApi } from '../context/MusicApiContext';
 import { useHomeResourceRequest } from '../context/HomeResourcesContext';
 import { useSectionInView } from '../paged-list/useSectionInView';
-import {
-  useHomeMusicCategoryRecommendations,
-  musicHomeRecKey,
-} from '../hooks/useHomeMusicCategoryRecommendations';
+import { useVisibleCount } from '../paged-list/useVisibleCount';
+import { usePagedMusicCategory } from '../hooks/usePagedMusicSections';
 import { wishlistTypeToContentType } from '../api/musicRecommendationsApi';
 import './Music.css';
 
@@ -50,49 +48,118 @@ const LazyMusicHomeBlock = ({
   resourceKey,
   categoryNameMusic,
   wishlistType,
+  initialCount = 10,
   catalogItems,
-  onBecameVisible,
-  isRecRegistered,
-  personalizedByKey,
-  loadingByKey,
-  isAuthWaiting,
   children,
 }) => {
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible && resourceKey ? [resourceKey] : null);
+  const {
+    allMusic,
+    allAlbums,
+    allClips,
+    allConcerts,
+    musicLoading,
+    albumsLoading,
+    clipsLoading,
+    concertsLoading,
+  } = useMusicApi();
 
   const contentType = wishlistTypeToContentType(wishlistType);
-  const recKey =
-    categoryNameMusic && contentType
-      ? musicHomeRecKey(categoryNameMusic, contentType)
-      : '';
+  const maxItems = Number(initialCount) > 0 ? Number(initialCount) : 10;
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => Math.min(visibleRef.current || 8, maxItems), [maxItems]);
 
-  useEffect(() => {
-    if (visible && categoryNameMusic && contentType) {
-      onBecameVisible(categoryNameMusic, contentType);
+  const {
+    items: pagedRows,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePagedMusicCategory({
+    category: categoryNameMusic,
+    contentType,
+    enabled: Boolean(visible && categoryNameMusic && contentType),
+    maxItems,
+    totalLimit: 40,
+    getLimit,
+  });
+
+  const catalogById = useMemo(() => {
+    const source =
+      contentType === 'album'
+        ? allAlbums
+        : contentType === 'clip'
+        ? allClips
+        : contentType === 'concert'
+        ? allConcerts
+        : allMusic;
+    return new Map((source || []).map((item) => [String(item.id), item]));
+  }, [allAlbums, allClips, allConcerts, allMusic, contentType]);
+
+  const catalogStillLoading =
+    contentType === 'album'
+      ? albumsLoading
+      : contentType === 'clip'
+      ? clipsLoading
+      : contentType === 'concert'
+      ? concertsLoading
+      : musicLoading;
+
+  const joinedItems = useMemo(() => {
+    if (!pagedRows.length) return [];
+    const out = [];
+    for (const row of pagedRows) {
+      const found = catalogById.get(String(row.contentId ?? row.id ?? ''));
+      if (found) out.push(found);
     }
-  }, [visible, categoryNameMusic, contentType, onBecameVisible]);
+    return out;
+  }, [catalogById, pagedRows]);
 
-  const personalized = recKey ? personalizedByKey[recKey] : null;
-  const hasPersonalized = personalized?.length > 0;
+  const onLoadMore = useCallback(
+    (limit) => {
+      const step = Math.min(
+        Math.max(1, Number(limit) || visibleRef.current || 8),
+        Math.max(0, maxItems - pagedRows.length)
+      );
+      if (step > 0) fetchNextPage(step);
+    },
+    [fetchNextPage, maxItems, pagedRows.length]
+  );
+
+  const hasRecConfig = Boolean(categoryNameMusic && contentType);
   const recPending =
     !visible ||
-    (Boolean(recKey) &&
-      (!isRecRegistered || isAuthWaiting || Boolean(loadingByKey?.[recKey])));
+    (hasRecConfig && ((!hasLoaded && isLoading) || (pagedRows.length > 0 && catalogStillLoading && joinedItems.length === 0)));
+  const useFallback = hasRecConfig && hasLoaded && !hasMore && pagedRows.length === 0;
 
-  const items = hasPersonalized
-    ? personalized
-    : recPending
-      ? []
-      : catalogItems == null
-        ? null
-        : catalogItems;
-  const waitingRecs = !hasPersonalized && recPending;
+  const items = recPending
+    ? []
+    : useFallback || !hasRecConfig
+    ? (catalogItems == null ? null : catalogItems)
+    : joinedItems;
+
+  const serverPaging =
+    !recPending && hasRecConfig && !useFallback
+      ? {
+          containerRef,
+          firstCardRef,
+          visibleCount,
+          hasMore,
+          isFetchingNextPage,
+          onLoadMore,
+        }
+      : null;
 
   return (
     <div ref={sectionRef}>
-      {children({ items, waitingRecs })}
+      {children({ items, waitingRecs: recPending, serverPaging })}
     </div>
   );
 };
@@ -113,28 +180,6 @@ const Music = () => {
 
   const blocks = Array.isArray(pageContent) ? pageContent : [];
   const showMusicSectionSkeletons = pageContentLoading && blocks.length === 0;
-
-  const [visibleRecMap, setVisibleRecMap] = useState({});
-
-  const registerVisibleRec = useCallback((category, contentType) => {
-    const key = musicHomeRecKey(category, contentType);
-    if (!key) return;
-    setVisibleRecMap((prev) => {
-      if (prev[key]) return prev;
-      return { ...prev, [key]: { category, contentType } };
-    });
-  }, []);
-
-  const homeRecRequests = useMemo(
-    () => Object.values(visibleRecMap),
-    [visibleRecMap]
-  );
-
-  const {
-    byKey: personalizedByKey,
-    loadingByKey,
-    isAuthWaiting,
-  } = useHomeMusicCategoryRecommendations(homeRecRequests);
 
   return (
     <ActiveClipProvider>
@@ -179,30 +224,23 @@ const Music = () => {
                   const clipSection = getClipSectionById(block.sectionId);
                   if (clipSection) {
                     const catalog = getClipsByCategory(clipSection.categoryNameMusic);
-                    const clipRecKey = musicHomeRecKey(
-                      clipSection.categoryNameMusic,
-                      wishlistTypeToContentType(clipSection.wishlistType || 'klip')
-                    );
                     return (
                       <React.Fragment key={clipSection.id}>
                         <LazyMusicHomeBlock
                           resourceKey="clips"
                           categoryNameMusic={clipSection.categoryNameMusic}
                           wishlistType={clipSection.wishlistType || 'klip'}
+                          initialCount={clipSection.initialCount}
                           catalogItems={catalog}
-                          onBecameVisible={registerVisibleRec}
-                          isRecRegistered={Boolean(visibleRecMap[clipRecKey])}
-                          personalizedByKey={personalizedByKey}
-                          loadingByKey={loadingByKey}
-                          isAuthWaiting={isAuthWaiting}
                         >
-                          {({ items: data, waitingRecs }) => (
+                          {({ items: data, waitingRecs, serverPaging }) => (
                             <ClipsCards
                               section={{
                                 ...clipSection,
                                 data: data || [],
                               }}
                               isLoading={waitingRecs}
+                              serverPaging={serverPaging}
                             />
                           )}
                         </LazyMusicHomeBlock>
@@ -225,30 +263,23 @@ const Music = () => {
                     const catalog = getConcertsByCategory(
                       concertSection.categoryNameMusic
                     );
-                    const concertRecKey = musicHomeRecKey(
-                      concertSection.categoryNameMusic,
-                      wishlistTypeToContentType(concertSection.wishlistType || 'konsert')
-                    );
                     return (
                       <React.Fragment key={concertSection.id}>
                         <LazyMusicHomeBlock
                           resourceKey="concerts"
                           categoryNameMusic={concertSection.categoryNameMusic}
                           wishlistType={concertSection.wishlistType || 'konsert'}
+                          initialCount={concertSection.initialCount}
                           catalogItems={catalog}
-                          onBecameVisible={registerVisibleRec}
-                          isRecRegistered={Boolean(visibleRecMap[concertRecKey])}
-                          personalizedByKey={personalizedByKey}
-                          loadingByKey={loadingByKey}
-                          isAuthWaiting={isAuthWaiting}
                         >
-                          {({ items: data, waitingRecs }) => (
+                          {({ items: data, waitingRecs, serverPaging }) => (
                             <ClipsCards
                               section={{
                                 ...concertSection,
                                 data: data || [],
                               }}
                               isLoading={waitingRecs}
+                              serverPaging={serverPaging}
                             />
                           )}
                         </LazyMusicHomeBlock>
@@ -282,28 +313,21 @@ const Music = () => {
                 if (block.type === 'music') {
                   const section = getSectionById(block.sectionId);
                   if (section) {
-                    const musicRecKey = musicHomeRecKey(
-                      section.categoryNameMusic,
-                      wishlistTypeToContentType(section.wishlistType || 'music')
-                    );
                     return (
                       <React.Fragment key={section.id}>
                         <LazyMusicHomeBlock
                           resourceKey={section.wishlistType === 'album' ? 'albums' : 'music'}
                           categoryNameMusic={section.categoryNameMusic}
                           wishlistType={section.wishlistType || 'music'}
+                          initialCount={section.initialCount}
                           catalogItems={null}
-                          onBecameVisible={registerVisibleRec}
-                          isRecRegistered={Boolean(visibleRecMap[musicRecKey])}
-                          personalizedByKey={personalizedByKey}
-                          loadingByKey={loadingByKey}
-                          isAuthWaiting={isAuthWaiting}
                         >
-                          {({ items, waitingRecs }) => (
+                          {({ items, waitingRecs, serverPaging }) => (
                             <MusicCards
                               section={section}
                               items={items == null ? undefined : items}
                               isLoading={waitingRecs}
+                              serverPaging={serverPaging}
                             />
                           )}
                         </LazyMusicHomeBlock>

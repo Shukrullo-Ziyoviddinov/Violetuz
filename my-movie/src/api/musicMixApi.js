@@ -63,6 +63,37 @@ export const fetchMusicMixes = async () => {
   return Array.isArray(mixes) ? mixes : [];
 };
 
+/** Sahifalangan mixlar. GET /api/music/mixes?offset=&limit= */
+export const fetchPagedMusicMixes = async ({ offset = 0, limit, version, signal } = {}) => {
+  const params = new URLSearchParams();
+  params.set('offset', String(Math.max(0, Number(offset) || 0)));
+  if (limit != null) params.set('limit', String(Math.max(1, Number(limit) || 1)));
+  if (version) params.set('version', String(version));
+
+  const response = await fetch(`${API_BASE_URL}/music/mixes?${params.toString()}`, {
+    credentials: 'include',
+    signal,
+  });
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok || payload?.success === false) {
+    const err = new Error(payload?.message || 'Mix request failed');
+    err.status = response.status;
+    throw err;
+  }
+  const data = payload?.data || {};
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    hasMore: Boolean(data.hasMore),
+    nextOffset: Number(data.nextOffset) || 0,
+    version: data.version || null,
+  };
+};
+
 /**
  * Egasining mixidan share token.
  * POST /api/music/mixes/share (auth).

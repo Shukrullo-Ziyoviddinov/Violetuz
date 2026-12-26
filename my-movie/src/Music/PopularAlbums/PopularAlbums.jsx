@@ -1,9 +1,10 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import MusicCards from '../MusicCards/MusicCards';
 import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
-import { usePopularAlbums } from '../../hooks/usePopularAlbums';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { usePagedMusicEndpoint } from '../../hooks/usePagedMusicSections';
 
 const POPULAR_ALBUMS_SECTION = {
   id: 'popular-albums',
@@ -22,9 +23,30 @@ const POPULAR_ALBUMS_SECTION = {
  */
 const PopularAlbums = () => {
   const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   useHomeResourceRequest(visible ? ['albums', 'artists'] : null);
-  const { items, loading } = usePopularAlbums(visible);
+  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => Math.min(visibleRef.current || 8, 10), []);
+
+  const {
+    items,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePagedMusicEndpoint({
+    queryKey: ['music-popular-albums'],
+    endpoint: 'popular-albums',
+    enabled: visible,
+    maxItems: 10,
+    totalLimit: 20,
+    getLimit,
+  });
   const { allAlbums, albumsLoading } = useMusicApi();
 
   const displayAlbums = useMemo(() => {
@@ -39,9 +61,22 @@ const PopularAlbums = () => {
   }, [allAlbums, items]);
 
   const waiting =
-    !visible || loading || (items.length > 0 && albumsLoading && displayAlbums.length === 0);
+    !visible ||
+    ((!hasLoaded || isLoading) && displayAlbums.length === 0) ||
+    (items.length > 0 && albumsLoading && displayAlbums.length === 0);
 
-  if (visible && !waiting && displayAlbums.length === 0) return null;
+  const onLoadMore = useCallback(
+    (limit) => {
+      const step = Math.min(
+        Math.max(1, Number(limit) || visibleRef.current || 8),
+        Math.max(0, 10 - items.length)
+      );
+      if (step > 0) fetchNextPage(step);
+    },
+    [fetchNextPage, items.length]
+  );
+
+  if (visible && !waiting && displayAlbums.length === 0 && !hasMore) return null;
 
   return (
     <div ref={sectionRef}>
@@ -49,6 +84,14 @@ const PopularAlbums = () => {
         section={POPULAR_ALBUMS_SECTION}
         items={waiting ? [] : displayAlbums}
         isLoading={waiting}
+        serverPaging={{
+          containerRef,
+          firstCardRef,
+          visibleCount,
+          hasMore,
+          isFetchingNextPage,
+          onLoadMore,
+        }}
       />
     </div>
   );

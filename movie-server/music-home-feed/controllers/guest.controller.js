@@ -8,12 +8,28 @@
 
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
+const {
+  hasPaginationParams,
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
 const { buildGuestMusicFeed } = require('../services/guestFeed.service');
 
 const postGuestMusicFeed = asyncHandler(async (req, res) => {
   const result = await buildGuestMusicFeed({
     localHistory: req.body?.localHistory,
   });
+
+  if (hasPaginationParams(req.query) || hasPaginationParams(req.body)) {
+    const { offset, limit, version } = readPaginationParams(req.query, req.body);
+    const page = paginateArray(result.tracks, { offset, limit, version });
+    return sendSuccess(res, {
+      data: {
+        ...page,
+        source: result.source,
+      },
+    });
+  }
 
   return sendSuccess(res, { data: result });
 });

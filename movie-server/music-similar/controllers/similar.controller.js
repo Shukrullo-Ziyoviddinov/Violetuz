@@ -10,6 +10,10 @@
 
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
+const {
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
 const { similarityWeights } = require('../config/similarityWeights');
 const {
   toCatalogId,
@@ -32,7 +36,8 @@ const getSimilarMusicItems = asyncHandler(async (req, res) => {
     });
   }
 
-  const queryLimit = Number(req.query.limit);
+  const hasOffset = req.query.offset !== undefined;
+  const queryLimit = Number(hasOffset ? req.query.totalLimit : req.query.limit);
   const limit =
     Number.isFinite(queryLimit) && queryLimit > 0
       ? Math.min(Math.floor(queryLimit), 100)
@@ -49,6 +54,18 @@ const getSimilarMusicItems = asyncHandler(async (req, res) => {
         score: row.score,
       },
     }));
+
+  if (hasOffset) {
+    const { offset, limit: pageLimit, version } = readPaginationParams(req.query);
+    const page = paginateArray(items, { offset, limit: pageLimit, version });
+    return sendSuccess(res, {
+      data: {
+        sourceId,
+        contentType,
+        ...page,
+      },
+    });
+  }
 
   return sendSuccess(res, {
     data: {

@@ -111,7 +111,7 @@ const useIsMobileFilter = () => {
   return isMobile;
 };
 
-const MusicFilter = ({ data = [], onFilteredChange, forceSkeleton = false }) => {
+const MusicFilter = ({ data = [], onFilteredChange, forceSkeleton = false, resetKey }) => {
   const { t } = useTranslation();
   const isMobile = useIsMobileFilter();
 
@@ -161,12 +161,13 @@ const MusicFilter = ({ data = [], onFilteredChange, forceSkeleton = false }) => 
     onFilteredChange?.(filteredData);
   }, [filteredData, onFilteredChange, forceSkeleton]);
 
+  const filterResetDep = resetKey !== undefined ? resetKey : data;
   useEffect(() => {
     setFilters({ ...EMPTY_FILTERS });
     setDraftFilters({ ...EMPTY_FILTERS });
     setModalType(null);
     setMobileModalOpen(false);
-  }, [data]);
+  }, [filterResetDep]);
 
   const setFilter = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));

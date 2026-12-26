@@ -125,7 +125,12 @@ const MusicCardItem = ({
  * Har qanday musiqa bo'limi uchun ishlatiladi (Trend, Discover, Music Library va hokazo).
  * Section config orqali data, title, moreTo boshqariladi.
  */
-const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp = null }) => {
+const MusicCards = ({
+  section,
+  items: itemsProp = null,
+  isLoading: isLoadingProp = null,
+  serverPaging = null,
+}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
@@ -189,9 +194,13 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
     toggleWishlist(itemId, wishlistType);
   };
 
-  const containerRef = useRef(null);
-  const firstCardRef = useRef(null);
-  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const localContainerRef = useRef(null);
+  const localFirstCardRef = useRef(null);
+  const isServerPaged = Boolean(serverPaging);
+  const containerRef = isServerPaged ? serverPaging.containerRef : localContainerRef;
+  const firstCardRef = isServerPaged ? serverPaging.firstCardRef : localFirstCardRef;
+  const localVisibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleCount = isServerPaged ? serverPaging.visibleCount : localVisibleCount;
   const [renderedCount, setRenderedCount] = useState(0);
 
   const safeData = Array.isArray(resolvedData) ? resolvedData : [];
@@ -209,25 +218,37 @@ const MusicCards = ({ section, items: itemsProp = null, isLoading: isLoadingProp
   );
 
   useEffect(() => {
-    if (visibleCount > 0) {
+    if (!isServerPaged && visibleCount > 0) {
       setRenderedCount((prev) => (prev < visibleCount ? visibleCount : prev));
     }
-  }, [visibleCount]);
+  }, [isServerPaged, visibleCount]);
 
   const showSectionSkeleton = Boolean(isLoading) && displayItems.length === 0;
   const effectiveLimit = Math.min(
     displayItems.length,
     renderedCount || visibleCount
   );
-  const shownItems = showSectionSkeleton ? [] : displayItems.slice(0, effectiveLimit);
-  const pendingSlots = !showSectionSkeleton
-    ? Math.max(0, displayItems.length - shownItems.length)
-    : 0;
-  const hasMore = pendingSlots > 0;
+  const shownItems = showSectionSkeleton
+    ? []
+    : isServerPaged
+    ? displayItems
+    : displayItems.slice(0, effectiveLimit);
+  const hasMore = isServerPaged
+    ? Boolean(serverPaging.hasMore)
+    : !showSectionSkeleton && displayItems.length > shownItems.length;
+  const pendingSlots = isServerPaged
+    ? (!showSectionSkeleton && hasMore ? Math.max(1, visibleCount || skeletonCount) : 0)
+    : (!showSectionSkeleton ? Math.max(0, displayItems.length - shownItems.length) : 0);
 
   const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: !showSectionSkeleton && hasMore,
+    enabled: isServerPaged
+      ? Boolean(!showSectionSkeleton && hasMore && !serverPaging?.isFetchingNextPage)
+      : (!showSectionSkeleton && hasMore),
     onLoadMore: (limit) => {
+      if (isServerPaged) {
+        serverPaging?.onLoadMore?.(limit);
+        return;
+      }
       const step = Math.max(1, Number(limit) || visibleCount || skeletonCount);
       setRenderedCount((prev) => {
         const base = prev || visibleCount || skeletonCount;

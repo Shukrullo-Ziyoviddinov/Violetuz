@@ -9,10 +9,25 @@
 
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
+const {
+  hasPaginationParams,
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
 const { getLoginMusicFeed } = require('../services/loginFeed.service');
 
 const getLoginMusicFeedHandler = asyncHandler(async (req, res) => {
   const result = await getLoginMusicFeed(req.authUser._id);
+  if (hasPaginationParams(req.query)) {
+    const { offset, limit, version } = readPaginationParams(req.query);
+    const page = paginateArray(result.tracks, { offset, limit, version });
+    return sendSuccess(res, {
+      data: {
+        ...page,
+        source: result.source,
+      },
+    });
+  }
   return sendSuccess(res, { data: result });
 });
 

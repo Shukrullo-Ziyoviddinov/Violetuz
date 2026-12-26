@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
-import { fetchViewerAlbumHomeFeed } from '../api/albumHomeFeedApi';
+import {
+  fetchViewerAlbumHomeFeed,
+  fetchPagedViewerAlbumHomeFeed,
+} from '../api/albumHomeFeedApi';
+import { usePagedList } from '../paged-list/usePagedList';
 import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
 import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 
@@ -55,5 +59,83 @@ export function useAlbumHomeFeed({ enabled = true } = {}) {
   return {
     items: Array.isArray(query.data) ? query.data : [],
     isLoading: query.isPending,
+  };
+}
+
+/**
+ * Sahifalangan "Siz uchun albomlar" (yon scroll uchun).
+ * MAX_ACTIVE = 6 navbatisiz, React Query infinite cache bilan.
+ */
+export function usePagedAlbumHomeFeed({
+  enabled = true,
+  maxItems = null,
+  getLimit,
+} = {}) {
+  const authReady = useAppSelector(selectAuthReady);
+  const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const profileId = useAppSelector(selectProfile)?.id;
+  const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
+
+  useEffect(() => {
+    const onHistory = () => setGuestHistoryEpoch((n) => n + 1);
+    window.addEventListener(GUEST_MUSIC_HISTORY_CHANGED, onHistory);
+    return () => window.removeEventListener(GUEST_MUSIC_HISTORY_CHANGED, onHistory);
+  }, []);
+
+  const localHistory = useMemo(
+    () => (isLoggedIn ? undefined : getListenHistory()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLoggedIn, guestHistoryEpoch]
+  );
+  const viewerKey = isLoggedIn
+    ? `user:${profileId || ''}`
+    : `guest:${musicHistoryKeyOf(localHistory)}`;
+  const canFetch = Boolean(enabled && authReady && (!isLoggedIn || Boolean(profileId)));
+  const queryKey = useMemo(
+    () => ['music-album-home-feed', 'paged', viewerKey],
+    [viewerKey]
+  );
+
+  const paged = usePagedList({
+    queryKey,
+    enabled: canFetch,
+    maxItems,
+    staleTime: 5 * 60_000,
+    getLimit,
+    fetchPage: ({ offset, limit, version, signal }) =>
+      fetchPagedViewerAlbumHomeFeed({
+        isLoggedIn,
+        localHistory,
+        offset,
+        limit,
+        version,
+        signal,
+      }),
+  });
+
+  if (!enabled) {
+    return {
+      ...paged,
+      items: [],
+      hasMore: false,
+      isLoading: false,
+      hasLoaded: false,
+      scrollKey: viewerKey,
+    };
+  }
+  if (!canFetch) {
+    return {
+      ...paged,
+      items: [],
+      hasMore: false,
+      isLoading: true,
+      hasLoaded: false,
+      scrollKey: viewerKey,
+    };
+  }
+
+  return {
+    ...paged,
+    scrollKey: viewerKey,
   };
 }
