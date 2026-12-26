@@ -31,7 +31,7 @@ const YourMixes = () => {
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
-  const getLimit = useCallback(() => visibleRef.current || SKELETON_COUNT, []);
+  const getLimit = useCallback(() => visibleRef.current, []);
   const {
     mixes,
     hasMore,

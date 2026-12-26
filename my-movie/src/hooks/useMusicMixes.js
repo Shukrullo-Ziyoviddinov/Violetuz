@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
@@ -75,7 +75,12 @@ export function usePagedMusicMixes({
     return () => window.removeEventListener(GUEST_MUSIC_MIX_PLAYS_CHANGED, onGuestMix);
   }, []);
 
-  const canFetchLogin = Boolean(enabled && authReady && isLoggedIn && profileId);
+  const readLimit = useCallback(() => {
+    const requested = Number(getLimit?.() ?? 0);
+    return requested > 0 ? Math.floor(requested) : 0;
+  }, [getLimit]);
+  const limitReady = readLimit() > 0;
+  const canFetchLogin = Boolean(enabled && authReady && isLoggedIn && profileId && limitReady);
   const queryKey = useMemo(
     () => ['music-mixes', 'paged', `user:${profileId || ''}`],
     [profileId]
@@ -85,7 +90,7 @@ export function usePagedMusicMixes({
     queryKey,
     enabled: canFetchLogin,
     staleTime: 5 * 60_000,
-    getLimit,
+    getLimit: readLimit,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedMusicMixes({ offset, limit, version, signal }),
   });
@@ -129,14 +134,14 @@ export function usePagedMusicMixes({
       isGuest: true,
     };
   }
-  if (!profileId) {
+  if (!profileId || !limitReady) {
     return {
-      mixes: [],
-      hasMore: false,
-      isLoading: true,
-      hasLoaded: false,
-      isFetchingNextPage: false,
-      fetchNextPage: () => Promise.resolve(undefined),
+      mixes: paged.items,
+      hasMore: paged.hasMore,
+      isLoading: !paged.hasLoaded,
+      hasLoaded: Boolean(paged.hasLoaded && profileId),
+      isFetchingNextPage: paged.isFetchingNextPage,
+      fetchNextPage: paged.fetchNextPage,
       isGuest: false,
     };
   }

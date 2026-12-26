@@ -73,7 +73,7 @@ const LazyMusicHomeBlock = ({
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
-  const getLimit = useCallback(() => Math.min(visibleRef.current || 8, maxItems), [maxItems]);
+  const getLimit = useCallback(() => Math.min(visibleRef.current, maxItems), [maxItems]);
 
   const {
     items: pagedRows,
@@ -87,7 +87,7 @@ const LazyMusicHomeBlock = ({
     contentType,
     enabled: Boolean(visible && categoryNameMusic && contentType),
     maxItems,
-    totalLimit: 40,
+    totalLimit: 120,
     getLimit,
   });
 
@@ -146,7 +146,7 @@ const LazyMusicHomeBlock = ({
     : joinedItems;
 
   const serverPaging =
-    !recPending && hasRecConfig && !useFallback
+    hasRecConfig && !useFallback
       ? {
           containerRef,
           firstCardRef,

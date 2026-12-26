@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { usePagedList } from '../paged-list/usePagedList';
@@ -43,6 +43,90 @@ function useMusicViewerState() {
 }
 
 /**
+ * Shared wrapper around usePagedList that:
+ * 1) Waits until getLimit() > 0 before firing (prevents caching empty 0-limit page while measuring DOM).
+ * 2) Applies maxItems cap outside usePagedList so Home (maxItems: 10) and MorePage/Detail (maxItems: null)
+ *    can safely share the exact same React Query infinite cache.
+ */
+function useCappedPagedList({
+  queryKey,
+  enabled = true,
+  ready = true,
+  maxItems = null,
+  getLimit,
+  fetchPage,
+  scrollKey,
+}) {
+  const readLimit = useCallback(() => {
+    const requested = Number(getLimit?.() ?? 0);
+    return requested > 0 ? Math.floor(requested) : 0;
+  }, [getLimit]);
+
+  const limitReady = readLimit() > 0;
+  const canFetch = Boolean(enabled && ready && limitReady);
+
+  const paged = usePagedList({
+    queryKey,
+    enabled: canFetch,
+    staleTime: STALE_MS,
+    getLimit: readLimit,
+    fetchPage,
+  });
+
+  const capped = maxItems != null && paged.items.length >= maxItems;
+  const items = maxItems != null ? paged.items.slice(0, maxItems) : paged.items;
+
+  const fetchNextPage = useCallback(
+    (limit) => {
+      if (maxItems != null && paged.items.length >= maxItems) {
+        return Promise.resolve(undefined);
+      }
+      const requested = Number(limit ?? readLimit());
+      if (!(requested > 0)) return Promise.resolve(undefined);
+      const room =
+        maxItems == null
+          ? Math.floor(requested)
+          : Math.min(Math.floor(requested), maxItems - paged.items.length);
+      if (!(room > 0)) return Promise.resolve(undefined);
+      return paged.fetchNextPage(room);
+    },
+    [maxItems, paged, readLimit]
+  );
+
+  if (!enabled) {
+    return {
+      ...paged,
+      items: [],
+      hasMore: false,
+      isLoading: false,
+      hasLoaded: false,
+      fetchNextPage,
+      scrollKey,
+    };
+  }
+
+  if (!ready || !limitReady) {
+    return {
+      ...paged,
+      items,
+      hasMore: capped ? false : paged.hasMore,
+      isLoading: !paged.hasLoaded,
+      hasLoaded: Boolean(paged.hasLoaded && ready),
+      fetchNextPage,
+      scrollKey,
+    };
+  }
+
+  return {
+    ...paged,
+    items,
+    hasMore: capped ? false : paged.hasMore,
+    fetchNextPage,
+    scrollKey,
+  };
+}
+
+/**
  * Public music recommendation list with server offset/limit pagination.
  */
 export function usePagedMusicEndpoint({
@@ -54,12 +138,12 @@ export function usePagedMusicEndpoint({
   getLimit,
 } = {}) {
   const key = useMemo(() => [...(queryKey || ['music-rec']), 'paged'], [queryKey]);
-  return usePagedList({
+  return useCappedPagedList({
     queryKey: key,
     enabled: Boolean(enabled && endpoint),
     maxItems,
-    staleTime: STALE_MS,
     getLimit,
+    scrollKey: endpoint,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedMusicRecommendationList(endpoint, {
         offset,
@@ -83,12 +167,12 @@ export function usePagedArtistEndpoint({
   getLimit,
 } = {}) {
   const key = useMemo(() => [...(queryKey || ['music-artists']), 'paged'], [queryKey]);
-  return usePagedList({
+  return useCappedPagedList({
     queryKey: key,
     enabled: Boolean(enabled && endpoint),
     maxItems,
-    staleTime: STALE_MS,
     getLimit,
+    scrollKey: endpoint,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedPublicArtists(endpoint, {
         offset,
@@ -110,18 +194,18 @@ export function usePagedRecommendedArtists({
   getLimit,
 } = {}) {
   const { isLoggedIn, localHistory, viewerKey, canAuthFetch } = useMusicViewerState();
-  const canFetch = Boolean(enabled && canAuthFetch);
   const queryKey = useMemo(
     () => ['music-recommended-artists', 'paged', viewerKey],
     [viewerKey]
   );
 
-  const paged = usePagedList({
+  return useCappedPagedList({
     queryKey,
-    enabled: canFetch,
+    enabled,
+    ready: canAuthFetch,
     maxItems,
-    staleTime: STALE_MS,
     getLimit,
+    scrollKey: viewerKey,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerRecommendedArtists({
         isLoggedIn,
@@ -133,14 +217,6 @@ export function usePagedRecommendedArtists({
         signal,
       }),
   });
-
-  if (!enabled) {
-    return { ...paged, items: [], hasMore: false, isLoading: false, hasLoaded: false, scrollKey: viewerKey };
-  }
-  if (!canFetch) {
-    return { ...paged, items: [], hasMore: false, isLoading: true, hasLoaded: false, scrollKey: viewerKey };
-  }
-  return { ...paged, scrollKey: viewerKey };
 }
 
 /**
@@ -155,18 +231,18 @@ export function usePagedMusicCategory({
   getLimit,
 } = {}) {
   const { isLoggedIn, localHistory, viewerKey, canAuthFetch } = useMusicViewerState();
-  const canFetch = Boolean(enabled && category && contentType && canAuthFetch);
   const queryKey = useMemo(
     () => ['music-home-cat-rec', 'paged', String(category || ''), String(contentType || ''), viewerKey],
     [category, contentType, viewerKey]
   );
 
-  const paged = usePagedList({
+  return useCappedPagedList({
     queryKey,
-    enabled: canFetch,
+    enabled: Boolean(enabled && category && contentType),
+    ready: canAuthFetch,
     maxItems,
-    staleTime: STALE_MS,
     getLimit,
+    scrollKey: viewerKey,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerMusicCategoryRecommendations({
         category,
@@ -182,14 +258,6 @@ export function usePagedMusicCategory({
         signal,
       }),
   });
-
-  if (!enabled) {
-    return { ...paged, items: [], hasMore: false, isLoading: false, hasLoaded: false, scrollKey: viewerKey };
-  }
-  if (!canFetch) {
-    return { ...paged, items: [], hasMore: false, isLoading: true, hasLoaded: false, scrollKey: viewerKey };
-  }
-  return { ...paged, scrollKey: viewerKey };
 }
 
 /**
@@ -210,12 +278,12 @@ export function usePagedSimilarMusic({
     [normalizedType, sourceId]
   );
 
-  return usePagedList({
+  return useCappedPagedList({
     queryKey,
     enabled: Boolean(enabled && sourceId),
     maxItems,
-    staleTime: STALE_MS,
     getLimit,
+    scrollKey: `${normalizedType}:${sourceId}`,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedSimilarMusicItems(sourceId, {
         type: normalizedType,
@@ -242,18 +310,18 @@ export function usePagedDetailRecommend({
   const { isLoggedIn, localHistory, viewerKey, canAuthFetch } = useMusicViewerState();
   const typeKey = String(pageType || '').trim();
   const idKey = String(pageId ?? '').trim();
-  const canFetch = Boolean(enabled && typeKey && idKey && canAuthFetch);
   const queryKey = useMemo(
     () => ['music-detail-recommend', 'paged', expectedResultType, typeKey, idKey, viewerKey],
     [expectedResultType, idKey, typeKey, viewerKey]
   );
 
-  const paged = usePagedList({
+  return useCappedPagedList({
     queryKey,
-    enabled: canFetch,
+    enabled: Boolean(enabled && typeKey && idKey),
+    ready: canAuthFetch,
     maxItems,
-    staleTime: STALE_MS,
     getLimit,
+    scrollKey: viewerKey,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerDetailRecommend({
         pageType: typeKey,
@@ -267,12 +335,4 @@ export function usePagedDetailRecommend({
         signal,
       }),
   });
-
-  if (!enabled) {
-    return { ...paged, items: [], hasMore: false, isLoading: false, hasLoaded: false, scrollKey: viewerKey };
-  }
-  if (!canFetch) {
-    return { ...paged, items: [], hasMore: false, isLoading: true, hasLoaded: false, scrollKey: viewerKey };
-  }
-  return { ...paged, scrollKey: viewerKey };
 }

@@ -179,7 +179,7 @@ const SimilarSongs = ({
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
-  const getLimit = useCallback(() => visibleRef.current || DEFAULT_SKELETON_COUNT, []);
+  const getLimit = useCallback(() => visibleRef.current, []);
 
   const { items: localSongs, isLoading: localLoading } = useSimilarSongs(
     isServerPaged || !visible ? null : item,

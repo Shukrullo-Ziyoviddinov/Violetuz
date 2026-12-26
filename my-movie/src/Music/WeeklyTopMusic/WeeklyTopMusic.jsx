@@ -21,7 +21,7 @@ const WeeklyTopMusic = () => {
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
-  const getLimit = useCallback(() => visibleRef.current || 6, []);
+  const getLimit = useCallback(() => visibleRef.current, []);
 
   const {
     items,

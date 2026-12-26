@@ -473,14 +473,14 @@ const MusicMorePage = () => {
       ? 'most-listened'
       : 'popular-albums';
   const popularQueryKey = useMemo(
-    () => ['music-more-popular', popularEndpoint],
+    () => [`music-${popularEndpoint}`],
     [popularEndpoint]
   );
   const pagedPopular = usePagedMusicEndpoint({
     queryKey: popularQueryKey,
     endpoint: popularEndpoint,
     enabled: isPopularRanked,
-    totalLimit: 100,
+    totalLimit: 20,
     getLimit,
   });
 

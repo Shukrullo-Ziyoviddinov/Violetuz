@@ -30,7 +30,7 @@ const PopularAlbums = () => {
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
-  const getLimit = useCallback(() => Math.min(visibleRef.current || 8, 10), []);
+  const getLimit = useCallback(() => Math.min(visibleRef.current, 10), []);
 
   const {
     items,
