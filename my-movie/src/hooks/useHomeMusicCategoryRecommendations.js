@@ -235,5 +235,13 @@ export function useHomeMusicCategoryRecommendations(sectionRequests = []) {
   }, [authReady, isLoggedIn, profile?.id, scopeKey, requestsKey, requests, guestHistoryEpoch]);
 
   const isAuthWaiting = !authReady || (isLoggedIn && !profile?.id);
-  return { byKey, loadingByKey, isLoading, isAuthWaiting };
+  const hasPendingRequests = requests.some(
+    (req) => !doneKeysRef.current.has(musicHomeRecKey(req.category, req.contentType))
+  );
+  return {
+    byKey,
+    loadingByKey,
+    isLoading: isLoading || hasPendingRequests,
+    isAuthWaiting,
+  };
 }

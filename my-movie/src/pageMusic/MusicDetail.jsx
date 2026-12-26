@@ -480,7 +480,10 @@ const MusicDetail = () => {
   const showHeroDataSkeleton = !music && waitingForMusic;
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
-    ((Boolean(musicLoading) || Boolean(recsLoading)) && trendList.length === 0);
+    ((Boolean(music?.id != null && !catalogRequested) ||
+      Boolean(musicLoading) ||
+      Boolean(recsLoading)) &&
+      trendList.length === 0);
   const trendGridRef = useRef(null);
   const trendItemRef = useRef(null);
   const trendScreenCount = useVisibleScreen(

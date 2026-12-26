@@ -336,7 +336,10 @@ const VideoPage = () => {
 
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
-    ((Boolean(videosLoading) || Boolean(recsLoading)) && relatedList.length === 0);
+    ((Boolean(video?.id != null && !catalogRequested) ||
+      Boolean(videosLoading) ||
+      Boolean(recsLoading)) &&
+      relatedList.length === 0);
   const trendGridRef = useRef(null);
   const trendItemRef = useRef(null);
   const trendScreenCount = useVisibleScreen(

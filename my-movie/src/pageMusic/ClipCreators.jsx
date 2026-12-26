@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMusicApi } from '../context/MusicApiContext';
 import { useActorsApi } from '../context/ActorsApiContext';
+import { useHomeResourceRequest } from '../context/HomeResourcesContext';
+import { useSectionInView } from '../paged-list/useSectionInView';
 import ScrollTouch from '../components/ScrollTouch/ScrollTouch';
 import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../utils/useImageReady';
@@ -95,16 +97,26 @@ const CreatorSkeleton = () => (
 );
 
 const ClipCreators = ({ video }) => {
+  const sectionRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const navigate = useNavigate();
   const { getArtistById, artistsLoading } = useMusicApi();
   const { getActorById, actorsLoading } = useActorsApi();
 
-  const people = useMemo(() => {
-    const artistIds = artistIdsOf(video?.artistId);
-    const actorIds = Array.isArray(video?.actors)
-      ? video.actors.filter((id) => id != null && String(id).trim() !== '')
-      : [];
+  const artistIds = artistIdsOf(video?.artistId);
+  const actorIds = Array.isArray(video?.actors)
+    ? video.actors.filter((id) => id != null && String(id).trim() !== '')
+    : [];
+  const requestedResources = useMemo(() => {
+    if (!visible) return null;
+    const keys = [];
+    if (artistIds.length > 0) keys.push('artists');
+    if (actorIds.length > 0) keys.push('actors');
+    return keys.length > 0 ? keys : null;
+  }, [visible, artistIds.length, actorIds.length]);
+  useHomeResourceRequest(requestedResources);
 
+  const people = useMemo(() => {
     const artists = artistIds.map((id) => {
       const artist = getArtistById(id);
       const name = personName(artist?.name);
@@ -132,21 +144,20 @@ const ClipCreators = ({ video }) => {
     }).filter(Boolean);
 
     return [...artists, ...actors];
-  }, [video, getActorById, getArtistById]);
+  }, [artistIds, actorIds, getActorById, getArtistById]);
 
-  const artistIds = artistIdsOf(video?.artistId);
-  const actorIds = Array.isArray(video?.actors)
-    ? video.actors.filter((id) => id != null && String(id).trim() !== '')
-    : [];
-  const loading = (artistIds.length > 0 && artistsLoading) || (actorIds.length > 0 && actorsLoading);
+  const loading =
+    !visible ||
+    (artistIds.length > 0 && artistsLoading) ||
+    (actorIds.length > 0 && actorsLoading);
 
   if (!video) return null;
-  if (!loading && people.length === 0) return null;
+  if (visible && !loading && people.length === 0) return null;
 
   const skeletonCount = Math.max(artistIds.length + actorIds.length, 1);
 
   return (
-    <div className="movie-detail-actors video-detail-creators">
+    <div ref={sectionRef} className="movie-detail-actors video-detail-creators">
       <h3 className="movie-detail-actors-title">Ijodkorlar</h3>
       <div className="movie-detail-actors-scroll">
         <ScrollTouch className="movie-detail-actors-scroll-inner">
