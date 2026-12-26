@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
-import { selectAuthReady, selectIsLoggedIn } from '../store/slices/userSlice';
+import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerDetailClips } from '../api/detailRecommendApi';
 import { useMusicApi } from '../context/MusicApiContext';
-import { getListenHistory } from '../utils/localStorage/guestHistory/musicGuestHistory';
+import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
 import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 
 const SECTION_BY_CATEGORY = {
@@ -34,9 +35,8 @@ const isClip = (row) => {
 export function useDetailRecommendClips({ enabled = true, pageType, pageId } = {}) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const profileId = useAppSelector(selectProfile)?.id;
   const { allClips, clipsLoading } = useMusicApi();
-  const [rows, setRows] = useState([]);
-  const [isLoading, setIsLoading] = useState(enabled);
   const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
 
   const pageKey = String(pageId ?? '').trim();
@@ -49,45 +49,40 @@ export function useDetailRecommendClips({ enabled = true, pageType, pageId } = {
     return () => window.removeEventListener(GUEST_MUSIC_HISTORY_CHANGED, onHistory);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const localHistory = useMemo(
+    () => (isLoggedIn ? undefined : getListenHistory()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLoggedIn, guestHistoryEpoch]
+  );
+  const viewerKey = isLoggedIn
+    ? `user:${profileId || ''}`
+    : `guest:${musicHistoryKeyOf(localHistory)}`;
+  const canFetch = Boolean(active && authReady && (!isLoggedIn || Boolean(profileId)));
 
-    if (!active) {
-      setRows([]);
-      setIsLoading(false);
-      return undefined;
-    }
+  const query = useQuery({
+    queryKey: ['music-detail-recommend-clips', typeKey, pageKey, viewerKey],
+    enabled: canFetch,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
+      try {
+        const result = await fetchViewerDetailClips({
+          pageType: typeKey,
+          pageId: pageKey,
+          isLoggedIn,
+          localHistory,
+        });
+        return Array.isArray(result.items) ? result.items : [];
+      } catch {
+        return [];
+      }
+    },
+  });
 
-    if (!authReady) {
-      setRows([]);
-      setIsLoading(true);
-      return undefined;
-    }
-
-    setIsLoading(true);
-    const localHistory = isLoggedIn ? undefined : getListenHistory();
-
-    fetchViewerDetailClips({
-      pageType: typeKey,
-      pageId: pageKey,
-      isLoggedIn,
-      localHistory,
-    })
-      .then((result) => {
-        if (cancelled) return;
-        setRows(Array.isArray(result.items) ? result.items : []);
-      })
-      .catch(() => {
-        if (!cancelled) setRows([]);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [active, authReady, isLoggedIn, guestHistoryEpoch, pageKey, typeKey]);
+  const rows = useMemo(
+    () => (active && Array.isArray(query.data) ? query.data : []),
+    [active, query.data]
+  );
 
   const items = useMemo(() => {
     const byId = new Map(
@@ -109,8 +104,10 @@ export function useDetailRecommendClips({ enabled = true, pageType, pageId } = {
     return clips;
   }, [allClips, rows]);
 
+  const queryLoading = active && (!canFetch || query.isPending);
+
   return {
     items,
-    isLoading: isLoading || (active && clipsLoading && items.length === 0),
+    isLoading: queryLoading || (active && clipsLoading && items.length === 0),
   };
 };

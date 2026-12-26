@@ -1,20 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
-import { selectAuthReady, selectIsLoggedIn } from '../store/slices/userSlice';
+import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchMusicMixes } from '../api/musicMixApi';
 import { getGuestMixes } from '../utils/musicMix/assembleGuestMixes';
 import { GUEST_MUSIC_MIX_PLAYS_CHANGED } from '../utils/localStorage/guestHistory/events';
 
 /**
- * Login: GET /music/mixes (server).
+ * Login: GET /music/mixes (server, React Query).
  * Mehmon: local assemble (violet_guest_music_mix_plays_v1) — server so‘rovi yo‘q.
  * @param {{ enabled?: boolean }} [opts]
  */
 export function useMusicMixes({ enabled = true } = {}) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
-  const [mixes, setMixes] = useState([]);
-  const [isLoading, setIsLoading] = useState(enabled);
+  const profileId = useAppSelector(selectProfile)?.id;
   const [guestMixEpoch, setGuestMixEpoch] = useState(0);
 
   useEffect(() => {
@@ -23,43 +23,35 @@ export function useMusicMixes({ enabled = true } = {}) {
     return () => window.removeEventListener(GUEST_MUSIC_MIX_PLAYS_CHANGED, onGuestMix);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const canFetchLogin = Boolean(enabled && authReady && isLoggedIn && profileId);
+  const query = useQuery({
+    queryKey: ['music-mixes', `user:${profileId || ''}`],
+    enabled: canFetchLogin,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
+      try {
+        const rows = await fetchMusicMixes();
+        return Array.isArray(rows) ? rows : [];
+      } catch {
+        return [];
+      }
+    },
+  });
 
-    if (!enabled) {
-      setMixes([]);
-      setIsLoading(false);
-      return undefined;
-    }
+  const guestMixes = useMemo(() => {
+    if (!enabled || !authReady || isLoggedIn) return [];
+    return getGuestMixes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, authReady, isLoggedIn, guestMixEpoch]);
 
-    if (!authReady) {
-      setMixes([]);
-      setIsLoading(true);
-      return undefined;
-    }
+  if (!enabled) return { mixes: [], isLoading: false };
+  if (!authReady) return { mixes: [], isLoading: true };
+  if (!isLoggedIn) return { mixes: guestMixes, isLoading: false };
+  if (!profileId) return { mixes: [], isLoading: true };
 
-    if (!isLoggedIn) {
-      setMixes(getGuestMixes());
-      setIsLoading(false);
-      return undefined;
-    }
-
-    setIsLoading(true);
-    fetchMusicMixes()
-      .then((rows) => {
-        if (!cancelled) setMixes(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setMixes([]);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, enabled, isLoggedIn, guestMixEpoch]);
-
-  return { mixes, isLoading };
+  return {
+    mixes: Array.isArray(query.data) ? query.data : [],
+    isLoading: query.isPending,
+  };
 }

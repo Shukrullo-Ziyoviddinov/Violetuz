@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectIsLoggedIn, selectAuthReady, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerRecommendedArtists } from '../api/recommendedArtistsApi';
-import { getListenHistory } from '../utils/localStorage/guestHistory/musicGuestHistory';
+import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
 import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 
 /**
@@ -17,9 +18,6 @@ export function useRecommendedArtistsRanking(enabled = true) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
-  const [ranked, setRanked] = useState(null);
-  // true by default — authReady oldin / fetch oldin flash yo‘q
-  const [loading, setLoading] = useState(true);
   const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
 
   useEffect(() => {
@@ -28,46 +26,41 @@ export function useRecommendedArtistsRanking(enabled = true) {
     return () => window.removeEventListener(GUEST_MUSIC_HISTORY_CHANGED, onHistory);
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let cancelled = false;
+  const localHistory = useMemo(
+    () => (isLoggedIn ? undefined : getListenHistory()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLoggedIn, guestHistoryEpoch]
+  );
+  const viewerKey = isLoggedIn
+    ? `user:${profile?.id || ''}`
+    : `guest:${musicHistoryKeyOf(localHistory)}`;
+  const canFetch = Boolean(enabled && authReady && (!isLoggedIn || Boolean(profile?.id)));
 
-    if (!authReady) {
-      setRanked(null);
-      setLoading(true);
-      return undefined;
-    }
-
-    // Login: profile kelmaguncha kutish (GET path o‘zgarmaydi)
-    if (isLoggedIn && !profile?.id) {
-      setRanked(null);
-      setLoading(true);
-      return undefined;
-    }
-
-    setLoading(true);
-
-    (async () => {
+  const query = useQuery({
+    queryKey: ['music-recommended-artists', viewerKey],
+    enabled: canFetch,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
       try {
         const data = await fetchViewerRecommendedArtists({
           isLoggedIn,
           limit: 40,
-          localHistory: isLoggedIn ? undefined : getListenHistory(),
+          localHistory,
         });
-        if (cancelled) return;
         const list = Array.isArray(data?.artists) ? data.artists : [];
-        setRanked(list.length ? list : null);
+        return list.length ? list : null;
       } catch {
-        if (!cancelled) setRanked(null);
-      } finally {
-        if (!cancelled) setLoading(false);
+        return null;
       }
-    })();
+    },
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, enabled, isLoggedIn, profile?.id, guestHistoryEpoch]);
+  if (!enabled) return { ranked: null, loading: true };
+  if (!canFetch) return { ranked: null, loading: true };
 
-  return { ranked, loading };
+  return {
+    ranked: query.data ?? null,
+    loading: query.isPending,
+  };
 }

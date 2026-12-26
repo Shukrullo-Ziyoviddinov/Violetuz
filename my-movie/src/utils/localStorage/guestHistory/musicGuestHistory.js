@@ -17,6 +17,11 @@ import { emitGuestMusicHistoryChanged } from './events';
 
 export const MUSIC_GUEST_HISTORY_STORAGE_KEY = 'violet_guest_music_v1';
 
+export const musicHistoryKeyOf = (history) =>
+  (Array.isArray(history) ? history : [])
+    .map((row) => `${row?.ct ?? ''}:${row?.m ?? ''}:${row?.t ?? ''}:${row?.r ?? ''}`)
+    .join(',');
+
 export const MUSIC_GUEST_CONTENT_TYPES = Object.freeze([
   'music',
   'album',

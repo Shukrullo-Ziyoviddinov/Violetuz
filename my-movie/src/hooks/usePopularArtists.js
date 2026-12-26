@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { fetchPopularArtists } from '../api/recommendedArtistsApi';
 
 const POPULAR_ARTISTS_LIMIT = 20;
@@ -10,30 +10,23 @@ const POPULAR_ARTISTS_LIMIT = 20;
  * @returns {{ items: Array<{ artistId: string, score: number, rank: number }>, loading: boolean }}
  */
 export function usePopularArtists(limit = POPULAR_ARTISTS_LIMIT, enabled = true) {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let cancelled = false;
-    setLoading(true);
-
-    (async () => {
+  const query = useQuery({
+    queryKey: ['music-popular-artists', limit],
+    enabled: Boolean(enabled),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
       try {
         const data = await fetchPopularArtists({ limit });
-        const list = Array.isArray(data?.artists) ? data.artists : [];
-        if (!cancelled) setItems(list);
+        return Array.isArray(data?.artists) ? data.artists : [];
       } catch {
-        if (!cancelled) setItems([]);
-      } finally {
-        if (!cancelled) setLoading(false);
+        return [];
       }
-    })();
+    },
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [limit, enabled]);
-
-  return { items, loading };
+  return {
+    items: Array.isArray(query.data) ? query.data : [],
+    loading: query.isPending,
+  };
 }

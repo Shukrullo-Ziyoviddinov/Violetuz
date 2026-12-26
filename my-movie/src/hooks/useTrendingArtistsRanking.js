@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { fetchTrendingArtists } from '../api/recommendedArtistsApi';
 
 /**
@@ -6,31 +6,24 @@ import { fetchTrendingArtists } from '../api/recommendedArtistsApi';
  * Returns [] when no data yet.
  */
 export function useTrendingArtistsRanking(enabled = true) {
-  const [trending, setTrending] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let cancelled = false;
-    setLoading(true);
-
-    (async () => {
+  const query = useQuery({
+    queryKey: ['music-trending-artists', 40],
+    enabled: Boolean(enabled),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
       try {
         const data = await fetchTrendingArtists({ limit: 40 });
-        const list = Array.isArray(data?.artists) ? data.artists : [];
-        if (!cancelled) setTrending(list);
+        return Array.isArray(data?.artists) ? data.artists : [];
       } catch {
-        if (!cancelled) setTrending([]);
-      } finally {
-        if (!cancelled) setLoading(false);
+        return [];
       }
-    })();
+    },
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled]);
-
-  return { trending, loading };
+  return {
+    trending: Array.isArray(query.data) ? query.data : [],
+    loading: Boolean(enabled && query.isPending),
+  };
 }
 

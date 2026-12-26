@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
-import { selectAuthReady, selectIsLoggedIn } from '../store/slices/userSlice';
+import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerMusicHomeFeed } from '../api/musicHomeFeedApi';
-import { getListenHistory } from '../utils/localStorage/guestHistory/musicGuestHistory';
+import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
 import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
 
 /**
@@ -14,8 +15,7 @@ import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/
 export function useMusicHomeFeed({ enabled = true } = {}) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
-  const [items, setItems] = useState([]);
-  const [isLoading, setIsLoading] = useState(enabled);
+  const profileId = useAppSelector(selectProfile)?.id;
   const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
 
   useEffect(() => {
@@ -24,40 +24,36 @@ export function useMusicHomeFeed({ enabled = true } = {}) {
     return () => window.removeEventListener(GUEST_MUSIC_HISTORY_CHANGED, onHistory);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const localHistory = useMemo(
+    () => (isLoggedIn ? undefined : getListenHistory()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLoggedIn, guestHistoryEpoch]
+  );
+  const viewerKey = isLoggedIn
+    ? `user:${profileId || ''}`
+    : `guest:${musicHistoryKeyOf(localHistory)}`;
+  const canFetch = Boolean(enabled && authReady && (!isLoggedIn || Boolean(profileId)));
 
-    if (!enabled) {
-      setItems([]);
-      setIsLoading(false);
-      return undefined;
-    }
+  const query = useQuery({
+    queryKey: ['music-home-feed', viewerKey],
+    enabled: canFetch,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: async () => {
+      try {
+        const result = await fetchViewerMusicHomeFeed({ isLoggedIn, localHistory });
+        return Array.isArray(result.tracks) ? result.tracks : [];
+      } catch {
+        return [];
+      }
+    },
+  });
 
-    if (!authReady) {
-      setItems([]);
-      setIsLoading(true);
-      return undefined;
-    }
+  if (!enabled) return { items: [], isLoading: false };
+  if (!canFetch) return { items: [], isLoading: true };
 
-    setIsLoading(true);
-    const localHistory = isLoggedIn ? undefined : getListenHistory();
-
-    fetchViewerMusicHomeFeed({ isLoggedIn, localHistory })
-      .then((result) => {
-        if (cancelled) return;
-        setItems(Array.isArray(result.tracks) ? result.tracks : []);
-      })
-      .catch(() => {
-        if (!cancelled) setItems([]);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, enabled, isLoggedIn, guestHistoryEpoch]);
-
-  return { items, isLoading };
+  return {
+    items: Array.isArray(query.data) ? query.data : [],
+    isLoading: query.isPending,
+  };
 }
