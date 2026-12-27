@@ -28,7 +28,7 @@ function WindowTrailerBlock({ title, blockIndex }) {
   const visibleCount = useVisibleCount(containerRef, itemRef);
   const visibleRef = useRef(visibleCount);
   visibleRef.current = visibleCount;
-  const inView = useSectionInView(containerRef);
+  const inView = useSectionInView(containerRef, undefined, { once: true });
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const accountId = useAppSelector(selectProfile)?.id;
@@ -43,7 +43,7 @@ function WindowTrailerBlock({ title, blockIndex }) {
     staleTime: Infinity,
     maxItems: BLOCK_MAX,
     getLimit,
-    homePriorityRef: containerRef,
+    /* direct parallel fetch without homeRequestQueue */
     fetchPage: async ({ offset, limit, signal }) => {
       const room = Math.min(limit, BLOCK_MAX - offset);
       if (!(room > 0)) return { items: [], hasMore: false };

@@ -88,3 +88,35 @@ test('top-rated Home row offers a retry after an initial server error', async ()
     global.IntersectionObserver = original;
   }
 });
+
+test('scrolling past an intersected Home row keeps its in-flight request alive (once:true)', async () => {
+  fetchCategoryRecommendationWindow.mockReset();
+  const original = global.IntersectionObserver;
+  let notify;
+  const disconnect = jest.fn();
+  global.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe() {}
+    disconnect() { disconnect(); }
+  };
+  const client = new QueryClient();
+  let resolvePage;
+  fetchCategoryRecommendationWindow.mockImplementationOnce(() => new Promise((resolve) => {
+    resolvePage = () => resolve({ movies: [{ id: 11 }, { id: 12 }], hasMore: false, nextOffset: 2, version: 'v1' });
+  }));
+  try {
+    render(<QueryClientProvider client={client}>
+      <PagedCategoryRow category="koreaDrama" sectionType="koreaDrama" moreTo="/category/koreaDrama" />
+    </QueryClientProvider>);
+    act(() => notify([{ isIntersecting: true }]));
+    expect(fetchCategoryRecommendationWindow).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalled();
+    act(() => notify([{ isIntersecting: false }]));
+    await act(async () => { resolvePage(); });
+    await screen.findByText('11');
+    expect(fetchCategoryRecommendationWindow).toHaveBeenCalledTimes(1);
+  } finally {
+    client.clear();
+    global.IntersectionObserver = original;
+  }
+});

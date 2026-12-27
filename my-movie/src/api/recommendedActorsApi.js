@@ -40,12 +40,13 @@ const parseJson = async (response) => {
  * @param {{ limit?: number }} [opts]
  * @returns {Promise<{ actors: Array<{ actorId: string, score: number }>, minScore?: number, source?: string }>}
  */
-export const fetchRecommendedActors = async ({ limit = 40 } = {}) => {
+export const fetchRecommendedActors = async ({ limit = 40, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
 
   const res = await recommendedActorsFetch(
-    `/recommended-actors?${query.toString()}`
+    `/recommended-actors?${query.toString()}`,
+    signal ? { signal } : {}
   );
   const data = await parseJson(res);
   const actors = Array.isArray(data?.actors) ? data.actors : [];
@@ -72,6 +73,7 @@ export const fetchGuestRecommendedActors = async ({
   localHistory = [],
   limit = 40,
   minScore,
+  signal,
 } = {}) => {
   const history = Array.isArray(localHistory) ? localHistory : [];
 
@@ -80,6 +82,7 @@ export const fetchGuestRecommendedActors = async ({
 
   const res = await recommendedActorsFetch('/recommended-actors/guest', {
     method: 'POST',
+    ...(signal ? { signal } : {}),
     body: JSON.stringify(body),
   });
   const data = await parseJson(res);
@@ -112,9 +115,10 @@ export const fetchViewerRecommendedActors = async ({
   limit = 40,
   minScore,
   localHistory,
+  signal,
 } = {}) => {
   if (isLoggedIn) {
-    return fetchRecommendedActors({ limit });
+    return fetchRecommendedActors({ limit, signal });
   }
 
   const history =
@@ -124,6 +128,7 @@ export const fetchViewerRecommendedActors = async ({
     localHistory: history,
     limit,
     minScore,
+    signal,
   });
 };
 
@@ -132,12 +137,15 @@ export const fetchViewerRecommendedActors = async ({
  * @param {{ limit?: number, windowDays?: number }} [opts]
  * @returns {Promise<{ actors: Array<{ actorId: string, score: number }>, limit?: number, windowDays?: number, source?: string }>}
  */
-export const fetchTrendingActors = async ({ limit = 40, windowDays } = {}) => {
+export const fetchTrendingActors = async ({ limit = 40, windowDays, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
   if (windowDays) query.set('windowDays', String(windowDays));
 
-  const res = await recommendedActorsFetch(`/recommended-actors/trending?${query.toString()}`);
+  const res = await recommendedActorsFetch(
+    `/recommended-actors/trending?${query.toString()}`,
+    signal ? { signal } : {}
+  );
   const data = await parseJson(res);
   const actors = Array.isArray(data?.actors) ? data.actors : [];
 
@@ -154,12 +162,15 @@ export const fetchTrendingActors = async ({ limit = 40, windowDays } = {}) => {
  * Global Top-N actors leaderboard (public): /api/recommended-actors/top
  * @param {{ limit?: number, windowDays?: number }} [opts]
  */
-export const fetchTopActors = async ({ limit = 10, windowDays } = {}) => {
+export const fetchTopActors = async ({ limit = 10, windowDays, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
   if (windowDays) query.set('windowDays', String(windowDays));
 
-  const res = await recommendedActorsFetch(`/recommended-actors/top?${query.toString()}`);
+  const res = await recommendedActorsFetch(
+    `/recommended-actors/top?${query.toString()}`,
+    signal ? { signal } : {}
+  );
   const data = await parseJson(res);
   const actors = Array.isArray(data?.actors) ? data.actors : [];
 
@@ -176,13 +187,14 @@ export const fetchTopActors = async ({ limit = 10, windowDays } = {}) => {
  * Rolling 7-day window.
  * @param {{ limit?: number, windowDays?: number }} [opts]
  */
-export const fetchWeeklyTopActors = async ({ limit = 10, windowDays } = {}) => {
+export const fetchWeeklyTopActors = async ({ limit = 10, windowDays, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
   if (windowDays) query.set('windowDays', String(windowDays));
 
   const res = await recommendedActorsFetch(
-    `/recommended-actors/weekly-top?${query.toString()}`
+    `/recommended-actors/weekly-top?${query.toString()}`,
+    signal ? { signal } : {}
   );
   const data = await parseJson(res);
   const actors = Array.isArray(data?.actors) ? data.actors : [];

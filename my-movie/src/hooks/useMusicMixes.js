@@ -97,6 +97,7 @@ export function usePagedMusicMixes({
     enabled: canFetchLogin,
     staleTime: 5 * 60_000,
     getLimit: readLimit,
+    autoResetOn409: true,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedMusicMixes({ offset, limit, version, signal }),
   });

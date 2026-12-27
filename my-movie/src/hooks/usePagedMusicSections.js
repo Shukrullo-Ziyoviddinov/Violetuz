@@ -76,6 +76,7 @@ function useCappedPagedList({
     enabled: canFetch,
     staleTime: STALE_MS,
     getLimit: readLimit,
+    autoResetOn409: true,
     fetchPage,
   });
 

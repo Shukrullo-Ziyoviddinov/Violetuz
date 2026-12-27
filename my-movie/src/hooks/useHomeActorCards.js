@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchActorsByIds } from '../api/actorsApi';
 import { useHomeResources } from '../context/HomeResourcesContext';
-import { queueHomeRequest } from '../paged-list/homeRequestQueue';
 
 export function useHomeActorCards(rows, enabled = true) {
   const home = useHomeResources()?.home === true;
@@ -9,8 +8,8 @@ export function useHomeActorCards(rows, enabled = true) {
   const query = useQuery({
     queryKey: ['home-actor-cards', ids],
     enabled: home && enabled && ids.length > 0,
-    queryFn: ({ signal }) => queueHomeRequest(() => fetchActorsByIds(ids, { signal }), { signal, priority: 1 }),
-    staleTime: 60_000,
+    queryFn: ({ signal }) => fetchActorsByIds(ids, { signal }),
+    staleTime: 5 * 60_000,
   });
   return {
     actors: home ? query.data ?? [] : undefined,

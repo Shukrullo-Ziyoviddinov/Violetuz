@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
 export function useSectionInView(ref, inheritedVisibility, { once = false } = {}) {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(() => Boolean(once && inheritedVisibility));
   const observation = useRef(null);
   useEffect(() => {
     if (inheritedVisibility !== undefined) {
       observation.current?.observer?.disconnect();
       observation.current = null;
+      if (once && inheritedVisibility && !visible) {
+        setVisible(true);
+      }
       return;
     }
     if (once && visible) {
@@ -47,5 +50,8 @@ export function useSectionInView(ref, inheritedVisibility, { once = false } = {}
     observation.current?.observer?.disconnect();
     observation.current = null;
   }, []);
-  return inheritedVisibility ?? visible;
+  if (inheritedVisibility !== undefined) {
+    return once ? (visible || Boolean(inheritedVisibility)) : inheritedVisibility;
+  }
+  return visible;
 }

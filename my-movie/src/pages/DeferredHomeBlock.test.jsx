@@ -40,6 +40,34 @@ test('a deferred section shares current visibility with its loader through one o
   }
 });
 
+test('a deferred section child with once:true latches visibility when scrolled past', () => {
+  const original = global.IntersectionObserver;
+  let notify;
+  const observe = jest.fn();
+  global.IntersectionObserver = jest.fn().mockImplementation(callback => {
+    notify = callback;
+    return { observe, disconnect() {} };
+  });
+  function LatchedLoader() {
+    const ref = React.useRef(null);
+    const parentVisible = React.useContext(DeferredSectionContext);
+    const visible = useSectionInView(ref, parentVisible, { once: true });
+    return <div ref={ref}>{visible ? 'latched loader' : 'hidden loader'}</div>;
+  }
+  try {
+    const view = render(<DeferredHomeBlock><LatchedLoader /></DeferredHomeBlock>);
+    expect(view.queryByText('latched loader')).toBeNull();
+    act(() => notify([{ isIntersecting: true }]));
+    expect(view.getByText('latched loader')).toBeTruthy();
+    act(() => notify([{ isIntersecting: false }]));
+    expect(view.getByText('latched loader')).toBeTruthy();
+    expect(observe).toHaveBeenCalledTimes(1);
+    view.unmount();
+  } finally {
+    global.IntersectionObserver = original;
+  }
+});
+
 function Fixture() {
   const [keys, setKeys] = useState([]);
   const request = useCallback((requested) => setKeys(requested), []);

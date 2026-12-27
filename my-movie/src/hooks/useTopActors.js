@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { fetchTopActors } from '../api/recommendedActorsApi';
-import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
 
 const TOP_ACTORS_LIMIT = 10;
 
@@ -9,32 +8,13 @@ const TOP_ACTORS_LIMIT = 10;
  * @returns {{ items: Array<{ actorId: string, score: number, rank: number }>, loading: boolean }}
  */
 export function useTopActors(limit = TOP_ACTORS_LIMIT) {
-  const request = useHomeRequestQueue();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const query = useQuery({
+    queryKey: ['movie-top-actors', limit],
+    queryFn: ({ signal }) => fetchTopActors({ limit, signal }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    setLoading(true);
-
-    (async () => {
-      try {
-        const data = await request(() => fetchTopActors({ limit }), controller.signal);
-        const list = Array.isArray(data?.actors) ? data.actors : [];
-        if (!cancelled) setItems(list);
-      } catch {
-        if (!cancelled) setItems([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [limit, request]);
-
-  return { items, loading };
+  const items = Array.isArray(query.data?.actors) ? query.data.actors : [];
+  return { items, loading: query.isPending };
 }

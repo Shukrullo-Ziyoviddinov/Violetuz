@@ -2,7 +2,6 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHomeResources } from './HomeResourcesContext';
 import { fetchAllActors, fetchActorById } from '../api/actorsApi';
-import { queueHomeRequest } from '../paged-list/homeRequestQueue';
 import {
   fetchAllActorPageLabels,
   toActorPageSectionLabelsMap,
@@ -13,13 +12,11 @@ const ActorsApiContext = createContext(null);
 export const ActorsApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const resources = useHomeResources();
-  const home = resources?.home === true;
   const actorsQuery = useQuery({
     enabled: !(resources?.onDemand ?? resources?.home) || resources.keys.includes('actors'),
     queryKey: ['actors'],
-    queryFn: ({ signal }) => home
-      ? queueHomeRequest(() => fetchAllActors({ signal }), { signal, priority: 2 }) : fetchAllActors({ signal }),
-    staleTime: 60_000,
+    queryFn: ({ signal }) => fetchAllActors({ signal }),
+    staleTime: 5 * 60_000,
     retry: 1,
   });
   const labelsQuery = useQuery({

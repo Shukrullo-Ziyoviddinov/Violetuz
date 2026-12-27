@@ -10,7 +10,6 @@ import { fetchSiteLinks } from '../api/siteLinksApi';
 import { fetchAllVideoBanners, fetchVideoBannersByType } from '../api/videoBannersApi';
 import { resolveShortsWithMovies } from '../utils/resolveShortsWithMovies';
 import { useHomeResources } from './HomeResourcesContext';
-import { queueHomeRequest } from '../paged-list/homeRequestQueue';
 
 const MoviesApiContext = createContext(null);
 
@@ -26,8 +25,7 @@ export const MoviesApiProvider = ({ children }) => {
   const musicHome = resources?.musicHome === true;
   const fullCatalog = !onDemand || wants('movieCatalog');
   const useFilterMetadata = pagedMoviePage && !fullCatalog;
-  const homeRequest = (run, signal, priority) => home
-    ? queueHomeRequest(run, { signal, priority }) : run();
+  const homeRequest = (run) => run();
   const moviesQuery = useQuery({
     queryKey: useFilterMetadata ? ['movie-filter-metadata'] : ['movies'],
     queryFn: ({ signal }) => homeRequest(

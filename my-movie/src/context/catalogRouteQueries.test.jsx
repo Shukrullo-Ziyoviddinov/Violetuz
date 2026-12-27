@@ -7,12 +7,12 @@ import { MusicApiProvider } from './MusicApiContext';
 import { ActorsApiProvider } from './ActorsApiContext';
 import { catalogRoutePolicy } from './catalogRoutePolicy';
 
-const mount = (path) => {
+const mount = (path, extraKeys = []) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const policy = catalogRoutePolicy(path);
   const view = render(
     <QueryClientProvider client={client}>
-      <HomeResourcesContext.Provider value={{ ...policy, keys: policy.initialKeys, request: () => {} }}>
+      <HomeResourcesContext.Provider value={{ ...policy, keys: [...policy.initialKeys, ...extraKeys], request: () => {} }}>
         <MoviesApiProvider><ActorsApiProvider><MusicApiProvider><div /></MusicApiProvider></ActorsApiProvider></MoviesApiProvider>
       </HomeResourcesContext.Provider>
     </QueryClientProvider>
@@ -41,18 +41,31 @@ test.each(['/messages', '/chats/42', '/groups/7', '/triller/9', '/music/10', '/m
   }
 );
 
-test('music home requests its catalogs and scoped video banners without movie or actor catalogs', async () => {
+test('music home requests lightweight metadata and scoped video banners on demand without full catalogs', async () => {
   const view = mount('/music');
   try {
     await act(async () => {});
     const urls = global.fetch.mock.calls.map(([url]) => String(url));
-    expect(urls.some((url) => /\/music(?:\?|$)/.test(url))).toBe(true);
-    expect(urls.some((url) => url.includes('/video-banners/type/music'))).toBe(true);
+    expect(urls.some((url) => url.includes('/music-sections'))).toBe(true);
+    expect(urls.some((url) => url.includes('/music-banners'))).toBe(true);
+    expect(urls.some((url) => /\/music(?:\?|$)/.test(url))).toBe(false);
     expect(urls.some((url) => /\/movies(?:\?|$)/.test(url))).toBe(false);
     expect(urls.some((url) => /\/actors(?:\?|$)/.test(url))).toBe(false);
     expect(urls.some((url) => url.includes('/artist-music-stories'))).toBe(false);
+    expect(urls.some((url) => url.includes('/video-banners/type/music'))).toBe(false);
   } finally {
     view.unmount();
     view.client.clear();
+  }
+
+  const withVideoBanners = mount('/music', ['videoBanners']);
+  try {
+    await act(async () => {});
+    const urls = global.fetch.mock.calls.map(([url]) => String(url));
+    expect(urls.some((url) => url.includes('/video-banners/type/music'))).toBe(true);
+    expect(urls.some((url) => url.includes('/video-banners/type/movie'))).toBe(false);
+  } finally {
+    withVideoBanners.unmount();
+    withVideoBanners.client.clear();
   }
 });

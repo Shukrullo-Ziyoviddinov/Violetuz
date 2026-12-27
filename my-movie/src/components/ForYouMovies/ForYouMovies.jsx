@@ -16,7 +16,7 @@ const ForYouMovies = () => {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   const itemRef = useRef(null);
-  const inView = useSectionInView(containerRef);
+  const inView = useSectionInView(containerRef, undefined, { once: true });
   const visibleCount = useVisibleCount(containerRef, itemRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
@@ -31,7 +31,7 @@ const ForYouMovies = () => {
     fetchNextPage,
     error,
     refresh,
-  } = useForYouFeed({ enabled: inView, maxItems: HOME_MAX, getLimit, homePriorityRef: containerRef });
+  } = useForYouFeed({ enabled: inView, maxItems: HOME_MAX, getLimit });
 
   const room = Math.max(0, HOME_MAX - items.length);
   const nextChunk = Math.min(visibleCount, room);

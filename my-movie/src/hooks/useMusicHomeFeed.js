@@ -113,6 +113,7 @@ export function usePagedMusicHomeFeed({
     enabled: canFetch,
     staleTime: 5 * 60_000,
     getLimit: readLimit,
+    autoResetOn409: true,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerMusicHomeFeed({
         isLoggedIn,

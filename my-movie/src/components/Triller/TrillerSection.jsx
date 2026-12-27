@@ -14,11 +14,11 @@ const TrillerSection = () => {
   const { t } = useTranslation();
   const sectionRef = useRef(null);
   const itemRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const count = useVisibleCount(sectionRef, itemRef);
   const getLimit = useCallback(() => Math.min(count, DEFAULT_LIMIT), [count]);
   const { scrollKey, items, hasLoaded, hasMore, isFetchingNextPage, error, fetchNextPage, refresh } =
-    usePagedTrillers({ enabled: visible, getLimit, homePriorityRef: sectionRef });
+    usePagedTrillers({ enabled: visible, getLimit });
   const waiting = !hasLoaded && !error;
   const room = Math.max(0, DEFAULT_LIMIT - items.length);
   const skeletonCount = count ? getLimit() : 1;

@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectIsLoggedIn, selectAuthReady, selectProfile } from '../store/slices/userSlice';
 import { fetchViewerRecommendedActors } from '../api/recommendedActorsApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
-import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
+
+const historyKeyOf = (history) =>
+  (Array.isArray(history) ? history : [])
+    .map((row) => `${row?.m ?? ''}:${row?.t ?? ''}:${row?.r ?? ''}`)
+    .join(',');
 
 /**
  * RecommendedActors tartibi (distinct watched-movie score).
@@ -15,13 +20,9 @@ import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
  * @returns {{ ranked: Array<{ actorId: string, score: number }>|null, loading: boolean }}
  */
 export function useRecommendedActorsRanking() {
-  const request = useHomeRequestQueue();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
-  const [ranked, setRanked] = useState(null);
-  // true by default — authReady oldin / fetch oldin flash yo‘q
-  const [loading, setLoading] = useState(true);
   const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
 
   useEffect(() => {
@@ -30,47 +31,33 @@ export function useRecommendedActorsRanking() {
     return () => window.removeEventListener(GUEST_MOVIE_HISTORY_CHANGED, onHistory);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
+  const localHistory = useMemo(
+    () => (isLoggedIn ? undefined : getWatchHistory()),
+    [guestHistoryEpoch, isLoggedIn]
+  );
 
-    if (!authReady) {
-      setRanked(null);
-      setLoading(true);
-      return undefined;
-    }
+  const ready = Boolean(authReady && (!isLoggedIn || profile?.id));
+  const viewerKey = isLoggedIn
+    ? `user:${profile?.id || ''}`
+    : `guest:${historyKeyOf(localHistory)}`;
 
-    // Login: profile kelmaguncha kutish (GET path o‘zgarmaydi)
-    if (isLoggedIn && !profile?.id) {
-      setRanked(null);
-      setLoading(true);
-      return undefined;
-    }
+  const query = useQuery({
+    queryKey: ['movie-recommended-actors', viewerKey],
+    enabled: ready,
+    staleTime: 5 * 60_000,
+    retry: 1,
+    queryFn: ({ signal }) =>
+      fetchViewerRecommendedActors({
+        isLoggedIn,
+        limit: 40,
+        localHistory,
+        signal,
+      }),
+  });
 
-    setLoading(true);
-
-    (async () => {
-      try {
-        const data = await request(() => fetchViewerRecommendedActors({
-          isLoggedIn,
-          limit: 40,
-          localHistory: isLoggedIn ? undefined : getWatchHistory(),
-        }), controller.signal);
-        if (cancelled) return;
-        const list = Array.isArray(data?.actors) ? data.actors : [];
-        setRanked(list.length ? list : null);
-      } catch {
-        if (!cancelled) setRanked(null);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [authReady, isLoggedIn, profile?.id, guestHistoryEpoch, request]);
+  const list = Array.isArray(query.data?.actors) ? query.data.actors : [];
+  const ranked = list.length ? list : null;
+  const loading = !ready || query.isPending;
 
   return { ranked, loading };
 }

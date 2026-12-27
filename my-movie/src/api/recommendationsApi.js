@@ -269,7 +269,7 @@ export const fetchChannelWeeklyTopMovies = async (channelId) => {
   };
 };
 
-export const fetchWeeklyTopMovies = async ({ limit } = {}) => {
+export const fetchWeeklyTopMovies = async ({ limit, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
 
@@ -277,7 +277,7 @@ export const fetchWeeklyTopMovies = async ({ limit } = {}) => {
     ? `/recommendations/weekly-top?${query.toString()}`
     : '/recommendations/weekly-top';
 
-  const res = await recommendationsFetch(path);
+  const res = await recommendationsFetch(path, signal ? { signal } : {});
   const data = await parseJson(res);
   const movies = Array.isArray(data?.movies) ? data.movies : [];
 
@@ -296,7 +296,7 @@ export const fetchWeeklyTopMovies = async ({ limit } = {}) => {
  *
  * @param {{ limit?: number }} [opts]
  */
-export const fetchMonthlyTopMovies = async ({ limit } = {}) => {
+export const fetchMonthlyTopMovies = async ({ limit, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
 
@@ -304,7 +304,7 @@ export const fetchMonthlyTopMovies = async ({ limit } = {}) => {
     ? `/recommendations/monthly-top?${query.toString()}`
     : '/recommendations/monthly-top';
 
-  const res = await recommendationsFetch(path);
+  const res = await recommendationsFetch(path, signal ? { signal } : {});
   const data = await parseJson(res);
   const movies = Array.isArray(data?.movies) ? data.movies : [];
 

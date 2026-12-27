@@ -12,7 +12,6 @@ import { fetchMusicShortsByIds } from '../../api/musicShortsApi';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../../store/slices/userSlice';
 import { usePagedList } from '../../paged-list/usePagedList';
-import { queueHomeRequest } from '../../paged-list/homeRequestQueue';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
@@ -40,10 +39,12 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     allConcerts,
   } = useMusicApi();
   const isMusic = source === 'music';
+  const isMovieHome = Boolean(useHomeResources()?.home && !isMusic);
+  const isPagedHome = isMovieHome || isMusic;
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const sectionVisible = useContext(DeferredSectionContext);
-  const visible = useSectionInView(containerRef, sectionVisible, { once: isMusic });
+  const visible = useSectionInView(containerRef, sectionVisible, { once: isPagedHome });
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
@@ -51,8 +52,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const viewer = isLoggedIn ? `account:${accountId ?? ''}` : 'guest';
   const [shelfRetry, setShelfRetry] = useState(0);
 
-  const isMovieHome = Boolean(useHomeResources()?.home && !isMusic);
-  const isPagedHome = isMovieHome || isMusic;
   const blockIndex = blockIndexMap[variant] ?? 0;
   const ready = !isPagedHome || (authReady && (!isLoggedIn || Boolean(accountId)));
   const shelfType = isMusic ? 'musicshorts' : 'movieShorts';
@@ -61,15 +60,12 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     enabled: Boolean(ready && (visible || !isPagedHome)),
     staleTime: 5 * 60_000,
     retry: false,
-    queryFn: ({ signal }) => {
-      const request = () => fetchShortsShelf({
-        type: shelfType,
-        block: blockIndex,
-        limit: SHELF_SIZE,
-        signal,
-      });
-      return isMovieHome ? queueHomeRequest(request, { node: containerRef, signal }) : request();
-    },
+    queryFn: ({ signal }) => fetchShortsShelf({
+      type: shelfType,
+      block: blockIndex,
+      limit: SHELF_SIZE,
+      signal,
+    }),
   });
   const shelfFailed = shelfQueryMeta.isError;
   const rank = Array.isArray(shelfQueryMeta.data?.items) ? shelfQueryMeta.data.items : null;
@@ -84,7 +80,6 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
     enabled: Boolean(isPagedHome && ready && visible && visibleCount && ids.length),
     getLimit: () => visibleCount,
     staleTime: 5 * 60_000,
-    homePriorityRef: isMovieHome ? containerRef : undefined,
     fetchPage: async ({ offset, limit, signal }) => {
       const slice = ids.slice(offset, offset + limit);
       const fetchByIds = isMusic ? fetchMusicShortsByIds : fetchShortsByIds;

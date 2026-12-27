@@ -15,6 +15,7 @@ export function usePagedList({
   maxItems = null,
   staleTime = 60_000,
   homePriorityRef,
+  autoResetOn409 = false,
   retry: customRetry,
   retryDelay: customRetryDelay,
 } = {}) {
@@ -57,12 +58,12 @@ export function usePagedList({
   });
 
   useEffect(() => {
-    if (query.error?.status !== 409) return;
+    if (!autoResetOn409 || query.error?.status !== 409) return;
     const now = Date.now();
     if (now - last409ResetAtRef.current < 10_000) return;
     last409ResetAtRef.current = now;
     queryClient.resetQueries({ queryKey, exact: true });
-  }, [query.error, queryClient, queryKey]);
+  }, [autoResetOn409, query.error, queryClient, queryKey]);
 
   const items = useMemo(() => {
     const flat = (query.data?.pages || []).flatMap((page) => (

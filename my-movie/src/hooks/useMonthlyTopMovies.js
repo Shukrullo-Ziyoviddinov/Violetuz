@@ -1,39 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { fetchMonthlyTopMovies } from '../api/recommendationsApi';
-import { useHomeRequestQueue } from '../paged-list/useHomeRequestQueue';
 
 /**
  * Oyning top filmlari.
- * Tartib va limit serverda. Hook faqat ro‘yxatni oladi.
+ * Tartib va limit serverda. React Query keshi (Kino Home uchun alohida kalit).
  *
  * @returns {{ movies: Array<{ movieId: string, viewCount: number, watchedSeconds: number, rank: number }>, loading: boolean }}
  */
 export function useMonthlyTopMovies() {
-  const request = useHomeRequestQueue();
-  const [movies, setMovies] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const query = useQuery({
+    queryKey: ['movie-monthly-top'],
+    queryFn: ({ signal }) => fetchMonthlyTopMovies({ signal }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-
-    (async () => {
-      try {
-        const data = await request(fetchMonthlyTopMovies, controller.signal);
-        const list = Array.isArray(data?.movies) ? data.movies : [];
-        if (!cancelled) setMovies(list);
-      } catch {
-        if (!cancelled) setMovies([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [request]);
-
-  return { movies, loading };
+  const movies = Array.isArray(query.data?.movies) ? query.data.movies : [];
+  return { movies, loading: query.isPending };
 }
