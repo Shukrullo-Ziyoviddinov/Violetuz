@@ -226,7 +226,7 @@ const MusicCards = ({
   const showSectionSkeleton = Boolean(isLoading) && displayItems.length === 0;
   const effectiveLimit = Math.min(
     displayItems.length,
-    renderedCount || visibleCount
+    renderedCount || visibleCount || skeletonCount
   );
   const shownItems = showSectionSkeleton
     ? []

@@ -23,7 +23,7 @@ export function useHorizontalSlicePaging({
   }, [visibleCount]);
 
   const total = Array.isArray(items) ? items.length : 0;
-  const effectiveLimit = Math.min(total, renderedCount || visibleCount);
+  const effectiveLimit = Math.min(total, renderedCount || visibleCount || fallbackStep);
   const shownItems = isWaiting ? [] : items.slice(0, effectiveLimit);
   const pendingSlots = !isWaiting ? Math.max(0, total - shownItems.length) : 0;
   const hasMore = pendingSlots > 0;

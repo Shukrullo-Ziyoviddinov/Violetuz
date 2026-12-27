@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 
 export function useSectionInView(ref, inheritedVisibility, { once = false } = {}) {
-  const [visible, setVisible] = useState(() => Boolean(once && inheritedVisibility));
+  const [visible, setVisible] = useState(false);
+  const latchedRef = useRef(false);
+  if (once && (inheritedVisibility || visible)) {
+    latchedRef.current = true;
+  }
   const observation = useRef(null);
   useEffect(() => {
     if (inheritedVisibility !== undefined) {
       observation.current?.observer?.disconnect();
       observation.current = null;
-      if (once && inheritedVisibility && !visible) {
-        setVisible(true);
-      }
       return;
     }
-    if (once && visible) {
+    if (once && latchedRef.current) {
       observation.current?.observer?.disconnect();
       observation.current = null;
       return;
@@ -51,7 +52,7 @@ export function useSectionInView(ref, inheritedVisibility, { once = false } = {}
     observation.current = null;
   }, []);
   if (inheritedVisibility !== undefined) {
-    return once ? (visible || Boolean(inheritedVisibility)) : inheritedVisibility;
+    return once ? Boolean(latchedRef.current || inheritedVisibility) : inheritedVisibility;
   }
-  return visible;
+  return once ? Boolean(latchedRef.current || visible) : visible;
 }
