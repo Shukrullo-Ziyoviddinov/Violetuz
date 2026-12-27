@@ -34,6 +34,7 @@ const PopularArtists = () => {
   const {
     items,
     hasMore,
+    remainingSlots,
     hasLoaded,
     isLoading,
     isFetchingNextPage,
@@ -63,7 +64,9 @@ const PopularArtists = () => {
     ((!hasLoaded || isLoading) && displayArtists.length === 0) ||
     (items.length > 0 && artistsLoading && displayArtists.length === 0);
 
-  const pendingSlots = !waiting && hasMore ? Math.max(1, visibleCount || 8) : 0;
+  const pendingSlots = !waiting && hasMore
+    ? Math.min(Math.max(0, remainingSlots ?? 0), Math.max(1, visibleCount))
+    : 0;
 
   const { notifyNearEnd } = useLoadMoreTrigger({
     enabled: visible && !waiting && hasMore && !isFetchingNextPage,
@@ -120,7 +123,7 @@ const PopularArtists = () => {
           <HorizontalScroll
             scrollAmount={140}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {waiting
               ? Array.from({ length: 8 }, (_, i) =>

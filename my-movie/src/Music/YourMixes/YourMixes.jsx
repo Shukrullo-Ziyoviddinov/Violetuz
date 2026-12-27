@@ -35,6 +35,7 @@ const YourMixes = () => {
   const {
     mixes,
     hasMore,
+    remainingSlots,
     isLoading,
     isFetchingNextPage,
     fetchNextPage,
@@ -64,7 +65,9 @@ const YourMixes = () => {
     (isLoading && cards.length === 0) ||
     (coversStillLoading && cards.every((card) => card.covers.length === 0));
 
-  const pendingSlots = !waiting && hasMore ? Math.max(1, visibleCount || SKELETON_COUNT) : 0;
+  const pendingSlots = !waiting && hasMore
+    ? Math.min(Math.max(0, remainingSlots ?? 0), Math.max(1, visibleCount))
+    : 0;
 
   const { notifyNearEnd } = useLoadMoreTrigger({
     enabled: visible && !waiting && hasMore && !isFetchingNextPage,
@@ -93,7 +96,7 @@ const YourMixes = () => {
         <div className="music-cards-content">
           <HorizontalScroll
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {waiting
               ? Array.from({ length: SKELETON_COUNT }, (_, index) => (

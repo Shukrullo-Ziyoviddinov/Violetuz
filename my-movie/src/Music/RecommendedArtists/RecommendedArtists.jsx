@@ -74,6 +74,7 @@ const RecommendedArtists = () => {
   const {
     items: ranked,
     hasMore: recHasMore,
+    remainingSlots: recRemainingSlots,
     hasLoaded: recHasLoaded,
     isLoading: rankingLoading,
     isFetchingNextPage: recFetchingNext,
@@ -84,10 +85,13 @@ const RecommendedArtists = () => {
     getLimit,
   });
 
-  const needTrending = Boolean(visible && recHasLoaded && !recHasMore);
+  const needTrending = Boolean(
+    visible && recHasLoaded && (!recHasMore || (visibleCount > 0 && ranked.length < visibleCount))
+  );
   const {
     items: trending,
     hasMore: trendHasMore,
+    remainingSlots: trendRemainingSlots,
     hasLoaded: trendHasLoaded,
     isLoading: trendingLoading,
     isFetchingNextPage: trendFetchingNext,
@@ -117,9 +121,14 @@ const RecommendedArtists = () => {
     waitingTrendingFallback ||
     (displayArtists.length === 0 && artistsLoading);
 
-  const hasMore = recHasMore || (needTrending ? trendHasMore : false);
+  const hasMore = recHasMore || (needTrending ? (trendHasMore || (!trendHasLoaded && trendingLoading)) : false);
   const isFetchingNextPage = recFetchingNext || trendFetchingNext;
-  const pendingSlots = !waitingAny && hasMore ? Math.max(1, visibleCount || 8) : 0;
+  const activeRemaining = recHasMore
+    ? (recRemainingSlots ?? 0)
+    : (trendRemainingSlots ?? (!trendHasLoaded && trendingLoading ? 1 : 0));
+  const pendingSlots = !waitingAny && hasMore
+    ? Math.min(Math.max(0, activeRemaining), Math.max(1, visibleCount))
+    : 0;
 
   const { notifyNearEnd } = useLoadMoreTrigger({
     enabled: visible && !waitingAny && hasMore && !isFetchingNextPage,
@@ -182,7 +191,7 @@ const RecommendedArtists = () => {
           <HorizontalScroll
             scrollAmount={140}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {waitingAny
               ? Array.from({ length: 8 }, (_, i) =>

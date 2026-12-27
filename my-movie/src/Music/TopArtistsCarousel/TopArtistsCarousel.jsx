@@ -71,7 +71,9 @@ const TopArtistsCarousel = ({
   const shownArtists = isServerPaged ? (isWaiting ? [] : displayArtists) : localPaging.shownItems;
   const hasMore = isServerPaged ? Boolean(serverPaging.hasMore) : localPaging.hasMore;
   const pendingSlots = isServerPaged
-    ? (!isWaiting && hasMore ? Math.max(1, serverPaging.visibleCount || 8) : 0)
+    ? (!isWaiting && hasMore
+        ? Math.min(Math.max(0, serverPaging.remainingSlots ?? 0), Math.max(1, serverPaging.visibleCount || 8))
+        : 0)
     : localPaging.pendingSlots;
   const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
@@ -118,7 +120,7 @@ const TopArtistsCarousel = ({
           <HorizontalScroll
             scrollAmount={130}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {isWaiting
               ? Array.from({ length: 8 }, (_, i) =>

@@ -67,9 +67,9 @@ jest.mock('../paged-list/useVisibleCount', () => ({
 jest.mock('../components/cartochkaHoverModal', () => ({ children }) => <>{children}</>);
 jest.mock('./AudioDuration/AudioDuration', () => () => null);
 jest.mock('../components/ViewCount/ViewCount', () => () => null);
-jest.mock('../components/HorizontalScroll/HorizontalScroll', () => ({ children, onVisibleSlots }) => (
-  <div>
-    <button type="button" onClick={() => onVisibleSlots?.(2)}>
+jest.mock('../components/HorizontalScroll/HorizontalScroll', () => ({ children, onVisibleSlots, pendingSlots }) => (
+  <div data-testid="hscroll" data-pending-slots={pendingSlots}>
+    <button type="button" onClick={() => onVisibleSlots?.(1)}>
       Scroll next
     </button>
     {children}
@@ -156,6 +156,7 @@ test('WeeklyTopMusic pages independently from /music-recommendations/weekly-top'
           items: slice,
           hasMore: offset + slice.length < all.length,
           nextOffset: offset + slice.length,
+          total: all.length,
           version: 'w1',
         },
       }),
@@ -171,12 +172,16 @@ test('WeeklyTopMusic pages independently from /music-recommendations/weekly-top'
     );
 
     await waitFor(() => expect(view.getByText('Song 1')).toBeTruthy());
+    // 3 total items, 2 loaded -> exact 1 remaining pendingSlot (not 6 or 8!)
+    expect(view.getByTestId('hscroll').getAttribute('data-pending-slots')).toBe('1');
     expect(global.fetch.mock.calls[0][0]).toContain(
       '/music-recommendations/weekly-top?offset=0&limit=2'
     );
 
+    // Even when HorizontalScroll reports 1 missing slot on fast fling start, full visibleCount (2) is requested
     fireEvent.click(view.getByRole('button', { name: 'Scroll next' }));
     await waitFor(() => expect(view.getByText('Song 3')).toBeTruthy());
+    expect(view.getByTestId('hscroll').getAttribute('data-pending-slots')).toBe('0');
     expect(global.fetch.mock.calls[1][0]).toContain(
       '/music-recommendations/weekly-top?offset=2&limit=2&version=w1'
     );

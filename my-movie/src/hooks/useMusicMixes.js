@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
@@ -75,9 +75,15 @@ export function usePagedMusicMixes({
     return () => window.removeEventListener(GUEST_MUSIC_MIX_PLAYS_CHANGED, onGuestMix);
   }, []);
 
+  const lastLimitRef = useRef(0);
   const readLimit = useCallback(() => {
     const requested = Number(getLimit?.() ?? 0);
-    return requested > 0 ? Math.floor(requested) : 0;
+    if (requested > 0) {
+      const floored = Math.floor(requested);
+      lastLimitRef.current = floored;
+      return floored;
+    }
+    return lastLimitRef.current;
   }, [getLimit]);
   const limitReady = readLimit() > 0;
   const canFetchLogin = Boolean(enabled && authReady && isLoggedIn && profileId && limitReady);
@@ -95,6 +101,23 @@ export function usePagedMusicMixes({
       fetchPagedMusicMixes({ offset, limit, version, signal }),
   });
 
+  const rawTotal = paged.lastPage?.total;
+  const serverTotal = rawTotal != null && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : null;
+  const loadedRaw = Number(paged.lastPage?.nextOffset ?? paged.items.length) || paged.items.length;
+  const remainingSlots = !paged.hasMore
+    ? 0
+    : serverTotal != null
+      ? Math.max(0, serverTotal - loadedRaw)
+      : 1;
+
+  const fetchNextMixes = useCallback(
+    (limit) => {
+      const requested = Math.max(Number(limit) || 0, readLimit());
+      return paged.fetchNextPage(requested);
+    },
+    [paged, readLimit]
+  );
+
   const guestMixes = useMemo(() => {
     if (!enabled || !authReady || isLoggedIn) return [];
     return getGuestMixes();
@@ -105,6 +128,7 @@ export function usePagedMusicMixes({
     return {
       mixes: [],
       hasMore: false,
+      remainingSlots: 0,
       isLoading: false,
       hasLoaded: false,
       isFetchingNextPage: false,
@@ -116,6 +140,7 @@ export function usePagedMusicMixes({
     return {
       mixes: [],
       hasMore: false,
+      remainingSlots: 0,
       isLoading: true,
       hasLoaded: false,
       isFetchingNextPage: false,
@@ -127,6 +152,7 @@ export function usePagedMusicMixes({
     return {
       mixes: guestMixes,
       hasMore: false,
+      remainingSlots: 0,
       isLoading: false,
       hasLoaded: true,
       isFetchingNextPage: false,
@@ -138,10 +164,11 @@ export function usePagedMusicMixes({
     return {
       mixes: paged.items,
       hasMore: paged.hasMore,
+      remainingSlots,
       isLoading: !paged.hasLoaded,
       hasLoaded: Boolean(paged.hasLoaded && profileId),
       isFetchingNextPage: paged.isFetchingNextPage,
-      fetchNextPage: paged.fetchNextPage,
+      fetchNextPage: fetchNextMixes,
       isGuest: false,
     };
   }
@@ -149,10 +176,11 @@ export function usePagedMusicMixes({
   return {
     mixes: paged.items,
     hasMore: paged.hasMore,
+    remainingSlots,
     isLoading: paged.isLoading,
     hasLoaded: paged.hasLoaded,
     isFetchingNextPage: paged.isFetchingNextPage,
-    fetchNextPage: paged.fetchNextPage,
+    fetchNextPage: fetchNextMixes,
     isGuest: false,
   };
 }

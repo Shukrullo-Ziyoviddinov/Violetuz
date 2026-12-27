@@ -84,6 +84,7 @@ export const fetchPagedSimilarMusicItems = async (
     items: Array.isArray(data.items) ? data.items : [],
     hasMore: Boolean(data.hasMore),
     nextOffset: Number(data.nextOffset) || 0,
+    total: Number.isFinite(Number(data.total)) ? Number(data.total) : null,
     version: data.version || null,
   };
 };

@@ -49,6 +49,7 @@ const ForYouMusic = () => {
     scrollKey,
     items,
     hasMore,
+    remainingSlots,
     hasLoaded,
     isLoading,
     isFetchingNextPage,
@@ -74,7 +75,7 @@ const ForYouMusic = () => {
     !visible ||
     ((!hasLoaded || isLoading || musicLoading) && tracks.length === 0);
   const room = Math.max(0, HOME_LIMIT - items.length);
-  const pendingSlots = !waiting && hasMore ? room : 0;
+  const pendingSlots = !waiting && hasMore ? Math.max(0, remainingSlots ?? room) : 0;
 
   const loadMore = useCallback(
     (visibleSlots) => {
@@ -112,7 +113,7 @@ const ForYouMusic = () => {
           <HorizontalScroll
             key={scrollKey}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {waiting
               ? Array.from({ length: HOME_LIMIT }, (_, index) => (

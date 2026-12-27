@@ -26,6 +26,7 @@ const TopArtist = () => {
   const {
     items,
     hasMore,
+    remainingSlots,
     hasLoaded,
     isLoading,
     isFetchingNextPage,
@@ -59,6 +60,7 @@ const TopArtist = () => {
           containerRef,
           firstCardRef,
           visibleCount,
+          remainingSlots,
           hasMore,
           isFetchingNextPage,
           onLoadMore,

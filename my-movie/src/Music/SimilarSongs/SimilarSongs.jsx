@@ -290,7 +290,9 @@ const SimilarSongs = ({
   const shownSongs = isServerPaged ? (showSectionSkeleton ? [] : songs) : localPaging.shownItems;
   const hasMore = isServerPaged ? Boolean(activePaged.hasMore) : localPaging.hasMore;
   const pendingSlots = isServerPaged
-    ? (!showSectionSkeleton && hasMore ? Math.max(1, visibleCount || DEFAULT_SKELETON_COUNT) : 0)
+    ? (!showSectionSkeleton && hasMore
+        ? Math.min(Math.max(0, activePaged.remainingSlots ?? 0), Math.max(1, visibleCount))
+        : 0)
     : localPaging.pendingSlots;
   const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
@@ -341,8 +343,9 @@ const SimilarSongs = ({
         )}
         <div className="similar-songs-content">
           <HorizontalScroll
+            key={isServerPaged ? activePaged.scrollKey : undefined}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {itemsToRender.map((song, index) => renderCard(song, index))}
             {!showSectionSkeleton &&

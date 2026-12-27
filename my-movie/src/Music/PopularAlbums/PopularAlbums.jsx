@@ -35,6 +35,7 @@ const PopularAlbums = () => {
   const {
     items,
     hasMore,
+    remainingSlots,
     hasLoaded,
     isLoading,
     isFetchingNextPage,
@@ -88,6 +89,7 @@ const PopularAlbums = () => {
           containerRef,
           firstCardRef,
           visibleCount,
+          remainingSlots,
           hasMore,
           isFetchingNextPage,
           onLoadMore,

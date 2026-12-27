@@ -207,7 +207,9 @@ const ClipsCards = ({
     ? Boolean(serverPaging.hasMore)
     : !showSectionSkeleton && displayItems.length > shownItems.length;
   const pendingSlots = isServerPaged
-    ? (!showSectionSkeleton && hasMore ? Math.max(1, visibleCount || skeletonCount) : 0)
+    ? (!showSectionSkeleton && hasMore
+        ? Math.min(Math.max(0, serverPaging.remainingSlots ?? 0), Math.max(1, visibleCount))
+        : 0)
     : (!showSectionSkeleton ? Math.max(0, displayItems.length - shownItems.length) : 0);
 
   const { notifyNearEnd } = useLoadMoreTrigger({
@@ -302,7 +304,7 @@ const ClipsCards = ({
         <div className="music-cards-content">
           <HorizontalScroll
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {itemsToRender.map((item, index) => {
               const refProp = index === 0 ? firstCardRef : undefined;

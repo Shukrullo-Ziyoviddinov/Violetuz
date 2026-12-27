@@ -26,6 +26,7 @@ const WeeklyTopMusic = () => {
   const {
     items,
     hasMore,
+    remainingSlots,
     hasLoaded,
     isLoading,
     isFetchingNextPage,
@@ -57,6 +58,7 @@ const WeeklyTopMusic = () => {
           containerRef,
           firstCardRef,
           visibleCount,
+          remainingSlots,
           hasMore,
           isFetchingNextPage,
           onLoadMore,

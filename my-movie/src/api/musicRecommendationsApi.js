@@ -451,6 +451,7 @@ const normalizePagedRec = (data) => ({
   items: Array.isArray(data?.items) ? data.items : [],
   hasMore: Boolean(data?.hasMore),
   nextOffset: Number(data?.nextOffset) || 0,
+  total: Number.isFinite(Number(data?.total)) ? Number(data.total) : null,
   version: data?.version || null,
   status: data?.status || 'ready',
   source: data?.source || 'ready',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slices/userSlice';
 import { usePagedList } from '../paged-list/usePagedList';
@@ -57,9 +57,15 @@ function useCappedPagedList({
   fetchPage,
   scrollKey,
 }) {
+  const lastLimitRef = useRef(0);
   const readLimit = useCallback(() => {
     const requested = Number(getLimit?.() ?? 0);
-    return requested > 0 ? Math.floor(requested) : 0;
+    if (requested > 0) {
+      const floored = Math.floor(requested);
+      lastLimitRef.current = floored;
+      return floored;
+    }
+    return lastLimitRef.current;
   }, [getLimit]);
 
   const limitReady = readLimit() > 0;
@@ -75,13 +81,26 @@ function useCappedPagedList({
 
   const capped = maxItems != null && paged.items.length >= maxItems;
   const items = maxItems != null ? paged.items.slice(0, maxItems) : paged.items;
+  const effectiveHasMore = capped ? false : paged.hasMore;
+  const rawTotal = paged.lastPage?.total;
+  const serverTotal = rawTotal != null && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : null;
+  const loadedRaw = Number(paged.lastPage?.nextOffset ?? paged.items.length) || paged.items.length;
+  const effectiveTotal =
+    serverTotal != null
+      ? (maxItems != null ? Math.min(maxItems, serverTotal) : serverTotal)
+      : maxItems;
+  const remainingSlots = !effectiveHasMore
+    ? 0
+    : effectiveTotal != null
+      ? Math.max(0, effectiveTotal - loadedRaw)
+      : 1;
 
   const fetchNextPage = useCallback(
     (limit) => {
       if (maxItems != null && paged.items.length >= maxItems) {
         return Promise.resolve(undefined);
       }
-      const requested = Number(limit ?? readLimit());
+      const requested = Math.max(Number(limit) || 0, readLimit());
       if (!(requested > 0)) return Promise.resolve(undefined);
       const room =
         maxItems == null
@@ -98,6 +117,7 @@ function useCappedPagedList({
       ...paged,
       items: [],
       hasMore: false,
+      remainingSlots: 0,
       isLoading: false,
       hasLoaded: false,
       fetchNextPage,
@@ -109,7 +129,8 @@ function useCappedPagedList({
     return {
       ...paged,
       items,
-      hasMore: capped ? false : paged.hasMore,
+      hasMore: effectiveHasMore,
+      remainingSlots,
       isLoading: !paged.hasLoaded,
       hasLoaded: Boolean(paged.hasLoaded && ready),
       fetchNextPage,
@@ -120,7 +141,8 @@ function useCappedPagedList({
   return {
     ...paged,
     items,
-    hasMore: capped ? false : paged.hasMore,
+    hasMore: effectiveHasMore,
+    remainingSlots,
     fetchNextPage,
     scrollKey,
   };
@@ -242,7 +264,7 @@ export function usePagedMusicCategory({
     ready: canAuthFetch,
     maxItems,
     getLimit,
-    scrollKey: viewerKey,
+    scrollKey: `${String(category || '')}:${String(contentType || '')}:${viewerKey}`,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerMusicCategoryRecommendations({
         category,
@@ -321,7 +343,7 @@ export function usePagedDetailRecommend({
     ready: canAuthFetch,
     maxItems,
     getLimit,
-    scrollKey: viewerKey,
+    scrollKey: `${expectedResultType}:${typeKey}:${idKey}:${viewerKey}`,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerDetailRecommend({
         pageType: typeKey,

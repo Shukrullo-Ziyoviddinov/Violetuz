@@ -78,6 +78,7 @@ const LazyMusicHomeBlock = ({
   const {
     items: pagedRows,
     hasMore,
+    remainingSlots,
     hasLoaded,
     isLoading,
     isFetchingNextPage,
@@ -151,6 +152,7 @@ const LazyMusicHomeBlock = ({
           containerRef,
           firstCardRef,
           visibleCount,
+          remainingSlots,
           hasMore,
           isFetchingNextPage,
           onLoadMore,

@@ -69,6 +69,7 @@ const AlbumsForYouItem = ({
 
   return (
     <div
+      ref={cardRef}
       className={`albums-for-you-item${showImgSkeleton ? ' albums-for-you-item--loading' : ''}`}
       onClick={() => !blockClick && item.id != null && onOpen?.(item.id, item.sectionId)}
       aria-busy={showImgSkeleton || undefined}
@@ -181,8 +182,10 @@ const AlbumsForYou = ({
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => visibleRef.current, []);
   const {
+    scrollKey: feedScrollKey,
     items: feedRows,
     hasMore: feedHasMore,
+    remainingSlots: feedRemainingSlots,
     isLoading: feedLoading,
     isFetchingNextPage: feedFetchingNext,
     fetchNextPage: feedFetchNext,
@@ -191,8 +194,10 @@ const AlbumsForYou = ({
     getLimit,
   });
   const {
+    scrollKey: similarScrollKey,
     items: similarAlbumRows,
     hasMore: similarHasMore,
+    remainingSlots: similarRemainingSlots,
     hasLoaded: similarHasLoaded,
     isLoading: similarLoading,
     isFetchingNextPage: similarFetchingNext,
@@ -309,8 +314,12 @@ const AlbumsForYou = ({
   const shownAlbums = isServerPaged
     ? (showSectionSkeleton ? [] : displayAlbums)
     : localPaging.shownItems;
+  const activeServerRemaining = fromAlbumHomeFeed ? feedRemainingSlots : similarRemainingSlots;
+  const activeServerScrollKey = fromAlbumHomeFeed ? feedScrollKey : similarScrollKey;
   const pendingSlots = isServerPaged
-    ? (!showSectionSkeleton && activeServerHasMore ? Math.max(1, visibleCount || DEFAULT_SKELETON_COUNT) : 0)
+    ? (!showSectionSkeleton && activeServerHasMore
+        ? Math.min(Math.max(0, activeServerRemaining ?? 0), Math.max(1, visibleCount))
+        : 0)
     : localPaging.pendingSlots;
   const hasMore = isServerPaged ? activeServerHasMore : localPaging.hasMore;
   const notifyNearEnd = isServerPaged ? notifyFeedNearEnd : localPaging.notifyNearEnd;
@@ -364,8 +373,9 @@ const AlbumsForYou = ({
         )}
         <div className="albums-for-you-content">
           <HorizontalScroll
+            key={isServerPaged ? activeServerScrollKey : undefined}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {itemsToRender.map((albumItem, index) => renderCard(albumItem, index))}
             {!showSectionSkeleton &&

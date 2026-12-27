@@ -289,7 +289,10 @@ const HorizontalScroll = ({
         return;
       }
       if (extendFlightRef.current()) return;
-      if ((requireNearEndInteraction || visibleSlotsRef.current) && !isDraggingRef.current && translateX.current < -getMaxScroll()) {
+      if (!isDraggingRef.current && translateX.current < -getMaxScroll()) {
+        cancelMotion();
+        if (trackRef.current) trackRef.current.style.transition = '';
+        setMotionClass(false);
         updateTranslate(translateX.current);
       }
       checkScrollability();
@@ -333,6 +336,9 @@ const HorizontalScroll = ({
     animTimerRef.current = setTimeout(() => {
       if (trackRef.current) trackRef.current.style.transition = '';
       setMotionClass(false);
+      if (!isDraggingRef.current && translateX.current < -getMaxScroll()) {
+        updateTranslate(translateX.current);
+      }
       checkScrollability();
       notifyIndexChange();
       animTimerRef.current = null;

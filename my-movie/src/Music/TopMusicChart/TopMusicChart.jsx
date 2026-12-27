@@ -118,7 +118,9 @@ const TopMusicChart = ({
   const shownItems = isServerPaged ? (waiting ? [] : displayItems) : localPaging.shownItems;
   const hasMore = isServerPaged ? Boolean(serverPaging.hasMore) : localPaging.hasMore;
   const pendingSlots = isServerPaged
-    ? (!waiting && hasMore ? Math.max(1, serverPaging.visibleCount || 6) : 0)
+    ? (!waiting && hasMore
+        ? Math.min(Math.max(0, serverPaging.remainingSlots ?? 0), Math.max(1, serverPaging.visibleCount || 6))
+        : 0)
     : localPaging.pendingSlots;
   const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
@@ -208,7 +210,7 @@ const TopMusicChart = ({
           <HorizontalScroll
             scrollAmount={300}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {waiting
               ? Array.from({ length: 6 }, (_, i) =>

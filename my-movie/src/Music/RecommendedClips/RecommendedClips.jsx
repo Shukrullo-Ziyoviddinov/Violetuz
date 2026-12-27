@@ -68,12 +68,14 @@ const RecommendedClipItem = ({
   onWishlistClick,
   wishlistType,
   blockClick,
+  cardRef,
 }) => {
   const imgSrc = item.img || '';
   const { showSkeleton: showImgSkeleton, imgRef, onLoad, onError } = useImageReady(imgSrc);
 
   return (
     <div
+      ref={cardRef}
       className={`recommended-clips-item${
         showImgSkeleton ? ' recommended-clips-item--loading' : ''
       }`}
@@ -295,7 +297,9 @@ const RecommendedClips = ({
   const shownClips = isServerPaged ? (showSectionSkeleton ? [] : recommendedClips) : localPaging.shownItems;
   const hasMore = isServerPaged ? Boolean(activeServerPaged.hasMore) : localPaging.hasMore;
   const pendingSlots = isServerPaged
-    ? (!showSectionSkeleton && hasMore ? Math.max(1, visibleCount || DEFAULT_SKELETON_COUNT) : 0)
+    ? (!showSectionSkeleton && hasMore
+        ? Math.min(Math.max(0, activeServerPaged.remainingSlots ?? 0), Math.max(1, visibleCount))
+        : 0)
     : localPaging.pendingSlots;
   const notifyNearEnd = isServerPaged ? notifyServerNearEnd : localPaging.notifyNearEnd;
 
@@ -349,8 +353,9 @@ const RecommendedClips = ({
         )}
         <div className="recommended-clips-content">
           <HorizontalScroll
+            key={isServerPaged ? activeServerPaged.scrollKey : undefined}
             pendingSlots={pendingSlots}
-            onVisibleSlots={hasMore ? notifyNearEnd : undefined}
+            onVisibleSlots={notifyNearEnd}
           >
             {itemsToRender.map((clipItem, index) => renderCard(clipItem, index))}
             {!showSectionSkeleton &&
