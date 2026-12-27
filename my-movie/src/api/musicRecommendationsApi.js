@@ -483,7 +483,7 @@ export const fetchPagedViewerMusicCategoryRecommendations = async ({
   totalLimit = 120,
   version,
   hydrate = false,
-  lazy = true,
+  lazy = false,
   signal,
 } = {}) => {
   const categoryKey = String(category || '').trim();

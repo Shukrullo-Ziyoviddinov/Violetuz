@@ -213,12 +213,18 @@ export function usePagedRecommendedArtists({
   enabled = true,
   maxItems = null,
   totalLimit = 40,
+  includeTrending = false,
   getLimit,
 } = {}) {
   const { isLoggedIn, localHistory, viewerKey, canAuthFetch } = useMusicViewerState();
   const queryKey = useMemo(
-    () => ['music-recommended-artists', 'paged', viewerKey],
-    [viewerKey]
+    () => [
+      'music-recommended-artists',
+      'paged',
+      includeTrending ? 'blended' : 'personal',
+      viewerKey,
+    ],
+    [includeTrending, viewerKey]
   );
 
   return useCappedPagedList({
@@ -227,7 +233,7 @@ export function usePagedRecommendedArtists({
     ready: canAuthFetch,
     maxItems,
     getLimit,
-    scrollKey: viewerKey,
+    scrollKey: `${includeTrending ? 'blended' : 'personal'}:${viewerKey}`,
     fetchPage: ({ offset, limit, version, signal }) =>
       fetchPagedViewerRecommendedArtists({
         isLoggedIn,
@@ -235,6 +241,7 @@ export function usePagedRecommendedArtists({
         offset,
         limit,
         totalLimit,
+        includeTrending,
         version,
         signal,
       }),
@@ -276,7 +283,7 @@ export function usePagedMusicCategory({
         totalLimit,
         version,
         hydrate: false,
-        lazy: true,
+        lazy: false,
         signal,
       }),
   });

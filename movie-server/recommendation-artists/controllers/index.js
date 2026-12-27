@@ -25,19 +25,49 @@ const { scoringWeights } = require('../config/scoringWeights');
 
 const artistKey = (item) => String(item?.artistId ?? item?.id ?? '');
 
+const mergePersonalAndTrendingArtists = (personalList = [], trendingList = []) => {
+  const seen = new Set();
+  const merged = [];
+  for (const row of personalList || []) {
+    const key = artistKey(row);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(row);
+  }
+  for (const row of trendingList || []) {
+    const key = artistKey(row);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(row);
+  }
+  return merged;
+};
+
 /**
  * GET /api/recommended-artists
  */
 const listRecommendedArtists = asyncHandler(async (req, res) => {
   const hasOffset = req.query?.offset !== undefined;
-  const result = await getRecommendedArtists(req.authUser._id, {
-    limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
-    minScore: req.query?.minScore,
-  });
+  const includeTrending =
+    req.query?.includeTrending === '1' || req.query?.includeTrending === 'true';
+  const poolLimit = hasOffset ? req.query?.totalLimit : req.query?.limit;
+
+  const [result, trendingResult] = await Promise.all([
+    getRecommendedArtists(req.authUser._id, {
+      limit: poolLimit,
+      minScore: req.query?.minScore,
+    }),
+    hasOffset && includeTrending
+      ? getTrendingArtists({ limit: poolLimit })
+      : Promise.resolve(null),
+  ]);
 
   if (hasOffset) {
+    const list = includeTrending
+      ? mergePersonalAndTrendingArtists(result.artists, trendingResult?.artists)
+      : (result.artists || []);
     const { offset, limit, version } = readPaginationParams(req.query);
-    const page = paginateArray(result.artists || [], {
+    const page = paginateArray(list, {
       offset,
       limit,
       version,
@@ -56,17 +86,31 @@ const listRecommendedArtists = asyncHandler(async (req, res) => {
  */
 const postGuestRecommendedArtists = asyncHandler(async (req, res) => {
   const hasOffset = req.query?.offset !== undefined || req.body?.offset !== undefined;
-  const result = await getGuestRecommendedArtists({
-    localHistory: req.body?.localHistory,
-    limit: hasOffset
-      ? (req.body?.totalLimit ?? req.query?.totalLimit)
-      : (req.body?.limit ?? req.query?.limit),
-    minScore: req.body?.minScore ?? req.query?.minScore,
-  });
+  const includeTrending =
+    req.body?.includeTrending === true ||
+    req.query?.includeTrending === '1' ||
+    req.query?.includeTrending === 'true';
+  const poolLimit = hasOffset
+    ? (req.body?.totalLimit ?? req.query?.totalLimit)
+    : (req.body?.limit ?? req.query?.limit);
+
+  const [result, trendingResult] = await Promise.all([
+    getGuestRecommendedArtists({
+      localHistory: req.body?.localHistory,
+      limit: poolLimit,
+      minScore: req.body?.minScore ?? req.query?.minScore,
+    }),
+    hasOffset && includeTrending
+      ? getTrendingArtists({ limit: poolLimit })
+      : Promise.resolve(null),
+  ]);
 
   if (hasOffset) {
+    const list = includeTrending
+      ? mergePersonalAndTrendingArtists(result.artists, trendingResult?.artists)
+      : (result.artists || []);
     const { offset, limit, version } = readPaginationParams(req.query, req.body);
-    const page = paginateArray(result.artists || [], {
+    const page = paginateArray(list, {
       offset,
       limit,
       version,

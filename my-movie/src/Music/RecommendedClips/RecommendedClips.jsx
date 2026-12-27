@@ -183,17 +183,12 @@ const RecommendedClips = ({
   const item = music || album || klip;
   const detailRecommend = source === 'detailRecommend';
   const clipSimilarMode = !detailRecommend && String(klip?.type || '').toLowerCase() === 'klip';
-  const isServerPaged = detailRecommend || clipSimilarMode;
   const page = music || album;
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => visibleRef.current, []);
 
-  const { items: localClips, isLoading: localLoading } = useRecommendedClips(
-    isServerPaged || !visible ? null : item,
-    klip ? { excludeId: klip.id } : {}
-  );
   const pagedClips = usePagedDetailRecommend({
     pageType: page?.type,
     pageId: page?.id,
@@ -207,6 +202,16 @@ const RecommendedClips = ({
     enabled: clipSimilarMode && visible,
     getLimit,
   });
+  const similarColdEmpty =
+    clipSimilarMode &&
+    pagedSimilarClips.hasLoaded &&
+    !pagedSimilarClips.hasMore &&
+    pagedSimilarClips.items.length === 0;
+  const isServerPaged = detailRecommend || (clipSimilarMode && !similarColdEmpty);
+  const { items: localClips, isLoading: localLoading } = useRecommendedClips(
+    isServerPaged || !visible ? null : item,
+    klip ? { excludeId: klip.id } : {}
+  );
 
   const joinedClips = useMemo(() => {
     if (!detailRecommend) return [];
@@ -228,13 +233,13 @@ const RecommendedClips = ({
 
   const recommendedClips = detailRecommend
     ? joinedClips
-    : clipSimilarMode
+    : clipSimilarMode && !similarColdEmpty
     ? pagedSimilarClips.items
     : localClips;
   const isLoading = detailRecommend
     ? ((!pagedClips.hasLoaded && pagedClips.isLoading) ||
       (pagedClips.items.length > 0 && clipsLoading && joinedClips.length === 0))
-    : clipSimilarMode
+    : clipSimilarMode && !similarColdEmpty
     ? (!pagedSimilarClips.hasLoaded && pagedSimilarClips.isLoading)
     : localLoading;
 

@@ -8,11 +8,9 @@ import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
+import { useHorizontalSlicePaging } from '../../paged-list/useHorizontalSlicePaging';
 import FollowingButton from '../../Music/FollowingButton/FollowingButton';
-import {
-  usePagedRecommendedArtists,
-  usePagedArtistEndpoint,
-} from '../../hooks/usePagedMusicSections';
+import { usePagedRecommendedArtists } from '../../hooks/usePagedMusicSections';
 import { useAppSelector } from '../../store/hooks';
 import { selectAuthReady } from '../../store/slices/userSlice';
 import './RecommendedArtists.css';
@@ -72,6 +70,7 @@ const RecommendedArtists = () => {
   const getLimit = useCallback(() => visibleRef.current, []);
 
   const {
+    scrollKey,
     items: ranked,
     hasMore: recHasMore,
     remainingSlots: recRemainingSlots,
@@ -82,67 +81,56 @@ const RecommendedArtists = () => {
   } = usePagedRecommendedArtists({
     enabled: visible,
     totalLimit: 40,
+    includeTrending: true,
     getLimit,
   });
 
-  const needTrending = Boolean(
-    visible && recHasLoaded && (!recHasMore || (visibleCount > 0 && ranked.length < visibleCount))
+  const useCatalogFallback = Boolean(recHasLoaded && !recHasMore && ranked.length === 0);
+  const catalogFallbackArtists = useMemo(
+    () => (useCatalogFallback ? uniqueArtistsById(allArtists) : []),
+    [allArtists, useCatalogFallback]
   );
-  const {
-    items: trending,
-    hasMore: trendHasMore,
-    remainingSlots: trendRemainingSlots,
-    hasLoaded: trendHasLoaded,
-    isLoading: trendingLoading,
-    isFetchingNextPage: trendFetchingNext,
-    fetchNextPage: trendFetchNext,
-  } = usePagedArtistEndpoint({
-    queryKey: ['music-trending-artists', 40],
-    endpoint: 'trending',
-    enabled: needTrending,
-    totalLimit: 40,
-    getLimit,
-  });
 
-  const displayArtists = useMemo(() => {
-    const merged = mergeArtistsByPersonalAndTrending(allArtists, ranked, trending);
-    if (merged.length > 0) return merged;
-    if (needTrending && trendHasLoaded) return uniqueArtistsById(allArtists);
-    return [];
-  }, [allArtists, ranked, trending, needTrending, trendHasLoaded]);
+  const serverArtists = useMemo(
+    () => mergeArtistsByPersonalAndTrending(allArtists, ranked, []),
+    [allArtists, ranked]
+  );
 
-  // Login + guest: shaxsiy ranking kelguncha skeleton (trending flash yo‘q)
+  // Login + guest: shaxsiy + trending server merge kelguncha skeleton (trending flash yo‘q)
   const waitingPersonalized = !authReady || (!recHasLoaded && rankingLoading);
-  const waitingTrendingFallback =
-    needTrending && ranked.length === 0 && !trendHasLoaded && trendingLoading;
   const waitingAny =
     !visible ||
     waitingPersonalized ||
-    waitingTrendingFallback ||
-    (displayArtists.length === 0 && artistsLoading);
+    ((useCatalogFallback ? catalogFallbackArtists.length === 0 : serverArtists.length === 0) && artistsLoading);
 
-  const hasMore = recHasMore || (needTrending ? (trendHasMore || (!trendHasLoaded && trendingLoading)) : false);
-  const isFetchingNextPage = recFetchingNext || trendFetchingNext;
-  const activeRemaining = recHasMore
-    ? (recRemainingSlots ?? 0)
-    : (trendRemainingSlots ?? (!trendHasLoaded && trendingLoading ? 1 : 0));
-  const pendingSlots = !waitingAny && hasMore
-    ? Math.min(Math.max(0, activeRemaining), Math.max(1, visibleCount))
-    : 0;
+  const localPaging = useHorizontalSlicePaging({
+    items: useCatalogFallback ? catalogFallbackArtists : [],
+    isWaiting: !useCatalogFallback || waitingAny,
+    fallbackStep: 8,
+  });
 
-  const { notifyNearEnd } = useLoadMoreTrigger({
-    enabled: visible && !waitingAny && hasMore && !isFetchingNextPage,
+  const { notifyNearEnd: notifyServerNearEnd } = useLoadMoreTrigger({
+    enabled: visible && !useCatalogFallback && !waitingAny && recHasMore && !recFetchingNext,
     onLoadMore: (limit) => {
       const step = Math.max(1, Number(limit) || visibleRef.current || 8);
-      if (recHasMore) {
-        recFetchNext(step);
-      } else if (trendHasMore) {
-        trendFetchNext(step);
-      }
+      recFetchNext(step);
     },
   });
 
-  const shownArtists = waitingAny ? [] : displayArtists;
+  const activeContainerRef = useCatalogFallback ? localPaging.containerRef : containerRef;
+  const activeFirstCardRef = useCatalogFallback ? localPaging.firstCardRef : firstCardRef;
+  const hasMore = useCatalogFallback ? localPaging.hasMore : recHasMore;
+  const pendingSlots = useCatalogFallback
+    ? localPaging.pendingSlots
+    : (!waitingAny && recHasMore
+        ? Math.min(Math.max(0, recRemainingSlots ?? 0), Math.max(1, visibleCount))
+        : 0);
+  const notifyNearEnd = useCatalogFallback ? localPaging.notifyNearEnd : notifyServerNearEnd;
+  const shownArtists = waitingAny
+    ? []
+    : useCatalogFallback
+      ? localPaging.shownItems
+      : serverArtists;
 
   const handleArtistClick = (artistId) => {
     navigate(`/music/artist/${artistId}`);
@@ -181,7 +169,7 @@ const RecommendedArtists = () => {
 
   return (
     <div ref={sectionRef} className="recommended-artists" aria-busy={waitingAny || undefined}>
-      <div ref={containerRef} className="recommended-artists-container">
+      <div ref={activeContainerRef} className="recommended-artists-container">
         <div className="recommended-artists-header">
           <h2 className="recommended-artists-title">
             {t('music.tavsiyaEtilganArtistlar', 'Tavsiya etilgan artistlar')}
@@ -189,18 +177,19 @@ const RecommendedArtists = () => {
         </div>
         <div className="recommended-artists-content">
           <HorizontalScroll
+            key={useCatalogFallback ? 'catalog' : scrollKey}
             scrollAmount={140}
             pendingSlots={pendingSlots}
             onVisibleSlots={notifyNearEnd}
           >
             {waitingAny
               ? Array.from({ length: 8 }, (_, i) =>
-                  renderSkeletonCard(`recommended-artist-skel-${i}`, i === 0 ? firstCardRef : undefined)
+                  renderSkeletonCard(`recommended-artist-skel-${i}`, i === 0 ? activeFirstCardRef : undefined)
                 )
               : shownArtists.map((artist, i) => (
                   <div
                     key={artist.id}
-                    ref={i === 0 ? firstCardRef : undefined}
+                    ref={i === 0 ? activeFirstCardRef : undefined}
                     className="recommended-artists-item"
                     onClick={() => handleArtistClick(artist.id)}
                     role="button"

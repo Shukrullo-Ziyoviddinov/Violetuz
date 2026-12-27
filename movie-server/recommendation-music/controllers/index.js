@@ -184,8 +184,8 @@ const getByCategory = asyncHandler(async (req, res) => {
     category: req.params.categoryNameMusic,
     contentType: req.query?.contentType ?? req.query?.type,
     limit: hasOffset ? req.query?.totalLimit : req.query?.limit,
-    hydrate: req.query?.hydrate !== 'false',
-    lazy: req.query?.lazy,
+    hydrate: !hasOffset && req.query?.hydrate !== 'false',
+    lazy: hasOffset ? false : req.query?.lazy,
   });
 
   if (hasOffset) {
@@ -212,7 +212,7 @@ const postGuestByCategory = asyncHandler(async (req, res) => {
     limit: hasOffset
       ? (req.body?.totalLimit ?? req.query?.totalLimit)
       : (req.body?.limit ?? req.query?.limit),
-    hydrate: req.body?.hydrate !== false && req.query?.hydrate !== 'false',
+    hydrate: !hasOffset && req.body?.hydrate !== false && req.query?.hydrate !== 'false',
   });
 
   if (hasOffset) {

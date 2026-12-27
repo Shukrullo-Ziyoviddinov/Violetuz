@@ -175,7 +175,6 @@ const AlbumsForYou = ({
   const visible = useSectionInView(sectionRef, undefined, { once: true });
   const fromAlbumHomeFeed = source === 'albumHomeFeed';
   const albumSimilarMode = !fromAlbumHomeFeed && album?.type === 'musicAlbom';
-  const isServerPaged = fromAlbumHomeFeed || albumSimilarMode;
   const item = music || album || klip;
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
@@ -208,6 +207,12 @@ const AlbumsForYou = ({
     enabled: albumSimilarMode && visible,
     getLimit,
   });
+  const similarColdEmpty =
+    albumSimilarMode &&
+    similarHasLoaded &&
+    !similarHasMore &&
+    similarAlbumRows.length === 0;
+  const isServerPaged = fromAlbumHomeFeed || (albumSimilarMode && !similarColdEmpty);
   const { items: recommendedAlbums, isLoading: localLoading } = useRecommendedAlbums(
     isServerPaged || !visible ? null : item,
     album ? { excludeId: album.id } : {}

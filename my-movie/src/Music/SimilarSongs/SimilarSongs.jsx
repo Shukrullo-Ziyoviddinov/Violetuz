@@ -22,6 +22,15 @@ import './SimilarSongs.css';
 
 const DEFAULT_SKELETON_COUNT = 8;
 
+const SECTION_BY_CATEGORY = {
+  trendMusicData: 'trend',
+  discoverMusicData: 'discover-music',
+  musicLibraryData: 'music-library',
+  musicHubData: 'music-hub',
+  bassMusicData: 'bass-music',
+  topNasheedsData: 'top-nasheeds',
+};
+
 const SimilarSongSkeletonCard = ({ id, cardRef }) => (
   <div
     key={id}
@@ -174,17 +183,11 @@ const SimilarSongs = ({
   const detailRecommend = source === 'detailRecommend';
   const homeFeedMode = source === 'homeFeed';
   const musicSimilarMode = !detailRecommend && !homeFeedMode && music?.type === 'music';
-  const isServerPaged = detailRecommend || homeFeedMode || musicSimilarMode;
 
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => visibleRef.current, []);
-
-  const { items: localSongs, isLoading: localLoading } = useSimilarSongs(
-    isServerPaged || !visible ? null : item,
-    { source }
-  );
 
   const pagedDetail = usePagedDetailRecommend({
     pageType: klip?.type,
@@ -205,6 +208,18 @@ const SimilarSongs = ({
     getLimit,
   });
 
+  const similarColdEmpty =
+    musicSimilarMode &&
+    pagedSimilar.hasLoaded &&
+    !pagedSimilar.hasMore &&
+    pagedSimilar.items.length === 0;
+  const isServerPaged = detailRecommend || homeFeedMode || (musicSimilarMode && !similarColdEmpty);
+
+  const { items: localSongs, isLoading: localLoading } = useSimilarSongs(
+    isServerPaged || !visible ? null : item,
+    { source }
+  );
+
   const activePaged = detailRecommend
     ? pagedDetail
     : homeFeedMode
@@ -213,14 +228,24 @@ const SimilarSongs = ({
 
   const joinedServerSongs = useMemo(() => {
     if (!isServerPaged) return [];
-    if (musicSimilarMode) return activePaged.items;
+    if (musicSimilarMode) {
+      return (activePaged.items || []).map((track) => ({
+        ...track,
+        sectionId: SECTION_BY_CATEGORY[track.categoryNameMusic] || 'trend',
+      }));
+    }
     const byId = new Map(
       (Array.isArray(allMusic) ? allMusic : []).map((track) => [String(track.id), track])
     );
     const out = [];
     for (const row of activePaged.items) {
       const track = byId.get(String(row.contentId ?? row.id ?? ''));
-      if (track) out.push(track);
+      if (track) {
+        out.push({
+          ...track,
+          sectionId: SECTION_BY_CATEGORY[track.categoryNameMusic] || 'trend',
+        });
+      }
     }
     return out;
   }, [activePaged.items, allMusic, isServerPaged, musicSimilarMode]);

@@ -250,6 +250,7 @@ export const fetchPagedViewerRecommendedArtists = async ({
   offset = 0,
   limit,
   totalLimit = 40,
+  includeTrending = false,
   version,
   signal,
 } = {}) => {
@@ -257,6 +258,7 @@ export const fetchPagedViewerRecommendedArtists = async ({
   query.set('offset', String(Math.max(0, Number(offset) || 0)));
   if (limit != null) query.set('limit', String(Math.max(1, Number(limit) || 1)));
   if (totalLimit != null) query.set('totalLimit', String(totalLimit));
+  if (includeTrending) query.set('includeTrending', '1');
   if (version) query.set('version', String(version));
 
   if (isLoggedIn) {
@@ -275,6 +277,7 @@ export const fetchPagedViewerRecommendedArtists = async ({
       offset: Math.max(0, Number(offset) || 0),
       ...(limit != null ? { limit: Math.max(1, Number(limit) || 1) } : {}),
       ...(totalLimit != null ? { totalLimit } : {}),
+      ...(includeTrending ? { includeTrending: true } : {}),
       ...(version ? { version } : {}),
     }),
   });
