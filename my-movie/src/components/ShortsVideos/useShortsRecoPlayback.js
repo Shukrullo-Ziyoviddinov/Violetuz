@@ -12,6 +12,11 @@ const numericIdOf = (row) => {
 };
 
 export const matchCatalogShort = (catalog, row) => {
+  if (row?.short && row.short.id != null) {
+    return row.short.type || !row?.type
+      ? row.short
+      : { ...row.short, type: row.type };
+  }
   const id = numericIdOf(row);
   const type = row?.type;
   return (catalog || []).find((item) => {
@@ -61,14 +66,17 @@ const mergeTail = (current, incoming, displayIndex, furthestIndex) => {
   return next;
 };
 
-const playbackFromFeed = (catalog, feedItems, shortId) => {
+const playbackFromFeed = (catalog, feedItems, shortId, fallbackOpened = null) => {
   const mapped = uniqueShorts(
     (feedItems || []).map((row) => matchCatalogShort(catalog, row))
   );
   if (shortId == null || String(shortId) === '') {
     return { list: mapped, pinned: false };
   }
-  const opened = (catalog || []).find((item) => String(item.id) === String(shortId)) || null;
+  const opened =
+    mapped.find((item) => String(item.id) === String(shortId)) ||
+    (catalog || []).find((item) => String(item.id) === String(shortId)) ||
+    (fallbackOpened && String(fallbackOpened.id) === String(shortId) ? fallbackOpened : null);
   const rest = mapped.filter((item) => String(item.id) !== String(shortId));
   const alreadyFirst = mapped[0] && String(mapped[0].id) === String(shortId);
   if (!opened || alreadyFirst) return { list: mapped, pinned: false };
@@ -81,10 +89,13 @@ const playbackFromFeed = (catalog, feedItems, shortId) => {
  */
 export const useShortsRecoPlayback = ({
   enabled,
-  catalog,
+  catalog = [],
   shortId,
   refreshKey = 0,
+  viewerKey = 'guest',
   locked = false,
+  useServerHydrate = true,
+  openedItem = null,
 }) => {
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -98,9 +109,11 @@ export const useShortsRecoPlayback = ({
   });
   const sessionKeyRef = useRef(null);
   const catalogRef = useRef(catalog);
+  const openedItemRef = useRef(openedItem);
   const syncAtRef = useRef(() => {});
   const lockedRef = useRef(locked);
   catalogRef.current = catalog;
+  openedItemRef.current = openedItem;
   lockedRef.current = locked;
 
   useEffect(() => {
@@ -118,11 +131,13 @@ export const useShortsRecoPlayback = ({
       setDone(false);
       return undefined;
     }
-    if (!catalogRef.current.length) return undefined;
-    const key = `${shortId || ''}::${refreshKey}::${catalogRef.current.length}`;
+    if (!useServerHydrate && !catalogRef.current.length) return undefined;
+    const key = useServerHydrate
+      ? `${viewerKey}::${shortId || ''}::${refreshKey}::server`
+      : `${viewerKey}::${shortId || ''}::${refreshKey}::${catalogRef.current.length}`;
     if (sessionKeyRef.current === key) return undefined;
     const sameShort = sessionKeyRef.current != null
-      && sessionKeyRef.current.startsWith(`${shortId || ''}::`);
+      && sessionKeyRef.current.startsWith(`${viewerKey}::${shortId || ''}::`);
     if (sameShort && sessionRef.current.sessionId && lockedRef.current) return undefined;
     sessionKeyRef.current = key;
     setFailed(false);
@@ -139,7 +154,12 @@ export const useShortsRecoPlayback = ({
     fetchShortsRecoFeed({ position: 0, limit: 20, focus: shortId || undefined })
       .then((page) => {
         if (cancelled || !page) return;
-        const built = playbackFromFeed(catalogRef.current, page.items, shortId);
+        const built = playbackFromFeed(
+          catalogRef.current,
+          page.items,
+          shortId,
+          openedItemRef.current
+        );
         const initialCount = (page.items || []).length;
         const initialDone = initialCount < 20;
         sessionRef.current = {
@@ -165,7 +185,7 @@ export const useShortsRecoPlayback = ({
         sessionKeyRef.current = null;
       }
     };
-  }, [enabled, catalog.length, shortId, refreshKey]);
+  }, [enabled, viewerKey, useServerHydrate, useServerHydrate ? 0 : catalog.length, shortId, refreshKey]);
 
   const syncAt = useCallback((displayIndex) => {
     const state = sessionRef.current;

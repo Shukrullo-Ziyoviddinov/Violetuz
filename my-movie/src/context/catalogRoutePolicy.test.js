@@ -32,3 +32,10 @@ test('movie home and detail keep their existing demand policy', () => {
   expect(catalogRoutePolicy('/movie/9').movieDetail).toBe(true);
   expect(catalogRoutePolicy('/category/topRated').pagedMoviePage).toBe(true);
 });
+
+test.each(['/shorts', '/music/shorts'])('%s keeps catalog queries on demand with no initial eager keys', (path) => {
+  const policy = catalogRoutePolicy(path);
+  expect(policy.onDemand).toBe(true);
+  expect(policy.shortsRoute).toBe(true);
+  expect(policy.initialKeys).toEqual([]);
+});

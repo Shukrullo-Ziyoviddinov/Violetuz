@@ -5,6 +5,7 @@ import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMusicApi } from '../../context/MusicApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { resolveShortsWithMovies } from '../../utils/resolveShortsWithMovies';
 import { addWatch } from '../../api/shortsWatchHistory';
 import { postShortsRecoEvent } from '../../api/shortsRecoApi';
@@ -193,7 +194,8 @@ const ShortsVideos = ({
   feedShort = null,
 }) => {
   const { contentLang } = useContentLanguage();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, authReady, profile } = useAuth();
+  const viewerKey = isLoggedIn ? `user:${profile?.id || ''}` : 'guest';
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { allShortsVideos, allMovies, shortsLoading, moviesLoading } = useMoviesApi();
   const {
@@ -214,12 +216,27 @@ const ShortsVideos = ({
   );
   const isMusicShorts = variant === 'music';
   const lockedShortsEntries = searchShortsEntries?.length ? searchShortsEntries : repostShortsEntries;
+  const hasArtistSeqParam = artistSeq != null && String(artistSeq) !== '';
   const recoEnabled =
     !lockToOpened && !initialShorts && !repostIds?.length && !lockedShortsEntries?.length;
+  const needsLegacyCatalog = Boolean(
+    !initialShorts &&
+      (repostIds?.length ||
+        lockedShortsEntries?.length ||
+        hasArtistSeqParam ||
+        (lockToOpened && !feedShort && shortId != null && String(shortId) !== ''))
+  );
+  useHomeResourceRequest(
+    needsLegacyCatalog
+      ? (isMusicShorts || hasArtistSeqParam
+          ? ['musicShorts', 'musicCatalog']
+          : ['shorts', 'movies', 'musicShorts', 'musicCatalog'])
+      : null
+  );
   const artistSeqList = useMemo(() => {
-    if (artistSeq == null || String(artistSeq) === '') return [];
+    if (!hasArtistSeqParam) return [];
     return musicShortsCatalog.filter((item) => hasArtistId(item.artistId, artistSeq));
-  }, [artistSeq, musicShortsCatalog]);
+  }, [hasArtistSeqParam, artistSeq, musicShortsCatalog]);
   const artistSeqMode = artistSeqList.length > 0;
   const [modalOpen, setModalOpen] = useState(
     () => startIndex != null && startIndex >= 0
@@ -249,16 +266,9 @@ const ShortsVideos = ({
   );
   shortsScreenRef.current = shortsScreenCount;
   const getPageLimit = useCallback(
-    () => (recoEnabled ? shortsScreenRef.current : 0),
+    () => (recoEnabled ? shortsScreenRef.current || GRID_SKELETON_COUNT : 0),
     [recoEnabled]
   );
-  const { list: recoList, done: recoDone, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
-    enabled: recoEnabled && !artistSeq && (modalOpen || (playerFocus != null && String(playerFocus) !== '')),
-    catalog: mixedCatalog,
-    shortId: playerFocus,
-    refreshKey: feedRefresh,
-    locked: modalOpen,
-  });
   const {
     list: pageList,
     failed: pageFailed,
@@ -266,19 +276,60 @@ const ShortsVideos = ({
     isFetchingNextPage: pageFetching,
     fetchNextPage: fetchPageNext,
   } = useShortsPageOrder({
-    enabled: recoEnabled && !onCloseFromHome && shortsScreenCount > 0,
+    enabled: authReady && recoEnabled && !onCloseFromHome && !hasArtistSeqParam && shortsScreenCount > 0,
     catalog: mixedCatalog,
     refreshKey: feedRefresh,
+    viewerKey,
     getLimit: getPageLimit,
+    hydrate: true,
+  });
+  const openedItem = useMemo(() => {
+    if (playerFocus == null || String(playerFocus) === '') return null;
+    const pagePool = Array.isArray(pageList) ? pageList : [];
+    if (shortsType) {
+      const fromPageTyped = pagePool.find(
+        (row) => String(row.id) === String(playerFocus) && row.type === shortsType
+      );
+      if (fromPageTyped) return fromPageTyped;
+      const typed = mixedCatalog.find(
+        (row) => String(row.id) === String(playerFocus) && row.type === shortsType
+      );
+      if (typed) return typed;
+    }
+    const fromPage = pagePool.find((row) => String(row.id) === String(playerFocus));
+    if (fromPage) return fromPage;
+    const fromCatalog = mixedCatalog.find((row) => String(row.id) === String(playerFocus));
+    if (fromCatalog) return fromCatalog;
+    if (
+      feedShort &&
+      String(feedShort.id) === String(playerFocus) &&
+      (!shortsType || feedShort.type === shortsType)
+    ) {
+      return feedShort;
+    }
+    return null;
+  }, [playerFocus, pageList, mixedCatalog, shortsType, feedShort]);
+  const { list: recoList, done: recoDone, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
+    enabled: authReady && recoEnabled && !hasArtistSeqParam && (modalOpen || (playerFocus != null && String(playerFocus) !== '')),
+    catalog: mixedCatalog,
+    shortId: playerFocus,
+    refreshKey: feedRefresh,
+    viewerKey,
+    locked: modalOpen,
+    useServerHydrate: true,
+    openedItem,
   });
   const baseList = initialShorts || (isMusicShorts ? musicShortsCatalog : mixedCatalog);
-  const isDataLoading = isMusicShorts
-    ? musicShortsLoading
-    : shortsLoading || moviesLoading || musicShortsLoading;
+  const isDataLoading = needsLegacyCatalog
+    ? (isMusicShorts || hasArtistSeqParam
+        ? musicShortsLoading
+        : shortsLoading || moviesLoading || musicShortsLoading)
+    : false;
   const waitingForPage =
     recoEnabled &&
     !onCloseFromHome &&
-    (shortsScreenCount === 0 || (baseList.length > 0 && pageList == null && !pageFailed));
+    !hasArtistSeqParam &&
+    (shortsScreenCount === 0 || (pageList == null && !pageFailed));
   const showGridSkeleton = !initialShorts && (isDataLoading || waitingForPage);
   const loadMoreShortsPage = useCallback(() => {
     const loaded = pageList?.length || 0;
@@ -307,25 +358,6 @@ const ShortsVideos = ({
       shortsScreenCount > 0,
     onLoadMore: loadMoreShortsPage,
   });
-  const openedItem = useMemo(() => {
-    if (playerFocus == null || String(playerFocus) === '') return null;
-    if (shortsType) {
-      const typed = mixedCatalog.find(
-        (row) => String(row.id) === String(playerFocus) && row.type === shortsType
-      );
-      if (typed) return typed;
-    }
-    const fromCatalog = mixedCatalog.find((row) => String(row.id) === String(playerFocus));
-    if (fromCatalog) return fromCatalog;
-    if (
-      feedShort &&
-      String(feedShort.id) === String(playerFocus) &&
-      (!shortsType || feedShort.type === shortsType)
-    ) {
-      return feedShort;
-    }
-    return null;
-  }, [playerFocus, mixedCatalog, shortsType, feedShort]);
   const gridList = useMemo(() => {
     if (lockedShortsEntries?.length) {
       return buildRepostShortsList(lockedShortsEntries, movieShortsCatalog, musicShortsCatalog);

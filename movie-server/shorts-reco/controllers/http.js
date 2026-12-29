@@ -110,14 +110,16 @@ const createHttpHandlers = (deps) => {
   const getPage = async (req, res) => {
     const offset = req.query.offset != null ? Number(req.query.offset) : undefined;
     const limit = req.query.limit != null ? Number(req.query.limit) : undefined;
+    const shouldHydrate = req.query.hydrate === '1' || req.query.hydrate === 'true';
     const page = await deps.servePage({
       userId: userIdOf(req, deps.getUserId),
       ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
       ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
     });
+    const items = shouldHydrate ? await deps.hydrate(page.items) : page.items;
     return res.status(200).json({
       success: true,
-      items: page.items,
+      items,
       ...(page.nextOffset !== undefined ? { nextOffset: page.nextOffset } : {}),
       ...(page.hasMore !== undefined ? { hasMore: page.hasMore } : {}),
       ...(page.total !== undefined ? { total: page.total } : {}),

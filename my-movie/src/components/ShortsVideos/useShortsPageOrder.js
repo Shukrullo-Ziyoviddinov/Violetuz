@@ -6,23 +6,26 @@ import { matchCatalogShort } from './useShortsRecoPlayback';
 const itemKey = (item) => `${item?.type || ''}:${item?.id}`;
 
 /**
- * Shorts page grid order. Preserves shorts-reco ranking while paging vertically.
+ * Shorts page grid order. Preserves shorts-reco ranking while paging vertically
+ * with server-hydrated short items (no full catalog preload needed).
  */
 export const useShortsPageOrder = ({
   enabled,
-  catalog,
+  catalog = [],
   refreshKey,
+  viewerKey = 'guest',
   getLimit,
+  hydrate = true,
 }) => {
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;
 
   const paged = usePagedList({
-    queryKey: ['shorts-reco-page', refreshKey, catalog.length > 0 ? 1 : 0],
-    enabled: Boolean(enabled && catalog.length > 0),
+    queryKey: ['shorts-reco-page', viewerKey, refreshKey, hydrate ? 'hydrated' : catalog.length > 0 ? 1 : 0],
+    enabled: Boolean(enabled && (hydrate || catalog.length > 0)),
     getLimit: getLimit || (() => 24),
     fetchPage: ({ offset, limit, signal }) =>
-      fetchShortsRecoPage({ offset, limit, signal }),
+      fetchShortsRecoPage({ offset, limit, hydrate, signal }),
   });
 
   const list = useMemo(() => {

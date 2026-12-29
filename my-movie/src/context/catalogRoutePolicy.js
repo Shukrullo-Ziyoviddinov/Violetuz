@@ -13,6 +13,7 @@ export function catalogRoutePolicy(pathname, search = '') {
   const trillerRoute = /^\/triller(?:\/[^/]+)?\/?$/i.test(pathname);
   const trailerRoute = /^\/movie\/[^/]+\/trailer\/?$/i.test(pathname);
   const actorDetail = /^\/actor\/[^/]+\/?$/i.test(pathname);
+  const shortsRoute = /^\/shorts\/?$/i.test(pathname) || /^\/music\/shorts\/?$/i.test(pathname);
   const musicRoute = /^\/music(?:\/.*)?$/i.test(pathname);
   const musicHome = /^\/music\/?$/i.test(pathname);
   const musicMorePage = /^\/music\/more(?:\/.*)?$/i.test(pathname);
@@ -20,11 +21,11 @@ export function catalogRoutePolicy(pathname, search = '') {
   const musicArtistDetail = /^\/music\/artist\/[^/]+\/?$/i.test(pathname);
   const musicTrackDetail = /^\/music\/\d+\/?$/i.test(pathname);
   const musicVideoDetail = /^\/music\/video\/[^/]+\/?$/i.test(pathname);
-  const isolatedRoute = chatRoute || channelRoute || trillerRoute || trailerRoute || actorDetail || musicRoute;
+  const isolatedRoute = chatRoute || channelRoute || trillerRoute || trailerRoute || actorDetail || shortsRoute || musicRoute;
   const onDemand = home || movieDetail || similarPage || pagedMoviePage || isolatedRoute;
-  const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail && !musicAlbumDetail
+  const initialKeys = musicRoute && !shortsRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail && !musicAlbumDetail
     ? ['musicHomeMeta']
     : [];
 
-  return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, musicHome, musicMorePage, musicAlbumDetail, musicArtistDetail, onDemand, initialKeys };
+  return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, shortsRoute, musicHome, musicMorePage, musicAlbumDetail, musicArtistDetail, onDemand, initialKeys };
 }

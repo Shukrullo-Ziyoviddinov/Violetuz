@@ -274,6 +274,31 @@ const main = async () => {
     const personal = await request(server, 'GET', '/api/shorts-reco/feed', { userId: 'user-1' });
     assert.equal(personal.status, 200);
     assert.ok(personal.body.items.length >= 1);
+
+    const hydratedGuestPage = await request(
+      server,
+      'GET',
+      '/api/shorts-reco/page?offset=0&limit=3&hydrate=1'
+    );
+    assert.equal(hydratedGuestPage.status, 200);
+    assert.equal(hydratedGuestPage.body.success, true);
+    assert.equal(hydratedGuestPage.body.items.length, 3);
+    assert.equal(hydratedGuestPage.body.hasMore, true);
+    assert.equal(hydratedGuestPage.body.nextOffset, 3);
+    hydratedGuestPage.body.items.forEach((row) => {
+      assert.ok(row.short && row.short.id != null);
+      assert.ok(row.short.video);
+    });
+
+    const hydratedPersonalPage = await request(
+      server,
+      'GET',
+      '/api/shorts-reco/page?offset=0&limit=3&hydrate=1',
+      { userId: 'user-1' }
+    );
+    assert.equal(hydratedPersonalPage.status, 200);
+    assert.equal(hydratedPersonalPage.body.items.length, 3);
+    assert.ok(hydratedPersonalPage.body.items.every((row) => row.short && row.short.id != null));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
