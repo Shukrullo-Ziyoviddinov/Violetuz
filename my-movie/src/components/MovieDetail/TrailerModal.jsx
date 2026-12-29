@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { formatActionCount } from '../../utils/utils';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
@@ -56,7 +57,7 @@ const TrailerModal = ({ movie, onClose, variant = 'modal', loading: externalLoad
   const overlayClass = isPage ? 'trailer-page-overlay' : 'trailer-modal-overlay';
   const { t } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { allMovies } = useMoviesApi();
+  const { allMovies, fetchMovieByIdRemote } = useMoviesApi();
   const { mediaRef, session, bindSession, activateSession, registerDetailSlot, registerDetailKey } = useMiniVideoPlayback();
   const trailers = useMemo(() => {
     if (!movie) return [];
@@ -296,18 +297,48 @@ const TrailerModal = ({ movie, onClose, variant = 'modal', loading: externalLoad
     collapseImmersiveVideo({ instant: true });
   };
 
-  /** Reyting: trailerni egasi bo‘lgan kinodan (alohida maydon yo‘q) */
+  const selectedTrailerMovieId = selectedTrailer?.movieId ?? movie?.id ?? null;
+  const needsSelectedMovie =
+    selectedTrailerMovieId != null &&
+    Number(selectedTrailerMovieId) > 0 &&
+    Number(selectedTrailerMovieId) !== Number(movie?.id);
+
+  const selectedMovieQuery = useQuery({
+    queryKey: ['movie-detail', String(selectedTrailerMovieId || '')],
+    queryFn: ({ signal }) => fetchMovieByIdRemote(selectedTrailerMovieId, signal, { view: 'detail' }),
+    enabled: Boolean(needsSelectedMovie),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
+  /** Reyting va kanal: trailerni egasi bo‘lgan kinodan (allMovies bo‘sh bo‘lsa ham server/item dan) */
   const ratingSourceMovie = useMemo(() => {
     const trailerMovieId = selectedTrailer?.movieId;
     if (trailerMovieId != null) {
+      if (movie && Number(movie.id) === Number(trailerMovieId)) return movie;
+      if (selectedMovieQuery.data && Number(selectedMovieQuery.data.id) === Number(trailerMovieId)) {
+        return selectedMovieQuery.data;
+      }
       const found = allMovies?.find((m) => Number(m.id) === Number(trailerMovieId));
       if (found) return found;
+      return {
+        id: trailerMovieId,
+        title: selectedTrailer.movieTitle ?? selectedTrailer.title,
+        channelId: selectedTrailer.channelId || '',
+        rating: selectedTrailer.rating,
+        ratingImdb: selectedTrailer.ratingImdb,
+        ratingKinopoisk: selectedTrailer.ratingKinopoisk,
+      };
     }
     return movie || null;
-  }, [selectedTrailer, movie, allMovies]);
+  }, [selectedTrailer, movie, selectedMovieQuery.data, allMovies]);
 
-  const trailerChannelId = Number(ratingSourceMovie?.id) === Number(selectedTrailer?.movieId ?? movie?.id)
-    ? ratingSourceMovie?.channelId : null;
+  const trailerChannelId =
+    selectedTrailer?.channelId ||
+    (Number(ratingSourceMovie?.id) === Number(selectedTrailer?.movieId ?? movie?.id)
+      ? ratingSourceMovie?.channelId
+      : null) ||
+    null;
 
   const movieRatings = useMemo(
     () => getTrailerMovieRatings(ratingSourceMovie),
@@ -596,7 +627,8 @@ const TrailerModal = ({ movie, onClose, variant = 'modal', loading: externalLoad
   };
 
   const trailerSession = useMemo(() => {
-    if (!movie?.id || !selectedTrailer) return null;
+    const activeMovieId = selectedTrailer?.movieId || movie?.id;
+    if (!activeMovieId || !selectedTrailer) return null;
     const src = selectedTrailer.trailers?.[contentLang]
       || selectedTrailer.trailers?.uz
       || selectedTrailer.trailers?.ru
@@ -606,18 +638,19 @@ const TrailerModal = ({ movie, onClose, variant = 'modal', loading: externalLoad
       || selectedTrailer.title?.uz
       || selectedTrailer.title?.ru
       || '';
-    const movieTitle = movie.title && typeof movie.title === 'object'
-      ? (movie.title[contentLang] || movie.title.uz || movie.title.ru || '')
-      : (movie.title || '');
+    const titleSource = ratingSourceMovie?.title || movie?.title;
+    const movieTitle = titleSource && typeof titleSource === 'object'
+      ? (titleSource[contentLang] || titleSource.uz || titleSource.ru || '')
+      : (titleSource || '');
     return {
       kind: MINI_VIDEO_KIND.TREYLER,
       id: getTrailerKey(selectedTrailer),
       title,
       subtitle: movieTitle,
       src,
-      route: `/movie/${movie.id}/trailer`,
+      route: `/movie/${activeMovieId}/trailer`,
     };
-  }, [contentLang, movie, selectedTrailer]);
+  }, [contentLang, movie, ratingSourceMovie, selectedTrailer]);
 
   const mediaActive = Boolean(
     trailerSession

@@ -33,7 +33,11 @@ const toPublicTrailer = (trailer, movie) => ({
   movieId: trailer.movieId,
   trailerIndex: trailer.trailerIndex,
   movieTitle: movie?.title ?? null,
+  channelId: movie?.channelId ?? '',
+  rating: movie?.rating ?? null,
   ratingImdb: movie?.ratingImdb ?? null,
+  ratingKinopoisk: movie?.ratingKinopoisk ?? null,
+  createdAt: movie?.createdAt ?? null,
 });
 
 /**
@@ -55,21 +59,31 @@ const MOVIES_STALE_MS = 10 * 60 * 1000;
 let cachedMovies = null;
 let inflightMovies = null;
 
+const SIMILAR_TRAILER_MOVIE_CAP = 600;
+
 const refreshMovies = () => {
   if (inflightMovies) return inflightMovies;
-  inflightMovies = Movie.find({})
+  inflightMovies = Movie.find({
+    trailersVideo: { $type: 'array' },
+    'trailersVideo.0': { $exists: true },
+  })
     .select({
       _id: 0,
       id: 1,
+      channelId: 1,
       title: 1,
+      rating: 1,
       ratingImdb: 1,
+      ratingKinopoisk: 1,
       filterGenre: 1,
       filterCountry: 1,
       actors: 1,
       trailersVideo: 1,
       homeImg: 1,
+      createdAt: 1,
     })
-    .sort({ id: 1 })
+    .sort({ createdAt: -1, id: -1 })
+    .limit(SIMILAR_TRAILER_MOVIE_CAP)
     .lean()
     .then((rows) => {
       const now = Date.now();
