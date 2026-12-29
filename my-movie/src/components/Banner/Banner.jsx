@@ -216,26 +216,29 @@ const Banner = () => {
     const firstBannerReady =
         firstBannerAssets.length > 0 && firstBannerAssets.every((src) => loadedSrcs.has(src));
 
-    /* Birinchi slayd tayyor bo‘lgach qolgan slaydlar va titleImg larni fonda preload qilish */
+    /* Birinchi slayd tayyor bo‘lgach qolgan slaydlar va titleImg larni biroz kutib fonda preload qilish (scroll kartochka rasmlari bilan raqobatlashmasligi uchun) */
     useEffect(() => {
         if (!firstBannerReady || images.length <= 1) return undefined;
-        const restAssets = Array.from(new Set(
-            images.slice(1).flatMap((item) => [
-                normalizeImagePath(item.src),
-                normalizeImagePath(item.titleImg),
-                normalizeImagePath(item.movieTitleImg),
-            ]).filter(Boolean)
-        ));
         const preloaders = [];
-        restAssets.forEach((src) => {
-            if (READY_BANNER_SRCS.has(src)) {
-                markSrcReady(src);
-                return;
-            }
-            const img = cachePreloadImage(src, 'low', markSrcReady);
-            if (img) preloaders.push(img);
-        });
+        const timerId = window.setTimeout(() => {
+            const restAssets = Array.from(new Set(
+                images.slice(1).flatMap((item) => [
+                    normalizeImagePath(item.src),
+                    normalizeImagePath(item.titleImg),
+                    normalizeImagePath(item.movieTitleImg),
+                ]).filter(Boolean)
+            ));
+            restAssets.forEach((src) => {
+                if (READY_BANNER_SRCS.has(src)) {
+                    markSrcReady(src);
+                    return;
+                }
+                const img = cachePreloadImage(src, 'low', markSrcReady);
+                if (img) preloaders.push(img);
+            });
+        }, 2500);
         return () => {
+            window.clearTimeout(timerId);
             preloaders.forEach((img) => {
                 img.onload = null;
                 img.onerror = null;

@@ -131,6 +131,10 @@ export function useImageReady(src) {
   }, [src, ready, failed, readElementState, reveal]);
 
   const onLoad = useCallback(() => {
+    const el = imgRef.current;
+    if (srcRef.current && el && el.naturalWidth > 0) {
+      READY_IMG_CACHE.set(srcRef.current, el);
+    }
     const gen = genRef.current;
     reveal(true, gen);
   }, [reveal]);

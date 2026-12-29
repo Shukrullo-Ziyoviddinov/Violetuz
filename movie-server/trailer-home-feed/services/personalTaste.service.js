@@ -47,13 +47,23 @@ const accountPersonalTaste = async (userId, options) => {
   return service.account(userId, options);
 };
 
+const readMoviePriorMetadataById = async () => {
+  const Movie = require('../../models/Movie.model');
+  const rows = await Movie.find({})
+    .select({ _id: 0, id: 1, filterGenre: 1, filterCountry: 1, actors: 1 })
+    .lean();
+  return new Map((rows || []).map((row) => [Number(row.id), row]));
+};
+
 const guestPersonalTaste = async (history, options) => {
   const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { cachedRead } = require('./candidates.service');
-  const Movie = require('../../models/Movie.model');
   const service = createPersonalTasteService({
     readCatalog: () => cachedRead('catalog', readTrailerCatalog),
-    readMovieMetadata: (ids) => Movie.find({ id: { $in: ids } }).select({ _id: 0, id: 1, filterGenre: 1, filterCountry: 1, actors: 1 }).lean(),
+    readMovieMetadata: async (ids) => {
+      const byId = await cachedRead('moviePriorMetadata', readMoviePriorMetadataById);
+      return ids.map((id) => byId.get(Number(id))).filter(Boolean);
+    },
   });
   return service.guest(history, options);
 };

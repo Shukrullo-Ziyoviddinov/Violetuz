@@ -19,17 +19,12 @@ const { toRankedList } = require('./tasteShape');
 const GENRE = scoringWeights.dimensionTypes.genre;
 const COUNTRY = scoringWeights.dimensionTypes.country;
 
-/**
- * @returns {Promise<{
- *   ok: true,
- *   source: 'crowd',
- *   genres: Array<{ value: string, score: number }>,
- *   countries: Array<{ value: string, score: number }>,
- *   actors: Array<{ actorId: string, score: number }>,
- *   watchedMovieCount: number
- * }>}
- */
-const readCrowdTaste = async () => {
+const CROWD_TASTE_TTL_MS = 60_000;
+const CROWD_TASTE_STALE_MS = 5 * 60_000;
+let crowdTasteCache = null;
+let crowdTasteInflight = null;
+
+const computeCrowdTaste = async () => {
   const [genreCountry, actors] = await Promise.all([
     readCrowdGenreCountry(),
     readCrowdActors(),
@@ -43,6 +38,45 @@ const readCrowdTaste = async () => {
     actors,
     watchedMovieCount: 0,
   };
+};
+
+const refreshCrowdTaste = () => {
+  if (crowdTasteInflight) return crowdTasteInflight;
+  crowdTasteInflight = computeCrowdTaste()
+    .then((value) => {
+      const now = Date.now();
+      crowdTasteCache = {
+        value,
+        expiresAt: now + CROWD_TASTE_TTL_MS,
+        staleUntil: now + CROWD_TASTE_STALE_MS,
+      };
+      return value;
+    })
+    .finally(() => {
+      crowdTasteInflight = null;
+    });
+  return crowdTasteInflight;
+};
+
+/**
+ * @returns {Promise<{
+ *   ok: true,
+ *   source: 'crowd',
+ *   genres: Array<{ value: string, score: number }>,
+ *   countries: Array<{ value: string, score: number }>,
+ *   actors: Array<{ actorId: string, score: number }>,
+ *   watchedMovieCount: number
+ * }>}
+ */
+const readCrowdTaste = async () => {
+  const now = Date.now();
+  if (crowdTasteCache && now < crowdTasteCache.staleUntil) {
+    if (now >= crowdTasteCache.expiresAt) {
+      refreshCrowdTaste().catch(() => {});
+    }
+    return crowdTasteCache.value;
+  }
+  return refreshCrowdTaste();
 };
 
 const readCrowdGenreCountry = async () => {

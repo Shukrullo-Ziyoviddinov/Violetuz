@@ -60,6 +60,28 @@ test('a changed Home preview source stays deferred while its card is offscreen',
   }
 });
 
+test('a still Home thumbnail uses metadata preload so multi-MB videos do not starve poster images', () => {
+  const original = global.IntersectionObserver;
+  let report;
+  global.IntersectionObserver = class {
+    constructor(callback) { report = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    const view = render(<ShortsVideoThumb deferMedia still videoSrc="/short-still.mp4" />);
+    expect(view.container.querySelector('video')).toBeNull();
+    act(() => report([{ isIntersecting: true }]));
+    const video = view.container.querySelector('video');
+    expect(video).not.toBeNull();
+    expect(video.getAttribute('preload')).toBe('metadata');
+    expect(video.getAttribute('src')).toBe('/short-still.mp4');
+    view.unmount();
+  } finally {
+    global.IntersectionObserver = original;
+  }
+});
+
 test('an offscreen Home preview does not time out while waiting for its first frame', () => {
   const original = global.IntersectionObserver;
   let report;

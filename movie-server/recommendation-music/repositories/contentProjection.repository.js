@@ -383,6 +383,7 @@ module.exports = {
   SCORE_PROJECTION,
   findContentProjection,
   findContentProjectionByKey,
+  findByCategoryAndType,
   findContentsByCategory,
   findContentsByAffinitySeeds,
   buildCategoryCandidatePool,

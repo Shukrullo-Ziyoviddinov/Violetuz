@@ -50,21 +50,52 @@ const buildPersonalTaste = ({ catalog, sessions = [], actions = [], reactions = 
   };
 };
 
+const PROFILE_TASTE_CACHE = new WeakMap();
+
+const getCompiledProfileMaps = (profile) => {
+  if (!profile || typeof profile !== 'object') {
+    return {
+      maps: Object.fromEntries(DIMENSIONS.map((d) => [d, new Map()])),
+      excludedSet: new Set(),
+    };
+  }
+  const dimsRef = profile.dimensions;
+  const exclRef = profile.excludedTrailerKeys;
+  const cached = PROFILE_TASTE_CACHE.get(profile);
+  if (cached && cached.dimsRef === dimsRef && cached.exclRef === exclRef) {
+    return cached;
+  }
+  const next = {
+    dimsRef,
+    exclRef,
+    maps: Object.fromEntries(
+      DIMENSIONS.map((dimension) => [
+        dimension,
+        new Map((dimsRef?.[dimension] || []).map((row) => [row.value, row.score])),
+      ])
+    ),
+    excludedSet: new Set(Array.isArray(exclRef) ? exclRef : []),
+  };
+  PROFILE_TASTE_CACHE.set(profile, next);
+  return next;
+};
+
 // Matching helper only: retrieval, source mixing and channel re-ranking are later stages.
 const scoreTrailerTaste = (trailer, profile) => {
   const values = dimensionValues(trailer);
   const weights = trailerHomeFeedWeights.personalization.affinityWeights;
+  const { maps, excludedSet } = getCompiledProfileMaps(profile);
   let score = 0;
   let totalWeight = 0;
   const parts = {};
   for (const dimension of DIMENSIONS) {
-    const affinity = new Map((profile.dimensions?.[dimension] || []).map((row) => [row.value, row.score]));
+    const affinity = maps[dimension];
     const average = values[dimension].length ? values[dimension].reduce((sum, value) => sum + (affinity.get(value) || 0), 0) / values[dimension].length : 0;
     parts[dimension] = average;
     score += weights[dimension] * average;
     totalWeight += weights[dimension];
   }
-  return { score: profile.excludedTrailerKeys?.includes(trailer.key) ? 0 : Math.min(1, Math.max(0, score / totalWeight)), parts };
+  return { score: excludedSet.has(trailer.key) ? 0 : Math.min(1, Math.max(0, score / totalWeight)), parts };
 };
 
 module.exports = { buildPersonalTaste, scoreTrailerTaste };

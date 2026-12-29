@@ -138,10 +138,38 @@ const normalizeDescription = (value) => {
   };
 };
 
+const TRILLER_LIST_TTL_MS = 30_000;
+let trillerListCache = null;
+let trillerListInflight = null;
+
 class TrillerService {
+  invalidateCache() {
+    trillerListCache = null;
+  }
+
   async getAll() {
-    const items = await TrillerModel.find({}).sort({ id: 1 }).lean();
-    return items.map(stripMongoId);
+    const now = Date.now();
+    if (trillerListCache && now < trillerListCache.expiresAt) {
+      return trillerListCache.items;
+    }
+    if (trillerListInflight) {
+      return trillerListInflight;
+    }
+    trillerListInflight = TrillerModel.find({})
+      .sort({ id: 1 })
+      .lean()
+      .then((items) => {
+        const clean = items.map(stripMongoId);
+        trillerListCache = {
+          items: clean,
+          expiresAt: Date.now() + TRILLER_LIST_TTL_MS,
+        };
+        return clean;
+      })
+      .finally(() => {
+        trillerListInflight = null;
+      });
+    return trillerListInflight;
   }
 
   async getById(id) {
@@ -183,6 +211,7 @@ class TrillerService {
 
     const item = new TrillerModel(payload);
     await item.save();
+    this.invalidateCache();
     scheduleR2Faststart(payload.video);
     return stripMongoId(item);
   }

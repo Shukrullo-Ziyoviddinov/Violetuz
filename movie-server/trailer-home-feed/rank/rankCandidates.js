@@ -2,21 +2,77 @@
 const { sourceTypes, trailerHomeFeedWeights } = require('../config/trailerHomeFeedWeights');
 const { validateCandidateContext } = require('../candidates/buildCandidatePools');
 const { createTieBreaker } = require('../candidates/channelPool');
-const { dimensionValues } = require('../taste/dimensions');
+const { tokens } = require('../taste/dimensions');
 const { sourceSharesForProfile, availableShares } = require('./sourceShares');
 
-const violations = (item, selected, config) => {
+const diversityTokensOf = (item, cache) => {
+  let cached = cache.get(item);
+  if (!cached) {
+    cached = {
+      genre: tokens(item.filterGenre),
+      country: tokens(item.filterCountry),
+      actor: tokens(item.actors),
+    };
+    cache.set(item, cached);
+  }
+  return cached;
+};
+
+const buildWindowState = (history, config, tokenCache) => {
   const historySize = Math.max(0, config.windowSize - 1);
-  const window = historySize ? selected.slice(-historySize) : [];
+  const window = historySize ? history.slice(-historySize) : [];
+  const channelCounts = new Map();
+  const movieCounts = new Map();
+  const dimensionCounts = {
+    genre: new Map(),
+    country: new Map(),
+    actor: new Map(),
+  };
+
+  for (const row of window) {
+    const ch = row.channelId || null;
+    channelCounts.set(ch, (channelCounts.get(ch) || 0) + 1);
+    movieCounts.set(row.movieId, (movieCounts.get(row.movieId) || 0) + 1);
+    const dims = diversityTokensOf(row, tokenCache);
+    for (const name of ['genre', 'country', 'actor']) {
+      const map = dimensionCounts[name];
+      for (const val of dims[name]) {
+        map.set(val, (map.get(val) || 0) + 1);
+      }
+    }
+  }
+
+  return {
+    hasHistory: history.length > 0,
+    lastChannel: history.length ? (history[history.length - 1].channelId || null) : null,
+    channelCounts,
+    movieCounts,
+    dimensionCounts,
+  };
+};
+
+const violationsForWindow = (item, windowState, config, tokenCache) => {
   const result = [];
   const channel = item.channelId || null;
-  if (config.avoidAdjacentSameChannel && selected.length && (selected[selected.length - 1].channelId || null) === channel) result.push('adjacentChannel');
-  if (window.filter((row) => (row.channelId || null) === channel).length >= config.maxPerChannelInWindow) result.push('channel');
-  if (window.filter((row) => row.movieId === item.movieId).length >= config.maxPerMovieInWindow) result.push('movie');
-  const values = dimensionValues(item);
-  const existing = window.map(dimensionValues);
-  for (const [name, limit] of [['genre', config.maxPerGenreInWindow], ['country', config.maxPerCountryInWindow], ['actor', config.maxPerActorInWindow]]) {
-    if (values[name].some((value) => existing.filter((row) => row[name].includes(value)).length >= limit)) result.push(name);
+  if (config.avoidAdjacentSameChannel && windowState.hasHistory && windowState.lastChannel === channel) {
+    result.push('adjacentChannel');
+  }
+  if ((windowState.channelCounts.get(channel) || 0) >= config.maxPerChannelInWindow) {
+    result.push('channel');
+  }
+  if ((windowState.movieCounts.get(item.movieId) || 0) >= config.maxPerMovieInWindow) {
+    result.push('movie');
+  }
+  const values = diversityTokensOf(item, tokenCache);
+  for (const [name, limit] of [
+    ['genre', config.maxPerGenreInWindow],
+    ['country', config.maxPerCountryInWindow],
+    ['actor', config.maxPerActorInWindow],
+  ]) {
+    const counts = windowState.dimensionCounts[name];
+    if (values[name].some((value) => (counts.get(value) || 0) >= limit)) {
+      result.push(name);
+    }
   }
   return result;
 };
@@ -58,14 +114,26 @@ const rankTrailerCandidates = ({ candidateSnapshot, profile = null, repetitionSt
   const picked = new Set();
   const sourceCounts = Object.fromEntries(sourceTypes.map((source) => [source, 0]));
   const relaxations = Object.fromEntries(config.diversity.relaxationOrder.map((name) => [name, 0]));
+  const tokenCache = new WeakMap();
+  const history = [...previousItems];
   while (selected.length < limit) {
+    const windowState = buildWindowState(history, config.diversity, tokenCache);
+    const slotViolations = new Map();
+    const getViolations = (key) => {
+      let list = slotViolations.get(key);
+      if (!list) {
+        list = violationsForWindow(canonical.get(key), windowState, config.diversity, tokenCache);
+        slotViolations.set(key, list);
+      }
+      return list;
+    };
     const relaxed = new Set();
     let choices = null;
     for (let level = 0; level <= config.diversity.relaxationOrder.length; level += 1) {
       const valid = {};
       for (const source of sourceTypes) {
         valid[source] = pools[source].find((row) => !picked.has(row.key)
-          && violations(canonical.get(row.key), [...previousItems, ...selected], config.diversity).every((name) => relaxed.has(name)));
+          && getViolations(row.key).every((name) => relaxed.has(name)));
       }
       if (sourceTypes.some((source) => valid[source])) { choices = valid; break; }
       if (level < config.diversity.relaxationOrder.length) relaxed.add(config.diversity.relaxationOrder[level]);
@@ -81,10 +149,12 @@ const rankTrailerCandidates = ({ candidateSnapshot, profile = null, repetitionSt
     const source = available[0];
     const row = choices[source];
     const item = canonical.get(row.key);
-    const relaxedConstraints = violations(item, [...previousItems, ...selected], config.diversity);
+    const relaxedConstraints = getViolations(row.key);
     relaxedConstraints.forEach((name) => { relaxations[name] += 1; });
-    selected.push({ ...item, position: selected.length + 1, assignedSource: source,
-      sourceScore: row.score, effectiveSourceScore: row.effectiveScore, relaxedConstraints });
+    const entry = { ...item, position: selected.length + 1, assignedSource: source,
+      sourceScore: row.score, effectiveSourceScore: row.effectiveScore, relaxedConstraints };
+    selected.push(entry);
+    history.push(entry);
     picked.add(row.key);
     sourceCounts[source] += 1;
   }

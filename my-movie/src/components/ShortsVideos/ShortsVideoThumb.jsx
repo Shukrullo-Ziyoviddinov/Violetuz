@@ -5,7 +5,7 @@ import { useSectionInView } from '../../paged-list/useSectionInView';
 const VIDEO_READY_TIMEOUT_MS = 20000;
 const STILL_CACHE_PREFIX = 'vp:short-still:v4:';
 const STILL_FRAME_CACHE = new Map();
-const MAX_STILL_CONCURRENT = 2;
+const MAX_STILL_CONCURRENT = 4;
 let activeStillLoads = 0;
 const pendingStillQueue = [];
 
@@ -309,7 +309,7 @@ const ShortsVideoThumb = ({
       }
       return;
     }
-    if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    if (el.readyState < HTMLMediaElement.HAVE_METADATA) return;
 
     const finish = () => {
       el.pause();
@@ -322,17 +322,20 @@ const ShortsVideoThumb = ({
       setFailed(false);
     };
 
-    const capturedNow = captureStillFrame(el, videoSrc);
-    if (capturedNow) {
-      el.dataset.stillHeld = '1';
-      el.dataset.stillSeeking = '0';
-      setStillFrameUrl(capturedNow);
-      setReady(true);
-      setFailed(false);
-      return;
+    if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      const capturedNow = captureStillFrame(el, videoSrc);
+      if (capturedNow) {
+        el.dataset.stillHeld = '1';
+        el.dataset.stillSeeking = '0';
+        setStillFrameUrl(capturedNow);
+        setReady(true);
+        setFailed(false);
+        return;
+      }
     }
 
-    // Agar kadr qora (fade-in) bo'lsa, 1.2s / 2.5s gacha seek qilib yorug' kadrni olamiz
+    // metadata kelishi bilan (to'liq 10MB .mp4 yuklanishini kutmasdan) yoki 0s qora kadr bo'lsa
+    // 1.2s / 2.5s ga HTTP Range seek qilib yorug' kadrni olamiz
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 4;
     const seekCandidates = [
       Math.min(1.2, Math.max(0.4, duration * 0.15)),
@@ -342,16 +345,23 @@ const ShortsVideoThumb = ({
 
     const tryNextSeek = () => {
       if (attempt >= seekCandidates.length) {
+        if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          el.dataset.stillSeeking = '0';
+          el.preload = 'auto';
+          return;
+        }
         finish();
         return;
       }
       const target = seekCandidates[attempt++];
-      if (el.currentTime >= target - 0.05) {
+      if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && el.currentTime >= target - 0.05) {
         tryNextSeek();
         return;
       }
       el.dataset.stillSeeking = '1';
+      let seekWatchdog = 0;
       const onSeeked = () => {
+        window.clearTimeout(seekWatchdog);
         el.removeEventListener('seeked', onSeeked);
         const captured = captureStillFrame(el, videoSrc);
         if (captured) {
@@ -364,12 +374,27 @@ const ShortsVideoThumb = ({
         }
         tryNextSeek();
       };
+      seekWatchdog = window.setTimeout(() => {
+        el.removeEventListener('seeked', onSeeked);
+        if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          el.dataset.stillSeeking = '0';
+          el.preload = 'auto';
+        } else {
+          tryNextSeek();
+        }
+      }, 2500);
       el.addEventListener('seeked', onSeeked);
       try {
         el.currentTime = target;
       } catch {
+        window.clearTimeout(seekWatchdog);
         el.removeEventListener('seeked', onSeeked);
-        finish();
+        if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          el.dataset.stillSeeking = '0';
+          el.preload = 'auto';
+        } else {
+          finish();
+        }
       }
     };
 
@@ -426,8 +451,9 @@ const ShortsVideoThumb = ({
           muted={muted}
           loop={!still && !autoPlay}
           playsInline
-          preload={canPreload && (!deferMedia || visible) ? (still && ready ? 'metadata' : 'auto') : 'none'}
+          preload={canPreload && (!deferMedia || visible) ? (still ? 'metadata' : 'auto') : 'none'}
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}
+          onLoadedMetadata={still ? (e) => holdStillFrame(e.currentTarget) : undefined}
           onLoadedData={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onCanPlay={still ? (e) => holdStillFrame(e.currentTarget) : markReady}
           onPlay={still ? (e) => e.currentTarget.pause() : undefined}

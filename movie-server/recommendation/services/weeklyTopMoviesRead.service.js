@@ -53,19 +53,51 @@ const buildWeeklyMovieWatchPipeline = (since, now) => [
   },
 ];
 
+const WEEKLY_STATS_CACHE_TTL_MS = 60_000;
+const weeklyStatsCache = new Map();
+const weeklyStatsInflight = new Map();
+
 /**
  * @param {{ now?: Date, windowDays?: number }} [opts]
  * @returns {Promise<Array<{ movieId: string, viewCount: number, watchedSeconds: number }>>}
  */
 const readWeeklyMovieWatchStats = async (opts = {}) => {
-  const now = opts.now instanceof Date ? opts.now : new Date();
+  const hasCustomClock = opts.now instanceof Date;
+  const now = hasCustomClock ? opts.now : new Date();
   const windowDaysRaw = Number(opts.windowDays);
   const windowDays =
     Number.isFinite(windowDaysRaw) && windowDaysRaw > 0
       ? windowDaysRaw
       : weeklyTopMoviesConfig.weeklyWindowDays;
-  const since = new Date(now.getTime() - windowDays * MS_PER_DAY);
 
+  if (!hasCustomClock) {
+    const cacheKey = String(windowDays);
+    const nowMs = now.getTime();
+    const hit = weeklyStatsCache.get(cacheKey);
+    if (hit && nowMs < hit.expiresAt) {
+      return hit.rows;
+    }
+    if (weeklyStatsInflight.has(cacheKey)) {
+      return weeklyStatsInflight.get(cacheKey);
+    }
+    const since = new Date(nowMs - windowDays * MS_PER_DAY);
+    const pending = WatchEvent.aggregate(buildWeeklyMovieWatchPipeline(since, now))
+      .then((rows) => {
+        const list = Array.isArray(rows) ? rows : [];
+        weeklyStatsCache.set(cacheKey, {
+          rows: list,
+          expiresAt: Date.now() + WEEKLY_STATS_CACHE_TTL_MS,
+        });
+        return list;
+      })
+      .finally(() => {
+        weeklyStatsInflight.delete(cacheKey);
+      });
+    weeklyStatsInflight.set(cacheKey, pending);
+    return pending;
+  }
+
+  const since = new Date(now.getTime() - windowDays * MS_PER_DAY);
   const rows = await WatchEvent.aggregate(buildWeeklyMovieWatchPipeline(since, now));
   return Array.isArray(rows) ? rows : [];
 };

@@ -38,10 +38,12 @@ const startServer = async () => {
       const { rankGuestTrailerFeed } = require('./trailer-home-feed/services/finalRanking.service');
       const { trailerHomeFeedWeights } = require('./trailer-home-feed/config/trailerHomeFeedWeights');
       const { loadTopRatedRanking } = require('./services/topRatedMovies.service');
+      const { serveTrillerList } = require('./recommendation-triller/services/serve.service');
       Promise.allSettled([
         buildGuestHomeFeed({ localHistory: [] }),
-        rankGuestTrailerFeed({}, { limit: trailerHomeFeedWeights.feed.size }),
+        rankGuestTrailerFeed({}, { sessionSeed: '0'.repeat(48), limit: trailerHomeFeedWeights.feed.size }),
         loadTopRatedRanking(),
+        serveTrillerList({ localHistory: [], videoProgress: [] }),
       ]).catch(() => {});
     }, 3_000);
     if (typeof warmTimer.unref === 'function') warmTimer.unref();
