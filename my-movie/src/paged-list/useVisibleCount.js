@@ -5,7 +5,7 @@ import { measureVisibleCount, measureVisibleScreen } from './visibleCount';
  * Konteyner va bitta karta o‘lchamidan ko‘rinadigan son.
  * Karta hali yo‘q bo‘lsa 0.
  */
-export function useVisibleCount(containerRef, itemRef) {
+export function useVisibleCount(containerRef, itemRef, watch) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function useVisibleCount(containerRef, itemRef) {
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [containerRef, itemRef]);
+  }, [containerRef, itemRef, watch]);
 
   return count;
 }

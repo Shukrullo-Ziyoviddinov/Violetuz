@@ -184,7 +184,11 @@ const SimilarSongs = ({
   const homeFeedMode = source === 'homeFeed';
   const musicSimilarMode = !detailRecommend && !homeFeedMode && music?.type === 'music';
 
-  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleCount = useVisibleCount(
+    containerRef,
+    firstCardRef,
+    `${detailRecommend}:${homeFeedMode}:${musicSimilarMode}:${visible}:${forceSkeleton}:${item?.id ?? ''}`
+  );
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => visibleRef.current, []);

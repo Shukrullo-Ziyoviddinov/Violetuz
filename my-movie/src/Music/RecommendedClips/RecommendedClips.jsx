@@ -184,7 +184,11 @@ const RecommendedClips = ({
   const detailRecommend = source === 'detailRecommend';
   const clipSimilarMode = !detailRecommend && String(klip?.type || '').toLowerCase() === 'klip';
   const page = music || album;
-  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleCount = useVisibleCount(
+    containerRef,
+    firstCardRef,
+    `${detailRecommend}:${clipSimilarMode}:${visible}:${forceSkeleton}:${item?.id ?? ''}`
+  );
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => visibleRef.current, []);

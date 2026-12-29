@@ -176,7 +176,11 @@ const AlbumsForYou = ({
   const fromAlbumHomeFeed = source === 'albumHomeFeed';
   const albumSimilarMode = !fromAlbumHomeFeed && album?.type === 'musicAlbom';
   const item = music || album || klip;
-  const visibleCount = useVisibleCount(containerRef, firstCardRef);
+  const visibleCount = useVisibleCount(
+    containerRef,
+    firstCardRef,
+    `${fromAlbumHomeFeed}:${albumSimilarMode}:${visible}:${forceSkeleton}:${item?.id ?? ''}`
+  );
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
   const getLimit = useCallback(() => visibleRef.current, []);

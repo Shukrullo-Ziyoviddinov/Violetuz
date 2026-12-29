@@ -516,10 +516,13 @@ const MusicDetail = () => {
   const channelImg = useImageReady(channelImgSrc);
   const channelSubscribers = (channel?.subscribers ?? 0) + (isChannelSubscribed ? 1 : 0);
 
+  const awaitingSections =
+    !mixMode && music?.id != null && !sections?.length;
   const showHeroDataSkeleton = !music && waitingForMusic;
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
-    ((Boolean(musicLoading) || Boolean(recsLoading)) && trendList.length === 0);
+    ((awaitingSections || Boolean(musicLoading) || Boolean(recsLoading)) &&
+      trendList.length === 0);
   const trendScreenCount = useVisibleScreen(
     trendGridRef,
     trendItemRef,

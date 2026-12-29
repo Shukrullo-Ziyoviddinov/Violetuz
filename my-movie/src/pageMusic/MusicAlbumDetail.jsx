@@ -9,6 +9,7 @@ import { useAlbumTotalDuration } from '../hooks/useAlbumTotalDuration';
 import { useAlbumTrackDurations } from '../hooks/useAlbumTrackDurations';
 import { matchId } from '../utils/musicDataUtils';
 import { useMusicApi } from '../context/MusicApiContext';
+import { useHomeResourceRequest } from '../context/HomeResourcesContext';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import ShareButton from '../components/ShareButton/ShareButton';
@@ -223,6 +224,7 @@ const MusicAlbumDetail = () => {
     retry: (count, error) => !/404/.test(String(error?.message)) && count < 1,
   });
   const album = albumQuery.data || catalogAlbum;
+  useHomeResourceRequest(album?.id != null && !sections?.length ? ['musicHomeMeta'] : null);
   useEffect(() => {
     if (album?.artistId && ensureArtists) {
       ensureArtists(artistIdsOf(album.artistId));
@@ -494,9 +496,12 @@ const MusicAlbumDetail = () => {
   const albumTotalDuration = useAlbumTotalDuration(album?.songs);
   const trackDurations = useAlbumTrackDurations(album?.songs);
 
+  const awaitingSections =
+    album?.id != null && !sections?.length;
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
-    ((Boolean(albumsLoading) || Boolean(recsLoading)) && albumList.length === 0);
+    ((awaitingSections || Boolean(albumsLoading) || Boolean(recsLoading)) &&
+      albumList.length === 0);
   const trendScreenCount = useVisibleScreen(
     trendGridRef,
     trendItemRef,
