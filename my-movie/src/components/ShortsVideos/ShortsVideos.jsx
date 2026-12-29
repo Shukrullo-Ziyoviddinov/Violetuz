@@ -283,6 +283,10 @@ const ShortsVideos = ({
     getLimit: getPageLimit,
     hydrate: true,
   });
+  const feedShortHydrated = Boolean(
+    feedShort &&
+      (feedShort.title || feedShort.description || feedShort.channelId || feedShort.artist)
+  );
   const openedItem = useMemo(() => {
     if (playerFocus == null || String(playerFocus) === '') return null;
     const pagePool = Array.isArray(pageList) ? pageList : [];
@@ -302,13 +306,14 @@ const ShortsVideos = ({
     if (fromCatalog) return fromCatalog;
     if (
       feedShort &&
+      feedShortHydrated &&
       String(feedShort.id) === String(playerFocus) &&
       (!shortsType || feedShort.type === shortsType)
     ) {
       return feedShort;
     }
     return null;
-  }, [playerFocus, pageList, mixedCatalog, shortsType, feedShort]);
+  }, [playerFocus, pageList, mixedCatalog, shortsType, feedShort, feedShortHydrated]);
   const { list: recoList, done: recoDone, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
     enabled: authReady && recoEnabled && !hasArtistSeqParam && (modalOpen || (playerFocus != null && String(playerFocus) !== '')),
     catalog: mixedCatalog,
@@ -2174,6 +2179,21 @@ const ShortsVideos = ({
           <div className="shorts-modal-overlay" aria-busy="true">
             <div className="shorts-modal-content">
               <div className="shorts-modal-video-wrap">
+                {(() => {
+                  const previewThumb =
+                    feedShort?.thumbImg?.[contentLang] ||
+                    feedShort?.thumbImg?.uz ||
+                    feedShort?.thumbImg?.ru ||
+                    '';
+                  return previewThumb ? (
+                    <img
+                      src={previewThumb}
+                      alt=""
+                      className="shorts-modal-video"
+                      style={{ objectFit: 'cover', opacity: 0.45 }}
+                    />
+                  ) : null;
+                })()}
                 <ShortsVideoLoader />
               </div>
             </div>
