@@ -99,6 +99,40 @@ test('visible count hook follows the measured nodes', () => {
   global.getComputedStyle = originalStyle;
 });
 
+test('visible count hook measures when container and item mount after async loading', () => {
+  const originalStyle = global.getComputedStyle;
+  global.getComputedStyle = () => ({ columnGap: '0px', gap: '0px' });
+
+  function DelayedProbe({ ready }) {
+    const containerRef = useRef(null);
+    const itemRef = useRef(null);
+    const count = useVisibleCount(containerRef, itemRef);
+    if (!ready) return <div data-count={count} />;
+    return (
+      <div
+        ref={(node) => {
+          if (node) Object.defineProperty(node, 'clientWidth', { value: 320 });
+          containerRef.current = node;
+        }}
+      >
+        <div
+          ref={(node) => {
+            if (node) node.getBoundingClientRect = () => ({ width: 80 });
+            itemRef.current = node;
+          }}
+          data-count={count}
+        />
+      </div>
+    );
+  }
+
+  const view = render(<DelayedProbe ready={false} />);
+  expect(view.container.querySelector('[data-count="0"]')).toBeTruthy();
+  view.rerender(<DelayedProbe ready />);
+  expect(view.container.querySelector('[data-count="4"]')).toBeTruthy();
+  global.getComputedStyle = originalStyle;
+});
+
 test('paged cache asks for the limit set before the next page and shares the key', async () => {
   const calls = [];
   const fetchPage = jest.fn(async ({ offset, limit }) => {

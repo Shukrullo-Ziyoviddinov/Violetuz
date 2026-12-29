@@ -1,49 +1,75 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { measureVisibleCount, measureVisibleScreen } from './visibleCount';
 
 /**
  * Konteyner va bitta karta o‘lchamidan ko‘rinadigan son.
- * Karta hali yo‘q bo‘lsa 0.
+ * Karta hali yo‘q bo‘lsa 0. Ref kechroq (async yuklanishdan keyin) ulansa ham avtomatik qayta o‘lchaydi.
  */
 export function useVisibleCount(containerRef, itemRef, watch) {
   const [count, setCount] = useState(0);
+  const stateRef = useRef({
+    container: null,
+    item: null,
+    watch: undefined,
+    observer: null,
+    frame: 0,
+  });
 
   useEffect(() => {
-    let alive = true;
-    let observer;
-    let frame = 0;
+    const container = containerRef?.current || null;
+    const item = itemRef?.current || null;
+    const prev = stateRef.current;
+
+    if (prev.container === container && prev.item === item && prev.watch === watch) {
+      return;
+    }
+
+    prev.observer?.disconnect();
+    if (prev.frame) cancelAnimationFrame(prev.frame);
+    prev.container = container;
+    prev.item = item;
+    prev.watch = watch;
+    prev.observer = null;
+    prev.frame = 0;
+
     const measure = () => {
-      if (!alive) return 0;
       const next = measureVisibleCount(containerRef?.current, itemRef?.current);
-      setCount(next);
+      setCount((current) => (current === next ? current : next));
       return next;
     };
-    const attach = () => {
-      observer?.disconnect();
-      if (typeof ResizeObserver === 'undefined') return;
-      observer = new ResizeObserver(() => measure());
-      if (containerRef?.current) observer.observe(containerRef.current);
-      if (itemRef?.current) observer.observe(itemRef.current);
-    };
+
     const first = measure();
-    attach();
-    // The card node can attach after the first effect. Keep measuring until it has a width.
-    let tries = 0;
-    const retry = () => {
-      if (!alive || tries > 30) return;
-      tries += 1;
-      const next = measure();
-      attach();
-      if (next > 0) return;
-      frame = requestAnimationFrame(retry);
-    };
-    if (!(first > 0)) frame = requestAnimationFrame(retry);
+    if (typeof ResizeObserver !== 'undefined' && (container || item)) {
+      const observer = new ResizeObserver(() => measure());
+      if (container) observer.observe(container);
+      if (item) observer.observe(item);
+      prev.observer = observer;
+    }
+
+    // The card node can attach with 0 width before layout settles; retry briefly.
+    if (!(first > 0) && (container || item)) {
+      let tries = 0;
+      const retry = () => {
+        if (stateRef.current.container !== container || stateRef.current.item !== item) return;
+        if (tries > 30) return;
+        tries += 1;
+        const next = measure();
+        if (next > 0) return;
+        stateRef.current.frame = requestAnimationFrame(retry);
+      };
+      stateRef.current.frame = requestAnimationFrame(retry);
+    }
+  });
+
+  useEffect(() => {
+    const state = stateRef.current;
     return () => {
-      alive = false;
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
+      state.observer?.disconnect();
+      if (state.frame) cancelAnimationFrame(state.frame);
+      state.observer = null;
+      state.frame = 0;
     };
-  }, [containerRef, itemRef, watch]);
+  }, []);
 
   return count;
 }
@@ -54,26 +80,56 @@ export function useVisibleCount(containerRef, itemRef, watch) {
  */
 export function useVisibleScreen(containerRef, itemRef, watch) {
   const [count, setCount] = useState(0);
+  const stateRef = useRef({
+    container: null,
+    item: null,
+    watch: undefined,
+    cleanup: null,
+  });
 
   useEffect(() => {
+    const container = containerRef?.current || null;
+    const item = itemRef?.current || null;
+    const prev = stateRef.current;
+
+    if (prev.container === container && prev.item === item && prev.watch === watch) {
+      return;
+    }
+
+    prev.cleanup?.();
+    prev.container = container;
+    prev.item = item;
+    prev.watch = watch;
+    prev.cleanup = null;
+
     let measured = 0;
     const measure = () => {
       measured = measureVisibleScreen(containerRef?.current, itemRef?.current, window.innerHeight);
-      setCount(measured);
+      setCount((current) => (current === measured ? current : measured));
     };
     const measureUntilVisible = () => { if (!measured) measure(); };
     measure();
+    if (!container && !item) return;
+
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measureUntilVisible, { passive: true });
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    if (containerRef?.current) observer?.observe(containerRef.current);
-    if (itemRef?.current) observer?.observe(itemRef.current);
-    return () => {
+    if (container) observer?.observe(container);
+    if (item) observer?.observe(item);
+    prev.cleanup = () => {
       observer?.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measureUntilVisible);
     };
-  }, [containerRef, itemRef, watch]);
+  });
+
+  useEffect(() => {
+    const state = stateRef.current;
+    return () => {
+      state.cleanup?.();
+      state.cleanup = null;
+    };
+  }, []);
 
   return count;
 }

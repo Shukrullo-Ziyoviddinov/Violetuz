@@ -673,7 +673,7 @@ function useActorLazySection({
   getLimit,
   readyToFetch = true,
 }) {
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const enabled = Boolean(actorId && hasContent && visible && readyToFetch);
   const list = usePagedList({
     queryKey: ['actor-content', String(actorId || ''), kind],
@@ -706,7 +706,7 @@ const ActorsPage = () => {
   const moviesSectionRef = useRef(null);
   const moviesGridRef = useRef(null);
   const moviesItemRef = useRef(null);
-  const moviesColCount = useVisibleCount(moviesGridRef, moviesItemRef);
+  const moviesColCount = useVisibleCount(moviesGridRef, moviesItemRef, String(id || ''));
   const getMoviesLimit = useCallback(
     () => Math.min(40, Math.max(1, moviesColCount)),
     [moviesColCount]

@@ -424,7 +424,7 @@ function useArtistLazySection({
   getLimit: customGetLimit,
   readyToFetch = true,
 }) {
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   const isSelected = activeFilter === filterType;
   const shouldShow = isSelected || (activeFilter === FILTER_ALL && (summaryPending || hasContent));
   const shouldFetch = Boolean(
@@ -463,7 +463,7 @@ const ArtistDetail = () => {
   const [activeFilter, setActiveFilter] = useState(FILTER_ALL);
   const tracksSectionRef = useRef(null);
   const tracksColRef = useRef(null);
-  const tracksColCount = useVisibleCount(tracksSectionRef, tracksColRef);
+  const tracksColCount = useVisibleCount(tracksSectionRef, tracksColRef, String(id || ''));
   const getTracksLimit = useCallback(
     () =>
       activeFilter === FILTER_MUSIC
@@ -473,7 +473,7 @@ const ArtistDetail = () => {
   );
   const albumsSectionRef = useRef(null);
   const albumsCardRef = useRef(null);
-  const albumsColCount = useVisibleCount(albumsSectionRef, albumsCardRef);
+  const albumsColCount = useVisibleCount(albumsSectionRef, albumsCardRef, String(id || ''));
   const getAlbumsLimit = useCallback(
     () =>
       activeFilter === FILTER_ALBUM
@@ -483,7 +483,7 @@ const ArtistDetail = () => {
   );
   const clipsSectionRef = useRef(null);
   const clipsCardRef = useRef(null);
-  const clipsColCount = useVisibleCount(clipsSectionRef, clipsCardRef);
+  const clipsColCount = useVisibleCount(clipsSectionRef, clipsCardRef, String(id || ''));
   const getClipsLimit = useCallback(
     () =>
       activeFilter === FILTER_KLIP
@@ -493,7 +493,7 @@ const ArtistDetail = () => {
   );
   const shortsSectionRef = useRef(null);
   const shortsCardRef = useRef(null);
-  const shortsColCount = useVisibleCount(shortsSectionRef, shortsCardRef);
+  const shortsColCount = useVisibleCount(shortsSectionRef, shortsCardRef, String(id || ''));
   const getShortsLimit = useCallback(
     () =>
       activeFilter === FILTER_SHORTS
@@ -503,7 +503,7 @@ const ArtistDetail = () => {
   );
   const concertsSectionRef = useRef(null);
   const concertsCardRef = useRef(null);
-  const concertsColCount = useVisibleCount(concertsSectionRef, concertsCardRef);
+  const concertsColCount = useVisibleCount(concertsSectionRef, concertsCardRef, String(id || ''));
   const getConcertsLimit = useCallback(
     () =>
       activeFilter === FILTER_KONSERT
@@ -513,7 +513,7 @@ const ArtistDetail = () => {
   );
   const moviesSectionRef = useRef(null);
   const moviesCardRef = useRef(null);
-  const moviesColCount = useVisibleCount(moviesSectionRef, moviesCardRef);
+  const moviesColCount = useVisibleCount(moviesSectionRef, moviesCardRef, String(id || ''));
   const getMoviesLimit = useCallback(
     () =>
       activeFilter === FILTER_MOVIES
