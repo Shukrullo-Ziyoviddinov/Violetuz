@@ -55,7 +55,7 @@ test.each([
     await waitFor(() => expect(view.getAllByRole('link').map((link) => link.getAttribute('href')))
       .toEqual(['/shorts?shortId=9', '/shorts?shortId=3']));
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      `/api/shorts-reco/shelf?type=movieShorts&block=${block}&limit=10`,
+      `/api/shorts-reco/shelf?type=movieShorts&block=${block}&limit=10&hydrate=1`,
       '/api/shorts?ids=9%2C3&view=home',
     ]);
     fireEvent.click(view.getByRole('button', { name: 'Scroll right' }));
@@ -128,7 +128,7 @@ test('Music Home Shorts pages visible windows from /music-shorts without MAX_ACT
       ])
     );
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      '/api/shorts-reco/shelf?type=musicshorts&block=1&limit=10',
+      '/api/shorts-reco/shelf?type=musicshorts&block=1&limit=10&hydrate=1',
       '/api/music-shorts?ids=12%2C5&view=home',
     ]);
     fireEvent.click(view.getByRole('button', { name: 'Scroll right' }));

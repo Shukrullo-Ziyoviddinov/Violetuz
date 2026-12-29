@@ -18,12 +18,13 @@ const fetchJson = async (url, options) => {
   return res.json();
 };
 
-export const fetchShortsShelf = async ({ type, block = 0, limit = 10, signal }) => {
+export const fetchShortsShelf = async ({ type, block = 0, limit = 10, hydrate = false, signal }) => {
   const params = new URLSearchParams({
     type: String(type),
     block: String(block),
     limit: String(limit),
   });
+  if (hydrate) params.set('hydrate', '1');
   return fetchJson(`${API_BASE_URL}/shorts-reco/shelf?${params.toString()}`, { signal });
 };
 

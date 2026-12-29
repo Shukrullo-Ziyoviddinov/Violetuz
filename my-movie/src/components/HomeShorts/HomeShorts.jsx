@@ -56,7 +56,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
   const ready = !isPagedHome || (authReady && (!isLoggedIn || Boolean(accountId)));
   const shelfType = isMusic ? 'musicshorts' : 'movieShorts';
   const shelfQueryMeta = useQuery({
-    queryKey: [isMusic ? 'music-home-shorts-shelf' : 'home-shorts-shelf', viewer, shelfType, blockIndex, shelfRetry],
+    queryKey: [isMusic ? 'music-home-shorts-shelf' : 'home-shorts-shelf', viewer, shelfType, blockIndex, isPagedHome ? 'h1' : 'h0', shelfRetry],
     enabled: Boolean(ready && (visible || !isPagedHome)),
     staleTime: 5 * 60_000,
     retry: false,
@@ -64,6 +64,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
       type: shelfType,
       block: blockIndex,
       limit: SHELF_SIZE,
+      hydrate: isPagedHome,
       signal,
     }),
   });
@@ -75,18 +76,33 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
       isMusic ? 'music-home-short-cards' : 'home-short-cards',
       viewer,
       blockIndex,
-      ids.map(({ id, type }) => [id, type]),
+      ids.map(({ id, type, short }) => [id, type, short ? 1 : 0]),
     ],
     enabled: Boolean(isPagedHome && ready && visible && visibleCount && ids.length),
     getLimit: () => visibleCount,
     staleTime: 5 * 60_000,
     fetchPage: async ({ offset, limit, signal }) => {
       const slice = ids.slice(offset, offset + limit);
-      const fetchByIds = isMusic ? fetchMusicShortsByIds : fetchShortsByIds;
-      const cards = await fetchByIds(slice.map(({ id }) => id), signal);
-      const items = slice.map((row) => cards.find((card) =>
-        String(card.id) === String(row.id) && (!row.type || !card.type || row.type === card.type)
-      )).filter(Boolean);
+      const missingIds = slice
+        .filter((row) => !(row.short && row.short.id != null))
+        .map(({ id }) => id);
+      let fetchedCards = [];
+      if (missingIds.length) {
+        const fetchByIds = isMusic ? fetchMusicShortsByIds : fetchShortsByIds;
+        fetchedCards = await fetchByIds(missingIds, signal);
+      }
+      const items = slice
+        .map((row) => {
+          if (row.short && row.short.id != null) {
+            return row.short.type || !row.type ? row.short : { ...row.short, type: row.type };
+          }
+          return fetchedCards.find(
+            (card) =>
+              String(card.id) === String(row.id) &&
+              (!row.type || !card.type || row.type === card.type)
+          );
+        })
+        .filter(Boolean);
       const nextOffset = offset + slice.length;
       return { items, nextOffset, hasMore: nextOffset < ids.length };
     },

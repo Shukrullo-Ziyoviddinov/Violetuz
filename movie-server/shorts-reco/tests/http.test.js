@@ -299,6 +299,16 @@ const main = async () => {
     assert.equal(hydratedPersonalPage.status, 200);
     assert.equal(hydratedPersonalPage.body.items.length, 3);
     assert.ok(hydratedPersonalPage.body.items.every((row) => row.short && row.short.id != null));
+
+    const hydratedShelf = await request(
+      server,
+      'GET',
+      '/api/shorts-reco/shelf?type=movieShorts&block=0&limit=3&hydrate=1'
+    );
+    assert.equal(hydratedShelf.status, 200);
+    assert.equal(hydratedShelf.body.success, true);
+    assert.ok(hydratedShelf.body.items.length >= 1);
+    assert.ok(hydratedShelf.body.items.every((row) => row.short && row.short.video));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

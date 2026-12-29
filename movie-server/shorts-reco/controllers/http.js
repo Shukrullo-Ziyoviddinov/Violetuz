@@ -93,17 +93,19 @@ const createHttpHandlers = (deps) => {
       });
     }
 
+    const shouldHydrate = req.query.hydrate === '1' || req.query.hydrate === 'true';
     const page = await deps.serveShelf({
       userId: userIdOf(req, deps.getUserId),
       type: query.value.type,
       block: query.value.block,
       limit: query.value.limit,
     });
+    const items = shouldHydrate ? await deps.hydrate(page.items) : page.items;
     return res.status(200).json({
       success: true,
       type: page.type,
       block: page.block,
-      items: page.items,
+      items,
     });
   };
 
