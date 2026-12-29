@@ -283,10 +283,6 @@ const ShortsVideos = ({
     getLimit: getPageLimit,
     hydrate: true,
   });
-  const feedShortHydrated = Boolean(
-    feedShort &&
-      (feedShort.title || feedShort.description || feedShort.channelId || feedShort.artist)
-  );
   const openedItem = useMemo(() => {
     if (playerFocus == null || String(playerFocus) === '') return null;
     const pagePool = Array.isArray(pageList) ? pageList : [];
@@ -306,14 +302,13 @@ const ShortsVideos = ({
     if (fromCatalog) return fromCatalog;
     if (
       feedShort &&
-      feedShortHydrated &&
       String(feedShort.id) === String(playerFocus) &&
       (!shortsType || feedShort.type === shortsType)
     ) {
       return feedShort;
     }
     return null;
-  }, [playerFocus, pageList, mixedCatalog, shortsType, feedShort, feedShortHydrated]);
+  }, [playerFocus, pageList, mixedCatalog, shortsType, feedShort]);
   const { list: recoList, done: recoDone, loadMore: loadMoreReco, syncAt: syncReco } = useShortsRecoPlayback({
     enabled: authReady && recoEnabled && !hasArtistSeqParam && (modalOpen || (playerFocus != null && String(playerFocus) !== '')),
     catalog: mixedCatalog,
@@ -403,6 +398,15 @@ const ShortsVideos = ({
   activeIndexRef.current = activeIndex;
 
   const slideMusic = shortsList[activeIndex]?.type === 'musicshorts';
+  const activeSlideItem = shortsList[activeIndex] || null;
+  const awaitingShortHydration = Boolean(
+    recoEnabled &&
+      activeSlideItem &&
+      !(activeSlideItem.title || activeSlideItem.description || activeSlideItem.channelId || activeSlideItem.artist) &&
+      !recoList
+  );
+  const awaitingShortHydrationRef = useRef(awaitingShortHydration);
+  awaitingShortHydrationRef.current = awaitingShortHydration;
 
   const repostShareRoute = useMemo(() => {
     const p = new URLSearchParams();
@@ -958,8 +962,20 @@ const ShortsVideos = ({
       return;
     }
     const v = modalVideoRef.current;
-    setModalVideoBuffering(!v || v.readyState < 2);
-  }, [modalOpen, activeIndex]);
+    if (awaitingShortHydration) {
+      if (v && !v.paused) v.pause();
+      setModalVideoBuffering(true);
+      return;
+    }
+    if (v && v.readyState >= 2) {
+      setModalVideoBuffering(false);
+      if (v.paused && modalOpenRef.current && !modalClosingRef.current) {
+        v.play().catch(() => {});
+      }
+    } else {
+      setModalVideoBuffering(true);
+    }
+  }, [modalOpen, activeIndex, awaitingShortHydration]);
 
   const handleModalVideoPause = useCallback(() => {
     setModalVideoState((s) => ({ ...s, isPlaying: false }));
@@ -1389,6 +1405,10 @@ const ShortsVideos = ({
               return;
             }
             if (isCenter) {
+              if (awaitingShortHydrationRef.current) {
+                video.pause();
+                return;
+              }
               setModalVideoBuffering(false);
               if (video.paused) video.play().catch(() => {});
               return;
@@ -1405,7 +1425,7 @@ const ShortsVideos = ({
           onCanPlay={isCenter ? () => setModalVideoBuffering(false) : undefined}
           onError={isCenter ? () => setModalVideoBuffering(false) : undefined}
           onPlay={(e) => {
-            if (!isCenter || !modalOpenRef.current || modalClosingRef.current) {
+            if (!isCenter || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
               e.currentTarget.muted = true;
               e.currentTarget.pause();
               return;
@@ -1413,7 +1433,7 @@ const ShortsVideos = ({
             handleModalVideoPlay();
           }}
           onPlaying={(e) => {
-            if (!isCenter || !modalOpenRef.current || modalClosingRef.current) {
+            if (!isCenter || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
               e.currentTarget.muted = true;
               e.currentTarget.pause();
               return;
@@ -1435,8 +1455,8 @@ const ShortsVideos = ({
             handleMobileVideoTap();
           } : undefined}
         />
-        {isCenter && modalVideoBuffering && <ShortsVideoLoader />}
-        {isCenter && mobilePlayOverlayVisible && !modalVideoBuffering && (
+        {isCenter && (modalVideoBuffering || awaitingShortHydration) && <ShortsVideoLoader />}
+        {isCenter && mobilePlayOverlayVisible && !modalVideoBuffering && !awaitingShortHydration && (
           <button
             type="button"
             className="shorts-modal-play-pause-center shorts-modal-play-pause-mobile"
@@ -1767,6 +1787,10 @@ const ShortsVideos = ({
                       return;
                     }
                     if (desktopVideoRefs.current.get(foregroundIndexRef.current) === video) {
+                      if (awaitingShortHydrationRef.current) {
+                        video.pause();
+                        return;
+                      }
                       setModalVideoBuffering(false);
                       if (video.paused) video.play().catch(() => {});
                       return;
@@ -1783,7 +1807,7 @@ const ShortsVideos = ({
                   onCanPlay={isForeground ? () => setModalVideoBuffering(false) : undefined}
                   onError={isForeground ? () => setModalVideoBuffering(false) : undefined}
                   onPlay={(e) => {
-                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current) {
+                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
                       e.currentTarget.muted = true;
                       e.currentTarget.pause();
                       return;
@@ -1791,7 +1815,7 @@ const ShortsVideos = ({
                     handleModalVideoPlay();
                   }}
                   onPlaying={(e) => {
-                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current) {
+                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
                       e.currentTarget.muted = true;
                       e.currentTarget.pause();
                       return;
@@ -1801,8 +1825,8 @@ const ShortsVideos = ({
                   onPause={isForeground ? handleModalVideoPause : undefined}
                   onClick={isForeground ? () => { collapseDescription(); toggleModalVideoPlay(); } : undefined}
                 />
-                {isForeground && modalVideoBuffering && <ShortsVideoLoader />}
-                {isForeground && desktopHover && !slideState && !modalVideoBuffering && (
+                {isForeground && (modalVideoBuffering || awaitingShortHydration) && <ShortsVideoLoader />}
+                {isForeground && desktopHover && !slideState && !modalVideoBuffering && !awaitingShortHydration && (
                   <button
                     className="shorts-modal-play-pause-center"
                     onClick={(e) => { e.stopPropagation(); collapseDescription(); toggleModalVideoPlay(); }}
