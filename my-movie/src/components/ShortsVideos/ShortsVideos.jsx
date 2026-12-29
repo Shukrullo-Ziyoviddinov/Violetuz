@@ -734,9 +734,11 @@ const ShortsVideos = ({
     slideBusyRef.current = true;
 
     const nextVideo = desktopVideoRefs.current.get(toIndex);
+    foregroundIndexRef.current = toIndex;
+    userPausedRef.current = false;
     if (nextVideo) {
       modalVideoRef.current = nextVideo;
-      nextVideo.muted = modalVideoMuted;
+      nextVideo.muted = modalVideoMutedRef.current;
       if (nextVideo.currentTime > 0.5) {
         try { nextVideo.currentTime = 0.04; } catch (err) { /* kadr tayyor bo'lmasa */ }
       }
@@ -789,11 +791,13 @@ const ShortsVideos = ({
   }, [lockToOpened, shortsList.length, recoEnabled, artistSeqMode, loadMoreReco]);
 
   const handleMobileCommit = useCallback((newIndex) => {
+    activeIndexRef.current = newIndex;
+    userPausedRef.current = false;
     mobileVideoRefs.current.forEach((video, index) => {
       if (!video) return;
       if (index === newIndex) {
         modalVideoRef.current = video;
-        video.muted = modalVideoMuted;
+        video.muted = modalVideoMutedRef.current;
         if (video.currentTime > 0.5) {
           try { video.currentTime = 0.04; } catch (err) { /* kadr tayyor bo'lmasa */ }
         }
@@ -802,7 +806,7 @@ const ShortsVideos = ({
       }
       video.muted = true;
     });
-  }, [modalVideoMuted]);
+  }, []);
   const mobileCommitRef = useRef(handleMobileCommit);
   const mobileIndexRef = useRef(handleMobileIndexChange);
   mobileCommitRef.current = handleMobileCommit;
@@ -1463,19 +1467,25 @@ const ShortsVideos = ({
           } : undefined}
           onError={isCenter ? () => setModalVideoBuffering(false) : undefined}
           onPlay={(e) => {
-            if (!isCenter || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
+            const isActiveVideo =
+              mobileVideoRefs.current.get(activeIndexRef.current) === e.currentTarget;
+            if (!isActiveVideo || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
               e.currentTarget.muted = true;
               e.currentTarget.pause();
               return;
             }
+            e.currentTarget.muted = modalVideoMutedRef.current;
             handleModalVideoPlay();
           }}
           onPlaying={(e) => {
-            if (!isCenter || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
+            const isActiveVideo =
+              mobileVideoRefs.current.get(activeIndexRef.current) === e.currentTarget;
+            if (!isActiveVideo || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
               e.currentTarget.muted = true;
               e.currentTarget.pause();
               return;
             }
+            e.currentTarget.muted = modalVideoMutedRef.current;
             handleModalVideoPlay();
           }}
           onPause={isCenter ? handleModalVideoPause : undefined}
@@ -1860,19 +1870,25 @@ const ShortsVideos = ({
                   } : undefined}
                   onError={isForeground ? () => setModalVideoBuffering(false) : undefined}
                   onPlay={(e) => {
-                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
+                    const isActiveVideo =
+                      desktopVideoRefs.current.get(foregroundIndexRef.current) === e.currentTarget;
+                    if (!isActiveVideo || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
                       e.currentTarget.muted = true;
                       e.currentTarget.pause();
                       return;
                     }
+                    e.currentTarget.muted = modalVideoMutedRef.current;
                     handleModalVideoPlay();
                   }}
                   onPlaying={(e) => {
-                    if (!isForeground || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
+                    const isActiveVideo =
+                      desktopVideoRefs.current.get(foregroundIndexRef.current) === e.currentTarget;
+                    if (!isActiveVideo || !modalOpenRef.current || modalClosingRef.current || awaitingShortHydrationRef.current) {
                       e.currentTarget.muted = true;
                       e.currentTarget.pause();
                       return;
                     }
+                    e.currentTarget.muted = modalVideoMutedRef.current;
                     handleModalVideoPlay();
                   }}
                   onPause={isForeground ? handleModalVideoPause : undefined}
