@@ -20,7 +20,7 @@ const ChanelShortCard = ({ item, layout = 'grid' }) => {
 
   const open = () => {
     if (item?.id == null) return;
-    navigate(`/shorts?shortId=${item.id}`);
+    navigate(`/shorts?shortId=${item.id}`, { state: { initialShort: item } });
   };
 
   return (

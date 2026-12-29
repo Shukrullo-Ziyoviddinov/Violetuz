@@ -334,7 +334,7 @@ const WishlistPage = () => {
       navigate('/shorts');
       return;
     }
-    navigate(`/shorts?shortId=${item.id}`);
+    navigate(`/shorts?shortId=${item.id}`, { state: { initialShort: item } });
   };
 
   if (isEmpty) {

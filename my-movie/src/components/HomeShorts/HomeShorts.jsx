@@ -194,7 +194,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
                     key={`${item.type || 'short'}-${item.id}`}
                     ref={index === 0 ? firstCardRef : undefined}
                     to={`/shorts?shortId=${item.id}`}
-                    state={{ shortsReturnTo: isMusic ? '/music' : '/' }}
+                    state={{ shortsReturnTo: isMusic ? '/music' : '/', initialShort: item }}
                     className="shorts-video-card home-shorts-card"
                   >
                     <ShortsVideoThumb

@@ -57,7 +57,7 @@ const ShortsPage = () => {
         searchShortsEntries={searchShortsEntries}
         shortsType={searchParams.get('shortsType')}
         lockToOpened={fromFeed}
-        feedShort={fromFeed ? location.state?.feedShort || null : null}
+        feedShort={location.state?.initialShort || (fromFeed ? location.state?.feedShort || null : null)}
       />
     </div>
   );

@@ -2169,6 +2169,17 @@ const ShortsVideos = ({
           </div>
         </div>
       )}
+      {onCloseFromHome && !modalOpen && !shortsList.length &&
+        createPortal(
+          <div className="shorts-modal-overlay" aria-busy="true">
+            <div className="shorts-modal-content">
+              <div className="shorts-modal-video-wrap">
+                <ShortsVideoLoader />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
       {modalOpen && createPortal(modalContent, document.body)}
     </div>
   );
