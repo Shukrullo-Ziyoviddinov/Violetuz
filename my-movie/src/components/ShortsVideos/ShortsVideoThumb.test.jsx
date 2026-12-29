@@ -2,7 +2,7 @@
 /* eslint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-screen-queries, testing-library/prefer-presence-queries */
 import React from 'react';
 import { act, render } from '@testing-library/react';
-import ShortsVideoThumb from './ShortsVideoThumb';
+import ShortsVideoThumb, { setShortsStillLoadingSuspended } from './ShortsVideoThumb';
 
 test('a Home preview waits for visibility before preloading media and mounting its stats', () => {
   const original = global.IntersectionObserver;
@@ -104,4 +104,44 @@ test('an offscreen Home preview does not time out while waiting for its first fr
     jest.useRealTimers();
     global.IntersectionObserver = original;
   }
+});
+
+test('suspending still loading unmounts grid preview videos while modal plays and resumes on close', () => {
+  const original = global.IntersectionObserver;
+  let report;
+  global.IntersectionObserver = class {
+    constructor(callback) { report = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    const view = render(<ShortsVideoThumb deferMedia still videoSrc="/short-suspend.mp4" />);
+    act(() => report([{ isIntersecting: true }]));
+    expect(view.container.querySelector('video')).not.toBeNull();
+
+    act(() => setShortsStillLoadingSuspended(true));
+    expect(view.container.querySelector('video')).toBeNull();
+
+    act(() => setShortsStillLoadingSuspended(false));
+    expect(view.container.querySelector('video')).not.toBeNull();
+    view.unmount();
+  } finally {
+    setShortsStillLoadingSuspended(false);
+    global.IntersectionObserver = original;
+  }
+});
+
+test('still thumbnails with R2 thumbImg render lightweight img and clear skeleton on load', () => {
+  const r2Url = 'https://cdn.example.com/shortsVideokader/sample.webp';
+  const view = render(<ShortsVideoThumb still videoSrc="/video/shorts1.mp4" thumbImg={r2Url} />);
+  expect(view.container.querySelector('video')).toBeNull();
+  const img = view.container.querySelector('img');
+  expect(img).not.toBeNull();
+  expect(img.getAttribute('src')).toBe(r2Url);
+  expect(view.container.querySelector('.shorts-video-thumb--loading')).not.toBeNull();
+  act(() => {
+    img.dispatchEvent(new Event('load'));
+  });
+  expect(view.container.querySelector('.shorts-video-thumb--loading')).toBeNull();
+  view.unmount();
 });

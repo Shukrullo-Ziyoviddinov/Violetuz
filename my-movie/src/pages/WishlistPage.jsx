@@ -879,6 +879,8 @@ const WishlistPage = () => {
               >
                 <ShortsVideoThumb
                   videoSrc={item.video?.[contentLang] || item.video?.uz || ''}
+                  thumbImg={item.thumbImg?.[contentLang] || item.thumbImg?.uz || item.thumbImg?.ru || ''}
+                  still
                 >
                   {item?.id != null ? (
                     <ViewCount

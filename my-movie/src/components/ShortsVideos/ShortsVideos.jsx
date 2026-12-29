@@ -38,7 +38,7 @@ import {
   displaySaveCount,
 } from '../../store/slices/wishlistUtils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
-import ShortsVideoThumb from './ShortsVideoThumb';
+import ShortsVideoThumb, { setShortsStillLoadingSuspended } from './ShortsVideoThumb';
 import ShortsVideoLoader from './ShortsVideoLoader';
 import ViewCount from '../ViewCount/ViewCount';
 import ShortsDownloadButton from './ShortsDownloadButton';
@@ -436,6 +436,7 @@ const ShortsVideos = ({
   const shortsModalHistoryRef = useRef(false);
   const [modalVideoState, setModalVideoState] = useState({ isPlaying: true, currentTime: 0, duration: 0 });
   const [modalVideoBuffering, setModalVideoBuffering] = useState(false);
+  const [startedVideoKey, setStartedVideoKey] = useState('');
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [mobilePlayOverlayVisible, setMobilePlayOverlayVisible] = useState(false);
   const [modalVideoMuted, setModalVideoMuted] = useState(false);
@@ -964,14 +965,32 @@ const ShortsVideos = ({
     }
   }, []);
 
+  const activeShortKey = activeSlideItem
+    ? `${activeSlideItem.type || 'short'}:${activeSlideItem.id}`
+    : '';
+  const activeShortKeyRef = useRef(activeShortKey);
+  activeShortKeyRef.current = activeShortKey;
+
   const handleModalVideoPlay = useCallback(() => {
     setModalVideoBuffering(false);
     setModalVideoState((s) => ({ ...s, isPlaying: true }));
+    if (activeShortKeyRef.current) {
+      setStartedVideoKey(activeShortKeyRef.current);
+    }
   }, []);
+
+  useEffect(() => {
+    const shouldSuspend = Boolean(modalOpen || onCloseFromHome);
+    setShortsStillLoadingSuspended(shouldSuspend);
+    return () => {
+      if (shouldSuspend) setShortsStillLoadingSuspended(false);
+    };
+  }, [modalOpen, onCloseFromHome]);
 
   useEffect(() => {
     if (!modalOpen) {
       setModalVideoBuffering(false);
+      setStartedVideoKey('');
       return;
     }
     const v = modalVideoRef.current;
@@ -982,6 +1001,9 @@ const ShortsVideos = ({
     }
     if (v && v.readyState >= 2) {
       setModalVideoBuffering(false);
+      if (!v.paused && activeShortKeyRef.current) {
+        setStartedVideoKey(activeShortKeyRef.current);
+      }
       if (v.paused && !userPausedRef.current && modalOpenRef.current && !modalClosingRef.current) {
         v.muted = modalVideoMutedRef.current;
         v.play().catch(() => {});
@@ -989,7 +1011,7 @@ const ShortsVideos = ({
     } else {
       setModalVideoBuffering(true);
     }
-  }, [modalOpen, activeIndex, awaitingShortHydration]);
+  }, [modalOpen, activeIndex, activeShortKey, awaitingShortHydration]);
 
   const handleModalVideoPause = useCallback(() => {
     setModalVideoState((s) => ({ ...s, isPlaying: false }));
@@ -1076,10 +1098,6 @@ const ShortsVideos = ({
       v.removeEventListener('ended', onEnded);
     };
   }, [modalOpen, foregroundIndex, shortsList.length]);
-
-  const activeShortKey = activeSlideItem
-    ? `${activeSlideItem.type || 'short'}:${activeSlideItem.id}`
-    : '';
 
   useEffect(() => {
     userPausedRef.current = false;
@@ -1405,6 +1423,14 @@ const ShortsVideos = ({
 
   const renderMobileShortSlide = useCallback((item, index, { isCenter = false } = {}) => {
     const itemMusic = isItemMusicSlide(item);
+    const slideKey = `${item?.type || 'short'}:${item?.id}`;
+    const thumbPoster = getThumbImg(item);
+    const showInitialPoster = Boolean(
+      isCenter &&
+        thumbPoster &&
+        startedVideoKey !== slideKey &&
+        (modalVideoBuffering || awaitingShortHydration)
+    );
 
     return (
       <div className="shorts-modal-video-inner shorts-modal-mobile-inner">
@@ -1418,12 +1444,12 @@ const ShortsVideos = ({
             }
           }}
           src={getVideo(item)}
-          poster={getThumbImg(item) || undefined}
+          poster={thumbPoster || undefined}
           autoPlay={isCenter}
           playsInline
           loop
           muted={isCenter ? modalVideoMuted : true}
-          preload={isCenter ? 'auto' : 'metadata'}
+          preload={isCenter ? 'auto' : (modalVideoBuffering || awaitingShortHydration ? 'none' : 'metadata')}
           className="shorts-modal-video shorts-modal-mobile-video-el"
           onLoadedData={(e) => {
             const video = e.currentTarget;
@@ -1503,6 +1529,15 @@ const ShortsVideos = ({
             handleMobileVideoTap();
           } : undefined}
         />
+        {showInitialPoster && (
+          <img
+            src={thumbPoster}
+            alt=""
+            className="shorts-modal-video-poster"
+            decoding="async"
+            draggable={false}
+          />
+        )}
         {isCenter && (modalVideoBuffering || awaitingShortHydration) && <ShortsVideoLoader />}
         {isCenter && mobilePlayOverlayVisible && !modalVideoBuffering && !awaitingShortHydration && (
           <button
@@ -1636,6 +1671,10 @@ const ShortsVideos = ({
     shortsCommentCount,
     toggleDescriptionExpanded,
     modalVideoMuted,
+    startedVideoKey,
+    modalVideoBuffering,
+    awaitingShortHydration,
+    getThumbImg,
   ]);
 
   const handleOverlayClick = (e) => { if (e.target === e.currentTarget) closeModal(); };
@@ -1806,6 +1845,14 @@ const ShortsVideos = ({
                 const itemMusic = item?.type === 'musicshorts';
                 const isForeground = index === foregroundIndex;
                 const showChrome = index === activeIndex || index === slideState?.toIndex;
+                const slideKey = `${item?.type || 'short'}:${item?.id}`;
+                const thumbPoster = getThumbImg(item);
+                const showInitialPoster = Boolean(
+                  isForeground &&
+                    thumbPoster &&
+                    startedVideoKey !== slideKey &&
+                    (modalVideoBuffering || awaitingShortHydration)
+                );
                 return (
               <div
                 key={`${index}-${item?.type || 'short'}-${item?.id}`}
@@ -1820,12 +1867,12 @@ const ShortsVideos = ({
                     else desktopVideoRefs.current.delete(index);
                   }}
                   src={getVideo(item)}
-                  poster={getThumbImg(item) || undefined}
+                  poster={thumbPoster || undefined}
                   autoPlay={isForeground}
                   playsInline
                   loop
                   muted={isForeground ? modalVideoMuted : true}
-                  preload={isForeground ? 'auto' : 'metadata'}
+                  preload={isForeground ? 'auto' : (modalVideoBuffering || awaitingShortHydration ? 'none' : 'metadata')}
                   className="shorts-modal-video shorts-modal-desktop-video-el"
                   onLoadedData={(e) => {
                     const video = e.currentTarget;
@@ -1894,6 +1941,15 @@ const ShortsVideos = ({
                   onPause={isForeground ? handleModalVideoPause : undefined}
                   onClick={isForeground ? () => { collapseDescription(); toggleModalVideoPlay(); } : undefined}
                 />
+                {showInitialPoster && (
+                  <img
+                    src={thumbPoster}
+                    alt=""
+                    className="shorts-modal-video-poster"
+                    decoding="async"
+                    draggable={false}
+                  />
+                )}
                 {isForeground && (modalVideoBuffering || awaitingShortHydration) && <ShortsVideoLoader />}
                 {isForeground && desktopHover && !slideState && !modalVideoBuffering && !awaitingShortHydration && (
                   <button

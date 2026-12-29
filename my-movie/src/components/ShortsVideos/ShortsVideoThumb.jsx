@@ -8,18 +8,61 @@ const STILL_FRAME_CACHE = new Map();
 const MAX_STILL_CONCURRENT = 4;
 let activeStillLoads = 0;
 const pendingStillQueue = [];
+let stillLoadingSuspended = false;
+const stillSuspendListeners = new Set();
+
+const drainStillQueue = () => {
+  while (!stillLoadingSuspended && activeStillLoads < MAX_STILL_CONCURRENT && pendingStillQueue.length) {
+    const next = pendingStillQueue.shift();
+    if (next) {
+      activeStillLoads += 1;
+      next();
+    }
+  }
+};
+
+/**
+ * Shorts modal ochilganda orqa fondagi grid/home preview MP4 yuklanishlarini
+ * darhol to‘xtatadi (Chrome cache lock va tarmoq bo‘g‘ilishini yo‘qotadi).
+ */
+export const setShortsStillLoadingSuspended = (suspended) => {
+  const next = Boolean(suspended);
+  if (stillLoadingSuspended === next) return;
+  stillLoadingSuspended = next;
+  if (!next) {
+    drainStillQueue();
+  }
+  stillSuspendListeners.forEach((listener) => {
+    try {
+      listener(next);
+    } catch {
+      /* ignore */
+    }
+  });
+};
+
+const abortVideoElement = (el) => {
+  if (!el) return;
+  try {
+    el.pause();
+  } catch {
+    /* ignore in jsdom */
+  }
+  try {
+    if (el.hasAttribute('src')) el.removeAttribute('src');
+    if (typeof el.load === 'function') el.load();
+  } catch {
+    /* ignore in jsdom */
+  }
+};
 
 const acquireStillSlot = (onGrant) => {
-  if (activeStillLoads < MAX_STILL_CONCURRENT) {
+  if (!stillLoadingSuspended && activeStillLoads < MAX_STILL_CONCURRENT) {
     activeStillLoads += 1;
     onGrant();
     return () => {
       activeStillLoads = Math.max(0, activeStillLoads - 1);
-      const next = pendingStillQueue.shift();
-      if (next) {
-        activeStillLoads += 1;
-        next();
-      }
+      drainStillQueue();
     };
   }
   let granted = false;
@@ -35,11 +78,7 @@ const acquireStillSlot = (onGrant) => {
       return;
     }
     activeStillLoads = Math.max(0, activeStillLoads - 1);
-    const next = pendingStillQueue.shift();
-    if (next) {
-      activeStillLoads += 1;
-      next();
-    }
+    drainStillQueue();
   };
 };
 
@@ -116,6 +155,7 @@ const ShortsVideoThumb = ({
   children,
 }) => {
   const videoRef = useRef(null);
+  const imgRef = useRef(null);
   const thumbRef = useRef(null);
   const onRatioRef = useRef(onIntersectRatio);
   onRatioRef.current = onIntersectRatio;
@@ -129,16 +169,42 @@ const ShortsVideoThumb = ({
   const [activatedSrc, setActivatedSrc] = useState(null);
   const sourceActivated = Boolean(videoSrc && activatedSrc === videoSrc);
   const canPreload = autoPlay ? visible || sourceActivated : !deferMedia || visible || sourceActivated;
-  const cachedStill = still ? readCachedStillFrame(videoSrc) : null;
+  const cachedStill = still && !thumbImg ? readCachedStillFrame(videoSrc) : null;
   const [thumbImgFailed, setThumbImgFailed] = useState(false);
   const usePosterImg = Boolean(still && thumbImg && !thumbImgFailed);
   const [stillFrameUrl, setStillFrameUrl] = useState(cachedStill);
   const [ready, setReady] = useState(Boolean(cachedStill));
   const [failed, setFailed] = useState(false);
+  const [stillSuspended, setStillSuspended] = useState(() => stillLoadingSuspended);
   const [stillSlotGranted, setStillSlotGranted] = useState(!still || usePosterImg || Boolean(cachedStill));
 
   useEffect(() => {
-    const nextCached = still ? readCachedStillFrame(videoSrc) : null;
+    if (!still) return undefined;
+    const onSuspendChange = (next) => setStillSuspended(next);
+    stillSuspendListeners.add(onSuspendChange);
+    setStillSuspended(stillLoadingSuspended);
+    return () => {
+      stillSuspendListeners.delete(onSuspendChange);
+    };
+  }, [still]);
+
+  // Modal ochilganda yoki sahifadan chiqib ketilganda faol still <video> so‘rovini 0 ms da abort qilish
+  useEffect(() => {
+    if (!still || !stillSuspended || stillFrameUrl || usePosterImg) return;
+    if (videoRef.current) {
+      abortVideoElement(videoRef.current);
+    }
+    setStillSlotGranted(false);
+  }, [still, stillSuspended, stillFrameUrl, usePosterImg]);
+
+  useEffect(() => () => {
+    if (still && videoRef.current) {
+      abortVideoElement(videoRef.current);
+    }
+  }, [still]);
+
+  useEffect(() => {
+    const nextCached = still && !thumbImg ? readCachedStillFrame(videoSrc) : null;
     setThumbImgFailed(false);
     setStillFrameUrl(nextCached);
     setReady(Boolean(nextCached));
@@ -147,7 +213,7 @@ const ShortsVideoThumb = ({
   }, [videoSrc, thumbImg, still]);
 
   useEffect(() => {
-    if (!still || usePosterImg || stillFrameUrl || ready || failed || !canPreload || (deferMedia && !visible)) {
+    if (!still || stillSuspended || usePosterImg || stillFrameUrl || ready || failed || !canPreload || (deferMedia && !visible)) {
       return undefined;
     }
     let active = true;
@@ -158,7 +224,7 @@ const ShortsVideoThumb = ({
       active = false;
       release();
     };
-  }, [still, stillFrameUrl, ready, failed, canPreload, deferMedia, visible]);
+  }, [still, stillSuspended, usePosterImg, stillFrameUrl, ready, failed, canPreload, deferMedia, visible]);
 
   useEffect(() => {
     if (!autoPlay) return undefined;
@@ -259,7 +325,7 @@ const ShortsVideoThumb = ({
   }, [autoPlay, shouldPlay, muted, videoSrc, failed, ready, canPreload]);
 
   useEffect(() => {
-    if (!canPreload || (deferMedia && !visible) || !videoSrc || ready || failed || stillFrameUrl || (still && !stillSlotGranted)) return undefined;
+    if (usePosterImg || !canPreload || (deferMedia && !visible) || !videoSrc || ready || failed || stillFrameUrl || (still && !stillSlotGranted)) return undefined;
 
     const check = () => {
       const el = videoRef.current;
@@ -286,9 +352,19 @@ const ShortsVideoThumb = ({
     };
   }, [canPreload, deferMedia, visible, videoSrc, ready, failed]);
 
+  useEffect(() => {
+    if (!usePosterImg || !canPreload) return;
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setReady(true);
+      setFailed(false);
+    }
+  }, [usePosterImg, canPreload, thumbImg]);
+
   const markReady = (e) => {
     const el = e?.currentTarget || videoRef.current;
-    if (el && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    if (!el) return;
+    if (el.tagName === 'IMG' || el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
       setReady(true);
       setFailed(false);
     }
@@ -402,7 +478,7 @@ const ShortsVideoThumb = ({
   };
 
   const showSkeleton = loading || ((Boolean(videoSrc) || usePosterImg) && !ready && !failed);
-  const allowVideoMount = !usePosterImg && !failed && videoSrc && (!autoPlay || canPreload) && (!still || stillSlotGranted);
+  const allowVideoMount = !usePosterImg && !failed && videoSrc && (!autoPlay || canPreload) && (!still || (stillSlotGranted && !stillSuspended));
 
   return (
     <div
@@ -423,6 +499,7 @@ const ShortsVideoThumb = ({
       </div>
       {usePosterImg ? (
         <img
+          ref={imgRef}
           src={canPreload ? thumbImg : undefined}
           alt=""
           className={`shorts-video-preview${showSkeleton ? ' shorts-video-loading' : ''}`}

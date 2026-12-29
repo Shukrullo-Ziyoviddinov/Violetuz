@@ -108,6 +108,7 @@ const R2_FOLDERS = Object.freeze({
   musicBanner: 'musicBanner',
   musicShorts: 'musicShorts',
   shortsVideos: 'shortsVideos',
+  shortsVideokader: 'shortsVideokader',
   socialLinks: 'socialLinks',
   triller: 'triller',
   videoBanners: 'videoBanners',

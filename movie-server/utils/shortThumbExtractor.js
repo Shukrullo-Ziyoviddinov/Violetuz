@@ -5,10 +5,30 @@ const r2Service = require('../services/r2Service');
 
 const FFMPEG_TIMEOUT_MS = 20_000;
 
+let cachedFfmpegBin = null;
+const resolveFfmpegBin = () => {
+  if (cachedFfmpegBin) return cachedFfmpegBin;
+  if (process.env.FFMPEG_PATH) {
+    cachedFfmpegBin = process.env.FFMPEG_PATH;
+    return cachedFfmpegBin;
+  }
+  try {
+    const staticBin = require('ffmpeg-static');
+    if (staticBin && typeof staticBin === 'string') {
+      cachedFfmpegBin = staticBin;
+      return cachedFfmpegBin;
+    }
+  } catch {
+    /* fallback to system ffmpeg on PATH */
+  }
+  cachedFfmpegBin = 'ffmpeg';
+  return cachedFfmpegBin;
+};
+
 const runFfmpeg = (args) =>
   new Promise((resolve, reject) => {
     execFile(
-      'ffmpeg',
+      resolveFfmpegBin(),
       args,
       { encoding: 'buffer', maxBuffer: 5 * 1024 * 1024, timeout: FFMPEG_TIMEOUT_MS },
       (err, stdout) => {
@@ -20,15 +40,15 @@ const runFfmpeg = (args) =>
   });
 
 /**
- * Extracts a single .webp poster frame from a video URL via ffmpeg.
- * @param {string} videoUrl
+ * Extracts a single .webp poster frame from the very start (-ss 0) of a video via ffmpeg.
+ * @param {string} videoSource — R2/HTTP URL or local file path
  * @returns {Promise<Buffer>}
  */
-const extractWebpFrameBuffer = async (videoUrl) => {
-  const url = String(videoUrl || '').trim();
-  if (!url) throw new Error('videoUrl is required');
+const extractWebpFrameBuffer = async (videoSource) => {
+  const src = String(videoSource || '').trim();
+  if (!src) throw new Error('videoSource is required');
 
-  const seekSeconds = ['1.2', '0'];
+  const seekSeconds = ['0', '0.1'];
   let lastErr;
   for (const ss of seekSeconds) {
     try {
@@ -39,7 +59,7 @@ const extractWebpFrameBuffer = async (videoUrl) => {
         '-ss',
         ss,
         '-i',
-        url,
+        src,
         '-vframes',
         '1',
         '-vf',
@@ -60,13 +80,14 @@ const extractWebpFrameBuffer = async (videoUrl) => {
 };
 
 /**
- * Extracts a .webp frame from videoUrl and uploads it to R2 img/ with immutable cache.
- * @param {string} videoUrl
- * @returns {Promise<string>} R2 public URL
+ * Extracts a start-frame .webp from videoSource and uploads it to R2 shortsVideokader/
+ * with immutable CDN Cache-Control so browsers fetch directly from R2 CDN.
+ * @param {string} videoSource
+ * @returns {Promise<string>} R2 public CDN URL
  */
-const extractAndUploadThumb = async (videoUrl) => {
-  const buffer = await extractWebpFrameBuffer(videoUrl);
-  const key = r2Service.buildObjectKey(r2Service.R2_FOLDERS.img, 'short-thumb.webp');
+const extractAndUploadThumb = async (videoSource) => {
+  const buffer = await extractWebpFrameBuffer(videoSource);
+  const key = r2Service.buildObjectKey(r2Service.R2_FOLDERS.shortsVideokader, 'short-thumb.webp');
   await r2Service.putObject({
     key,
     body: buffer,
@@ -77,7 +98,7 @@ const extractAndUploadThumb = async (videoUrl) => {
 
 /**
  * Populates missing localized thumbImg.{uz,ru} from video.{uz,ru}.
- * Reuses the same URL if video.uz === video.ru.
+ * Reuses the same R2 CDN URL if video.uz === video.ru.
  * Never throws on extraction failure so short creation is not blocked.
  *
  * @param {{ uz?: string, ru?: string }} video
