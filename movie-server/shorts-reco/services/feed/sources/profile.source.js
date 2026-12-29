@@ -7,15 +7,17 @@ const { feedScoreOf } = require('../../affinity.service');
  * @param {object} ctx
  */
 const collect = async (ctx) => {
-  const newest = await ctx.query({}, ctx.similarLimit || ctx.fetchLimit, { catalogAddedAt: -1 });
   const tops = ctx.userTops || {};
-  const extra = [];
-  if ((tops.genres || []).length) {
-    extra.push(...await ctx.query({ movieGenres: { $in: tops.genres } }, ctx.fetchLimit));
-  }
-  if ((tops.musicGenres || []).length) {
-    extra.push(...await ctx.query({ musicGenres: { $in: tops.musicGenres } }, ctx.fetchLimit));
-  }
+  const [newest, movieGenreDocs, musicGenreDocs] = await Promise.all([
+    ctx.query({}, ctx.similarLimit || ctx.fetchLimit, { catalogAddedAt: -1 }),
+    (tops.genres || []).length
+      ? ctx.query({ movieGenres: { $in: tops.genres } }, ctx.fetchLimit)
+      : Promise.resolve([]),
+    (tops.musicGenres || []).length
+      ? ctx.query({ musicGenres: { $in: tops.musicGenres } }, ctx.fetchLimit)
+      : Promise.resolve([]),
+  ]);
+  const extra = [...movieGenreDocs, ...musicGenreDocs];
   const seen = new Set();
   const docs = [];
   newest.concat(extra).forEach((doc) => {

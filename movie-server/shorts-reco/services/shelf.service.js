@@ -150,8 +150,9 @@ const createShelfService = (options = {}) => {
         let pending = shelfInflight.get(cacheKey);
         if (!pending) {
           pending = (async () => {
-            const [watchList, docs, statRows] = await Promise.all([
+            const [watchList, storedProfile, docs, statRows] = await Promise.all([
               userId ? watchesRepo.listByUser(userId, config.watchStateReadLimit) : Promise.resolve([]),
+              userId ? profiles.findByUserId(userId) : Promise.resolve(null),
               catalog.findMatching(
                 { type: request.type },
                 config.shelfReadLimit,
@@ -160,7 +161,7 @@ const createShelfService = (options = {}) => {
               stats.listTop(config.shelfReadLimit),
             ]);
             const warm = Boolean(userId) && watchList.length >= config.coldStartMinViews;
-            const stored = warm ? await profiles.findByUserId(userId) : null;
+            const stored = warm ? storedProfile : null;
             const profile = warm
               ? hydrateProfile(stored, userId, clock)
               : emptyProfile(userId || 'guest', clock);
@@ -210,21 +211,22 @@ const createShelfService = (options = {}) => {
       if (cached && nowMs < cached.expiresAt) {
         ordered = cached.ordered;
       } else {
-        const watchList = userId
-          ? await watchesRepo.listByUser(userId, config.pageReadLimit)
-          : [];
+        const [watchList, storedProfile, docs, statRows] = await Promise.all([
+          userId ? watchesRepo.listByUser(userId, config.pageReadLimit) : Promise.resolve([]),
+          userId ? profiles.findByUserId(userId) : Promise.resolve(null),
+          catalog.findMatching(
+            {},
+            config.pageReadLimit,
+            { catalogAddedAt: -1, shortId: 1 }
+          ),
+          stats.listTop(config.pageReadLimit),
+        ]);
         const warm = Boolean(userId) && watchList.length >= config.coldStartMinViews;
-        const stored = warm ? await profiles.findByUserId(userId) : null;
+        const stored = warm ? storedProfile : null;
         const profile = warm
           ? hydrateProfile(stored, userId, clock)
           : emptyProfile(userId || 'guest', clock);
         const watchMap = new Map(watchList.map((row) => [row.shortId, row]));
-        const docs = await catalog.findMatching(
-          {},
-          config.pageReadLimit,
-          { catalogAddedAt: -1, shortId: 1 }
-        );
-        const statRows = await stats.listTop(config.pageReadLimit);
         const statsByShortId = new Map(statRows.map((row) => [row.shortId, row]));
         const unseen = [];
         const repeats = [];

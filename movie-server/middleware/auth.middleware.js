@@ -16,6 +16,23 @@ const readToken = (req) => {
   return null;
 };
 
+/** Fast optional JWT decode for read-heavy reco routes that only need userId (_id). */
+const optionalJwtUserId = (req, _res, next) => {
+  try {
+    const token = readToken(req);
+    if (!token) {
+      req.authUser = null;
+      return next();
+    }
+    const payload = jwt.verify(token, JWT_SECRET);
+    req.authUser = payload && payload.sub ? { _id: String(payload.sub) } : null;
+    return next();
+  } catch {
+    req.authUser = null;
+    return next();
+  }
+};
+
 /** Cookie / Bearer → req.authUser (yo‘q bo‘lsa null) */
 const optionalAuth = async (req, _res, next) => {
   try {
@@ -68,6 +85,7 @@ const requireAdmin = (req, res, next) => {
 
 module.exports = {
   optionalAuth,
+  optionalJwtUserId,
   requireAuth,
   requireAdmin,
 };

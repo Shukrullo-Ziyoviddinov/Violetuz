@@ -39,11 +39,25 @@ const interleave = (lists, limit) => {
 const collect = async (ctx) => {
   const limit = ctx.fetchLimit;
   const newest = await ctx.query({}, limit, { catalogAddedAt: -1 });
-  const popular = [];
+  const newestById = new Map();
+  for (let i = 0; i < newest.length; i += 1) {
+    if (newest[i] && newest[i].shortId) newestById.set(newest[i].shortId, newest[i]);
+  }
   const ids = ctx.popularIds || [];
+  const missingIds = [];
+  for (let i = 0; i < ids.length; i += 1) {
+    if (ids[i] && !newestById.has(ids[i])) missingIds.push(ids[i]);
+  }
+  const fetchedById = new Map();
+  if (missingIds.length) {
+    const fetched = await ctx.query({ shortId: { $in: missingIds } }, missingIds.length);
+    for (let i = 0; i < fetched.length; i += 1) {
+      if (fetched[i] && fetched[i].shortId) fetchedById.set(fetched[i].shortId, fetched[i]);
+    }
+  }
+  const popular = [];
   for (let i = 0; i < ids.length && popular.length < limit; i += 1) {
-    const found = newest.find((doc) => doc.shortId === ids[i])
-      || (await ctx.query({ shortId: ids[i] }, 1))[0];
+    const found = newestById.get(ids[i]) || fetchedById.get(ids[i]);
     if (found) popular.push(found);
   }
   return interleave([newest, popular, spreadPick(newest, limit)], limit);

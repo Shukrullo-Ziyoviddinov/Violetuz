@@ -168,11 +168,13 @@ const createFeedService = (options = {}) => {
       const at = request.now || new Date();
       const userId = request.userId ? String(request.userId) : null;
       const limit = request.limit || config.feedBatchSize;
-      let storedSession = request.sessionId ? await sessionRepo.findById(request.sessionId) : null;
+      let [storedSession, storedProfile] = await Promise.all([
+        request.sessionId ? sessionRepo.findById(request.sessionId) : Promise.resolve(null),
+        userId ? profiles.findByUserId(userId) : Promise.resolve(null),
+      ]);
       if (storedSession && userId && storedSession.userId && storedSession.userId !== userId) {
         storedSession = null;
       }
-      const storedProfile = userId ? await profiles.findByUserId(userId) : null;
       const profileVersion = storedProfile && Number.isInteger(storedProfile.version)
         ? storedProfile.version
         : 0;
@@ -189,25 +191,29 @@ const createFeedService = (options = {}) => {
         return reused;
       }
 
+      const [focusDoc, watchList, popular] = await Promise.all([
+        request.focus && !storedSession
+          ? catalog.findByClientShortId(request.focus)
+          : Promise.resolve(null),
+        userId ? watchesRepo.listByUser(userId, config.watchStateReadLimit) : Promise.resolve([]),
+        stats.listTop(config.candidateFetchLimit),
+      ]);
+
       let focusItem = null;
-      if (request.focus && !storedSession) {
-        const doc = await catalog.findByClientShortId(request.focus);
-        if (doc && doc.shortId) {
-          focusItem = {
-            shortId: doc.shortId,
-            slot: 'explore',
-            anchorKey: null,
-            type: doc.type,
-            contentType: doc.contentType == null ? null : doc.contentType,
-            movieId: doc.movieId == null ? null : doc.movieId,
-            artistId: doc.artistId || null,
-            musicKey: doc.musicKey || null,
-            repeat: false,
-          };
-        }
+      if (focusDoc && focusDoc.shortId) {
+        focusItem = {
+          shortId: focusDoc.shortId,
+          slot: 'explore',
+          anchorKey: null,
+          type: focusDoc.type,
+          contentType: focusDoc.contentType == null ? null : focusDoc.contentType,
+          movieId: focusDoc.movieId == null ? null : focusDoc.movieId,
+          artistId: focusDoc.artistId || null,
+          musicKey: focusDoc.musicKey || null,
+          repeat: false,
+        };
       }
 
-      const watchList = userId ? await watchesRepo.listByUser(userId, config.watchStateReadLimit) : [];
       const watchMap = new Map(watchList.map((row) => [row.shortId, row]));
       const profile = userId
         ? hydrateProfile(storedProfile, userId, at)
@@ -223,16 +229,30 @@ const createFeedService = (options = {}) => {
         served: fatigueRows(storedSession && storedSession.items, watchMap),
         now: at,
       });
+      let saveProfilePromise = Promise.resolve();
       if (userId) {
         profile.anchorMultipliers = planned.multipliers;
         profile.anchorLocks = planned.locks;
         profile.anchorFatigue = planned.fatigue;
         profile.anchorPinned = planned.pinned;
         profile.updatedAt = at;
-        await profiles.save(profile);
+        saveProfilePromise = profiles.save(profile);
       }
 
-      const popular = await stats.listTop(config.candidateFetchLimit);
+      // Per-request query memoization: identical catalog queries across the 20 slots
+      // hit MongoDB once instead of 15-40 times, preserving 100% identical results.
+      const queryCache = new Map();
+      const memoQuery = async (filter, fetchLimit, sort) => {
+        const key = JSON.stringify([filter || {}, fetchLimit ?? null, sort || null]);
+        let pending = queryCache.get(key);
+        if (!pending) {
+          pending = Promise.resolve(query(filter, fetchLimit, sort));
+          queryCache.set(key, pending);
+        }
+        const rows = await pending;
+        return Array.isArray(rows) ? rows.slice() : rows;
+      };
+
       const popularIds = popular.map((row) => row.shortId).filter(Boolean);
       const statsByShortId = new Map(popular.map((row) => [row.shortId, row]));
       const finish = (built, page) => appendProfileHeat(built, {
@@ -245,72 +265,77 @@ const createFeedService = (options = {}) => {
         exclude: page && page.exclude,
         logger: options.logger || null,
       });
-      return sessions.serve({
-        sessionId: request.sessionId,
-        userId,
-        position: request.position,
-        limit,
-        profileVersion,
-        focusItem,
-        build: async (page) => {
-          if (cold) {
-            const coldPool = await query({}, config.similarFetchLimit, { catalogAddedAt: -1 });
-            const profileDocs = userId && viewCount > 0
-              ? await collectProfile({
-                query,
-                fetchLimit: config.candidateFetchLimit,
-                similarLimit: config.similarFetchLimit,
-                userTops: userTopsOf(profile),
-                profile,
-                statsByShortId,
+      const [, served] = await Promise.all([
+        saveProfilePromise,
+        sessions.serve({
+          sessionId: request.sessionId,
+          userId,
+          position: request.position,
+          limit,
+          profileVersion,
+          focusItem,
+          build: async (page) => {
+            if (cold) {
+              const coldPool = await memoQuery({}, config.similarFetchLimit, { catalogAddedAt: -1 });
+              const profileDocs = userId && viewCount > 0
+                ? await collectProfile({
+                  query: memoQuery,
+                  fetchLimit: config.candidateFetchLimit,
+                  similarLimit: config.similarFetchLimit,
+                  userTops: userTopsOf(profile),
+                  profile,
+                  statsByShortId,
+                  now: at,
+                })
+                : [];
+              return finish(await buildFeed({
+                ...page,
+                cold: true,
+                coldPool,
+                popularIds,
+                profileDocs,
+                viewCount,
+                limit,
                 now: at,
-              })
-              : [];
+              }), page);
+            }
+
+            const levelName = levelFor(planned.levelStrength).name;
+            const plan = buildSlotPlan({
+              strength: planned.levelStrength,
+              dominant: planned.dominant,
+              actorSlots: config.actorSlotsByLevel[levelName] || 0,
+            });
+            const primary = planned.active[0] || null;
+            const actorSlotCount = plan.slots.filter((slot) => slot.source === 'actor').length;
+            const [anchorSample, actorQueue] = await Promise.all([
+              loadAnchorSample(primary, memoQuery),
+              actorQueueFor(profile, catalog, actorSlotCount),
+            ]);
+            const anchor = describeAnchor(primary, anchorSample);
             return finish(await buildFeed({
               ...page,
-              cold: true,
-              coldPool,
+              slots: plan.slots,
+              anchor,
+              topAnchorKeys: planned.active.slice(0, 2).map((row) => row.key),
+              actorQueue,
+              engagedMovieIds: watchList.map((row) => row.movieId).filter((id) => id != null),
+              watches: watchMap,
+              profile,
+              userTops: userTopsOf(profile),
               popularIds,
-              profileDocs,
-              viewCount,
+              statsByShortId,
+              query: memoQuery,
+              fetchLimit: config.candidateFetchLimit,
+              similarLimit: config.similarFetchLimit,
               limit,
               now: at,
+              logger: options.logger || null,
             }), page);
-          }
-
-          const levelName = levelFor(planned.levelStrength).name;
-          const plan = buildSlotPlan({
-            strength: planned.levelStrength,
-            dominant: planned.dominant,
-            actorSlots: config.actorSlotsByLevel[levelName] || 0,
-          });
-          const primary = planned.active[0] || null;
-          const anchor = describeAnchor(primary, await loadAnchorSample(primary, query));
-          return finish(await buildFeed({
-            ...page,
-            slots: plan.slots,
-            anchor,
-            topAnchorKeys: planned.active.slice(0, 2).map((row) => row.key),
-            actorQueue: await actorQueueFor(
-              profile,
-              catalog,
-              plan.slots.filter((slot) => slot.source === 'actor').length
-            ),
-            engagedMovieIds: watchList.map((row) => row.movieId).filter((id) => id != null),
-            watches: watchMap,
-            profile,
-            userTops: userTopsOf(profile),
-            popularIds,
-            statsByShortId,
-            query,
-            fetchLimit: config.candidateFetchLimit,
-            similarLimit: config.similarFetchLimit,
-            limit,
-            now: at,
-            logger: options.logger || null,
-          }), page);
-        },
-      });
+          },
+        }),
+      ]);
+      return served;
     },
   };
 };

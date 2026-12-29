@@ -10,7 +10,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const createRouter = (handlers) => {
   const router = express.Router();
   const auth = handlers.authMiddleware
-    || require('../../middleware/auth.middleware').optionalAuth;
+    || require('../../middleware/auth.middleware').optionalJwtUserId;
 
   router.post('/events', auth, asyncHandler(handlers.postEvent));
   router.get('/feed', auth, asyncHandler(handlers.getFeed));
