@@ -2,10 +2,18 @@ const MovieModel = require('../models/Movie.model');
 const { badRequest, notFound } = require('../utils/errors');
 
 const homeCardFields = {
+  _id: 0,
   id: 1, title: 1, titleImg: 1, homeImg: 1, category: 1, categoryName: 1,
   rating: 1, ratingImdb: 1, ratingKinopoisk: 1, ratingNetflix: 1,
   ageRestriction: 1, specs: 1, filterGenre: 1, filterCountry: 1, movieStudios: 1,
 };
+const ALLOWED_RATING_TYPES = new Set([
+  'rating',
+  'ratingImdb',
+  'ratingKinopoisk',
+  'ratingViolet',
+  'ratingNetflix',
+]);
 const filterFields = {
   id: 1, category: 1, categoryName: 1, typeCategory: 1,
   rating: 1, ratingImdb: 1, ratingKinopoisk: 1, ratingNetflix: 1,
@@ -60,6 +68,74 @@ class MovieService {
     const movies = await MovieModel.find(query, projection).sort({ id: 1 }).lean();
 
     return movies.map(stripMongoId);
+  }
+
+  async getCatalogWindow({ offset = 0, limit = 24, filters = {} } = {}) {
+    const start = Number(offset);
+    const take = Number(limit);
+    if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(take) || take < 1 || take > 40) {
+      throw badRequest('Invalid movies window');
+    }
+
+    const query = {};
+    if (filters.country != null && String(filters.country).trim() !== '') {
+      query.filterCountry = String(filters.country);
+    }
+    if (Array.isArray(filters.genres) && filters.genres.length > 0) {
+      const genres = filters.genres.map((g) => String(g || '').trim()).filter(Boolean);
+      if (genres.length > 0) {
+        query.filterGenre = { $in: genres };
+      }
+    }
+    if (filters.age != null && filters.age !== '') {
+      const ageNum = Number(filters.age);
+      query.ageRestriction = Number.isFinite(ageNum)
+        ? { $in: [ageNum, String(filters.age)] }
+        : filters.age;
+    }
+    if (filters.category != null && filters.category !== '') {
+      const cats = (Array.isArray(filters.category) ? filters.category : [filters.category])
+        .map((v) => String(v || '').trim())
+        .filter(Boolean);
+      if (cats.length > 0) {
+        query.category = cats.length === 1 ? cats[0] : { $in: cats };
+      }
+    }
+    if (filters.rating != null && filters.rating !== '') {
+      const ratingType = ALLOWED_RATING_TYPES.has(filters.ratingType)
+        ? filters.ratingType
+        : 'rating';
+      if (ratingType === 'rating') {
+        if (query.category) {
+          const prevCategory = query.category;
+          delete query.category;
+          query.$and = [...(query.$and || []), { category: prevCategory }, { category: { $ne: 'anonslar' } }];
+        } else {
+          query.category = { $ne: 'anonslar' };
+        }
+      }
+      const ratingNum = Number(filters.rating);
+      query[ratingType] = Number.isFinite(ratingNum)
+        ? { $in: [ratingNum, String(filters.rating)] }
+        : String(filters.rating);
+    }
+
+    const [items, total] = await Promise.all([
+      MovieModel.find(query, homeCardFields)
+        .sort({ id: 1 })
+        .skip(start)
+        .limit(take)
+        .lean(),
+      MovieModel.countDocuments(query),
+    ]);
+
+    const nextOffset = start + items.length;
+    return {
+      items: items.map(stripMongoId),
+      nextOffset,
+      hasMore: nextOffset < total,
+      total,
+    };
   }
 
   async getById(id) {

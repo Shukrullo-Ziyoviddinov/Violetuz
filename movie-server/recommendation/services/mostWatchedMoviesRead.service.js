@@ -18,6 +18,25 @@ const { rankWeeklyTopMovies } = require('../utils/weeklyTopMoviesRanker');
 /** Kanal trendi. Umumiy topLimit (20) ga tegmaydi. */
 const CHANNEL_TOP_LIMIT = 10;
 
+const MOST_WATCHED_CARD_PROJECTION = {
+  _id: 0,
+  id: 1,
+  title: 1,
+  titleImg: 1,
+  homeImg: 1,
+  category: 1,
+  categoryName: 1,
+  rating: 1,
+  ratingImdb: 1,
+  ratingKinopoisk: 1,
+  ratingNetflix: 1,
+  ageRestriction: 1,
+  specs: 1,
+  filterGenre: 1,
+  filterCountry: 1,
+  movieStudios: 1,
+};
+
 /**
  * @param {Array<{ movieId?: unknown }>} stats
  * @param {string} [channelId] berilsa faqat shu kanal kinolari qoladi
@@ -49,10 +68,41 @@ const keepStatsWithLiveMovies = async (stats, channelId = '') => {
   return rows.filter((row) => live.has(String(row?.movieId ?? '')));
 };
 
+const hydrateMostWatchedMovies = async (rankedRows = []) => {
+  if (!Array.isArray(rankedRows) || rankedRows.length === 0) return [];
+  const idNums = [];
+  const seen = new Set();
+  for (const row of rankedRows) {
+    const n = Number(row?.movieId);
+    if (!Number.isSafeInteger(n) || n <= 0 || seen.has(n)) continue;
+    seen.add(n);
+    idNums.push(n);
+  }
+  if (!idNums.length) return [];
+
+  const docs = await Movie.find({ id: { $in: idNums } })
+    .select(MOST_WATCHED_CARD_PROJECTION)
+    .lean();
+  const byId = new Map((docs || []).map((doc) => [String(doc.id), doc]));
+  return rankedRows
+    .map((row) => {
+      const card = byId.get(String(row.movieId));
+      if (!card) return null;
+      return {
+        ...card,
+        movieId: String(card.id),
+        viewCount: row.viewCount,
+        watchedSeconds: row.watchedSeconds,
+        rank: row.rank,
+      };
+    })
+    .filter(Boolean);
+};
+
 /**
  * Read + same ranker. Writes nothing. Oyna configdan, query oyna o‘zgartirmaydi.
  *
- * @param {{ now?: Date, limit?: number, channelId?: string }} [opts]
+ * @param {{ now?: Date, limit?: number, channelId?: string, hydrate?: boolean }} [opts]
  */
 const getMostWatchedMoviesFromWatchEvents = async (opts = {}) => {
   const now = opts.now instanceof Date ? opts.now : new Date();
@@ -67,11 +117,12 @@ const getMostWatchedMoviesFromWatchEvents = async (opts = {}) => {
 
   const stats = await readWeeklyMovieWatchStats({ now, windowDays });
   const liveStats = await keepStatsWithLiveMovies(stats, channelId);
-  const movies = rankWeeklyTopMovies(liveStats, {
+  const ranked = rankWeeklyTopMovies(liveStats, {
     limit: rankLimit,
     minViews: mostWatchedMoviesConfig.minViews,
     maxLimit: mostWatchedMoviesConfig.topMaxLimit,
   });
+  const movies = opts.hydrate ? await hydrateMostWatchedMovies(ranked) : ranked;
 
   return {
     movies,
@@ -85,4 +136,5 @@ const getMostWatchedMoviesFromWatchEvents = async (opts = {}) => {
 module.exports = {
   getMostWatchedMoviesFromWatchEvents,
   keepStatsWithLiveMovies,
+  hydrateMostWatchedMovies,
 };

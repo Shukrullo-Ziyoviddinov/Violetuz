@@ -1,8 +1,9 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { useActorsApi } from '../../context/ActorsApiContext';
-import { useMoviesApi } from '../../context/MoviesApiContext';
+import { fetchActorContentWindow } from '../../api/actorsApi';
 import FollowingButton from '../../Music/FollowingButton/FollowingButton';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import ShowMoreButton from '../ShowMoreButton/ShowMoreButton';
@@ -138,36 +139,28 @@ const SimilarActorCard = ({
   );
 };
 
-const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLoading: externalLoading, sectionRef }) => {
+const SimilarActors = ({ currentActorId, items: externalItems, isLoading: externalLoading, sectionRef }) => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { getActorsByGenre, actorPageSectionLabels, actorsLoading } = useActorsApi();
-  const { allMovies } = useMoviesApi();
+  const { actorPageSectionLabels } = useActorsApi();
   const [modalOpen, setModalOpen] = useState(false);
 
   const hasExternal = Array.isArray(externalItems);
-
-  const videoCountByActorId = useMemo(() => {
-    if (hasExternal) return new Map();
-    const map = new Map();
-    for (const m of allMovies) {
-      const ids = m.actors;
-      if (!Array.isArray(ids)) continue;
-      for (const id of ids) {
-        map.set(id, (map.get(id) ?? 0) + 1);
-      }
-    }
-    return map;
-  }, [allMovies, hasExternal]);
+  const standaloneQuery = useQuery({
+    queryKey: ['actor-similar-standalone', String(currentActorId || '')],
+    enabled: !hasExternal && currentActorId != null && currentActorId !== '',
+    staleTime: 2 * 60_000,
+    retry: 1,
+    queryFn: ({ signal }) =>
+      fetchActorContentWindow(currentActorId, { kind: 'similar', offset: 0, limit: 12, signal }),
+  });
 
   const list = useMemo(() => {
     if (hasExternal) return externalItems.slice(0, 12);
-    if (actorsGenre == null || actorsGenre === '') return [];
-    return getActorsByGenre(actorsGenre)
-      .filter((a) => a.id !== currentActorId)
-      .slice(0, 12);
-  }, [hasExternal, externalItems, currentActorId, actorsGenre, getActorsByGenre]);
+    const items = standaloneQuery.data?.items;
+    return Array.isArray(items) ? items.slice(0, 12) : [];
+  }, [hasExternal, externalItems, standaloneQuery.data]);
 
   const visible = useMemo(() => list.slice(0, SIMILAR_VISIBLE), [list]);
   const hasMore = list.length > SIMILAR_VISIBLE;
@@ -188,7 +181,7 @@ const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLo
   const renderActorRow = useCallback(
     (a) => {
       const name = a.name?.[contentLang] || a.name?.uz || a.name?.ru || '';
-      const n = a.movieCount ?? videoCountByActorId.get(a.id) ?? 0;
+      const n = a.movieCount ?? 0;
       const videoCountLabel = `${n} ${i18n.language === 'uz' ? 'ta video' : 'видео'}`;
       return (
         <SimilarActorCard
@@ -200,10 +193,10 @@ const SimilarActors = ({ currentActorId, actorsGenre, items: externalItems, isLo
         />
       );
     },
-    [contentLang, i18n.language, openActor, videoCountByActorId]
+    [contentLang, i18n.language, openActor]
   );
 
-  if (externalLoading !== undefined ? externalLoading : actorsLoading) {
+  if (externalLoading !== undefined ? externalLoading : standaloneQuery.isPending) {
     return <SimilarActorsSkeleton sectionRef={sectionRef} />;
   }
 

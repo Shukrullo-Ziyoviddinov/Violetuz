@@ -85,9 +85,11 @@ const getMonthlyTopMovies = asyncHandler(async (req, res) => {
  */
 const getMostWatchedMovies = asyncHandler(async (req, res) => {
   const channelId = String(req.query?.channelId || '').trim();
+  const hydrate = req.query?.hydrate === '1' || req.query?.hydrate === 'true';
   const result = await getMostWatchedMoviesFromWatchEvents({
     limit: req.query?.limit,
     ...(channelId ? { channelId } : {}),
+    ...(hydrate ? { hydrate: true } : {}),
   });
 
   return sendSuccess(res, { data: result });

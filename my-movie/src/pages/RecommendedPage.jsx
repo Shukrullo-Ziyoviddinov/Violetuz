@@ -10,6 +10,7 @@ import {
   fetchViewerCategoryRecommendations,
   resolveRecommendationCategoryKey,
 } from '../api/recommendationsApi';
+import { fetchCatalogMoviesWindow } from '../api/moviesApi';
 import { fetchAllStudios, fetchStudioMoviesWindow } from '../api/studiosApi';
 import { getWatchHistory } from '../utils/localStorage/guestHistory/movieGuestHistory';
 import { GUEST_MOVIE_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
@@ -62,7 +63,7 @@ const RecommendedPage = () => {
   const studioConfig = isStudioPage
     ? getStudioById(studiosQuery.data, studioId)
     : null;
-  const { allMovies, allGenres, getCategoryById, moviesLoading, sections } = useMoviesApi();
+  const { allMovies, allGenres, genresLoading, getCategoryById, moviesLoading, sections } = useMoviesApi();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
@@ -90,6 +91,7 @@ const RecommendedPage = () => {
   const [selectedCountry, setSelectedCountry] = useState(null);
   const [selectedGenres, setSelectedGenres] = useState([]);
   const [selectedAge, setSelectedAge] = useState(null);
+  const [genreInitializedKey, setGenreInitializedKey] = useState(null);
   const [personalizedMovies, setPersonalizedMovies] = useState(null);
   // true by default — authReady oldin katalog flash yo‘q
   const [recommendationsLoading, setRecommendationsLoading] = useState(true);
@@ -101,22 +103,36 @@ const RecommendedPage = () => {
     return () => window.removeEventListener(GUEST_MOVIE_HISTORY_CHANGED, onHistory);
   }, []);
 
+  const prevGenreFromUrlRef = useRef(genreFromUrl);
   useEffect(() => {
-    if (genreFromUrl) {
-      setSelectedGenres(getGenresFromUrl(genreFromUrl));
+    if (!genreFromUrl) {
+      if (prevGenreFromUrlRef.current) {
+        setSelectedGenres([]);
+      }
+      prevGenreFromUrlRef.current = null;
+      setGenreInitializedKey(null);
+      return;
     }
-  }, [genreFromUrl, getGenresFromUrl]);
+    if (genresLoading) return;
+    prevGenreFromUrlRef.current = genreFromUrl;
+    setSelectedGenres(getGenresFromUrl(genreFromUrl));
+    setGenreInitializedKey(genreFromUrl);
+  }, [genreFromUrl, genresLoading, getGenresFromUrl]);
 
   const isForYouPage = location.pathname === '/recommended';
+  const isGenrePage = isForYouPage && Boolean(genreFromUrl);
   const isPlainForYou = isForYouPage && !genreFromUrl;
+  const genreReady = !isGenrePage || genreInitializedKey === genreFromUrl;
   const pagedCategory = categoryId === 'topRated' || isPagedMovieCategory(categoryId) ? categoryId : undefined;
-  const isPaged = isPlainForYou || Boolean(pagedCategory) || isStudioPage;
-  const activeFilters = (pagedCategory || isStudioPage) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
+  const isPaged = isPlainForYou || isGenrePage || Boolean(pagedCategory) || isStudioPage;
+  const activeFilters = (pagedCategory || isStudioPage || isGenrePage) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
     ? { ratingType: selectedRatingType, rating: selectedRating, country: selectedCountry, genres: selectedGenres, age: selectedAge }
     : undefined;
   const categoryFilters = pagedCategory ? activeFilters : undefined;
   const studioFilters = isStudioPage ? activeFilters : undefined;
+  const genreFilters = isGenrePage ? activeFilters : undefined;
   const studioFiltersKey = studioFilters ? JSON.stringify(studioFilters) : '';
+  const genreFiltersKey = genreFilters ? JSON.stringify(genreFilters) : '';
   const isTrendingPage = location.pathname === '/recommended/hozir-trendda';
   const gridRef = useRef(null);
   const itemRef = useRef(null);
@@ -149,21 +165,28 @@ const RecommendedPage = () => {
     fetchPage: ({ offset, limit, signal }) =>
       fetchStudioMoviesWindow(studioId, { offset, limit, filters: studioFilters, signal }),
   });
-  const pagedItems = isStudioPage ? studioPaged.items : forYouItems;
-  const pagedHasMore = isStudioPage ? studioPaged.hasMore : forYouHasMore;
+  const genrePaged = usePagedList({
+    queryKey: ['catalog-movies-window', genreFiltersKey],
+    enabled: isGenrePage && genreReady && screenCount > 0,
+    getLimit,
+    fetchPage: ({ offset, limit, signal }) =>
+      fetchCatalogMoviesWindow({ offset, limit, filters: genreFilters, signal }),
+  });
+  const pagedItems = isStudioPage ? studioPaged.items : isGenrePage ? genrePaged.items : forYouItems;
+  const pagedHasMore = isStudioPage ? studioPaged.hasMore : isGenrePage ? genrePaged.hasMore : forYouHasMore;
   const pagedLoading = isStudioPage
     ? (studiosQuery.isPending || studioPaged.isLoading || !studioPaged.hasLoaded)
-    : forYouLoading;
-  const pagedFetching = isStudioPage ? studioPaged.isFetchingNextPage : forYouFetching;
-  const pagedError = isStudioPage ? studioPaged.error : forYouError;
-  const fetchPagedNext = isStudioPage ? studioPaged.fetchNextPage : fetchForYouNext;
-  const refreshPaged = isStudioPage ? studioPaged.refresh : refreshForYou;
+    : isGenrePage
+      ? (!genreReady || genrePaged.isLoading || !genrePaged.hasLoaded)
+      : forYouLoading;
+  const pagedFetching = isStudioPage ? studioPaged.isFetchingNextPage : isGenrePage ? genrePaged.isFetchingNextPage : forYouFetching;
+  const pagedError = isStudioPage ? studioPaged.error : isGenrePage ? genrePaged.error : forYouError;
+  const fetchPagedNext = isStudioPage ? studioPaged.fetchNextPage : isGenrePage ? genrePaged.fetchNextPage : fetchForYouNext;
+  const refreshPaged = isStudioPage ? studioPaged.refresh : isGenrePage ? genrePaged.refresh : refreshForYou;
   const { movies: trendingRows, loading: trendingLoading } = useMostWatchedMovies({
     enabled: isTrendingPage,
+    hydrate: true,
   });
-
-  // Genre filter bo'lsa (URL ?genre=) - barcha kinolardan qidirish (allMovies)
-  const useAllMoviesForGenre = genreFromUrl && selectedGenres.length > 0;
 
   // Categories bar (/category/romantika va h.k.) - DB categories.filterCategory
   const navCategory = categoryId ? getCategoryById(categoryId) : null;
@@ -171,8 +194,14 @@ const RecommendedPage = () => {
 
   const trendingMovies = useMemo(() => {
     if (!isTrendingPage) return [];
+    const rows = Array.isArray(trendingRows) ? trendingRows : [];
+    if (!rows.length) return [];
+    // Server-hydrated kartochkalar: allMovies talab qilinmaydi.
+    if (rows.some((row) => row && (row.title != null || row.homeImg != null))) {
+      return rows.filter((row) => row && (row.id != null || row.movieId != null));
+    }
     const byId = new Map(allMovies.map((movie) => [String(movie.id), movie]));
-    return (trendingRows || [])
+    return rows
       .map((row) => byId.get(String(row.movieId)))
       .filter(Boolean);
   }, [allMovies, isTrendingPage, trendingRows]);
@@ -186,7 +215,7 @@ const RecommendedPage = () => {
         movieMatchesStudio(movie, studioId, studioConfig)
       );
     }
-    if (genreFromUrl || useAllMoviesForGenre) return allMovies;
+    if (isGenrePage) return allMovies;
     if (categoryId === 'topRated') return getTopRatedMovies(allMovies);
     if (isNavCategory) return filterMoviesByNavCategory(allMovies, navCategory);
     if (categoryId) {
@@ -201,7 +230,7 @@ const RecommendedPage = () => {
   }, [
     allMovies,
     categoryId,
-    genreFromUrl,
+    isGenrePage,
     isNavCategory,
     isSimilarMoviesPage,
     isStudioPage,
@@ -211,7 +240,6 @@ const RecommendedPage = () => {
     studioConfig,
     studioId,
     trendingMovies,
-    useAllMoviesForGenre,
   ]);
 
   const sectionCategoryNames = useMemo(
@@ -342,7 +370,7 @@ const RecommendedPage = () => {
   const listLoading = isSimilarMoviesPage
     ? similarLoading
     : isTrendingPage
-      ? moviesLoading || trendingLoading
+      ? trendingLoading
       : isPlainForYou
         ? false
         : moviesLoading || recommendationsLoading;

@@ -91,3 +91,18 @@ test('reader requests only required fields without limiting or filtering channel
 test('repository errors propagate rather than masquerading as an empty catalog', async () => {
   await assert.rejects(readTrailerCatalog({ movieModel: { find() { throw new Error('database unavailable'); } } }), /database unavailable/);
 });
+
+test('bounded catalog reader caps scanned movies and sorts newest first', async () => {
+  const { readBoundedTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const calls = {};
+  const query = {
+    select(projection) { calls.projection = projection; return this; },
+    sort(order) { calls.order = order; return this; },
+    limit(cap) { calls.limit = cap; return this; },
+    async lean() { return [movie(99, { createdAt: '2026-05-01' })]; },
+  };
+  const rows = await readBoundedTrailerCatalog({ movieModel: { find(filter) { calls.filter = filter; return query; } } });
+  assert.equal(rows.length, 1);
+  assert.deepEqual(calls.order, { createdAt: -1, id: -1 });
+  assert.equal(calls.limit, 600);
+});

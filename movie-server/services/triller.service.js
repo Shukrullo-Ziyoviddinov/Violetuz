@@ -139,37 +139,162 @@ const normalizeDescription = (value) => {
 };
 
 const TRILLER_LIST_TTL_MS = 30_000;
+const parseCatalogCap = () => {
+  const raw = Number(process.env.TRILLER_CATALOG_CAP);
+  if (Number.isInteger(raw) && raw >= 50 && raw <= 5000) return raw;
+  return 500;
+};
+const TRILLER_POOL_CAP = parseCatalogCap();
+const TRILLER_TARGETED_CAP = 80;
+const TRILLER_LIST_PROJECTION = {
+  _id: 0,
+  id: 1,
+  channelId: 1,
+  title: 1,
+  video: 1,
+  videoImg: 1,
+  trillerGenre: 1,
+  filterGenre: 1,
+  filterCountry: 1,
+  actors: 1,
+  franchiseMovieId: 1,
+  franchiseOrder: 1,
+  ageLimit: 1,
+  like: 1,
+  dislike: 1,
+  reytingImdb: 1,
+  reytingKinopoisk: 1,
+  duration: 1,
+  createdAt: 1,
+};
+
 let trillerListCache = null;
 let trillerListInflight = null;
+
+const normalizeIdList = (values = [], max = 50) => {
+  const seen = new Set();
+  const out = [];
+  for (const v of Array.isArray(values) ? values : []) {
+    const n = Number(v);
+    if (!Number.isSafeInteger(n) || n <= 0 || seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+    if (out.length >= max) break;
+  }
+  return out;
+};
+
+const normalizeActorVariants = (values = [], max = 25) => {
+  const seen = new Set();
+  const out = [];
+  for (const v of Array.isArray(values) ? values : []) {
+    const str = String(v ?? '').trim();
+    if (!str || seen.has(str)) continue;
+    seen.add(str);
+    out.push(str);
+    const num = Number(str);
+    if (Number.isSafeInteger(num) && num > 0 && String(num) === str) {
+      out.push(num);
+    }
+    if (seen.size >= max) break;
+  }
+  return out;
+};
 
 class TrillerService {
   invalidateCache() {
     trillerListCache = null;
   }
 
-  async getAll() {
+  async getBasePool(limit = TRILLER_POOL_CAP) {
+    const cap = Math.max(1, Math.min(5000, Number(limit) || TRILLER_POOL_CAP));
     const now = Date.now();
-    if (trillerListCache && now < trillerListCache.expiresAt) {
+    if (trillerListCache && trillerListCache.cap === cap && now < trillerListCache.expiresAt) {
       return trillerListCache.items;
     }
-    if (trillerListInflight) {
-      return trillerListInflight;
+    if (trillerListInflight && trillerListInflight.cap === cap) {
+      return trillerListInflight.promise;
     }
-    trillerListInflight = TrillerModel.find({})
-      .sort({ id: 1 })
+    const promise = TrillerModel.find({}, TRILLER_LIST_PROJECTION)
+      .sort({ createdAt: -1, id: -1 })
+      .limit(cap)
       .lean()
       .then((items) => {
         const clean = items.map(stripMongoId);
         trillerListCache = {
+          cap,
           items: clean,
           expiresAt: Date.now() + TRILLER_LIST_TTL_MS,
         };
         return clean;
       })
       .finally(() => {
-        trillerListInflight = null;
+        if (trillerListInflight && trillerListInflight.promise === promise) {
+          trillerListInflight = null;
+        }
       });
-    return trillerListInflight;
+    trillerListInflight = { cap, promise };
+    return promise;
+  }
+
+  async getAll() {
+    return this.getBasePool(TRILLER_POOL_CAP);
+  }
+
+  /**
+   * 10k+-safe candidate pool for recommendation-triller.
+   * Reads a bounded indexed base pool (newest TRILLER_POOL_CAP trillers).
+   * Only when the collection exceeds the cap does it run tiny targeted indexed
+   * queries for the viewer's recent movies and favorite actors so franchise seats
+   * and actor rotation never miss older trillers.
+   */
+  async getCandidatePool({ franchiseMovieIds = [], actorIds = [], limit = TRILLER_POOL_CAP } = {}) {
+    const cap = Math.max(1, Math.min(5000, Number(limit) || TRILLER_POOL_CAP));
+    const base = await this.getBasePool(cap);
+    if (base.length < cap) {
+      return base;
+    }
+
+    const movieIds = normalizeIdList(franchiseMovieIds, 20);
+    const actorVariants = normalizeActorVariants(actorIds, 20);
+    if (!movieIds.length && !actorVariants.length) {
+      return base;
+    }
+
+    const seen = new Set(base.map((item) => String(item.id)));
+    const orClauses = [];
+    if (movieIds.length) {
+      orClauses.push({ franchiseMovieId: { $in: movieIds } });
+    }
+    if (actorVariants.length) {
+      orClauses.push({ actors: { $in: actorVariants } });
+    }
+
+    const extra = await TrillerModel.find({ $or: orClauses }, TRILLER_LIST_PROJECTION)
+      .sort({ createdAt: -1, id: -1 })
+      .limit(TRILLER_TARGETED_CAP)
+      .lean();
+
+    if (!extra.length) return base;
+
+    const merged = [...base];
+    for (const doc of extra) {
+      const clean = stripMongoId(doc);
+      const key = String(clean.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(clean);
+    }
+    return merged;
+  }
+
+  async getByIds(ids = []) {
+    const cleanIds = normalizeIdList(ids, 50);
+    if (!cleanIds.length) return [];
+    const items = await TrillerModel.find({ id: { $in: cleanIds } }, TRILLER_LIST_PROJECTION)
+      .sort({ id: 1 })
+      .lean();
+    return items.map(stripMongoId);
   }
 
   async getById(id) {

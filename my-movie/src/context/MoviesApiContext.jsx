@@ -48,10 +48,11 @@ export const MoviesApiProvider = ({ children }) => {
   const onDemand = resources?.onDemand ?? home;
   const movieDetail = resources?.movieDetail === true || resources?.similarPage === true;
   const pagedMoviePage = resources?.pagedMoviePage === true;
+  const trendingPage = resources?.trendingPage === true;
   const isolatedRoute = resources?.isolatedRoute === true;
   const musicHome = resources?.musicHome === true;
   const fullCatalog = !onDemand || wants('movieCatalog');
-  const useFilterMetadata = pagedMoviePage && !fullCatalog;
+  const useFilterMetadata = pagedMoviePage && !trendingPage && !fullCatalog;
   const homeRequest = (run) => run();
   const moviesQuery = useQuery({
     queryKey: useFilterMetadata ? ['movie-filter-metadata'] : ['movies'],

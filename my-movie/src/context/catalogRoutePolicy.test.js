@@ -39,3 +39,15 @@ test.each(['/shorts', '/music/shorts'])('%s keeps catalog queries on demand with
   expect(policy.shortsRoute).toBe(true);
   expect(policy.initialKeys).toEqual([]);
 });
+
+test('recommended genre and trending routes stay on demand without eager full catalog', () => {
+  const genrePolicy = catalogRoutePolicy('/recommended', '?genre=action');
+  expect(genrePolicy.onDemand).toBe(true);
+  expect(genrePolicy.pagedMoviePage).toBe(true);
+  expect(genrePolicy.trendingPage).toBe(false);
+
+  const trendingPolicy = catalogRoutePolicy('/recommended/hozir-trendda');
+  expect(trendingPolicy.onDemand).toBe(true);
+  expect(trendingPolicy.pagedMoviePage).toBe(true);
+  expect(trendingPolicy.trendingPage).toBe(true);
+});

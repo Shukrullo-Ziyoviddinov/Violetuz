@@ -31,11 +31,11 @@ const createPersonalTasteService = ({ readCatalog, readAccountData, readMovieMet
 
 // Read-only wiring, loaded explicitly. Existing affinity/progress models are never updated.
 const accountPersonalTaste = async (userId, options) => {
-  const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { readBoundedTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { cachedRead } = require('./candidates.service');
   const { createPersonalTasteReader } = require('../repositories/personalTaste.read');
   const service = createPersonalTasteService({
-    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
+    readCatalog: () => cachedRead('catalog', readBoundedTrailerCatalog),
     readAccountData: createPersonalTasteReader({
       actionModel: require('../models/TrailerSignalAction.model'),
       trailerProgressModel: require('../models/TrailerProgressSession.model'),
@@ -47,23 +47,25 @@ const accountPersonalTaste = async (userId, options) => {
   return service.account(userId, options);
 };
 
-const readMoviePriorMetadataById = async () => {
+const readMoviePriorMetadataByIds = async (ids = []) => {
+  const cleanIds = [...new Set(
+    (Array.isArray(ids) ? ids : [])
+      .map(Number)
+      .filter((n) => Number.isSafeInteger(n) && n > 0)
+  )];
+  if (!cleanIds.length) return [];
   const Movie = require('../../models/Movie.model');
-  const rows = await Movie.find({})
+  return Movie.find({ id: { $in: cleanIds } })
     .select({ _id: 0, id: 1, filterGenre: 1, filterCountry: 1, actors: 1 })
     .lean();
-  return new Map((rows || []).map((row) => [Number(row.id), row]));
 };
 
 const guestPersonalTaste = async (history, options) => {
-  const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { readBoundedTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { cachedRead } = require('./candidates.service');
   const service = createPersonalTasteService({
-    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
-    readMovieMetadata: async (ids) => {
-      const byId = await cachedRead('moviePriorMetadata', readMoviePriorMetadataById);
-      return ids.map((id) => byId.get(Number(id))).filter(Boolean);
-    },
+    readCatalog: () => cachedRead('catalog', readBoundedTrailerCatalog),
+    readMovieMetadata: readMoviePriorMetadataByIds,
   });
   return service.guest(history, options);
 };

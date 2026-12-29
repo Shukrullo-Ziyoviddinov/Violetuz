@@ -154,6 +154,12 @@ const trillerSchema = new mongoose.Schema(
   }
 );
 
+trillerSchema.index({ createdAt: -1, id: -1 });
+trillerSchema.index({ franchiseMovieId: 1, franchiseOrder: 1, id: 1 });
+trillerSchema.index({ actors: 1, createdAt: -1 });
+trillerSchema.index({ filterGenre: 1, reytingImdb: -1, id: 1 });
+trillerSchema.index({ filterCountry: 1, reytingImdb: -1, id: 1 });
+
 trillerSchema.statics.getNextId = async function getNextId() {
   const last = await this.findOne({}, { id: 1 }).sort({ id: -1 }).lean();
   return (last?.id ?? 0) + 1;

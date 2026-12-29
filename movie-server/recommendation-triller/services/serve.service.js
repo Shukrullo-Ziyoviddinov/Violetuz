@@ -75,6 +75,7 @@ const accountRecentMovies = async (userId) => {
     watchedSeconds: { $gte: MIN_WATCHED_SECONDS },
   })
     .select({ movieId: 1, updatedAt: 1, _id: 0 })
+    .sort({ updatedAt: -1 })
     .lean();
 
   return (rows || [])
@@ -137,21 +138,29 @@ const serveTrillerList = async (input = {}) => {
   }
 
   const job = (async () => {
-    const videos = await trillerService.getAll();
     const account = hasAccount(input.userId);
 
-    const taste = account
-      ? await readTaste({ userId: input.userId })
-      : await readTaste({ localHistory: input.localHistory });
+    const [taste, completionById, recentMovies] = await Promise.all([
+      account
+        ? readTaste({ userId: input.userId })
+        : readTaste({ localHistory: input.localHistory }),
+      account ? accountCompletion(input.userId) : Promise.resolve(guestCompletion(input.videoProgress)),
+      account ? accountRecentMovies(input.userId) : Promise.resolve(guestRecentMovies(input.localHistory)),
+    ]);
 
     if (!taste || taste.ok === false) {
       throw badRequest(taste?.error || 'Did o‘qilmadi');
     }
 
-    const [completionById, recentMovies] = await Promise.all([
-      account ? accountCompletion(input.userId) : Promise.resolve(guestCompletion(input.videoProgress)),
-      account ? accountRecentMovies(input.userId) : Promise.resolve(guestRecentMovies(input.localHistory)),
-    ]);
+    const franchiseMovieIds = [...(recentMovies || [])]
+      .sort((a, b) => new Date(b?.watchedAt || 0).getTime() - new Date(a?.watchedAt || 0).getTime())
+      .map((row) => row.movieId);
+    const actorIds = [...(taste.actors || [])]
+      .sort((a, b) => (Number(b?.score) || 0) - (Number(a?.score) || 0))
+      .map((row) => row.actorId);
+    const videos = typeof trillerService.getCandidatePool === 'function'
+      ? await trillerService.getCandidatePool({ franchiseMovieIds, actorIds })
+      : await trillerService.getAll();
 
     const row = assembleTrillerRow({
       videos,

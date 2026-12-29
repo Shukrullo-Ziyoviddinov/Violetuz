@@ -323,17 +323,18 @@ export const fetchMonthlyTopMovies = async ({ limit, signal } = {}) => {
  *
  * @param {{ limit?: number, channelId?: string }} [opts]
  */
-export const fetchMostWatchedMovies = async ({ limit, channelId } = {}) => {
+export const fetchMostWatchedMovies = async ({ limit, channelId, hydrate = false, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));
   const channel = String(channelId || '').trim();
   if (channel) query.set('channelId', channel);
+  if (hydrate) query.set('hydrate', '1');
 
   const path = query.toString()
     ? `/recommendations/most-watched?${query.toString()}`
     : '/recommendations/most-watched';
 
-  const res = await recommendationsFetch(path);
+  const res = await recommendationsFetch(path, signal ? { signal } : {});
   const data = await parseJson(res);
   const movies = Array.isArray(data?.movies) ? data.movies : [];
 

@@ -252,9 +252,14 @@ movieSchema.statics.getNextId = async function getNextId() {
 
 movieSchema.index({ categoryName: 1, id: 1 });
 movieSchema.index({ actors: 1, id: 1 });
+movieSchema.index({ actors: 1, ratingImdb: -1, id: 1 });
+movieSchema.index({ filterGenre: 1, id: 1 });
+movieSchema.index({ filterCountry: 1, id: 1 });
+movieSchema.index({ movieStudios: 1, id: 1 });
 movieSchema.index({ rating: -1, createdAt: -1 });
 movieSchema.index({ createdAt: -1, rating: -1 });
 movieSchema.index({ 'trailersVideo.0': 1, id: 1 });
+movieSchema.index({ 'trailersVideo.0': 1, createdAt: -1, id: -1 });
 
 movieSchema.pre('validate', async function assignAutoId() {
   if (!this.isNew || this.id != null) {

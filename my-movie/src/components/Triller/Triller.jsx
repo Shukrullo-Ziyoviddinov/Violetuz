@@ -99,14 +99,6 @@ const Triller = ({ activeId }) => {
   const [sheetSnap, setSheetSnap] = useState(false);
 
   const hasActiveId = activeId != null && String(activeId) !== '';
-  const activeQuery = useQuery({
-    queryKey: ['triller-detail', String(activeId || '')],
-    queryFn: ({ signal }) => fetchTrillerById(activeId, signal),
-    enabled: hasActiveId,
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
-
   const getSideLimit = useCallback(() => SIDE_PAGE_SIZE, []);
   const {
     items: list = [],
@@ -125,11 +117,21 @@ const Triller = ({ activeId }) => {
     retryDelay: trillerRetryDelay,
   });
 
+  const resolvedActiveId = hasActiveId ? activeId : list[0]?.id ?? null;
+  const activeQuery = useQuery({
+    queryKey: ['triller-detail', String(resolvedActiveId || '')],
+    queryFn: ({ signal }) => fetchTrillerById(resolvedActiveId, signal),
+    enabled: resolvedActiveId != null && String(resolvedActiveId) !== '',
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
   const activeTriller = useMemo(() => {
     if (hasActiveId) {
       return activeQuery.data ?? null;
     }
-    return list[0] ?? null;
+    // Detail endpoint full description bilan kelgach list[0] ustiga birlashtiramiz.
+    return activeQuery.data ?? list[0] ?? null;
   }, [hasActiveId, activeQuery.data, list]);
 
   const isPending = hasActiveId

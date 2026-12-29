@@ -94,6 +94,7 @@ const LOADERS = {
     })
       .select({ _id: 0, id: 1, title: 1, homeImg: 1, ratingImdb: 1 })
       .sort({ ratingImdb: -1, id: 1 })
+      .limit(40)
       .lean(),
   movies: async (numId) =>
     Movie.find({ actors: { $in: actorIdVariants(numId) } })

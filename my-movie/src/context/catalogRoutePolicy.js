@@ -6,7 +6,9 @@ export function catalogRoutePolicy(pathname, search = '') {
   const similarPage = /^\/similar-movies\/[^/]+\/?$/i.test(pathname);
   const category = pathname.match(/^\/category\/([^/]+)\/?$/)?.[1];
   const studioPage = /^\/studio\/[^/]+\/?$/i.test(pathname);
-  const pagedMoviePage = (pathname === '/recommended' && !new URLSearchParams(search).get('genre')) ||
+  const trendingPage = /^\/recommended\/hozir-trendda\/?$/i.test(pathname);
+  const pagedMoviePage = pathname === '/recommended' ||
+    trendingPage ||
     category === 'topRated' || isPagedMovieCategory(category) || studioPage;
   const chatRoute = /^\/(?:messages\/?|chats\/[^/]+\/?|groups\/[^/]+\/?)$/i.test(pathname);
   const channelRoute = /^\/channel\/[^/]+\/?$/i.test(pathname);
@@ -27,5 +29,5 @@ export function catalogRoutePolicy(pathname, search = '') {
     ? ['musicHomeMeta']
     : [];
 
-  return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, shortsRoute, musicHome, musicMorePage, musicAlbumDetail, musicArtistDetail, onDemand, initialKeys };
+  return { home, movieDetail, similarPage, trendingPage, pagedMoviePage, isolatedRoute, actorDetail, shortsRoute, musicHome, musicMorePage, musicAlbumDetail, musicArtistDetail, onDemand, initialKeys };
 }

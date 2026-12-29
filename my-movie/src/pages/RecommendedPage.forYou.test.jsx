@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecommendedPage from './RecommendedPage';
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { fetchViewerHomeFeedPage } from '../api/homeFeedApi';
-import { fetchTopRatedMovieWindow } from '../api/moviesApi';
+import { fetchTopRatedMovieWindow, fetchCatalogMoviesWindow } from '../api/moviesApi';
 import { fetchCategoryRecommendationWindow, fetchViewerCategoryRecommendations } from '../api/recommendationsApi';
 
 let mockAuth;
@@ -19,6 +19,7 @@ const mockCatalog = {
   moviesLoading: false,
   sections: [],
 };
+let mockMostWatched = { movies: [], loading: false };
 const mockTrigger = { enabled: false, onLoadMore: () => {} };
 
 jest.mock('react-i18next', () => ({
@@ -40,7 +41,10 @@ jest.mock('../store/slices/userSlice', () => ({
 jest.mock('../api/homeFeedApi', () => ({
   fetchViewerHomeFeedPage: jest.fn(),
 }));
-jest.mock('../api/moviesApi', () => ({ fetchTopRatedMovieWindow: jest.fn() }));
+jest.mock('../api/moviesApi', () => ({
+  fetchTopRatedMovieWindow: jest.fn(),
+  fetchCatalogMoviesWindow: jest.fn(),
+}));
 jest.mock('../utils/localStorage/guestHistory/movieGuestHistory', () => ({
   getWatchHistory: () => [],
 }));
@@ -54,7 +58,7 @@ jest.mock('../hooks/useSimilarMovies', () => ({
   useSimilarMovies: () => ({ movies: [], isLoading: false }),
 }));
 jest.mock('../hooks/useMostWatchedMovies', () => ({
-  useMostWatchedMovies: () => ({ movies: [], loading: false }),
+  useMostWatchedMovies: () => mockMostWatched,
 }));
 jest.mock('../paged-list/useVisibleCount', () => ({
   useVisibleScreen: () => mockScreen,
@@ -125,6 +129,7 @@ beforeEach(() => {
   mockCatalog.allGenres = [];
   mockCatalog.sections = [];
   mockCatalog.moviesLoading = false;
+  mockMostWatched = { movies: [], loading: false };
   mockTrigger.enabled = false;
   mockTrigger.onLoadMore = () => {};
 });
@@ -214,17 +219,79 @@ test.each(['koreaDrama', 'kinolar', 'worldMovies', 'animations', 'turkishSeries'
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
 });
 
-test('a genre address keeps the catalog list', async () => {
+test('a genre address loads server-paged catalog windows without reading allMovies', async () => {
   mockRoute.search = '?genre=action';
   mockCatalog.allGenres = [{ filterGenre: 'action' }];
-  mockCatalog.allMovies = [
-    { id: 9, filterGenre: ['action'], title: { uz: 'A' }, rating: 7 },
-    { id: 4, filterGenre: ['drama'], title: { uz: 'D' }, rating: 7 },
-  ];
+  mockCatalog.allMovies = [];
+  mockVisibleMissing = 2;
+  fetchCatalogMoviesWindow
+    .mockResolvedValueOnce({
+      items: [{ id: 9, filterGenre: ['action'], title: { uz: 'A' }, homeImg: { uz: '/9.jpg' }, rating: 7 }],
+      nextOffset: 1,
+      hasMore: true,
+      total: 2,
+    })
+    .mockResolvedValueOnce({
+      items: [{ id: 14, filterGenre: ['action'], title: { uz: 'B' }, homeImg: { uz: '/14.jpg' }, rating: 8 }],
+      nextOffset: 2,
+      hasMore: false,
+      total: 2,
+    });
   const { wrapper } = wrapperFor();
   render(<RecommendedPage />, { wrapper });
   await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['9']));
+  expect(fetchCatalogMoviesWindow).toHaveBeenCalledWith(expect.objectContaining({
+    offset: 0,
+    limit: 8,
+    filters: expect.objectContaining({ genres: ['action'] }),
+  }));
   expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+
+  act(() => mockTrigger.onLoadMore());
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['9', '14']));
+  expect(fetchCatalogMoviesWindow).toHaveBeenCalledTimes(2);
+});
+
+test('hozir-trendda renders server-hydrated trending cards without allMovies', async () => {
+  mockRoute.pathname = '/recommended/hozir-trendda';
+  mockCatalog.allMovies = [];
+  mockMostWatched = {
+    loading: false,
+    movies: [
+      { id: 31, movieId: '31', title: { uz: 'Trend 1' }, homeImg: { uz: '/31.jpg' }, rating: 8 },
+      { id: 18, movieId: '18', title: { uz: 'Trend 2' }, homeImg: { uz: '/18.jpg' }, rating: 7 },
+    ],
+  };
+  const { wrapper } = wrapperFor();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['31', '18']));
+  expect(fetchViewerHomeFeedPage).not.toHaveBeenCalled();
+});
+
+test('leaving ?genre= for /recommended/hozir-trendda clears the genre filter', async () => {
+  mockRoute.pathname = '/recommended';
+  mockRoute.search = '?genre=action';
+  mockCatalog.allGenres = [{ filterGenre: 'action' }];
+  fetchCatalogMoviesWindow.mockResolvedValueOnce({
+    items: [{ id: 9, filterGenre: ['action'], title: { uz: 'A' }, homeImg: { uz: '/9.jpg' }, rating: 7 }],
+    nextOffset: 1,
+    hasMore: false,
+    total: 1,
+  });
+  mockMostWatched = {
+    loading: false,
+    movies: [
+      { id: 55, movieId: '55', filterGenre: ['drama'], title: { uz: 'Drama Trend' }, homeImg: { uz: '/55.jpg' }, rating: 9 },
+    ],
+  };
+  const { wrapper } = wrapperFor();
+  const { rerender } = render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['9']));
+
+  mockRoute.pathname = '/recommended/hozir-trendda';
+  mockRoute.search = '';
+  rerender(<RecommendedPage />);
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['55']));
 });
 
 test('family recommendations do not reuse the Korean ranking for the same viewer', async () => {

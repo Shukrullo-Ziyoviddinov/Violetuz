@@ -67,6 +67,23 @@ export const fetchTopRatedMovieWindow = async ({ offset, limit, version, filters
   return page;
 };
 
+export const fetchCatalogMoviesWindow = async ({ offset = 0, limit = 24, filters, signal } = {}) => {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (filters) query.set('filters', JSON.stringify(filters));
+  const result = await fetchJson(`${API_BASE_URL}/movies/window?${query}`, signal);
+  const page = result?.data;
+  if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.nextOffset) ||
+      typeof page.hasMore !== 'boolean') {
+    throw new Error('Invalid movies window response');
+  }
+  return {
+    items: normalizeMoviesPayload(page.items),
+    nextOffset: page.nextOffset,
+    hasMore: page.hasMore,
+    total: Number.isSafeInteger(page.total) ? page.total : page.nextOffset,
+  };
+};
+
 export const fetchMoviesByCategory = async (categoryName) => {
   const query = new URLSearchParams({ categoryName });
   const data = await fetchJson(`${API_BASE_URL}/movies?${query.toString()}`);

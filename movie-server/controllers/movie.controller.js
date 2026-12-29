@@ -66,8 +66,29 @@ const getTopRatedMovies = async (req, res) => {
   return sendSuccess(res, { data });
 };
 
+const getMoviesWindow = async (req, res) => {
+  let filters = {};
+  if (req.query.filters != null) {
+    try {
+      const parsed = JSON.parse(req.query.filters);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        filters = parsed;
+      }
+    } catch {
+      throw badRequest('Invalid movie filters');
+    }
+  }
+  const data = await movieService.getCatalogWindow({
+    offset: req.query.offset ?? 0,
+    limit: req.query.limit ?? 24,
+    filters,
+  });
+  return sendSuccess(res, { data });
+};
+
 module.exports = {
   getMovies,
+  getMoviesWindow,
   getMovieById,
   getMovieCastCounts,
   getMovieSoundtracks,

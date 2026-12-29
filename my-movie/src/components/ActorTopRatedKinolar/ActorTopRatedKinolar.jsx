@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useQuery } from '@tanstack/react-query';
 import { useActorsApi } from '../../context/ActorsApiContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
+import { fetchActorContentWindow } from '../../api/actorsApi';
 import ShowMoreButton from '../ShowMoreButton/ShowMoreButton';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
@@ -128,25 +129,27 @@ const ActorTopRatedCard = ({ movie, name, poster, ratingImdb, onOpen }) => {
 const ActorTopRatedKinolar = ({ actorId, items: externalItems, isLoading: externalLoading, sectionRef }) => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
-  const { allMovies, moviesLoading } = useMoviesApi();
   const { actorPageSectionLabels } = useActorsApi();
 
   const hasExternal = Array.isArray(externalItems);
+  const standaloneQuery = useQuery({
+    queryKey: ['actor-top-rated-standalone', String(actorId || '')],
+    enabled: !hasExternal && actorId != null && actorId !== '',
+    staleTime: 2 * 60_000,
+    retry: 1,
+    queryFn: ({ signal }) =>
+      fetchActorContentWindow(actorId, { kind: 'topRated', offset: 0, limit: 12, signal }),
+  });
 
   const list = useMemo(() => {
     if (hasExternal) return externalItems;
-    const aid = Number(actorId);
-    if (Number.isNaN(aid)) return [];
-    return [...allMovies]
-      .filter((m) => Array.isArray(m.actors) && m.actors.includes(aid))
-      .filter((m) => m.ratingImdb != null && Number(m.ratingImdb) > 0)
-      .sort((a, b) => Number(b.ratingImdb) - Number(a.ratingImdb));
-  }, [hasExternal, externalItems, actorId, allMovies]);
+    return Array.isArray(standaloneQuery.data?.items) ? standaloneQuery.data.items : [];
+  }, [hasExternal, externalItems, standaloneQuery.data]);
 
   const visible = useMemo(() => list.slice(0, TOP_RATED_VISIBLE_COUNT), [list]);
   const hasMore = list.length > TOP_RATED_VISIBLE_COUNT;
 
-  if (externalLoading !== undefined ? externalLoading : moviesLoading) {
+  if (externalLoading !== undefined ? externalLoading : standaloneQuery.isPending) {
     return <ActorTopRatedKinolarSkeleton sectionRef={sectionRef} />;
   }
 

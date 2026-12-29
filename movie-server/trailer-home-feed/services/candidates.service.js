@@ -48,12 +48,12 @@ const cachedRead = (key, fn) => {
 };
 
 const createDefaultCandidateService = (readProfile) => {
-  const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { readBoundedTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { computeTrailerTrending } = require('./trending.service');
   const { createExposureReader } = require('../repositories/trailerExposure.read');
   const readExposure = createExposureReader({ actionModel: require('../models/TrailerSignalAction.model') });
   return createCandidateService({
-    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
+    readCatalog: () => cachedRead('catalog', readBoundedTrailerCatalog),
     readProfile,
     readTrending: ({ nowMs }) => cachedRead('trending', () => computeTrailerTrending({ nowMs })),
     readExposure: (context) => cachedRead('exposure', () => readExposure(context)),

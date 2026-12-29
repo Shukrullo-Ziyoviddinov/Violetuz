@@ -29,7 +29,7 @@ const toEpochMs = (value) => {
 const rankAccountTrailerFeed = async (userId, options) => {
   if (!userId) throw new TypeError('Account identity is required');
   const { createPersonalTasteService } = require('./personalTaste.service');
-  const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { readBoundedTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { cachedRead } = require('./candidates.service');
   const { createPersonalTasteReader } = require('../repositories/personalTaste.read');
 
@@ -52,7 +52,7 @@ const rankAccountTrailerFeed = async (userId, options) => {
   };
 
   const tasteService = createPersonalTasteService({
-    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
+    readCatalog: () => cachedRead('catalog', readBoundedTrailerCatalog),
     readAccountData: (_uid, { nowMs }) => getSharedRaw(nowMs),
   });
 

@@ -26,11 +26,11 @@ const createTrendingService = ({ readCatalog, readAccounts, readTrustedGuests = 
 
 // Explicit on-demand entry point. No scheduled work, DB writes or registration on import.
 const computeTrailerTrending = async (options) => {
-  const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { readBoundedTrailerCatalog } = require('../repositories/trailerCatalog.read');
   const { cachedRead } = require('./candidates.service');
   const { createTrendReader } = require('../repositories/trailerTrend.read');
   const service = createTrendingService({
-    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
+    readCatalog: () => cachedRead('catalog', readBoundedTrailerCatalog),
     readTrustedGuests: require('../repositories/guestTrailerTrend.read').createGuestTrendReader({
       progressModel: require('../models/GuestTrailerProgressSession.model'),
     }),

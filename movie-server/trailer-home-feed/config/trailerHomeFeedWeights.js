@@ -17,6 +17,8 @@ const trailerHomeFeedWeights = {
     // First valid timestamp wins. Publication time is not the movie's release year.
     uploadedAtFields: ['createdAt', 'uploadedAt'],
     identityFields: ['movieId', 'trailerId'],
+    // Candidate pool ceiling for 10k+ catalogs: read newest N trailer-bearing movies.
+    maxCatalogMovies: 600,
   },
 
   feed: {
