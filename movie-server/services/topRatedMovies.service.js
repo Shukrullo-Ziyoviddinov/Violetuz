@@ -49,4 +49,4 @@ async function getTopRatedMovieWindow(request) {
   return readCategoryWindow(ranking, request);
 }
 
-module.exports = { getTopRatedMovieWindow, rankTopRatedMovies };
+module.exports = { getTopRatedMovieWindow, rankTopRatedMovies, loadTopRatedRanking };

@@ -40,7 +40,7 @@ const Home = () => {
       <Banner />
       <MovieStudio />
       <ForYouMovies />
-      <HomeTrailerRows>
+      <HomeTrailerRows deferSpread={showHomeMovieSkeletons}>
       {showHomeMovieSkeletons
         ? Array.from({ length: HOME_MOVIE_SKELETON_COUNT }, (_, index) => (
             <Movies
@@ -54,6 +54,14 @@ const Home = () => {
           ))
         : blocks.map((block, idx) => {
             if (block.type === 'shorts') {
+              if (idx === 0) {
+                return (
+                  <HomeShorts
+                    key={`shorts-${block.variant || idx}`}
+                    variant={block.variant}
+                  />
+                );
+              }
               return (
                 <DeferredHomeBlock key={`shorts-${block.variant || idx}`}>
                   <HomeShorts variant={block.variant} />

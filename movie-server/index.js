@@ -37,9 +37,11 @@ const startServer = async () => {
       const { buildGuestHomeFeed } = require('./home-feed/services/guestFeed.service');
       const { rankGuestTrailerFeed } = require('./trailer-home-feed/services/finalRanking.service');
       const { trailerHomeFeedWeights } = require('./trailer-home-feed/config/trailerHomeFeedWeights');
+      const { loadTopRatedRanking } = require('./services/topRatedMovies.service');
       Promise.allSettled([
         buildGuestHomeFeed({ localHistory: [] }),
         rankGuestTrailerFeed({}, { limit: trailerHomeFeedWeights.feed.size }),
+        loadTopRatedRanking(),
       ]).catch(() => {});
     }, 3_000);
     if (typeof warmTimer.unref === 'function') warmTimer.unref();

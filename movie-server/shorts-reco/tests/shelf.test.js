@@ -130,6 +130,27 @@ const main = async () => {
   assert.equal(hidden.items.some((item) => item.shortId === 'movieShorts:3'), false);
   assert.equal(hidden.items[0].shortId, 'movieShorts:1');
 
+  let catalogReads = 0;
+  const cachedShelf = createShelfService({
+    catalogRepo: {
+      async findMatching(filter) {
+        catalogReads += 1;
+        return docs.filter((doc) => doc.type === filter.type);
+      },
+    },
+    watchRepo: { async listByUser() { return watches; } },
+    profileRepo: { async findByUserId() { return profile; } },
+    statsRepo: { async listTop() { return []; } },
+  });
+  const block0 = await cachedShelf.serveShelf({ userId: 'user-1', type: 'movieShorts', block: 0, limit: 1, now });
+  const block1 = await cachedShelf.serveShelf({ userId: 'user-1', type: 'movieShorts', block: 1, limit: 1, now });
+  assert.equal(catalogReads, 1);
+  assert.equal(block0.items[0].shortId, 'movieShorts:2');
+  assert.equal(block1.items[0].shortId, 'movieShorts:1');
+  cachedShelf.invalidateUser('user-1');
+  await cachedShelf.serveShelf({ userId: 'user-1', type: 'movieShorts', block: 0, limit: 1, now });
+  assert.equal(catalogReads, 2);
+
   console.log('ok shelf');
 };
 

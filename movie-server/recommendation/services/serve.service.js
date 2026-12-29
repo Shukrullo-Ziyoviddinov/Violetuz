@@ -87,6 +87,44 @@ const evaluateUserCacheStale = ({
   return { stale: false, reason: null };
 };
 
+const TRENDING_STAMP_TTL_MS = 30_000;
+const STALE_WINDOW_TTL_MS = 10 * 60_000;
+const MAX_STALE_WINDOWS = 300;
+const trendingStampCache = new Map();
+const precomputeInflight = new Map();
+const staleWindowSnapshots = new Map();
+
+const rememberStaleWindow = (key, items) => {
+  if (!Array.isArray(items) || !items.length) return;
+  if (!staleWindowSnapshots.has(key) && staleWindowSnapshots.size >= MAX_STALE_WINDOWS) {
+    const oldest = staleWindowSnapshots.keys().next().value;
+    if (oldest !== undefined) staleWindowSnapshots.delete(oldest);
+  }
+  staleWindowSnapshots.set(key, {
+    items,
+    expiresAt: Date.now() + STALE_WINDOW_TTL_MS,
+  });
+};
+
+const readStaleWindow = (key) => {
+  const hit = staleWindowSnapshots.get(key);
+  if (!hit) return null;
+  if (Date.now() >= hit.expiresAt) {
+    staleWindowSnapshots.delete(key);
+    return null;
+  }
+  return hit.items;
+};
+
+const readCategoryTrendingUpdatedAtCached = async (category) => {
+  const now = Date.now();
+  const hit = trendingStampCache.get(category);
+  if (hit && now < hit.expiresAt) return hit.value;
+  const value = await getCategoryTrendingUpdatedAt(category);
+  trendingStampCache.set(category, { value, expiresAt: now + TRENDING_STAMP_TTL_MS });
+  return value;
+};
+
 /**
  * User recommendation cache eskirganmi?
  *
@@ -104,7 +142,7 @@ const isUserRecommendationCacheStale = async (
 ) => {
   let trendingUpdatedAt = null;
   if (weights.trending?.invalidateUserCacheWhenNewer !== false) {
-    trendingUpdatedAt = await getCategoryTrendingUpdatedAt(category);
+    trendingUpdatedAt = await readCategoryTrendingUpdatedAtCached(category);
   }
   return evaluateUserCacheStale({
     cacheGeneratedAt,
@@ -131,6 +169,7 @@ const getRecommendationsByCategory = async (params) => {
   const limit = Math.max(1, Math.min(Number(params.limit) || scoringWeights.topN, scoringWeights.topN));
   const hydrate = params.hydrate !== false;
   const lazy = params.lazy === true || params.lazy === 'true' || params.lazy === '1';
+  const staleWhileRevalidate = params.staleWhileRevalidate === true;
 
   if (!userId) {
     throw badRequest('userId majburiy (auth)');
@@ -148,7 +187,7 @@ const getRecommendationsByCategory = async (params) => {
     generatedAt = rows[0]?.generatedAt || null;
     const freshness = await isUserRecommendationCacheStale(category, generatedAt);
     if (freshness.stale) {
-      if (lazy) {
+      if (lazy || staleWhileRevalidate) {
         // Stale-while-revalidate: eski ro‘yxatni qaytar, fonada yangila
         enqueuePrecomputeRecommendations({ userId, category });
         queuedRefresh = true;
@@ -170,9 +209,17 @@ const getRecommendationsByCategory = async (params) => {
       rows = [];
       queuedRefresh = true;
     } else {
-      const computed = await precomputeUserCategoryRecommendations(userId, category, {
-        topN: scoringWeights.topN,
-      });
+      const inflightKey = `${String(userId)}:${category}`;
+      let pending = precomputeInflight.get(inflightKey);
+      if (!pending) {
+        pending = precomputeUserCategoryRecommendations(userId, category, {
+          topN: scoringWeights.topN,
+        }).finally(() => {
+          precomputeInflight.delete(inflightKey);
+        });
+        precomputeInflight.set(inflightKey, pending);
+      }
+      const computed = await pending;
       source =
         computed.source === 'blended_cold_start' || computed.source === 'cold_start'
           ? 'cold_start'
@@ -193,6 +240,12 @@ const getRecommendationsByCategory = async (params) => {
     rank: row.rank,
   }));
 
+  const windowKey = `${String(userId)}:${category}`;
+  if (source === 'cache_stale' && items.length) {
+    rememberStaleWindow(windowKey, items);
+  }
+  const previousStaleItems = readStaleWindow(windowKey);
+
   /** @type {Object} */
   const result = {
     userId: String(userId),
@@ -201,6 +254,7 @@ const getRecommendationsByCategory = async (params) => {
     generatedAt,
     queuedRefresh,
     items,
+    ...(previousStaleItems ? { previousStaleItems } : {}),
   };
 
   if (hydrate && items.length) {

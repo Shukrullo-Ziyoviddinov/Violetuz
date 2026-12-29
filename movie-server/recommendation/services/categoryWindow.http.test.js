@@ -242,3 +242,64 @@ test('legacy category requests keep their response and paged categories use thei
     delete require.cache[require.resolve('../controllers')];
   }
 });
+
+test('background SWR refresh does not break an active horizontal scroll version, while unknown versions still 409', async () => {
+  const accountService = require('./serve.service');
+  const windowService = require('./categoryWindow.service');
+  const originalAccount = accountService.getRecommendationsByCategory;
+  const originalWindow = windowService.readCategoryWindow;
+
+  let currentIds = [10, 20, 30];
+  let previousIds = null;
+  accountService.getRecommendationsByCategory = async (params) => ({
+    category: params.category,
+    items: currentIds.map((id) => ({ movieId: String(id) })),
+    ...(previousIds ? { previousStaleItems: previousIds.map((id) => ({ movieId: String(id) })) } : {}),
+  });
+  windowService.readCategoryWindow = (ranking, request) => originalWindow(
+    ranking, request, async (ids) => ids.map((id) => ({ id: Number(id) }))
+  );
+
+  delete require.cache[require.resolve('../controllers')];
+  const { getByCategory } = require('../controllers');
+  const app = express();
+  app.get('/:category', (req, res, next) => {
+    req.authUser = { _id: 'swr-user' };
+    return getByCategory(req, res, next);
+  });
+  app.use((error, _req, res, _next) => res.status(error.status || 500).json({ message: error.message }));
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    const page1 = (await (await fetch(`${base}/koreaDrama?offset=0&limit=1`)).json()).data;
+    assert.deepEqual(page1.movies.map((m) => m.id), [10]);
+
+    // Simulate background SWR precompute updating DB from [10,20,30] -> [30,10,20]
+    previousIds = [10, 20, 30];
+    currentIds = [30, 10, 20];
+
+    // Active horizontal scroll with page1.version continues seamlessly from [10,20,30]
+    const page2 = await fetch(`${base}/koreaDrama?offset=1&limit=2&version=${page1.version}`);
+    assert.equal(page2.status, 200);
+    const page2Data = (await page2.json()).data;
+    assert.deepEqual(page2Data.movies.map((m) => m.id), [20, 30]);
+
+    // Truly unknown version still returns 409
+    const unknown = await fetch(`${base}/koreaDrama?offset=1&limit=1&version=unknown-version`);
+    assert.equal(unknown.status, 409);
+
+    // Fresh F5 load (offset=0, no version) gets the updated [30,10,20] ranking
+    const freshLoad = (await (await fetch(`${base}/koreaDrama?offset=0&limit=2`)).json()).data;
+    assert.deepEqual(freshLoad.movies.map((m) => m.id), [30, 10]);
+  } finally {
+    await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+    accountService.getRecommendationsByCategory = originalAccount;
+    windowService.readCategoryWindow = originalWindow;
+    delete require.cache[require.resolve('../controllers')];
+  }
+});

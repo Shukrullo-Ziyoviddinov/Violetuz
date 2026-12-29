@@ -41,8 +41,15 @@ const createShortsRecoModule = (options = {}) => {
   const feed = createFeedService({ connection, logger });
   const shelf = createShelfService({ connection, logger });
   const hydrate = createHydrator(connection, logger);
+  const ingestAndInvalidate = async (input) => {
+    const out = await watchEvents.ingest(input);
+    if (out && out.status === 'recorded') {
+      shelf.invalidateUser(input && input.userId);
+    }
+    return out;
+  };
   const handlers = createHttpHandlers({
-    ingest: (input) => watchEvents.ingest(input),
+    ingest: ingestAndInvalidate,
     serveFeed: (input) => feed.serveFeed(input),
     serveShelf: (input) => shelf.serveShelf(input),
     servePage: (input) => shelf.servePage(input),
@@ -72,7 +79,7 @@ const createShortsRecoModule = (options = {}) => {
     },
     stopCatalogSync: () => sync.stop(),
     runCatalogSync: () => sync.runOnce(),
-    ingestEvent: (input) => watchEvents.ingest(input),
+    ingestEvent: ingestAndInvalidate,
     serveFeed: (input) => feed.serveFeed(input),
     serveShelf: (input) => shelf.serveShelf(input),
     servePage: (input) => shelf.servePage(input),

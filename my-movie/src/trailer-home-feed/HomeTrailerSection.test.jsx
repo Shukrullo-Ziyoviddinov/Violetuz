@@ -117,6 +117,18 @@ test('one ranked page is read in windows and the four blocks keep that order', a
   expect([...container.children].filter((node) => node.hasAttribute('data-trailer-block')).map((node) => [...container.children].indexOf(node))).toEqual([0, 3, 6, 9]);
 });
 
+test('deferSpread mounts only the lead trailer row while Home layout skeletons are shown', async () => {
+  mockAuth = { ready: true, logged: false };
+  const items = Array.from({ length: 40 }, (_, index) => ({ key: `${index + 1}-1`, movieId: index + 1, id: 1, title: `Trailer ${index + 1}` }));
+  fetchTrailerFeedPage.mockImplementation(sliceMock(items));
+  const { container } = renderFeed(<TrailerFeedProvider><HomeTrailerRows deferSpread>
+    {Array.from({ length: 3 }, (_, index) => <div key={index} data-movie-row={index}>Skeleton</div>)}
+  </HomeTrailerRows></TrailerFeedProvider>);
+  await screen.findByText('Trailer 10');
+  expect(fetchTrailerFeedPage).toHaveBeenCalledTimes(1);
+  expect(container.querySelectorAll('[data-trailer-block]')).toHaveLength(1);
+});
+
 test('lead row asks for the visible slice, then the next slice, and stops at ten', async () => {
   mockVisible = 4;
   mockAuth = { ready: true, logged: false };

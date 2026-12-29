@@ -93,6 +93,17 @@ const getMostWatchedMovies = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: result });
 });
 
+const readWindowWithSwrFallback = async (result, request) => {
+  try {
+    return await readCategoryWindow(result, request);
+  } catch (err) {
+    if (err?.status === 409 && request?.version && Array.isArray(result?.previousStaleItems)) {
+      return readCategoryWindow({ ...result, items: result.previousStaleItems }, request);
+    }
+    throw err;
+  }
+};
+
 /**
  * GET /api/recommendations/:category?limit=
  * userId faqat auth session dan — query orqali boshqa user o‘qib bo‘lmaydi.
@@ -113,9 +124,12 @@ const getByCategory = asyncHandler(async (req, res) => {
     limit: paged ? undefined : req.query?.limit,
     hydrate: !paged && req.query?.hydrate !== 'false',
     lazy: paged ? false : req.query?.lazy,
+    staleWhileRevalidate: paged,
   });
 
-  return sendSuccess(res, { data: paged ? await readCategoryWindow(result, { ...req.query, filters }) : result });
+  return sendSuccess(res, {
+    data: paged ? await readWindowWithSwrFallback(result, { ...req.query, filters }) : result,
+  });
 });
 
 /**
@@ -132,7 +146,9 @@ const postGuestByCategory = asyncHandler(async (req, res) => {
     hydrate: !paged && req.body?.hydrate !== false && req.query?.hydrate !== 'false',
   });
 
-  return sendSuccess(res, { data: paged ? await readCategoryWindow(result, req.body) : result });
+  return sendSuccess(res, {
+    data: paged ? await readWindowWithSwrFallback(result, req.body) : result,
+  });
 });
 
 /**

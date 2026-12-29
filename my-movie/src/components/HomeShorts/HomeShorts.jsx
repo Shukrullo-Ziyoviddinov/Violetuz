@@ -187,7 +187,7 @@ const HomeShorts = ({ variant = 'primary', source = 'movie' }) => {
           onVisibleSlots={canPage ? notifyNearEnd : undefined}
         >
           {showSectionSkeleton
-            ? renderSkeletons(isMovieHome ? ids.length || 1 : HOME_SHORTS_SKELETON_COUNT, true)
+            ? renderSkeletons(isMovieHome ? ids.length || HOME_SHORTS_SKELETON_COUNT : HOME_SHORTS_SKELETON_COUNT, true)
             : displayedShorts.map((item, index) => {
                 return (
                   <Link

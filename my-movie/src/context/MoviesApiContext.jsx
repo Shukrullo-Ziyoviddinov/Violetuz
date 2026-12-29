@@ -12,6 +12,33 @@ import { resolveShortsWithMovies } from '../utils/resolveShortsWithMovies';
 import { useHomeResources } from './HomeResourcesContext';
 
 const MoviesApiContext = createContext(null);
+const MOVIE_SECTIONS_LAYOUT_KEY = 'violet_movie_sections_layout_v1';
+const HOME_CONTENT_LAYOUT_KEY = 'violet_home_content_layout_v1';
+
+const readLayoutSnapshot = (storageKey) => {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const writeLayoutSnapshot = (storageKey, list) => {
+  if (typeof window === 'undefined' || !Array.isArray(list)) return;
+  try {
+    if (list.length === 0) {
+      window.localStorage.removeItem(storageKey);
+    } else {
+      window.localStorage.setItem(storageKey, JSON.stringify(list));
+    }
+  } catch {
+    /* ignore quota errors */
+  }
+};
 
 export const MoviesApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
@@ -39,14 +66,24 @@ export const MoviesApiProvider = ({ children }) => {
   const sectionsQuery = useQuery({
     queryKey: ['movie-sections'],
     enabled: !movieDetail && !isolatedRoute,
-    queryFn: ({ signal }) => homeRequest(() => fetchMovieSections({ signal }), signal, -3),
+    placeholderData: () => readLayoutSnapshot(MOVIE_SECTIONS_LAYOUT_KEY),
+    queryFn: async ({ signal }) => {
+      const list = await homeRequest(() => fetchMovieSections({ signal }), signal, -3);
+      writeLayoutSnapshot(MOVIE_SECTIONS_LAYOUT_KEY, list);
+      return list;
+    },
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const homeContentQuery = useQuery({
     queryKey: ['home-content'],
     enabled: !movieDetail && !pagedMoviePage && !isolatedRoute,
-    queryFn: ({ signal }) => homeRequest(() => fetchHomeContent({ signal }), signal, -3),
+    placeholderData: () => readLayoutSnapshot(HOME_CONTENT_LAYOUT_KEY),
+    queryFn: async ({ signal }) => {
+      const list = await homeRequest(() => fetchHomeContent({ signal }), signal, -3);
+      writeLayoutSnapshot(HOME_CONTENT_LAYOUT_KEY, list);
+      return list;
+    },
     staleTime: 5 * 60_000,
     retry: 1,
   });

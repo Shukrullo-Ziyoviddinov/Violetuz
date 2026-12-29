@@ -21,18 +21,64 @@ const candidatesForProfile = ({ profile, ...context }) => {
   return createDefaultCandidateService(async () => profile).collect(context);
 };
 
+const toEpochMs = (value) => {
+  if (value == null) return NaN;
+  return value instanceof Date ? value.getTime() : new Date(value).getTime();
+};
+
 const rankAccountTrailerFeed = async (userId, options) => {
   if (!userId) throw new TypeError('Account identity is required');
-  const { accountPersonalTaste } = require('./personalTaste.service');
-  const { createRepetitionReader } = require('../repositories/repetition.read');
-  const read = createRepetitionReader({
-    progressModel: require('../models/TrailerProgressSession.model'),
+  const { createPersonalTasteService } = require('./personalTaste.service');
+  const { readTrailerCatalog } = require('../repositories/trailerCatalog.read');
+  const { cachedRead } = require('./candidates.service');
+  const { createPersonalTasteReader } = require('../repositories/personalTaste.read');
+
+  const readAccountData = createPersonalTasteReader({
     actionModel: require('../models/TrailerSignalAction.model'),
+    trailerProgressModel: require('../models/TrailerProgressSession.model'),
     reactionModel: require('../../models/UserReaction.model'),
+    movieAffinityModel: require('../../recommendation/models/UserAffinity.model'),
+    movieProgressModel: require('../../recommendation/models/UserMovieProgress.model'),
   });
+
+  // Read account history collections once per ranking call instead of querying
+  // TrailerProgressSession, TrailerSignalAction, and UserReaction twice.
+  let sharedRawPromise = null;
+  const getSharedRaw = (nowMs) => {
+    if (!sharedRawPromise) {
+      sharedRawPromise = readAccountData(userId, { nowMs });
+    }
+    return sharedRawPromise;
+  };
+
+  const tasteService = createPersonalTasteService({
+    readCatalog: () => cachedRead('catalog', readTrailerCatalog),
+    readAccountData: (_uid, { nowMs }) => getSharedRaw(nowMs),
+  });
+
+  const readHistory = async ({ nowMs }) => {
+    const raw = await getSharedRaw(nowMs);
+    const impressionMinMs = nowMs - trailerHomeFeedWeights.repetition.impressionLookbackHours * 3600_000;
+    const dislikeMinMs = nowMs - trailerHomeFeedWeights.repetition.dislikedCooldownDays * 86400_000;
+    return {
+      sessions: raw.sessions || [],
+      actions: (raw.actions || []).filter((row) => {
+        if (row?.type !== 'impression') return false;
+        const ms = toEpochMs(row.occurredAt);
+        return ms >= impressionMinMs && ms <= nowMs;
+      }),
+      reactions: (raw.reactions || []).filter((row) => {
+        if (row?.type !== 'movieTriller') return false;
+        const ms = toEpochMs(row.updatedAt);
+        return ms >= dislikeMinMs && ms <= nowMs;
+      }),
+    };
+  };
+
   return createFinalRankingService({
-    readProfile: ({ nowMs }) => accountPersonalTaste(userId, { nowMs }),
-    readHistory: (context) => read(userId, context), collectCandidates: candidatesForProfile,
+    readProfile: ({ nowMs }) => tasteService.account(userId, { nowMs }),
+    readHistory,
+    collectCandidates: candidatesForProfile,
   }).rank(options);
 };
 

@@ -7,6 +7,7 @@
 
 'use strict';
 
+const { createHash } = require('node:crypto');
 const { scoringWeights } = require('../config/scoringWeights');
 const { hasPersonalizationSignal } = require('./scoring.service');
 const { scoreMoviesBlended } = require('./blending.service');
@@ -21,8 +22,20 @@ const { badRequest } = require('../../utils/errors');
 
 const COLD_GUEST_CATEGORY_TTL_MS = 3 * 60 * 1000;
 const COLD_GUEST_CATEGORY_STALE_MS = 15 * 60 * 1000;
+const WARM_GUEST_CATEGORY_TTL_MS = 60 * 1000;
+const WARM_GUEST_CATEGORY_STALE_MS = 5 * 60 * 1000;
+const MAX_GUEST_CATEGORY_CACHE = 250;
+const GUEST_STALE_WINDOW_TTL_MS = 10 * 60 * 1000;
 const coldCategoryCache = new Map();
 const coldCategoryInflight = new Map();
+const previousGuestSnapshots = new Map();
+
+const buildGuestCategoryCacheKey = (category, limit, hydrate, events) => {
+  const base = `${category}:${limit}:${hydrate ? 1 : 0}`;
+  if (!events.length) return `cold:${base}`;
+  const sig = createHash('sha1').update(JSON.stringify(events)).digest('hex');
+  return `warm:${base}:${sig}`;
+};
 
 /**
  * POST /api/recommendations/:category/guest
@@ -52,7 +65,8 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
     throw badRequest(preview.error);
   }
 
-  const cacheKey = preview.events.length === 0 ? `${category}:${limit}:${hydrate ? 1 : 0}` : null;
+  const isColdGuest = preview.events.length === 0;
+  const cacheKey = buildGuestCategoryCacheKey(category, limit, hydrate, preview.events);
 
   const compute = async () => {
 
@@ -133,10 +147,25 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
 
   if (cacheKey) {
     const now = Date.now();
+    const existing = coldCategoryCache.get(cacheKey);
+    if (existing?.value?.items?.length) {
+      if (!previousGuestSnapshots.has(cacheKey) && previousGuestSnapshots.size >= MAX_GUEST_CATEGORY_CACHE) {
+        const oldestSnap = previousGuestSnapshots.keys().next().value;
+        if (oldestSnap !== undefined) previousGuestSnapshots.delete(oldestSnap);
+      }
+      previousGuestSnapshots.set(cacheKey, {
+        items: existing.value.items,
+        expiresAt: now + GUEST_STALE_WINDOW_TTL_MS,
+      });
+    }
+    if (!coldCategoryCache.has(cacheKey) && coldCategoryCache.size >= MAX_GUEST_CATEGORY_CACHE) {
+      const oldest = coldCategoryCache.keys().next().value;
+      if (oldest !== undefined) coldCategoryCache.delete(oldest);
+    }
     coldCategoryCache.set(cacheKey, {
       value: result,
-      expiresAt: now + COLD_GUEST_CATEGORY_TTL_MS,
-      staleUntil: now + COLD_GUEST_CATEGORY_STALE_MS,
+      expiresAt: now + (isColdGuest ? COLD_GUEST_CATEGORY_TTL_MS : WARM_GUEST_CATEGORY_TTL_MS),
+      staleUntil: now + (isColdGuest ? COLD_GUEST_CATEGORY_STALE_MS : WARM_GUEST_CATEGORY_STALE_MS),
     });
   }
 
@@ -158,9 +187,14 @@ const getGuestRecommendationsByCategory = async (params = {}) => {
       if (nowMs >= hit.expiresAt) {
         refresh().catch(() => {});
       }
-      return hit.value;
+      const prevSnap = previousGuestSnapshots.get(cacheKey);
+      const previousStaleItems = prevSnap && nowMs < prevSnap.expiresAt ? prevSnap.items : undefined;
+      return previousStaleItems ? { ...hit.value, previousStaleItems } : hit.value;
     }
-    return refresh();
+    const fresh = await refresh();
+    const prevSnap = previousGuestSnapshots.get(cacheKey);
+    const previousStaleItems = prevSnap && Date.now() < prevSnap.expiresAt ? prevSnap.items : undefined;
+    return previousStaleItems ? { ...fresh, previousStaleItems } : fresh;
   }
 
   return compute();

@@ -91,6 +91,8 @@ const cardOf = (doc) => {
  */
 const PAGE_CACHE_TTL_MS = 60_000;
 const PAGE_CACHE_MAX = 100;
+const SHELF_CACHE_TTL_MS = 60_000;
+const SHELF_CACHE_MAX = 200;
 
 const createShelfService = (options = {}) => {
   const catalog = options.catalogRepo || createCatalogRepo(options.connection);
@@ -98,6 +100,8 @@ const createShelfService = (options = {}) => {
   const profiles = options.profileRepo || createProfileRepo(options.connection);
   const stats = options.statsRepo || createStatsRepo(options.connection);
   const pageCache = new Map();
+  const shelfCache = new Map();
+  const shelfInflight = new Map();
 
   const rememberPage = (key, ordered, nowMs) => {
     if (pageCache.size >= PAGE_CACHE_MAX) {
@@ -107,43 +111,82 @@ const createShelfService = (options = {}) => {
     pageCache.set(key, { ordered, expiresAt: nowMs + PAGE_CACHE_TTL_MS });
   };
 
+  const rememberShelf = (key, picked, nowMs) => {
+    if (!shelfCache.has(key) && shelfCache.size >= SHELF_CACHE_MAX) {
+      const oldest = shelfCache.keys().next().value;
+      if (oldest !== undefined) shelfCache.delete(oldest);
+    }
+    shelfCache.set(key, { picked, expiresAt: nowMs + SHELF_CACHE_TTL_MS });
+  };
+
+  const invalidateUser = (userId) => {
+    const prefix = `${userId ? String(userId) : 'guest'}:`;
+    pageCache.delete(userId ? String(userId) : 'guest');
+    for (const key of shelfCache.keys()) {
+      if (key.startsWith(prefix)) shelfCache.delete(key);
+    }
+  };
+
   return {
+    invalidateUser,
+
     /**
      * @param {{ userId?: string|null, type: string, block?: number, limit?: number, now?: Date }} input
      */
     async serveShelf(input) {
       const request = input || {};
       const clock = request.now || new Date();
+      const nowMs = clock.getTime();
       const userId = request.userId ? String(request.userId) : null;
       const block = request.block || 0;
       const limit = request.limit || config.shelfBlockSize;
-      const watchList = userId
-        ? await watchesRepo.listByUser(userId, config.watchStateReadLimit)
-        : [];
-      const warm = Boolean(userId) && watchList.length >= config.coldStartMinViews;
-      const stored = warm ? await profiles.findByUserId(userId) : null;
-      const profile = warm
-        ? hydrateProfile(stored, userId, clock)
-        : emptyProfile(userId || 'guest', clock);
-      const watchMap = new Map(watchList.map((row) => [row.shortId, row]));
-      const docs = await catalog.findMatching(
-        { type: request.type },
-        config.shelfReadLimit,
-        { catalogAddedAt: -1, shortId: 1 }
-      );
-      const statRows = await stats.listTop(config.shelfReadLimit);
-      const statsByShortId = new Map(statRows.map((row) => [row.shortId, row]));
-      const ranked = rankDocs(
-        (docs || []).filter((doc) => doc && seenStatus(watchMap.get(doc.shortId), clock) === 'unseen'),
-        profile,
-        statsByShortId,
-        clock
-      );
+      const cacheKey = `${userId || 'guest'}:${request.type}`;
+      const hit = shelfCache.get(cacheKey);
+
+      let picked;
+      if (hit && nowMs >= hit.expiresAt - SHELF_CACHE_TTL_MS && nowMs < hit.expiresAt) {
+        picked = hit.picked;
+      } else {
+        let pending = shelfInflight.get(cacheKey);
+        if (!pending) {
+          pending = (async () => {
+            const [watchList, docs, statRows] = await Promise.all([
+              userId ? watchesRepo.listByUser(userId, config.watchStateReadLimit) : Promise.resolve([]),
+              catalog.findMatching(
+                { type: request.type },
+                config.shelfReadLimit,
+                { catalogAddedAt: -1, shortId: 1 }
+              ),
+              stats.listTop(config.shelfReadLimit),
+            ]);
+            const warm = Boolean(userId) && watchList.length >= config.coldStartMinViews;
+            const stored = warm ? await profiles.findByUserId(userId) : null;
+            const profile = warm
+              ? hydrateProfile(stored, userId, clock)
+              : emptyProfile(userId || 'guest', clock);
+            const watchMap = new Map(watchList.map((row) => [row.shortId, row]));
+            const statsByShortId = new Map(statRows.map((row) => [row.shortId, row]));
+            const ranked = rankDocs(
+              (docs || []).filter((doc) => doc && seenStatus(watchMap.get(doc.shortId), clock) === 'unseen'),
+              profile,
+              statsByShortId,
+              clock
+            );
+            const mixed = mixNeighbors(ranked);
+            rememberShelf(cacheKey, mixed, nowMs);
+            return mixed;
+          })().finally(() => {
+            shelfInflight.delete(cacheKey);
+          });
+          shelfInflight.set(cacheKey, pending);
+        }
+        picked = await pending;
+      }
 
       return {
         type: request.type,
         block,
-        items: sliceBlock(ranked, block, limit).map(cardOf),
+        items: picked.slice(block * limit, (block + 1) * limit).map(cardOf),
       };
     },
 

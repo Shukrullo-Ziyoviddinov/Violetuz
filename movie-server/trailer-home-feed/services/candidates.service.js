@@ -14,13 +14,19 @@ const createCandidateService = ({ readCatalog, readProfile, readTrending, readEx
 });
 
 const SNAPSHOT_TTL_MS = 2 * 60 * 1000;
+const SNAPSHOT_STALE_MS = 14 * 60 * 1000;
 const snapshotCache = new Map();
 const snapshotInflight = new Map();
 
 const refreshSnapshot = (key, fn) => {
   if (snapshotInflight.has(key)) return snapshotInflight.get(key);
   const pending = Promise.resolve().then(fn).then((value) => {
-    snapshotCache.set(key, { value, expiresAt: Date.now() + SNAPSHOT_TTL_MS });
+    const now = Date.now();
+    snapshotCache.set(key, {
+      value,
+      expiresAt: now + SNAPSHOT_TTL_MS,
+      staleUntil: now + SNAPSHOT_STALE_MS,
+    });
     return value;
   }).finally(() => {
     snapshotInflight.delete(key);
@@ -32,7 +38,7 @@ const refreshSnapshot = (key, fn) => {
 const cachedRead = (key, fn) => {
   const now = Date.now();
   const hit = snapshotCache.get(key);
-  if (hit) {
+  if (hit && now < hit.staleUntil) {
     if (now >= hit.expiresAt) {
       refreshSnapshot(key, fn).catch(() => {});
     }
