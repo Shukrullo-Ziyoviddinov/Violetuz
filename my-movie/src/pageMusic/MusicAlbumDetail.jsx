@@ -594,7 +594,8 @@ const MusicAlbumDetail = () => {
     document.body.removeChild(link);
   };
 
-  if (!album && !albumsLoading) {
+  const waitingForAlbum = Boolean(albumsLoading) || (validAlbumId && albumQuery.isPending);
+  if (!album && !waitingForAlbum) {
     return (
       <div className="music-detail">
         <div className="music-detail-error">Albom topilmadi</div>

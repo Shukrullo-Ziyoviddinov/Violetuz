@@ -274,6 +274,8 @@ const MusicDetail = () => {
   const fromSection = searchParams.get('section') || location.state?.fromSection;
   const mixShareToken = String(searchParams.get('ms') || '').trim();
   const mixGenreParam = searchParams.get('mix') || '';
+  const isSharedMix = Boolean(mixShareToken);
+  const mixMode = isSharedMix || Boolean(mixGenreParam);
   const catalogMusic = ensureArray(allMusic).find((m) => matchId(m.id, id));
   const validMusicId = /^\d+$/.test(String(id)) && Number.isSafeInteger(Number(id)) && Number(id) > 0;
   const musicQuery = useQuery({
@@ -306,11 +308,9 @@ const MusicDetail = () => {
     enabled: Boolean(mixGenreParam) && !mixShareToken,
   });
   const narrowMix = useNarrowLayout();
-  const isSharedMix = Boolean(mixShareToken);
   const mixGenre = isSharedMix
     ? String(sharedMix?.genre || '').trim()
     : mixGenreParam;
-  const mixMode = isSharedMix || Boolean(mixGenreParam);
 
   const pageArtists = useMemo(() => {
     if (!music) return [];
@@ -519,10 +519,7 @@ const MusicDetail = () => {
   const showHeroDataSkeleton = !music && waitingForMusic;
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
-    ((Boolean(music?.id != null && !catalogRequested) ||
-      Boolean(musicLoading) ||
-      Boolean(recsLoading)) &&
-      trendList.length === 0);
+    ((Boolean(musicLoading) || Boolean(recsLoading)) && trendList.length === 0);
   const trendScreenCount = useVisibleScreen(
     trendGridRef,
     trendItemRef,
