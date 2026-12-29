@@ -276,13 +276,19 @@ const NotificationsBell = () => {
     registry.current = api;
   }, []);
 
+  const lastUnreadFetchAt = useRef(0);
+
   useEffect(() => {
     if (!isLoggedIn) {
       setUnread(0);
       return undefined;
     }
     let cancelled = false;
+    let closeStream = null;
     const loadUnread = () => {
+      const now = Date.now();
+      if (now - lastUnreadFetchAt.current < 800) return;
+      lastUnreadFetchAt.current = now;
       const token = unreadToken.current + 1;
       unreadToken.current = token;
       fetchUnreadCount()
@@ -304,33 +310,41 @@ const NotificationsBell = () => {
       }
       loadUnread();
     };
-    const closeStream = openNotificationStream({
-      onItem: (item) => {
-        if (!item?.id || seenLiveIds.current.has(item.id)) return;
-        seenLiveIds.current.add(item.id);
-        showOsNotice(item);
-        if (registry.current) {
-          registry.current.push(item);
-          return;
-        }
-        loadUnread();
-      },
-      onReconnect: catchUp,
-    });
     const onVisible = () => {
       if (document.visibilityState === 'visible') catchUp();
     };
     document.addEventListener('visibilitychange', onVisible);
-    fetchNotificationSettings()
-      .then((settings) => {
-        if (settings?.subscribers === false) return null;
-        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return null;
-        return ensureDevicePush();
-      })
-      .catch(() => {});
+
+    const timerId = window.setTimeout(() => {
+      if (cancelled) return;
+      loadUnread();
+      closeStream = openNotificationStream({
+        onItem: (item) => {
+          if (!item?.id || seenLiveIds.current.has(item.id)) return;
+          seenLiveIds.current.add(item.id);
+          showOsNotice(item);
+          if (registry.current) {
+            registry.current.push(item);
+            return;
+          }
+          lastUnreadFetchAt.current = 0;
+          loadUnread();
+        },
+        onReconnect: catchUp,
+      });
+      fetchNotificationSettings()
+        .then((settings) => {
+          if (cancelled || settings?.subscribers === false) return null;
+          if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return null;
+          return ensureDevicePush();
+        })
+        .catch(() => {});
+    }, 1500);
+
     return () => {
       cancelled = true;
-      closeStream();
+      window.clearTimeout(timerId);
+      closeStream?.();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [isLoggedIn]);
@@ -345,11 +359,19 @@ const NotificationsBell = () => {
     publishNotificationUnread(unread);
   }, [unread]);
 
+  const wasModalOpenRef = useRef(false);
   useEffect(() => {
-    if (!isLoggedIn || open) {
-      if (!isLoggedIn) setUnread(0);
+    if (!isLoggedIn) {
+      setUnread(0);
+      wasModalOpenRef.current = false;
       return undefined;
     }
+    if (open) {
+      wasModalOpenRef.current = true;
+      return undefined;
+    }
+    if (!wasModalOpenRef.current) return undefined;
+    wasModalOpenRef.current = false;
     let cancelled = false;
     const token = unreadToken.current + 1;
     unreadToken.current = token;

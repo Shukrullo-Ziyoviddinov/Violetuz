@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { fetchViewCount, recordViewRequest } from '../../api/viewsApi';
+import {
+  fetchViewCountBatched,
+  readCachedViewCount,
+  recordViewRequest,
+} from '../../api/viewsApi';
 import { formatActionCount } from '../../utils/utils';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import './ViewCount.css';
@@ -32,21 +36,33 @@ const ViewCount = ({
 }) => {
   const { t } = useTranslation();
   const { isLoggedIn } = useAuth();
-  const [viewCount, setViewCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const shouldRecord = Boolean(record && isLoggedIn);
+  const initialCached = !shouldRecord
+    ? readCachedViewCount({ id: itemId, type })
+    : null;
+  const [viewCount, setViewCount] = useState(() => initialCached ?? 0);
+  const [loading, setLoading] = useState(() => initialCached === null);
 
   useEffect(() => {
     if (itemId == null || itemId === '' || !type) return undefined;
 
     let cancelled = false;
+    const activeShouldRecord = Boolean(record && isLoggedIn);
+    if (!activeShouldRecord) {
+      const cached = readCachedViewCount({ id: itemId, type });
+      if (cached !== null) {
+        setViewCount(cached);
+        setLoading(false);
+        return undefined;
+      }
+    }
     setLoading(true);
 
     const run = async () => {
       try {
-        const shouldRecord = record && isLoggedIn;
-        const data = shouldRecord
+        const data = activeShouldRecord
           ? await recordViewRequest({ id: itemId, type })
-          : await fetchViewCount({ id: itemId, type });
+          : await fetchViewCountBatched({ id: itemId, type });
         if (!cancelled) {
           setViewCount(Number(data?.viewCount) || 0);
           setLoading(false);
@@ -54,7 +70,7 @@ const ViewCount = ({
       } catch {
         if (cancelled) return;
         try {
-          const data = await fetchViewCount({ id: itemId, type });
+          const data = await fetchViewCountBatched({ id: itemId, type });
           if (!cancelled) {
             setViewCount(Number(data?.viewCount) || 0);
             setLoading(false);

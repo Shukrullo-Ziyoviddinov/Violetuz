@@ -53,8 +53,10 @@ const FollowingBootstrap = () => {
       prevProfileIdRef.current = currentProfileId;
     }
     let cancelled = false;
+    const delayMs = typeof window !== 'undefined' && window.location.pathname === '/' ? 1200 : 0;
 
-    (async () => {
+    const timerId = window.setTimeout(async () => {
+      if (cancelled) return;
       dispatch(setFollowingStatus('loading'));
       try {
         const data = await fetchFollowing();
@@ -77,10 +79,11 @@ const FollowingBootstrap = () => {
           dispatch(setFollowingStatus('error'));
         }
       }
-    })();
+    }, delayMs);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timerId);
     };
   }, [authReady, isLoggedIn, profile?.id, dispatch]);
 

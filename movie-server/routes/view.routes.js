@@ -12,6 +12,7 @@ const { requireAuth } = require('../middleware/auth.middleware');
 const router = Router();
 
 router.get('/count', viewController.getCount);
+router.post('/counts', viewController.getCountsBatch);
 router.post('/', requireAuth, viewController.recordView);
 
 module.exports = router;

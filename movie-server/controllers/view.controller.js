@@ -10,6 +10,11 @@ const getCount = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: result });
 });
 
+const getCountsBatch = asyncHandler(async (req, res) => {
+  const result = await viewService.getViewCountsBatch(req.body?.items);
+  return sendSuccess(res, { data: result });
+});
+
 const recordView = asyncHandler(async (req, res) => {
   const result = await viewService.recordView(req.authUser._id, {
     id: req.body?.id,
@@ -20,5 +25,6 @@ const recordView = asyncHandler(async (req, res) => {
 
 module.exports = {
   getCount,
+  getCountsBatch,
   recordView,
 };

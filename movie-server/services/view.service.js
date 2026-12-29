@@ -138,11 +138,72 @@ const assertItemExists = async (type, itemId) => {
   if (!doc) throw notFound(`${type} topilmadi: ${idStr}`);
 };
 
+const MAX_BATCH_VIEW_ITEMS = 100;
+
 const getViewCount = async ({ id, type }) => {
   const safeType = assertType(type);
   const itemId = normalizeItemId(id);
   const viewCount = await ContentView.countDocuments({ type: safeType, itemId });
   return { viewCount, type: safeType, id: itemId };
+};
+
+/**
+ * Bir necha kartochkaning ko‘rishlar sonini bitta MongoDB aggregate so‘rovda qaytaradi.
+ * Natija: { counts: { "<safeType>:<itemId>": number } }
+ */
+const getViewCountsBatch = async (rawItems = []) => {
+  if (!Array.isArray(rawItems)) {
+    throw badRequest('items array majburiy');
+  }
+  const sliced = rawItems.slice(0, MAX_BATCH_VIEW_ITEMS);
+  const byType = new Map();
+  const normalizedPairs = [];
+
+  for (const entry of sliced) {
+    if (!entry || typeof entry !== 'object') continue;
+    const safeType = normalizeType(entry.type);
+    if (!safeType || !VIEW_TYPES.includes(safeType)) continue;
+    if (entry.id == null || entry.id === '') continue;
+    const itemId = String(entry.id).trim();
+    if (!itemId) continue;
+    if (!byType.has(safeType)) byType.set(safeType, new Set());
+    byType.get(safeType).add(itemId);
+    normalizedPairs.push([safeType, itemId]);
+  }
+
+  const counts = {};
+  for (const [safeType, itemId] of normalizedPairs) {
+    counts[`${safeType}:${itemId}`] = 0;
+  }
+
+  if (!byType.size) {
+    return { counts };
+  }
+
+  const orClauses = [...byType.entries()].map(([safeType, idsSet]) => ({
+    type: safeType,
+    itemId: { $in: [...idsSet] },
+  }));
+
+  const rows = await ContentView.aggregate([
+    { $match: orClauses.length === 1 ? orClauses[0] : { $or: orClauses } },
+    {
+      $group: {
+        _id: { type: '$type', itemId: '$itemId' },
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  for (const row of rows) {
+    const t = row?._id?.type;
+    const id = row?._id?.itemId;
+    if (t && id != null) {
+      counts[`${t}:${id}`] = Number(row.count) || 0;
+    }
+  }
+
+  return { counts };
 };
 
 /**
@@ -184,6 +245,7 @@ const recordView = async (userId, { id, type } = {}) => {
 module.exports = {
   recordView,
   getViewCount,
+  getViewCountsBatch,
   assertType,
   VIEW_TYPES,
 };

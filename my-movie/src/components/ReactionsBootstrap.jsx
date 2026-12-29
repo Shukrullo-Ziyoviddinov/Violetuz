@@ -87,8 +87,10 @@ const ReactionsBootstrap = () => {
       prevProfileIdRef.current = currentProfileId;
     }
     let cancelled = false;
+    const delayMs = typeof window !== 'undefined' && window.location.pathname === '/' ? 1200 : 0;
 
-    (async () => {
+    const timerId = window.setTimeout(async () => {
+      if (cancelled) return;
       dispatch(setLikesStatus('loading'));
       try {
         let data = await fetchReactions();
@@ -120,10 +122,11 @@ const ReactionsBootstrap = () => {
       } catch {
         if (!cancelled) dispatch(setLikesStatus('error'));
       }
-    })();
+    }, delayMs);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timerId);
     };
   }, [authReady, isLoggedIn, profile?.id, dispatch]);
 

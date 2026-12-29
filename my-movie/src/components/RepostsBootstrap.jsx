@@ -51,8 +51,10 @@ const RepostsBootstrap = () => {
     }
 
     let cancelled = false;
+    const delayMs = typeof window !== 'undefined' && window.location.pathname === '/' ? 1200 : 0;
 
-    (async () => {
+    const timerId = window.setTimeout(async () => {
+      if (cancelled) return;
       dispatch(setRepostStatus('loading'));
       try {
         const data = await fetchReposts();
@@ -76,10 +78,11 @@ const RepostsBootstrap = () => {
           dispatch(setRepostStatus('error'));
         }
       }
-    })();
+    }, delayMs);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timerId);
     };
   }, [authReady, isLoggedIn, profile?.id, dispatch]);
 
