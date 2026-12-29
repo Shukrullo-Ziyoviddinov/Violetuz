@@ -4,6 +4,7 @@ import { ensureArray, matchId } from '../utils/musicDataUtils';
 import { useContentLanguage } from './ContentLanguageContext';
 import { useMusicApi } from './MusicApiContext';
 import { fetchMusicById } from '../api/musicApi';
+import { fetchPagedAlbums } from '../api/albumsApi';
 import { useDominantColor } from '../hooks/useDominantColor';
 import { useWishlist } from './WishlistContext';
 import { useAuth } from './AuthContext';
@@ -30,8 +31,22 @@ export const MusicPlayerProvider = ({ children }) => {
   const location = useLocation();
   const { contentLang } = useContentLanguage();
   const { isLoggedIn } = useAuth();
-  const { allMusic, getAlbumsByCategory, allArtists, getArtistById } = useMusicApi();
+  const { allMusic, getAlbumsByCategory, allArtists, getArtistById, getRegisteredArtists } = useMusicApi();
   const topAlbums = getAlbumsByCategory('TopAlbums');
+  const topAlbumsCacheRef = useRef(null);
+
+  const resolveTopAlbums = useCallback(async () => {
+    if (topAlbums?.length) return topAlbums;
+    if (topAlbumsCacheRef.current?.length) return topAlbumsCacheRef.current;
+    try {
+      const res = await fetchPagedAlbums({ categoryNameMusic: 'TopAlbums', offset: 0, limit: 20 });
+      const items = ensureArray(res?.items);
+      if (items.length) topAlbumsCacheRef.current = items;
+      return items;
+    } catch {
+      return [];
+    }
+  }, [topAlbums]);
 
   const isMiniPlayerForbidden = MINI_PLAYER_FORBIDDEN_PATHS.some(
     (p) => location.pathname === p || (p !== '/movie' && location.pathname.startsWith(p + '/'))
@@ -743,15 +758,32 @@ export const MusicPlayerProvider = ({ children }) => {
 
       /* Oxirgi qo'shiq tugaganda keyingi albomga o'tish */
       if (isLastTrackOfAlbum && music.albumId) {
-        const currentAlbumIndex = topAlbums.findIndex((a) => a.id === music.albumId);
-        const nextAlbumIndex = currentAlbumIndex >= 0 ? currentAlbumIndex + 1 : 0;
-        const nextAlbum = topAlbums[nextAlbumIndex] ?? topAlbums[0];
-        if (nextAlbum?.songs?.length) {
-          const firstSong = nextAlbum.songs[0];
-          const track = albumSongToTrack(nextAlbum, firstSong);
-          const playlist = nextAlbum.songs.map((s) => albumSongToTrack(nextAlbum, s));
-          navigate(`/music/album/${nextAlbum.id}`);
-          loadAndPlayTrackByTrack(track, { autoplay: true, playlist });
+        if (topAlbums.length) {
+          const currentAlbumIndex = topAlbums.findIndex((a) => a.id === music.albumId);
+          const nextAlbumIndex = currentAlbumIndex >= 0 ? currentAlbumIndex + 1 : 0;
+          const nextAlbum = topAlbums[nextAlbumIndex] ?? topAlbums[0];
+          if (nextAlbum?.songs?.length) {
+            const firstSong = nextAlbum.songs[0];
+            const track = albumSongToTrack(nextAlbum, firstSong);
+            const playlist = nextAlbum.songs.map((s) => albumSongToTrack(nextAlbum, s));
+            navigate(`/music/album/${nextAlbum.id}`);
+            loadAndPlayTrackByTrack(track, { autoplay: true, playlist });
+            return;
+          }
+        } else {
+          resolveTopAlbums().then((albums) => {
+            if (!albums?.length) return;
+            const currentAlbumIndex = albums.findIndex((a) => a.id === music.albumId);
+            const nextAlbumIndex = currentAlbumIndex >= 0 ? currentAlbumIndex + 1 : 0;
+            const nextAlbum = albums[nextAlbumIndex] ?? albums[0];
+            if (nextAlbum?.songs?.length) {
+              const firstSong = nextAlbum.songs[0];
+              const track = albumSongToTrack(nextAlbum, firstSong);
+              const playlist = nextAlbum.songs.map((s) => albumSongToTrack(nextAlbum, s));
+              navigate(`/music/album/${nextAlbum.id}`);
+              loadAndPlayTrackByTrack(track, { autoplay: true, playlist });
+            }
+          });
           return;
         }
       }
@@ -816,15 +848,32 @@ export const MusicPlayerProvider = ({ children }) => {
     /* Oxirgi qo'shiqda oldinga bossa keyingi albomga o'tish */
     const albumIdForNext = currentMusic?.albumId ?? list[0]?.albumId;
     if (isLastTrackOfAlbum && albumIdForNext) {
-      const currentAlbumIndex = topAlbums.findIndex((a) => a.id === albumIdForNext);
-      const nextAlbumIndex = currentAlbumIndex >= 0 ? currentAlbumIndex + 1 : 0;
-      const nextAlbum = topAlbums[nextAlbumIndex] ?? topAlbums[0];
-      if (nextAlbum?.songs?.length) {
-        const firstSong = nextAlbum.songs[0];
-        const track = albumSongToTrack(nextAlbum, firstSong);
-        const playlist = nextAlbum.songs.map((s) => albumSongToTrack(nextAlbum, s));
-        navigate(`/music/album/${nextAlbum.id}`);
-        loadAndPlayTrackByTrack(track, { autoplay: true, playlist });
+      if (topAlbums.length) {
+        const currentAlbumIndex = topAlbums.findIndex((a) => a.id === albumIdForNext);
+        const nextAlbumIndex = currentAlbumIndex >= 0 ? currentAlbumIndex + 1 : 0;
+        const nextAlbum = topAlbums[nextAlbumIndex] ?? topAlbums[0];
+        if (nextAlbum?.songs?.length) {
+          const firstSong = nextAlbum.songs[0];
+          const track = albumSongToTrack(nextAlbum, firstSong);
+          const playlist = nextAlbum.songs.map((s) => albumSongToTrack(nextAlbum, s));
+          navigate(`/music/album/${nextAlbum.id}`);
+          loadAndPlayTrackByTrack(track, { autoplay: true, playlist });
+          return;
+        }
+      } else {
+        resolveTopAlbums().then((albums) => {
+          if (!albums?.length) return;
+          const currentAlbumIndex = albums.findIndex((a) => a.id === albumIdForNext);
+          const nextAlbumIndex = currentAlbumIndex >= 0 ? currentAlbumIndex + 1 : 0;
+          const nextAlbum = albums[nextAlbumIndex] ?? albums[0];
+          if (nextAlbum?.songs?.length) {
+            const firstSong = nextAlbum.songs[0];
+            const track = albumSongToTrack(nextAlbum, firstSong);
+            const playlist = nextAlbum.songs.map((s) => albumSongToTrack(nextAlbum, s));
+            navigate(`/music/album/${nextAlbum.id}`);
+            loadAndPlayTrackByTrack(track, { autoplay: true, playlist });
+          }
+        });
         return;
       }
     }
@@ -1115,10 +1164,10 @@ export const MusicPlayerProvider = ({ children }) => {
               dominantColor={dominantColor}
               getTitle={getTitle}
               getLyricsText={getLyricsText}
-              trendList={allMusic}
+              trendList={playlistRef.current?.length ? playlistRef.current : allMusic}
               analyserRef={analyserRef}
               audioGraphReady={audioGraphReady}
-              artists={allArtists}
+              artists={allArtists?.length ? allArtists : (getRegisteredArtists ? getRegisteredArtists() : [])}
               onTrackSelect={(item) => loadAndPlayTrack(item.id, { autoplay: true, syncMusicDetail: true })}
               toggleWishlist={toggleWishlist}
               isInWishlist={isInWishlist}

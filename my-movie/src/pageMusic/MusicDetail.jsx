@@ -327,7 +327,11 @@ const MusicDetail = () => {
       ? ' music-detail-artist-swap is-in'
       : '';
 
-  const findSectionForMusicId = (musicId) => {
+  const findSectionForMusicId = (musicId, categoryNameMusic) => {
+    if (categoryNameMusic) {
+      const byCategory = musicTrackSections.find((s) => s.categoryNameMusic === categoryNameMusic);
+      if (byCategory) return byCategory;
+    }
     if (musicId == null) return null;
     return musicTrackSections.find((s) => {
       if (!s.categoryNameMusic) return false;
@@ -336,8 +340,8 @@ const MusicDetail = () => {
   };
 
   const sectionConfig = mixMode
-    ? (music ? findSectionForMusicId(music.id) : null)
-    : (fromSection ? sectionById[fromSection] : (music ? findSectionForMusicId(music.id) : null));
+    ? (music ? findSectionForMusicId(music.id, music.categoryNameMusic) : null)
+    : (fromSection ? sectionById[fromSection] : (music ? findSectionForMusicId(music.id, music.categoryNameMusic) : null));
   const resolvedSection = mixMode ? sectionConfig?.id : (fromSection || sectionConfig?.id);
 
   const trendGridRef = useRef(null);

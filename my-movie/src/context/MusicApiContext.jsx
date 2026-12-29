@@ -33,7 +33,7 @@ export const MusicApiProvider = ({ children }) => {
   const enabled = !(resources?.onDemand ?? resources?.home) || resources.keys.includes('musicCatalog');
   const artistRegistryRef = useRef(new Map());
   const artistPendingRef = useRef(new Set());
-  const [, setArtistRegistryTick] = useState(0);
+  const [artistRegistryVersion, setArtistRegistryTick] = useState(0);
 
   const registerArtists = useCallback((list = []) => {
     if (!Array.isArray(list) || !list.length) return;
@@ -328,6 +328,8 @@ export const MusicApiProvider = ({ children }) => {
       const key = String(id ?? '');
       return allArtists.find((item) => String(item.id) === key) || artistRegistryRef.current.get(key) || null;
     },
+    getRegisteredArtists: () => [...artistRegistryRef.current.values()],
+    artistRegistryVersion,
     registerArtists,
     ensureArtists,
     getMusicShortByIdLocal: (id) =>
@@ -436,6 +438,7 @@ export const MusicApiProvider = ({ children }) => {
     queryClient,
     registerArtists,
     ensureArtists,
+    artistRegistryVersion,
   ]);
 
   return (

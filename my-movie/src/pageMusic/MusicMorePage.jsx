@@ -522,7 +522,7 @@ const MusicMorePage = () => {
 
   const pagedRawCatalog = usePagedList({
     queryKey: ['music-more-raw-catalog', rawCatalogKind],
-    enabled: Boolean(rawCatalogKind && !isAggregate),
+    enabled: Boolean(rawCatalogKind),
     staleTime: 5 * 60_000,
     getLimit,
     fetchPage: async ({ offset, limit, signal }) => {
@@ -576,7 +576,7 @@ const MusicMorePage = () => {
     isForYouMusicPage ||
     isPopularRanked ||
     (isCategoryRecSection && !useCategoryFallback) ||
-    (Boolean(rawCatalogKind) && !isAggregate)
+    Boolean(rawCatalogKind)
   );
   const activePaged = isForYouMusicPage
     ? pagedForYou
@@ -602,7 +602,7 @@ const MusicMorePage = () => {
     if (config.isPopularClips) {
       return !pagedPopular.hasLoaded && (pagedPopular.isLoading || (pagedPopular.items.length > 0 && !pagedPopular.items[0]?.card && Boolean(clipsLoading)));
     }
-    if (rawCatalogKind && !isAggregate) {
+    if (rawCatalogKind) {
       return !pagedRawCatalog.hasLoaded && pagedRawCatalog.isLoading;
     }
     if (config.isAllArtists) return Boolean(artistsLoading);
@@ -704,7 +704,7 @@ const MusicMorePage = () => {
       }
       return out;
     }
-    if (rawCatalogKind && !isAggregate) {
+    if (rawCatalogKind) {
       if (rawCatalogKind === 'artists') {
         return (pagedRawCatalog.items || []).map((a) => ({ ...a, title: a.name, artist: a.description }));
       }

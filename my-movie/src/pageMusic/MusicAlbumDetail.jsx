@@ -237,6 +237,10 @@ const MusicAlbumDetail = () => {
       );
     }
     if (!album) return null;
+    if (album.categoryNameMusic) {
+      const byCategory = albumSections.find((s) => s.categoryNameMusic === album.categoryNameMusic);
+      if (byCategory) return byCategory;
+    }
     return (
       albumSections.find((s) => {
         if (!s.categoryNameMusic) return false;
@@ -470,7 +474,7 @@ const MusicAlbumDetail = () => {
   const channelImg = useImageReady(channelImgSrc);
   const channelSubscribers = (channel?.subscribers ?? 0) + (isChannelSubscribed ? 1 : 0);
 
-  const showHeroDataSkeleton = Boolean(albumsLoading) && !album;
+  const showHeroDataSkeleton = (Boolean(albumsLoading) || (validAlbumId && albumQuery.isPending)) && !album;
   const heroAwaitingCover = Boolean(album) && coverImg.showSkeleton;
   const showCoverSkeleton = showHeroDataSkeleton || coverImg.showSkeleton;
   const showTitleSkeleton = showHeroDataSkeleton || heroAwaitingCover;
