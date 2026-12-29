@@ -1,5 +1,11 @@
 const AlbumModel = require('../models/Album.model');
 const { badRequest, notFound } = require('../utils/errors');
+const { CARD_SELECT } = require('../utils/hydrateMusicWindow');
+const {
+  parseNumericIds,
+  readCatalogPageOptions,
+  queryCatalogList,
+} = require('../utils/catalogListPaging');
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -11,6 +17,10 @@ const stripMongoId = (doc) => {
 class AlbumService {
   async getAll(filters = {}) {
     const query = {};
+
+    if (filters.ids != null) {
+      query.id = { $in: parseNumericIds(filters.ids) };
+    }
 
     if (filters.categoryNameMusic) {
       query.categoryNameMusic = filters.categoryNameMusic;
@@ -32,8 +42,15 @@ class AlbumService {
       }
     }
 
-    const items = await AlbumModel.find(query).sort({ id: 1 }).lean();
-    return items.map(stripMongoId);
+    const projection = filters.view === 'home' ? CARD_SELECT.album : undefined;
+    const pageOptions = readCatalogPageOptions(filters);
+    return queryCatalogList(AlbumModel, {
+      query,
+      sort: { id: 1 },
+      projection,
+      stripMongoId,
+      pageOptions,
+    });
   }
 
   async getById(id) {

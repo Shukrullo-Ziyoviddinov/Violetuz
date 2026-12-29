@@ -1,7 +1,9 @@
 import React, { useCallback, useMemo, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
+import { fetchMusicByIds } from '../../api/musicApi';
+import { fetchClipsByIds } from '../../api/clipsApi';
 import { usePagedMusicMixes } from '../../hooks/useMusicMixes';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
@@ -25,9 +27,8 @@ const YourMixes = () => {
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible ? ['music', 'clips'] : null);
   const { t } = useTranslation();
-  const { allMusic, allClips, musicLoading, clipsLoading } = useMusicApi();
+  const { allMusic, allClips } = useMusicApi();
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
@@ -39,12 +40,57 @@ const YourMixes = () => {
     isLoading,
     isFetchingNextPage,
     fetchNextPage,
+    isGuest,
   } = usePagedMusicMixes({ enabled: visible, getLimit });
 
+  const guestCoverIds = useMemo(() => {
+    if (!isGuest || !mixes?.length) return { musicIds: [], clipIds: [] };
+    const musicIds = [];
+    const clipIds = [];
+    for (const mix of mixes) {
+      if (Array.isArray(mix.covers) && mix.covers.length) continue;
+      const target = isClipMix(mix) ? clipIds : musicIds;
+      for (const row of (mix.tracks || []).slice(0, 6)) {
+        const id = Number(row?.contentId);
+        if (Number.isSafeInteger(id) && id > 0) target.push(id);
+      }
+    }
+    return {
+      musicIds: [...new Set(musicIds)],
+      clipIds: [...new Set(clipIds)],
+    };
+  }, [isGuest, mixes]);
+
+  const guestCoversQuery = useQuery({
+    queryKey: ['guest-mix-covers', guestCoverIds.musicIds, guestCoverIds.clipIds],
+    enabled: Boolean(
+      visible &&
+      isGuest &&
+      (guestCoverIds.musicIds.length > 0 || guestCoverIds.clipIds.length > 0)
+    ),
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const [musicDocs, clipDocs] = await Promise.all([
+        guestCoverIds.musicIds.length
+          ? fetchMusicByIds(guestCoverIds.musicIds.slice(0, 50), { signal })
+          : Promise.resolve([]),
+        guestCoverIds.clipIds.length
+          ? fetchClipsByIds(guestCoverIds.clipIds.slice(0, 50), { signal })
+          : Promise.resolve([]),
+      ]);
+      return { musicDocs, clipDocs };
+    },
+  });
+
   const cards = useMemo(() => {
-    const musicById = new Map((allMusic || []).map((track) => [String(track.id), track]));
-    const clipById = new Map((allClips || []).map((clip) => [String(clip.id), clip]));
+    const musicSource = guestCoversQuery.data?.musicDocs?.length ? guestCoversQuery.data.musicDocs : allMusic;
+    const clipSource = guestCoversQuery.data?.clipDocs?.length ? guestCoversQuery.data.clipDocs : allClips;
+    const musicById = new Map((musicSource || []).map((track) => [String(track.id), track]));
+    const clipById = new Map((clipSource || []).map((clip) => [String(clip.id), clip]));
     return (mixes || []).map((mix) => {
+      if (Array.isArray(mix.covers) && mix.covers.length) {
+        return { mix, covers: mix.covers.slice(0, COVER_LIMIT) };
+      }
       const byId = isClipMix(mix) ? clipById : musicById;
       const covers = [];
       for (const row of mix.tracks || []) {
@@ -54,12 +100,11 @@ const YourMixes = () => {
       }
       return { mix, covers };
     });
-  }, [allClips, allMusic, mixes]);
+  }, [allClips, allMusic, guestCoversQuery.data, mixes]);
 
-  const coversStillLoading = cards.some(({ mix, covers }) => {
-    if (covers.length > 0 || !(mix?.tracks || []).length) return false;
-    return isClipMix(mix) ? clipsLoading : musicLoading;
-  });
+  const coversStillLoading = isGuest && guestCoversQuery.isPending && (
+    guestCoverIds.musicIds.length > 0 || guestCoverIds.clipIds.length > 0
+  );
   const waiting =
     !visible ||
     (isLoading && cards.length === 0) ||

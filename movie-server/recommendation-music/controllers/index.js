@@ -12,6 +12,7 @@ const {
   readPaginationParams,
   paginateArray,
 } = require('../../utils/paginateFeed');
+const { hydrateMusicWindowRows } = require('../../utils/hydrateMusicWindow');
 const { scoringWeights } = require('../config/scoringWeights');
 const { getRecommendationsByCategory } = require('../services/serve.service');
 const { reportMusicProgress } = require('../services/progress.service');
@@ -68,7 +69,10 @@ const getWeeklyTopMusic = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.items, { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'music');
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });
@@ -99,7 +103,10 @@ const getMonthlyTopMusic = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.items, { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'music');
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });
@@ -130,7 +137,10 @@ const getPopularAlbums = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.items, { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'album');
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });
@@ -149,7 +159,10 @@ const getPopularClips = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.items, { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'clip');
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });
@@ -168,7 +181,10 @@ const getMostListenedMusic = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.items, { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'music');
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });
@@ -191,7 +207,13 @@ const getByCategory = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.items || [], { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(
+      page.items,
+      req.query?.contentType ?? req.query?.type ?? 'music'
+    );
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });
@@ -218,7 +240,13 @@ const postGuestByCategory = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit, version } = readPaginationParams(req.query, req.body);
     const page = paginateArray(result.items || [], { offset, limit, version });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const hydrated = await hydrateMusicWindowRows(
+      page.items,
+      req.body?.contentType ?? req.query?.contentType ?? req.query?.type ?? 'music'
+    );
+    return sendSuccess(res, {
+      data: { ...result, ...page, items: hydrated.items, artists: hydrated.artists },
+    });
   }
 
   return sendSuccess(res, { data: result });

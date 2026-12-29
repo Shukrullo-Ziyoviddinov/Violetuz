@@ -56,16 +56,11 @@ const LazyMusicHomeBlock = ({
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible && resourceKey ? [resourceKey] : null);
   const {
     allMusic,
     allAlbums,
     allClips,
     allConcerts,
-    musicLoading,
-    albumsLoading,
-    clipsLoading,
-    concertsLoading,
   } = useMusicApi();
 
   const contentType = wishlistTypeToContentType(wishlistType);
@@ -92,6 +87,10 @@ const LazyMusicHomeBlock = ({
     getLimit,
   });
 
+  const hasRecConfig = Boolean(categoryNameMusic && contentType);
+  const useFallback = hasRecConfig && hasLoaded && !hasMore && pagedRows.length === 0;
+  useHomeResourceRequest(visible && (!hasRecConfig || useFallback) && resourceKey ? [resourceKey] : null);
+
   const catalogById = useMemo(() => {
     const source =
       contentType === 'album'
@@ -104,20 +103,11 @@ const LazyMusicHomeBlock = ({
     return new Map((source || []).map((item) => [String(item.id), item]));
   }, [allAlbums, allClips, allConcerts, allMusic, contentType]);
 
-  const catalogStillLoading =
-    contentType === 'album'
-      ? albumsLoading
-      : contentType === 'clip'
-      ? clipsLoading
-      : contentType === 'concert'
-      ? concertsLoading
-      : musicLoading;
-
   const joinedItems = useMemo(() => {
     if (!pagedRows.length) return [];
     const out = [];
     for (const row of pagedRows) {
-      const found = catalogById.get(String(row.contentId ?? row.id ?? ''));
+      const found = row?.card || catalogById.get(String(row.contentId ?? row.id ?? ''));
       if (found) out.push(found);
     }
     return out;
@@ -134,11 +124,9 @@ const LazyMusicHomeBlock = ({
     [fetchNextPage, maxItems, pagedRows.length]
   );
 
-  const hasRecConfig = Boolean(categoryNameMusic && contentType);
   const recPending =
     !visible ||
-    (hasRecConfig && ((!hasLoaded && isLoading) || (pagedRows.length > 0 && catalogStillLoading && joinedItems.length === 0)));
-  const useFallback = hasRecConfig && hasLoaded && !hasMore && pagedRows.length === 0;
+    (hasRecConfig && !hasLoaded && isLoading);
 
   const items = recPending
     ? []

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useWishlist } from '../context/WishlistContext';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 import { useMusicApi } from '../context/MusicApiContext';
+import { fetchMusicByIds } from '../api/musicApi';
 import { useHomeResourceRequest, useHomeResources } from '../context/HomeResourcesContext';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
@@ -246,6 +247,7 @@ const MusicDetail = () => {
     getMusicByCategory,
     sections,
     getArtistById,
+    ensureArtists,
     fetchMusicByIdRemote,
     musicLoading,
     artistsLoading,
@@ -284,7 +286,13 @@ const MusicDetail = () => {
   const music = musicQuery.data || catalogMusic;
   const catalogRequested = useHomeResources()?.keys.includes('musicCatalog');
   const fallbackToCatalog = musicQuery.isError && !/404/.test(String(musicQuery.error?.message));
-  useHomeResourceRequest(music?.id != null || fallbackToCatalog ? MUSIC_DETAIL_RESOURCES : null);
+  useHomeResourceRequest(fallbackToCatalog ? MUSIC_DETAIL_RESOURCES : null);
+  useHomeResourceRequest(!mixMode && music?.id != null && !sections?.length ? ['musicHomeMeta'] : null);
+  useEffect(() => {
+    if (music?.artistId && ensureArtists) {
+      ensureArtists(artistIdsOf(music.artistId));
+    }
+  }, [music?.artistId, ensureArtists]);
   const waitingForMusic = Boolean(musicLoading) || musicQuery.isPending || (fallbackToCatalog && !catalogRequested);
   const {
     share: sharedMix,
@@ -380,9 +388,27 @@ const MusicDetail = () => {
     return mix?.tracks || [];
   }, [isSharedMix, mixGenreParam, mixes, sharedMix]);
 
+  const mixTrackIds = useMemo(() => {
+    if (!activeMixTracks.length) return [];
+    return [...new Set(
+      activeMixTracks
+        .map((row) => Number(row?.contentId))
+        .filter((n) => Number.isSafeInteger(n) && n > 0)
+    )];
+  }, [activeMixTracks]);
+
+  const mixTracksQuery = useQuery({
+    queryKey: ['music-detail-mix-tracks', mixTrackIds],
+    enabled: Boolean(mixMode && mixTrackIds.length > 0 && !(allMusic && allMusic.length)),
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => fetchMusicByIds(mixTrackIds.slice(0, 100), { signal }),
+  });
+
+  const mixCatalogSource = allMusic && allMusic.length ? allMusic : (mixTracksQuery.data || []);
+
   const mixTracks = useMemo(() => {
     if (!activeMixTracks.length) return [];
-    const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
+    const byId = new Map((mixCatalogSource || []).map((track) => [String(track.id), track]));
     const out = [];
     for (const row of activeMixTracks) {
       const track = byId.get(String(row.contentId));
@@ -390,30 +416,30 @@ const MusicDetail = () => {
       out.push(track);
     }
     return out;
-  }, [activeMixTracks, allMusic, music?.id]);
+  }, [activeMixTracks, mixCatalogSource, music?.id]);
 
   const mixLabel = useMemo(
     () =>
       mixSectionLabel({
         genre: mixGenre || mixGenreParam,
         tracks: activeMixTracks,
-        allMusic,
+        allMusic: mixCatalogSource,
         sections,
         t,
       }),
-    [activeMixTracks, allMusic, mixGenre, mixGenreParam, sections, t]
+    [activeMixTracks, mixCatalogSource, mixGenre, mixGenreParam, sections, t]
   );
 
   const mixPlayTracks = useMemo(() => {
     if (!activeMixTracks.length) return [];
-    const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
+    const byId = new Map((mixCatalogSource || []).map((track) => [String(track.id), track]));
     const out = [];
     for (const row of activeMixTracks) {
       const track = byId.get(String(row.contentId));
       if (track) out.push(track);
     }
     return out;
-  }, [activeMixTracks, allMusic]);
+  }, [activeMixTracks, mixCatalogSource]);
 
   const [mixRepeat, setMixRepeat] = useState(false);
   const [mixShuffle, setMixShuffle] = useState(false);
@@ -423,7 +449,7 @@ const MusicDetail = () => {
       const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
       const out = [];
       for (const row of pagedRecs.items) {
-        const track = byId.get(String(row.contentId ?? row.id ?? ''));
+        const track = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (track) out.push(track);
       }
       return out;

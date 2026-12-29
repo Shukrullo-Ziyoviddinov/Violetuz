@@ -1,5 +1,10 @@
 const ArtistModel = require('../models/Artist.model');
 const { badRequest, notFound } = require('../utils/errors');
+const {
+  parseStringIds,
+  readCatalogPageOptions,
+  queryCatalogList,
+} = require('../utils/catalogListPaging');
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -9,9 +14,18 @@ const stripMongoId = (doc) => {
 };
 
 class ArtistService {
-  async getAll() {
-    const items = await ArtistModel.find({}).sort({ name: 1, id: 1 }).lean();
-    return items.map(stripMongoId);
+  async getAll(filters = {}) {
+    const query = {};
+    if (filters.ids != null) {
+      query.id = { $in: parseStringIds(filters.ids) };
+    }
+    const pageOptions = readCatalogPageOptions(filters);
+    return queryCatalogList(ArtistModel, {
+      query,
+      sort: { name: 1, id: 1 },
+      stripMongoId,
+      pageOptions,
+    });
   }
 
   async getById(id) {

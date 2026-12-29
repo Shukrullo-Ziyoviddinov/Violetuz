@@ -1,7 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePagedMusicEndpoint } from '../../hooks/usePagedMusicSections';
-import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { monthlyTopRankSrc } from '../../utils/topRankPreview';
@@ -16,7 +15,6 @@ const MonthlyTopMusic = () => {
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible ? ['music', 'artists'] : null);
   const { t } = useTranslation();
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);

@@ -5,7 +5,6 @@ import HorizontalScroll from '../../components/HorizontalScroll/HorizontalScroll
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import FollowingButton from '../FollowingButton/FollowingButton';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
@@ -22,7 +21,6 @@ const PopularArtists = () => {
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible ? ['artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { allArtists, artistsLoading } = useMusicApi();
@@ -52,7 +50,7 @@ const PopularArtists = () => {
     const byId = new Map((allArtists || []).map((a) => [String(a.id), a]));
     const out = [];
     for (const row of items) {
-      const artist = byId.get(String(row.artistId));
+      const artist = row?.artist || byId.get(String(row.artistId));
       if (!artist) continue;
       out.push(artist);
     }
@@ -62,7 +60,7 @@ const PopularArtists = () => {
   const waiting =
     !visible ||
     ((!hasLoaded || isLoading) && displayArtists.length === 0) ||
-    (items.length > 0 && artistsLoading && displayArtists.length === 0);
+    (items.length > 0 && !items[0]?.artist && artistsLoading && displayArtists.length === 0);
 
   const pendingSlots = !waiting && hasMore
     ? Math.min(Math.max(0, remainingSlots ?? 0), Math.max(1, visibleCount))

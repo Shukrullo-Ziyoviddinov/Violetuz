@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import MusicCards from '../MusicCards/MusicCards';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { usePagedMusicEndpoint } from '../../hooks/usePagedMusicSections';
@@ -26,7 +25,6 @@ const PopularAlbums = () => {
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible ? ['albums', 'artists'] : null);
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
   const visibleRef = useRef(0);
   visibleRef.current = visibleCount;
@@ -54,7 +52,7 @@ const PopularAlbums = () => {
     const byId = new Map((allAlbums || []).map((album) => [String(album.id), album]));
     const out = [];
     for (const row of items) {
-      const album = byId.get(String(row.contentId));
+      const album = row?.card || byId.get(String(row.contentId));
       if (!album) continue;
       out.push(album);
     }
@@ -64,7 +62,7 @@ const PopularAlbums = () => {
   const waiting =
     !visible ||
     ((!hasLoaded || isLoading) && displayAlbums.length === 0) ||
-    (items.length > 0 && albumsLoading && displayAlbums.length === 0);
+    (items.length > 0 && !items[0]?.card && albumsLoading && displayAlbums.length === 0);
 
   const onLoadMore = useCallback(
     (limit) => {

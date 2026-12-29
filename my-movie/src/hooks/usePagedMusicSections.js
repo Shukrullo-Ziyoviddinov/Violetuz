@@ -14,6 +14,7 @@ import { fetchPagedSimilarMusicItems } from '../api/musicSimilarApi';
 import { fetchPagedViewerDetailRecommend } from '../api/detailRecommendApi';
 import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
 import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
+import { useOptionalMusicApi } from '../context/MusicApiContext';
 
 const STALE_MS = 5 * 60_000;
 
@@ -71,13 +72,22 @@ function useCappedPagedList({
   const limitReady = readLimit() > 0;
   const canFetch = Boolean(enabled && ready && limitReady);
 
+  const musicApi = useOptionalMusicApi();
+  const registerArtists = musicApi?.registerArtists;
+
   const paged = usePagedList({
     queryKey,
     enabled: canFetch,
     staleTime: STALE_MS,
     getLimit: readLimit,
     autoResetOn409: true,
-    fetchPage,
+    fetchPage: async (args) => {
+      const res = await fetchPage(args);
+      if (Array.isArray(res?.artists) && res.artists.length && registerArtists) {
+        registerArtists(res.artists);
+      }
+      return res;
+    },
   });
 
   const capped = maxItems != null && paged.items.length >= maxItems;

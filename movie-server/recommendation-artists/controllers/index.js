@@ -12,6 +12,7 @@ const {
   readPaginationParams,
   paginateArray,
 } = require('../../utils/paginateFeed');
+const { hydrateArtistWindowRows } = require('../../utils/hydrateMusicWindow');
 const {
   getRecommendedArtists,
   getTrendingArtists,
@@ -73,7 +74,8 @@ const listRecommendedArtists = asyncHandler(async (req, res) => {
       version,
       getKey: artistKey,
     });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const items = await hydrateArtistWindowRows(page.items);
+    return sendSuccess(res, { data: { ...result, ...page, items } });
   }
 
   return sendSuccess(res, { data: result });
@@ -116,7 +118,8 @@ const postGuestRecommendedArtists = asyncHandler(async (req, res) => {
       version,
       getKey: artistKey,
     });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const items = await hydrateArtistWindowRows(page.items);
+    return sendSuccess(res, { data: { ...result, ...page, items } });
   }
 
   return sendSuccess(res, { data: result });
@@ -140,7 +143,8 @@ const listTrendingArtists = asyncHandler(async (req, res) => {
       version,
       getKey: artistKey,
     });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const items = await hydrateArtistWindowRows(page.items);
+    return sendSuccess(res, { data: { ...result, ...page, items } });
   }
   return sendSuccess(res, { data: result });
 });
@@ -163,7 +167,8 @@ const listTopArtists = asyncHandler(async (req, res) => {
       version,
       getKey: artistKey,
     });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const items = await hydrateArtistWindowRows(page.items);
+    return sendSuccess(res, { data: { ...result, ...page, items } });
   }
   return sendSuccess(res, { data: result });
 });
@@ -186,7 +191,8 @@ const listWeeklyTopArtists = asyncHandler(async (req, res) => {
       version,
       getKey: artistKey,
     });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const items = await hydrateArtistWindowRows(page.items);
+    return sendSuccess(res, { data: { ...result, ...page, items } });
   }
   return sendSuccess(res, { data: result });
 });
@@ -208,7 +214,8 @@ const listPopularArtists = asyncHandler(async (req, res) => {
       version,
       getKey: artistKey,
     });
-    return sendSuccess(res, { data: { ...result, ...page } });
+    const items = await hydrateArtistWindowRows(page.items);
+    return sendSuccess(res, { data: { ...result, ...page, items } });
   }
   return sendSuccess(res, { data: result });
 });

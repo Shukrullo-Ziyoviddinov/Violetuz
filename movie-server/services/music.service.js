@@ -1,6 +1,12 @@
 const MusicModel = require('../models/Music.model');
 const { badRequest, notFound } = require('../utils/errors');
 const { syncMusicFingerprintAfterSave } = require('./fingerprint/musicFingerprintSync');
+const { CARD_SELECT } = require('../utils/hydrateMusicWindow');
+const {
+  parseNumericIds,
+  readCatalogPageOptions,
+  queryCatalogList,
+} = require('../utils/catalogListPaging');
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -35,6 +41,10 @@ class MusicService {
   async getAll(filters = {}) {
     const query = {};
 
+    if (filters.ids != null) {
+      query.id = { $in: parseNumericIds(filters.ids) };
+    }
+
     if (filters.categoryNameMusic) {
       query.categoryNameMusic = filters.categoryNameMusic;
     }
@@ -54,8 +64,15 @@ class MusicService {
       }
     }
 
-    const items = await MusicModel.find(query).sort({ id: 1 }).lean();
-    return items.map(stripMongoId);
+    const projection = filters.view === 'home' ? CARD_SELECT.music : undefined;
+    const pageOptions = readCatalogPageOptions(filters);
+    return queryCatalogList(MusicModel, {
+      query,
+      sort: { id: 1 },
+      projection,
+      stripMongoId,
+      pageOptions,
+    });
   }
 
   async getById(id) {

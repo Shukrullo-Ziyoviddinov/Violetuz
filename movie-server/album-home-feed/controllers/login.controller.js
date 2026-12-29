@@ -15,15 +15,19 @@ const {
   paginateArray,
 } = require('../../utils/paginateFeed');
 const { getLoginAlbumFeed } = require('../services/loginFeed.service');
+const { hydrateMusicWindowRows } = require('../../utils/hydrateMusicWindow');
 
 const getLoginAlbumFeedHandler = asyncHandler(async (req, res) => {
   const result = await getLoginAlbumFeed(req.authUser._id);
   if (hasPaginationParams(req.query)) {
     const { offset, limit, version } = readPaginationParams(req.query);
     const page = paginateArray(result.albums, { offset, limit, version });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'album');
     return sendSuccess(res, {
       data: {
         ...page,
+        items: hydrated.items,
+        artists: hydrated.artists,
         source: result.source,
       },
     });

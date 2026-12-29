@@ -16,6 +16,7 @@ const {
   paginateArray,
 } = require('../../utils/paginateFeed');
 const { listReadyMixes } = require('../services/getMixes.service');
+const { hydrateMixCovers } = require('../../utils/hydrateMusicWindow');
 
 const getMixes = asyncHandler(async (req, res) => {
   const mixes = await listReadyMixes(req.authUser._id);
@@ -27,7 +28,8 @@ const getMixes = asyncHandler(async (req, res) => {
       version,
       getKey: (mix) => `${mix?.contentType || 'music'}:${mix?.genre || ''}`,
     });
-    return sendSuccess(res, { data: page });
+    const items = await hydrateMixCovers(page.items);
+    return sendSuccess(res, { data: { ...page, items } });
   }
   return sendSuccess(res, { data: { mixes } });
 });

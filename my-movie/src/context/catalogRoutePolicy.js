@@ -15,14 +15,16 @@ export function catalogRoutePolicy(pathname, search = '') {
   const actorDetail = /^\/actor\/[^/]+\/?$/i.test(pathname);
   const musicRoute = /^\/music(?:\/.*)?$/i.test(pathname);
   const musicHome = /^\/music\/?$/i.test(pathname);
+  const musicMorePage = /^\/music\/more(?:\/.*)?$/i.test(pathname);
+  const musicAlbumDetail = /^\/music\/album\/[^/]+\/?$/i.test(pathname);
   const musicArtistDetail = /^\/music\/artist\/[^/]+\/?$/i.test(pathname);
   const musicTrackDetail = /^\/music\/\d+\/?$/i.test(pathname);
   const musicVideoDetail = /^\/music\/video\/[^/]+\/?$/i.test(pathname);
   const isolatedRoute = chatRoute || channelRoute || trillerRoute || trailerRoute || actorDetail || musicRoute;
   const onDemand = home || movieDetail || similarPage || pagedMoviePage || isolatedRoute;
-  const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail
-    ? [musicHome ? 'musicHomeMeta' : 'musicCatalog']
+  const initialKeys = musicRoute && !musicTrackDetail && !musicVideoDetail && !musicArtistDetail && !musicAlbumDetail
+    ? ['musicHomeMeta']
     : [];
 
-  return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, musicHome, musicArtistDetail, onDemand, initialKeys };
+  return { home, movieDetail, similarPage, pagedMoviePage, isolatedRoute, actorDetail, musicHome, musicMorePage, musicAlbumDetail, musicArtistDetail, onDemand, initialKeys };
 }

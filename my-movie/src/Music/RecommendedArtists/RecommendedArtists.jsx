@@ -36,10 +36,10 @@ const mergeArtistsByPersonalAndTrending = (catalogArtists, ranked, trending) => 
   const ordered = [];
   const seen = new Set();
 
-  const pushId = (artistId) => {
-    const id = String(artistId ?? '');
+  const pushId = (row) => {
+    const id = String(row?.artistId ?? '');
     if (!id || seen.has(id)) return;
-    const artist = byId.get(id);
+    const artist = row?.artist || byId.get(id);
     if (!artist) return;
     seen.add(id);
     ordered.push(artist);
@@ -48,8 +48,8 @@ const mergeArtistsByPersonalAndTrending = (catalogArtists, ranked, trending) => 
   const rankedList = Array.isArray(ranked) ? ranked : [];
   const trendingList = Array.isArray(trending) ? trending : [];
 
-  for (const row of rankedList) pushId(row?.artistId);
-  for (const row of trendingList) pushId(row?.artistId);
+  for (const row of rankedList) pushId(row);
+  for (const row of trendingList) pushId(row);
 
   return ordered;
 };
@@ -61,7 +61,6 @@ const RecommendedArtists = () => {
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible ? ['artists'] : null);
   const { allArtists, artistsLoading } = useMusicApi();
   const authReady = useAppSelector(selectAuthReady);
   const visibleCount = useVisibleCount(containerRef, firstCardRef);
@@ -86,6 +85,7 @@ const RecommendedArtists = () => {
   });
 
   const useCatalogFallback = Boolean(recHasLoaded && !recHasMore && ranked.length === 0);
+  useHomeResourceRequest(visible && useCatalogFallback ? ['artists'] : null);
   const catalogFallbackArtists = useMemo(
     () => (useCatalogFallback ? uniqueArtistsById(allArtists) : []),
     [allArtists, useCatalogFallback]

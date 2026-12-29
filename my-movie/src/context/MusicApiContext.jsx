@@ -1,5 +1,5 @@
 import { useHomeResources } from './HomeResourcesContext';
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchAllMusic,
@@ -19,7 +19,7 @@ import {
   fetchConcertSections,
 } from '../api/concertsApi';
 import { fetchAllArtistMusicStories } from '../api/artistMusicStoriesApi';
-import { fetchAllArtists } from '../api/artistsApi';
+import { fetchAllArtists, fetchArtistsByIds } from '../api/artistsApi';
 import { fetchAllMusicShorts } from '../api/musicShortsApi';
 import { fetchAllMusicBanners } from '../api/musicBannersApi';
 import { resolveMusicShortsCatalog } from '../utils/resolveMusicShortsCatalog';
@@ -31,6 +31,42 @@ export const MusicApiProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const resources = useHomeResources();
   const enabled = !(resources?.onDemand ?? resources?.home) || resources.keys.includes('musicCatalog');
+  const artistRegistryRef = useRef(new Map());
+  const artistPendingRef = useRef(new Set());
+  const [, setArtistRegistryTick] = useState(0);
+
+  const registerArtists = useCallback((list = []) => {
+    if (!Array.isArray(list) || !list.length) return;
+    let added = false;
+    for (const artist of list) {
+      const id = artist?.id != null ? String(artist.id).trim() : '';
+      if (!id || !artist?.name) continue;
+      if (!artistRegistryRef.current.has(id)) {
+        artistRegistryRef.current.set(id, artist);
+        added = true;
+      }
+    }
+    if (added) setArtistRegistryTick((t) => t + 1);
+  }, []);
+
+  const ensureArtists = useCallback(async (ids = []) => {
+    const missing = [...new Set(
+      (ids || [])
+        .map((id) => String(id ?? '').trim())
+        .filter((id) => id && !artistRegistryRef.current.has(id) && !artistPendingRef.current.has(id))
+    )];
+    if (!missing.length) return;
+    missing.forEach((id) => artistPendingRef.current.add(id));
+    try {
+      const fetched = await fetchArtistsByIds(missing);
+      registerArtists(fetched);
+    } catch {
+      /* ignore */
+    } finally {
+      missing.forEach((id) => artistPendingRef.current.delete(id));
+    }
+  }, [registerArtists]);
+
   const homeMetaEnabled = enabled || Boolean(resources?.keys.includes('musicHomeMeta'));
 
   const musicQuery = useQuery({
@@ -288,8 +324,12 @@ export const MusicApiProvider = ({ children }) => {
       allArtistMusicStories.filter((item) => item.artistId === artistId),
     getMusicShortsByArtist: (artistId) =>
       musicShortsCatalog.filter((item) => hasArtistId(item.artistId, artistId)),
-    getArtistById: (id) =>
-      allArtists.find((item) => String(item.id) === String(id)) || null,
+    getArtistById: (id) => {
+      const key = String(id ?? '');
+      return allArtists.find((item) => String(item.id) === key) || artistRegistryRef.current.get(key) || null;
+    },
+    registerArtists,
+    ensureArtists,
     getMusicShortByIdLocal: (id) =>
       musicShortsCatalog.find((item) => String(item.id) === String(id)) || null,
     getSectionById: (id) => sections.find((s) => s.id === id) || null,
@@ -394,6 +434,8 @@ export const MusicApiProvider = ({ children }) => {
     pageContentLoading,
     error,
     queryClient,
+    registerArtists,
+    ensureArtists,
   ]);
 
   return (
@@ -402,6 +444,8 @@ export const MusicApiProvider = ({ children }) => {
     </MusicApiContext.Provider>
   );
 };
+
+export const useOptionalMusicApi = () => useContext(MusicApiContext);
 
 export const useMusicApi = () => {
   const ctx = useContext(MusicApiContext);

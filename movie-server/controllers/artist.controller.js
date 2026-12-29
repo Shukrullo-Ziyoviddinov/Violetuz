@@ -2,11 +2,21 @@ const artistService = require('../services/artist.service');
 const artistContentService = require('../services/artistContent.service');
 const { sendSuccess } = require('../utils/response');
 
-const getArtists = async (_req, res) => {
-  const items = await artistService.getAll();
-  sendSuccess(res, {
-    count: items.length,
-    data: items,
+const getArtists = async (req, res) => {
+  const { ids, offset, limit } = req.query;
+  const result = await artistService.getAll({ ids, offset, limit });
+  if (Array.isArray(result)) {
+    return sendSuccess(res, {
+      count: result.length,
+      data: result,
+    });
+  }
+  return sendSuccess(res, {
+    count: result.items.length,
+    total: result.total,
+    hasMore: result.hasMore,
+    nextOffset: result.nextOffset,
+    data: result.items,
   });
 };
 

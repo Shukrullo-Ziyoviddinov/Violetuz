@@ -23,6 +23,7 @@ jest.mock('../context/HomeResourcesContext', () => ({
   useHomeResourceRequest: () => {},
 }));
 jest.mock('../context/MusicApiContext', () => ({
+  useOptionalMusicApi: () => null,
   useMusicApi: () => ({
     allMusic: [
       { id: 1, title: { uz: 'Song 1' }, artistId: ['a1'], img: '' },

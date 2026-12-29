@@ -8,6 +8,12 @@ import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import { wishlistTypeToContentType } from '../api/musicRecommendationsApi';
 import { usePagedMusicHomeFeed } from '../hooks/useMusicHomeFeed';
+import { usePagedList } from '../paged-list/usePagedList';
+import { fetchPagedMusic } from '../api/musicApi';
+import { fetchPagedAlbums } from '../api/albumsApi';
+import { fetchPagedClips } from '../api/clipsApi';
+import { fetchPagedConcerts } from '../api/concertsApi';
+import { fetchPagedArtists, fetchArtistsByIds } from '../api/artistsApi';
 import {
   usePagedMusicCategory,
   usePagedMusicEndpoint,
@@ -443,6 +449,7 @@ const MusicMorePage = () => {
     allConcerts,
     allArtists,
     getArtistById,
+    registerArtists,
     musicLoading,
     albumsLoading,
     clipsLoading,
@@ -453,6 +460,7 @@ const MusicMorePage = () => {
   const config = SECTIONS[section] || SECTIONS.trend;
   const { items: recentUploaded, loading: recentLoading } = useRecentlyUploadedMusic({
     enabled: Boolean(config.isRecentlyUploaded),
+    hydrate: true,
   });
   const {
     data: sectionData,
@@ -502,30 +510,100 @@ const MusicMorePage = () => {
     !pagedCategory.hasMore &&
     pagedCategory.items.length === 0;
 
+  const rawCatalogKind = useMemo(() => {
+    if (config.isAllArtists) return 'artists';
+    if (categoryNameMusic === '__all__') return 'all-music';
+    if (categoryNameMusic === '__all_albums__') return 'all-albums';
+    if (categoryNameMusic === '__all_clips__') return 'all-clips';
+    if (categoryNameMusic === '__all_concerts__') return 'all-concerts';
+    if (useCategoryFallback && categoryNameMusic) return `cat:${wishlistType || 'music'}:${categoryNameMusic}`;
+    return null;
+  }, [config.isAllArtists, categoryNameMusic, useCategoryFallback, wishlistType]);
+
+  const pagedRawCatalog = usePagedList({
+    queryKey: ['music-more-raw-catalog', rawCatalogKind],
+    enabled: Boolean(rawCatalogKind && !isAggregate),
+    staleTime: 5 * 60_000,
+    getLimit,
+    fetchPage: async ({ offset, limit, signal }) => {
+      let page;
+      if (rawCatalogKind === 'artists') {
+        page = await fetchPagedArtists({ offset, limit, signal });
+      } else if (rawCatalogKind === 'all-albums' || (useCategoryFallback && wishlistType === 'album')) {
+        page = await fetchPagedAlbums({
+          offset,
+          limit,
+          categoryNameMusic: useCategoryFallback ? categoryNameMusic : undefined,
+          signal,
+        });
+      } else if (rawCatalogKind === 'all-clips' || (useCategoryFallback && wishlistType === 'klip')) {
+        page = await fetchPagedClips({
+          offset,
+          limit,
+          categoryNameMusic: useCategoryFallback ? categoryNameMusic : undefined,
+          signal,
+        });
+      } else if (rawCatalogKind === 'all-concerts' || (useCategoryFallback && wishlistType === 'konsert')) {
+        page = await fetchPagedConcerts({
+          offset,
+          limit,
+          categoryNameMusic: useCategoryFallback ? categoryNameMusic : undefined,
+          signal,
+        });
+      } else {
+        page = await fetchPagedMusic({
+          offset,
+          limit,
+          categoryNameMusic: useCategoryFallback ? categoryNameMusic : undefined,
+          signal,
+        });
+      }
+      if (registerArtists && rawCatalogKind !== 'artists' && Array.isArray(page?.items) && page.items.length) {
+        const artistIds = [...new Set(
+          page.items.flatMap((it) => (Array.isArray(it?.artistId) ? it.artistId : [it?.artistId]))
+            .map((v) => String(v ?? '').trim())
+            .filter(Boolean)
+        )];
+        if (artistIds.length) {
+          fetchArtistsByIds(artistIds.slice(0, 100), signal).then(registerArtists).catch(() => {});
+        }
+      }
+      return page;
+    },
+  });
+
   const isServerPagedActive = Boolean(
-    isForYouMusicPage || isPopularRanked || (isCategoryRecSection && !useCategoryFallback)
+    isForYouMusicPage ||
+    isPopularRanked ||
+    (isCategoryRecSection && !useCategoryFallback) ||
+    (Boolean(rawCatalogKind) && !isAggregate)
   );
   const activePaged = isForYouMusicPage
     ? pagedForYou
     : isPopularRanked
       ? pagedPopular
-      : pagedCategory;
+      : isCategoryRecSection && !useCategoryFallback
+        ? pagedCategory
+        : pagedRawCatalog;
 
   const catalogLoading = useMemo(() => {
     if (config.isMusicHomeFeed) {
-      return (!pagedForYou.hasLoaded && pagedForYou.isLoading) || Boolean(musicLoading);
+      return !pagedForYou.hasLoaded && (pagedForYou.isLoading || (pagedForYou.items.length > 0 && !pagedForYou.items[0]?.card && Boolean(musicLoading)));
     }
     if (config.isMostListened) {
-      return (!pagedPopular.hasLoaded && pagedPopular.isLoading) || Boolean(musicLoading);
+      return !pagedPopular.hasLoaded && (pagedPopular.isLoading || (pagedPopular.items.length > 0 && !pagedPopular.items[0]?.card && Boolean(musicLoading)));
     }
     if (config.isRecentlyUploaded) {
-      return Boolean(recentLoading) || Boolean(musicLoading);
+      return Boolean(recentLoading) || (recentUploaded.length > 0 && !recentUploaded[0]?.card && Boolean(musicLoading));
     }
     if (config.isPopularAlbums) {
-      return (!pagedPopular.hasLoaded && pagedPopular.isLoading) || Boolean(albumsLoading);
+      return !pagedPopular.hasLoaded && (pagedPopular.isLoading || (pagedPopular.items.length > 0 && !pagedPopular.items[0]?.card && Boolean(albumsLoading)));
     }
     if (config.isPopularClips) {
-      return (!pagedPopular.hasLoaded && pagedPopular.isLoading) || Boolean(clipsLoading);
+      return !pagedPopular.hasLoaded && (pagedPopular.isLoading || (pagedPopular.items.length > 0 && !pagedPopular.items[0]?.card && Boolean(clipsLoading)));
+    }
+    if (rawCatalogKind && !isAggregate) {
+      return !pagedRawCatalog.hasLoaded && pagedRawCatalog.isLoading;
     }
     if (config.isAllArtists) return Boolean(artistsLoading);
     if (categoryNameMusic === '__all__') return Boolean(musicLoading);
@@ -533,11 +611,11 @@ const MusicMorePage = () => {
     if (categoryNameMusic === '__all_clips__') return Boolean(clipsLoading);
     if (categoryNameMusic === '__all_concerts__') return Boolean(concertsLoading);
     const recWaiting = isCategoryRecSection && !pagedCategory.hasLoaded && pagedCategory.isLoading;
-    if (wishlistType === 'album') return recWaiting || Boolean(albumsLoading);
-    if (wishlistType === 'klip') return recWaiting || Boolean(clipsLoading);
-    if (wishlistType === 'konsert') return recWaiting || Boolean(concertsLoading);
+    if (wishlistType === 'album') return recWaiting || (pagedCategory.items.length > 0 && !pagedCategory.items[0]?.card && Boolean(albumsLoading));
+    if (wishlistType === 'klip') return recWaiting || (pagedCategory.items.length > 0 && !pagedCategory.items[0]?.card && Boolean(clipsLoading));
+    if (wishlistType === 'konsert') return recWaiting || (pagedCategory.items.length > 0 && !pagedCategory.items[0]?.card && Boolean(concertsLoading));
     if (wishlistType === 'artist') return Boolean(artistsLoading);
-    return recWaiting || Boolean(musicLoading);
+    return recWaiting || (pagedCategory.items.length > 0 && !pagedCategory.items[0]?.card && Boolean(musicLoading));
   }, [
     config.isMusicHomeFeed,
     config.isMostListened,
@@ -547,14 +625,22 @@ const MusicMorePage = () => {
     config.isAllArtists,
     categoryNameMusic,
     wishlistType,
+    isAggregate,
     isCategoryRecSection,
+    rawCatalogKind,
     pagedForYou.hasLoaded,
     pagedForYou.isLoading,
+    pagedForYou.items,
     pagedPopular.hasLoaded,
     pagedPopular.isLoading,
+    pagedPopular.items,
     pagedCategory.hasLoaded,
     pagedCategory.isLoading,
+    pagedCategory.items,
+    pagedRawCatalog.hasLoaded,
+    pagedRawCatalog.isLoading,
     recentLoading,
+    recentUploaded,
     musicLoading,
     albumsLoading,
     clipsLoading,
@@ -568,7 +654,7 @@ const MusicMorePage = () => {
       const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
       const out = [];
       for (const row of pagedForYou.items) {
-        const track = byId.get(String(row.contentId ?? row.id ?? ''));
+        const track = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (!track) continue;
         out.push(track);
       }
@@ -578,7 +664,7 @@ const MusicMorePage = () => {
       const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
       const out = [];
       for (const row of pagedPopular.items) {
-        const track = byId.get(String(row.contentId ?? row.id ?? ''));
+        const track = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (!track) continue;
         out.push(track);
       }
@@ -588,7 +674,7 @@ const MusicMorePage = () => {
       const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
       const out = [];
       for (const row of recentUploaded) {
-        const track = byId.get(String(row.id));
+        const track = row?.card || byId.get(String(row.id));
         if (!track) continue;
         out.push(track);
       }
@@ -600,7 +686,7 @@ const MusicMorePage = () => {
       );
       const out = [];
       for (const row of pagedPopular.items) {
-        const album = byId.get(String(row.contentId ?? row.id ?? ''));
+        const album = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (!album) continue;
         out.push(album);
       }
@@ -612,11 +698,17 @@ const MusicMorePage = () => {
       );
       const out = [];
       for (const row of pagedPopular.items) {
-        const clip = byId.get(String(row.contentId ?? row.id ?? ''));
+        const clip = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (!clip) continue;
         out.push(clip);
       }
       return out;
+    }
+    if (rawCatalogKind && !isAggregate) {
+      if (rawCatalogKind === 'artists') {
+        return (pagedRawCatalog.items || []).map((a) => ({ ...a, title: a.name, artist: a.description }));
+      }
+      return pagedRawCatalog.items || [];
     }
     if (config.isAllArtists) {
       return allArtists.map((a) => ({ ...a, title: a.name, artist: a.description }));
@@ -638,7 +730,7 @@ const MusicMorePage = () => {
         const byId = new Map((sourceCatalog || []).map((item) => [String(item.id), item]));
         const out = [];
         for (const row of pagedCategory.items) {
-          const found = byId.get(String(row.contentId ?? row.id ?? ''));
+          const found = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
           if (found) out.push(found);
         }
         return out;
@@ -657,11 +749,14 @@ const MusicMorePage = () => {
     config.isAllArtists,
     categoryNameMusic,
     wishlistType,
+    isAggregate,
     isCategoryRecSection,
     useCategoryFallback,
+    rawCatalogKind,
     pagedForYou.items,
     pagedPopular.items,
     pagedCategory.items,
+    pagedRawCatalog.items,
     recentUploaded,
     allMusic,
     allAlbums,

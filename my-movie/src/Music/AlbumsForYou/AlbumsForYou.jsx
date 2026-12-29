@@ -223,7 +223,7 @@ const AlbumsForYou = ({
     const byId = new Map((allAlbums || []).map((row) => [String(row.id), row]));
     const out = [];
     for (const row of feedRows) {
-      const albumItem = byId.get(String(row.contentId));
+      const albumItem = row?.card || byId.get(String(row.contentId));
       if (!albumItem) continue;
       const type = String(albumItem.type || '');
       if (type && type !== 'musicAlbom' && type !== 'album' && type !== 'music_album') continue;
@@ -249,7 +249,7 @@ const AlbumsForYou = ({
     ? similarAlbums
     : recommendedAlbums;
   const isLoading = fromAlbumHomeFeed
-    ? feedLoading || (feedRows.length > 0 && albumsLoading && homeFeedAlbums.length === 0)
+    ? feedLoading || (feedRows.length > 0 && !feedRows[0]?.card && albumsLoading && homeFeedAlbums.length === 0)
     : albumSimilarMode
     ? (!similarHasLoaded && similarLoading)
     : localLoading;

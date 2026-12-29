@@ -225,7 +225,7 @@ const RecommendedClips = ({
     );
     const out = [];
     for (const row of pagedClips.items) {
-      const clip = byId.get(String(row.contentId ?? row.id ?? ''));
+      const clip = row?.card || (row?.title != null ? row : null) || byId.get(String(row.contentId ?? row.id ?? ''));
       if (clip) out.push(clip);
     }
     return out;
@@ -238,7 +238,7 @@ const RecommendedClips = ({
     : localClips;
   const isLoading = detailRecommend
     ? ((!pagedClips.hasLoaded && pagedClips.isLoading) ||
-      (pagedClips.items.length > 0 && clipsLoading && joinedClips.length === 0))
+      (pagedClips.items.length > 0 && !pagedClips.items[0]?.card && pagedClips.items[0]?.title == null && clipsLoading && joinedClips.length === 0))
     : clipSimilarMode && !similarColdEmpty
     ? (!pagedSimilarClips.hasLoaded && pagedSimilarClips.isLoading)
     : localLoading;

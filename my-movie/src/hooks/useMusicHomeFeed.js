@@ -9,6 +9,7 @@ import {
 import { usePagedList } from '../paged-list/usePagedList';
 import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
 import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/events';
+import { useOptionalMusicApi } from '../context/MusicApiContext';
 
 /**
  * Login: cookie. Mehmon: musiqa localHistory.
@@ -108,21 +109,29 @@ export function usePagedMusicHomeFeed({
     [viewerKey]
   );
 
+  const musicApi = useOptionalMusicApi();
+  const registerArtists = musicApi?.registerArtists;
+
   const paged = usePagedList({
     queryKey,
     enabled: canFetch,
     staleTime: 5 * 60_000,
     getLimit: readLimit,
     autoResetOn409: true,
-    fetchPage: ({ offset, limit, version, signal }) =>
-      fetchPagedViewerMusicHomeFeed({
+    fetchPage: async ({ offset, limit, version, signal }) => {
+      const res = await fetchPagedViewerMusicHomeFeed({
         isLoggedIn,
         localHistory,
         offset,
         limit,
         version,
         signal,
-      }),
+      });
+      if (Array.isArray(res?.artists) && res.artists.length && registerArtists) {
+        registerArtists(res.artists);
+      }
+      return res;
+    },
   });
 
   const capped = maxItems != null && paged.items.length >= maxItems;

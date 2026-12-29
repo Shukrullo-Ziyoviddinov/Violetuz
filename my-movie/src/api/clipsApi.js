@@ -34,10 +34,12 @@ export const normalizeClipSectionsPayload = (payload) => {
   return list.filter(isClipSectionLike);
 };
 
-const fetchJson = async (url) => {
-  const res = await fetch(url, { credentials: 'include' });
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, { credentials: 'include', ...(signal ? { signal } : {}) });
   if (!res.ok) {
-    throw new Error(`Clips API error: ${res.status}`);
+    const error = new Error(`Clips API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 };
@@ -45,6 +47,29 @@ const fetchJson = async (url) => {
 export const fetchAllClips = async () => {
   const data = await fetchJson(`${API_BASE_URL}/clips`);
   return normalizeClipsPayload(data);
+};
+
+export const fetchClipsByIds = async (ids = [], { view = 'home', signal } = {}) => {
+  const clean = [...new Set((ids || []).map((v) => Number(v)).filter((n) => Number.isSafeInteger(n) && n > 0))];
+  if (!clean.length) return [];
+  const query = new URLSearchParams({ ids: clean.join(',') });
+  if (view) query.set('view', view);
+  const data = await fetchJson(`${API_BASE_URL}/clips?${query.toString()}`, signal);
+  return normalizeClipsPayload(data);
+};
+
+export const fetchPagedClips = async ({ offset = 0, limit = 24, categoryNameMusic, artistId, view = 'home', signal } = {}) => {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (categoryNameMusic) query.set('categoryNameMusic', categoryNameMusic);
+  if (artistId) query.set('artistId', artistId);
+  if (view) query.set('view', view);
+  const data = await fetchJson(`${API_BASE_URL}/clips?${query.toString()}`, signal);
+  return {
+    items: normalizeClipsPayload(data),
+    total: Number(data?.total ?? 0),
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number(data?.nextOffset ?? offset),
+  };
 };
 
 export const fetchClipsByCategory = async (categoryNameMusic) => {
@@ -58,8 +83,8 @@ export const fetchClipsByArtist = async (artistId) => {
   return normalizeClipsPayload(data);
 };
 
-export const fetchClipById = async (id) => {
-  const data = await fetchJson(`${API_BASE_URL}/clips/${id}`);
+export const fetchClipById = async (id, signal) => {
+  const data = await fetchJson(`${API_BASE_URL}/clips/${id}`, signal);
   return isClipLike(data?.data) ? data.data : null;
 };
 

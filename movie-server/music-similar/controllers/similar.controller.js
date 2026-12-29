@@ -20,6 +20,7 @@ const {
   normalizeContentType,
 } = require('../repositories/catalog.read');
 const { listSimilarWithItems } = require('../repositories/similarCache.repository');
+const { fetchArtistsForItems } = require('../../utils/hydrateMusicWindow');
 
 const getSimilarMusicItems = asyncHandler(async (req, res) => {
   const sourceId = toCatalogId(req.params.id);
@@ -58,11 +59,13 @@ const getSimilarMusicItems = asyncHandler(async (req, res) => {
   if (hasOffset) {
     const { offset, limit: pageLimit, version } = readPaginationParams(req.query);
     const page = paginateArray(items, { offset, limit: pageLimit, version });
+    const artists = await fetchArtistsForItems(page.items);
     return sendSuccess(res, {
       data: {
         sourceId,
         contentType,
         ...page,
+        artists,
       },
     });
   }

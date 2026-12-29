@@ -83,7 +83,7 @@ const TopMusicChart = ({
     const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
     const out = [];
     for (const row of items) {
-      const track = byId.get(String(row.contentId));
+      const track = row?.card || byId.get(String(row.contentId));
       if (!track) continue;
       out.push({
         ...track,
@@ -94,7 +94,7 @@ const TopMusicChart = ({
   }, [allMusic, items]);
 
   const waiting =
-    loading || (items.length > 0 && musicLoading && displayItems.length === 0);
+    loading || (items.length > 0 && !items[0]?.card && musicLoading && displayItems.length === 0);
 
   const isServerPaged = Boolean(serverPaging);
   const localPaging = useHorizontalSlicePaging({

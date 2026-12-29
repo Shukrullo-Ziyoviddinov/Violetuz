@@ -177,7 +177,15 @@ const AlbumSongRowSkeleton = () => (
 
 const MusicAlbumDetail = () => {
   const { id } = useParams();
-  const { sections, allAlbums, getAlbumsByCategory, albumsLoading, getArtistById } = useMusicApi();
+  const {
+    sections,
+    allAlbums,
+    getAlbumsByCategory,
+    albumsLoading,
+    getArtistById,
+    ensureArtists,
+    fetchAlbumByIdRemote,
+  } = useMusicApi();
   const albumSections = useMemo(
     () => (sections || []).filter((s) => s.wishlistType === 'album'),
     [sections]
@@ -202,10 +210,24 @@ const MusicAlbumDetail = () => {
     audioGraphReady,
   } = useMusicPlayer();
 
-  const album = useMemo(
+  const catalogAlbum = useMemo(
     () => allAlbums.find((a) => matchId(a.id, id)),
     [allAlbums, id]
   );
+  const validAlbumId = /^\d+$/.test(String(id)) && Number.isSafeInteger(Number(id)) && Number(id) > 0;
+  const albumQuery = useQuery({
+    queryKey: ['album-detail', id],
+    queryFn: ({ signal }) => fetchAlbumByIdRemote(id, signal),
+    enabled: validAlbumId && !catalogAlbum,
+    staleTime: 60_000,
+    retry: (count, error) => !/404/.test(String(error?.message)) && count < 1,
+  });
+  const album = albumQuery.data || catalogAlbum;
+  useEffect(() => {
+    if (album?.artistId && ensureArtists) {
+      ensureArtists(artistIdsOf(album.artistId));
+    }
+  }, [album?.artistId, ensureArtists]);
 
   const sectionConfig = useMemo(() => {
     if (fromSection) {
@@ -264,7 +286,7 @@ const MusicAlbumDetail = () => {
       const byId = new Map((allAlbums || []).map((item) => [String(item.id), item]));
       const out = [];
       for (const row of pagedRecs.items) {
-        const found = byId.get(String(row.contentId ?? row.id ?? ''));
+        const found = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (found) out.push(found);
       }
       return out;

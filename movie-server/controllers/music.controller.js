@@ -2,12 +2,30 @@ const musicService = require('../services/music.service');
 const { sendSuccess } = require('../utils/response');
 
 const getMusicList = async (req, res) => {
-  const { categoryNameMusic, artistId, search } = req.query;
-  const items = await musicService.getAll({ categoryNameMusic, artistId, search });
+  const { categoryNameMusic, artistId, search, ids, view, offset, limit } = req.query;
+  const result = await musicService.getAll({
+    categoryNameMusic,
+    artistId,
+    search,
+    ids,
+    view,
+    offset,
+    limit,
+  });
 
-  sendSuccess(res, {
-    count: items.length,
-    data: items,
+  if (Array.isArray(result)) {
+    return sendSuccess(res, {
+      count: result.length,
+      data: result,
+    });
+  }
+
+  return sendSuccess(res, {
+    count: result.items.length,
+    total: result.total,
+    hasMore: result.hasMore,
+    nextOffset: result.nextOffset,
+    data: result.items,
   });
 };
 
@@ -34,8 +52,19 @@ const getMusicByArtist = async (req, res) => {
   });
 };
 
-const getRecentlyUploaded = async (_req, res) => {
+const { hydrateMusicWindowRows } = require('../utils/hydrateMusicWindow');
+
+const getRecentlyUploaded = async (req, res) => {
   const items = await musicService.getRecentlyUploaded();
+  if (req.query?.hydrate === '1' || req.query?.hydrate === 'true') {
+    const hydrated = await hydrateMusicWindowRows(items, 'music');
+    return sendSuccess(res, {
+      limit: 20,
+      count: hydrated.items.length,
+      items: hydrated.items,
+      artists: hydrated.artists,
+    });
+  }
   sendSuccess(res, {
     limit: 20,
     count: items.length,

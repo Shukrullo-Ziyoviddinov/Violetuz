@@ -3,12 +3,31 @@ const { sendSuccess } = require('../utils/response');
 const { attachDocLikeCounts } = require('../utils/reactionCounts');
 
 const getConcerts = async (req, res) => {
-  const { categoryNameMusic, artistId, type, search } = req.query;
-  const items = await concertService.getAll({ categoryNameMusic, artistId, type, search });
+  const { categoryNameMusic, artistId, type, search, ids, view, offset, limit } = req.query;
+  const result = await concertService.getAll({
+    categoryNameMusic,
+    artistId,
+    type,
+    search,
+    ids,
+    view,
+    offset,
+    limit,
+  });
 
-  sendSuccess(res, {
-    count: items.length,
-    data: items,
+  if (Array.isArray(result)) {
+    return sendSuccess(res, {
+      count: result.length,
+      data: result,
+    });
+  }
+
+  return sendSuccess(res, {
+    count: result.items.length,
+    total: result.total,
+    hasMore: result.hasMore,
+    nextOffset: result.nextOffset,
+    data: result.items,
   });
 };
 

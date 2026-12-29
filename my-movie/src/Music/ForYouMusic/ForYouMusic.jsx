@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
@@ -35,7 +34,6 @@ const ForYouMusic = () => {
   const containerRef = useRef(null);
   const firstCardRef = useRef(null);
   const visible = useSectionInView(sectionRef, undefined, { once: true });
-  useHomeResourceRequest(visible ? ['music', 'artists'] : null);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
@@ -64,7 +62,7 @@ const ForYouMusic = () => {
     const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
     const out = [];
     for (const row of items) {
-      const track = byId.get(String(row.contentId));
+      const track = row?.card || byId.get(String(row.contentId));
       if (!track) continue;
       out.push(track);
     }
@@ -73,7 +71,8 @@ const ForYouMusic = () => {
 
   const waiting =
     !visible ||
-    ((!hasLoaded || isLoading || musicLoading) && tracks.length === 0);
+    ((!hasLoaded || isLoading) && tracks.length === 0) ||
+    (items.length > 0 && !items[0]?.card && musicLoading && tracks.length === 0);
   const room = Math.max(0, HOME_LIMIT - items.length);
   const pendingSlots = !waiting && hasMore ? Math.max(0, remainingSlots ?? room) : 0;
 

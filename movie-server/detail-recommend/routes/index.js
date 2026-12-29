@@ -19,6 +19,7 @@ const {
   paginateArray,
 } = require('../../utils/paginateFeed');
 const { buildDetailRecommend } = require('../detailRecommend');
+const { fetchArtistsForItems } = require('../../utils/hydrateMusicWindow');
 
 const router = Router();
 
@@ -56,7 +57,8 @@ router.get(
     if (req.query?.offset !== undefined) {
       const { offset, limit, version } = readPaginationParams(req.query);
       const page = paginateArray(result.items || [], { offset, limit, version });
-      return sendSuccess(res, { data: { ...result, ...page } });
+      const artists = await fetchArtistsForItems(page.items);
+      return sendSuccess(res, { data: { ...result, ...page, artists } });
     }
     return sendSuccess(res, { data: result });
   })
@@ -76,7 +78,8 @@ router.post(
     if (req.query?.offset !== undefined || req.body?.offset !== undefined) {
       const { offset, limit, version } = readPaginationParams(req.query, req.body);
       const page = paginateArray(result.items || [], { offset, limit, version });
-      return sendSuccess(res, { data: { ...result, ...page } });
+      const artists = await fetchArtistsForItems(page.items);
+      return sendSuccess(res, { data: { ...result, ...page, artists } });
     }
     return sendSuccess(res, { data: result });
   })

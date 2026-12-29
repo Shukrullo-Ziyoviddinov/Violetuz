@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ensureArray, matchId } from '../utils/musicDataUtils';
 import { useContentLanguage } from './ContentLanguageContext';
 import { useMusicApi } from './MusicApiContext';
+import { fetchMusicById } from '../api/musicApi';
 import { useDominantColor } from '../hooks/useDominantColor';
 import { useWishlist } from './WishlistContext';
 import { useAuth } from './AuthContext';
@@ -396,34 +397,48 @@ export const MusicPlayerProvider = ({ children }) => {
   }, [contentLang]);
 
   const loadTrack = useCallback((musicId, shouldAutoplay = false) => {
-    const music = ensureArray(allMusic).find((m) => matchId(m.id, musicId));
-    if (!music?.audio) return;
+    const startPlayback = (music) => {
+      if (!music?.audio) return;
 
-    setCurrentMusic(music);
-    setCurrentTime(0);
-    setDuration(0);
-    setIsPlaying(false);
-    openMixSession(music);
+      setCurrentMusic(music);
+      setCurrentTime(0);
+      setDuration(0);
+      setIsPlaying(false);
+      openMixSession(music);
 
-    const el = audioRef.current;
-    if (el) {
-      el.pause();
-      el.autoplay = !!shouldAutoplay;
-      el.src = music.audio;
-      el.load();
-      el.currentTime = 0;
-      /* User gesture ichida darhol play() – cache’langan treklar uchun ishlaydi */
-      if (shouldAutoplay) {
-        const ctx = audioContextRef.current;
-        if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
-        el.play().then(() => {
-          pendingAutoplayRef.current = false;
-          setIsPlaying(true);
-        }).catch(() => {
-          setTimeout(() => tryAutoplayRef.current?.(), 100);
-        });
+      const el = audioRef.current;
+      if (el) {
+        el.pause();
+        el.autoplay = !!shouldAutoplay;
+        el.src = music.audio;
+        el.load();
+        el.currentTime = 0;
+        /* User gesture ichida darhol play() – cache’langan treklar uchun ishlaydi */
+        if (shouldAutoplay) {
+          const ctx = audioContextRef.current;
+          if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+          el.play().then(() => {
+            pendingAutoplayRef.current = false;
+            setIsPlaying(true);
+          }).catch(() => {
+            setTimeout(() => tryAutoplayRef.current?.(), 100);
+          });
+        }
       }
+    };
+
+    const fromPlaylist = ensureArray(playlistRef.current).find((m) => matchId(m.id, musicId));
+    const fromCatalog = fromPlaylist || ensureArray(allMusic).find((m) => matchId(m.id, musicId));
+    if (fromCatalog) {
+      startPlayback(fromCatalog);
+      return;
     }
+
+    fetchMusicById(musicId)
+      .then((fetched) => {
+        if (fetched) startPlayback(fetched);
+      })
+      .catch(() => {});
   }, [allMusic]);
 
   const tryAutoplay = useCallback(() => {
@@ -720,6 +735,7 @@ export const MusicPlayerProvider = ({ children }) => {
       setIsPlaying(true);
     } else {
       const list = playlistRef.current?.length ? playlistRef.current : allMusic;
+      if (!list?.length) return;
       const isAlbumPlaylist = list.length && list[0]?.albumId != null;
       const syncDetail = isAlbumPlaylist ? !playlistRef.current?.length : isOnMusicDetailPage;
       const idx = list.findIndex((m) => m.id === music.id);
@@ -764,6 +780,7 @@ export const MusicPlayerProvider = ({ children }) => {
     if (!currentMusic) return;
     if (playMixStep('prev', isPlaying)) return;
     const list = playlistRef.current?.length ? playlistRef.current : allMusic;
+    if (!list?.length) return;
     const isAlbumPlaylist = list.length && list[0]?.albumId != null;
     const syncDetail = isAlbumPlaylist ? !playlistRef.current?.length : isOnMusicDetailPage;
     if (isShuffle) {
@@ -790,6 +807,7 @@ export const MusicPlayerProvider = ({ children }) => {
     if (!currentMusic) return;
     if (playMixStep('next', isPlaying)) return;
     const list = playlistRef.current?.length ? playlistRef.current : allMusic;
+    if (!list?.length) return;
     const isAlbumPlaylist = list.length && list[0]?.albumId != null;
     const syncDetail = isAlbumPlaylist ? !playlistRef.current?.length : isOnMusicDetailPage;
     const idx = list.findIndex((m) => m.id === currentMusic.id);

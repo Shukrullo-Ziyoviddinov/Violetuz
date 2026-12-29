@@ -30,6 +30,33 @@ export const fetchAllArtists = async () => {
   return normalizeArtistsPayload(data);
 };
 
+export const fetchArtistsByIds = async (ids = [], signal) => {
+  const clean = [...new Set((ids || []).map((v) => String(v ?? '').trim()).filter(Boolean))];
+  if (!clean.length) return [];
+  const query = new URLSearchParams({ ids: clean.join(',') });
+  const res = await fetch(`${API_BASE_URL}/artists?${query.toString()}`, { signal });
+  if (!res.ok) {
+    throw new Error(`Artists API error: ${res.status}`);
+  }
+  const data = await res.json();
+  return normalizeArtistsPayload(data);
+};
+
+export const fetchPagedArtists = async ({ offset = 0, limit = 24, signal } = {}) => {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  const res = await fetch(`${API_BASE_URL}/artists?${query.toString()}`, { signal });
+  if (!res.ok) {
+    throw new Error(`Artists API error: ${res.status}`);
+  }
+  const data = await res.json();
+  return {
+    items: normalizeArtistsPayload(data),
+    total: Number(data?.total ?? 0),
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number(data?.nextOffset ?? offset),
+  };
+};
+
 export const fetchArtistById = async (id, signal) => {
   const res = await fetch(`${API_BASE_URL}/artists/${encodeURIComponent(id)}`, { signal });
   if (res.status === 404) return null;

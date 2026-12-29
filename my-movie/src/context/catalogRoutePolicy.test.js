@@ -20,16 +20,12 @@ test('artist page loads its artist profile and sections on demand', () => {
   expect(catalogRoutePolicy('/music/artist/4').initialKeys).toEqual([]);
 });
 
-test.each(['/music/10', '/music/video/5'])(
+test.each(['/music/10', '/music/video/5', '/music/album/3'])(
   '%s loads its primary item before the catalogs',
   (path) => {
     expect(catalogRoutePolicy(path).initialKeys).toEqual([]);
   }
 );
-
-test('album detail retains its catalog for tracks', () => {
-  expect(catalogRoutePolicy('/music/album/3').initialKeys).toEqual(['musicCatalog']);
-});
 
 test('movie home and detail keep their existing demand policy', () => {
   expect(catalogRoutePolicy('/').home).toBe(true);

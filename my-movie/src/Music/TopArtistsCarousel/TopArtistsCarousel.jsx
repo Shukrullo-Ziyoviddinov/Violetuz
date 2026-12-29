@@ -35,7 +35,7 @@ const TopArtistsCarousel = ({
     const byId = new Map((allArtists || []).map((a) => [String(a.id), a]));
     const out = [];
     for (const row of items) {
-      const artist = byId.get(String(row.artistId));
+      const artist = row?.artist || byId.get(String(row.artistId));
       if (!artist) continue;
       out.push({
         ...artist,
@@ -47,7 +47,7 @@ const TopArtistsCarousel = ({
   }, [allArtists, items]);
 
   const isWaiting =
-    loading || (items.length > 0 && artistsLoading && displayArtists.length === 0);
+    loading || (items.length > 0 && !items[0]?.artist && artistsLoading && displayArtists.length === 0);
 
   const isServerPaged = Boolean(serverPaging);
   const localPaging = useHorizontalSlicePaging({

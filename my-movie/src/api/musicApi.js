@@ -8,10 +8,12 @@ import {
 
 const API_BASE_URL = resolveApiBaseUrl();
 
-const fetchJson = async (url) => {
-  const res = await fetch(url, { credentials: 'include' });
+const fetchJson = async (url, signal) => {
+  const res = await fetch(url, { credentials: 'include', ...(signal ? { signal } : {}) });
   if (!res.ok) {
-    throw new Error(`Music API error: ${res.status}`);
+    const error = new Error(`Music API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 };
@@ -19,6 +21,29 @@ const fetchJson = async (url) => {
 export const fetchAllMusic = async () => {
   const data = await fetchJson(`${API_BASE_URL}/music`);
   return normalizeMusicPayload(data);
+};
+
+export const fetchMusicByIds = async (ids = [], { view = 'home', signal } = {}) => {
+  const clean = [...new Set((ids || []).map((v) => Number(v)).filter((n) => Number.isSafeInteger(n) && n > 0))];
+  if (!clean.length) return [];
+  const query = new URLSearchParams({ ids: clean.join(',') });
+  if (view) query.set('view', view);
+  const data = await fetchJson(`${API_BASE_URL}/music?${query.toString()}`, signal);
+  return normalizeMusicPayload(data);
+};
+
+export const fetchPagedMusic = async ({ offset = 0, limit = 24, categoryNameMusic, artistId, view = 'home', signal } = {}) => {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (categoryNameMusic) query.set('categoryNameMusic', categoryNameMusic);
+  if (artistId) query.set('artistId', artistId);
+  if (view) query.set('view', view);
+  const data = await fetchJson(`${API_BASE_URL}/music?${query.toString()}`, signal);
+  return {
+    items: normalizeMusicPayload(data),
+    total: Number(data?.total ?? 0),
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number(data?.nextOffset ?? offset),
+  };
 };
 
 export const fetchMusicByCategory = async (categoryNameMusic) => {
@@ -32,16 +57,18 @@ export const fetchMusicByArtist = async (artistId) => {
   return normalizeMusicPayload(data);
 };
 
-export const fetchMusicById = async (id) => {
-  const data = await fetchJson(`${API_BASE_URL}/music/${id}`);
+export const fetchMusicById = async (id, signal) => {
+  const data = await fetchJson(`${API_BASE_URL}/music/${id}`, signal);
   return isMusicLike(data?.data) ? data.data : null;
 };
 
-export const fetchRecentlyUploadedMusic = async () => {
-  const data = await fetchJson(`${API_BASE_URL}/music/recently-uploaded`);
+export const fetchRecentlyUploadedMusic = async ({ hydrate = false, signal } = {}) => {
+  const query = hydrate ? '?hydrate=1' : '';
+  const data = await fetchJson(`${API_BASE_URL}/music/recently-uploaded${query}`, signal);
   const items = Array.isArray(data?.items) ? data.items : [];
   return {
     items,
+    artists: Array.isArray(data?.artists) ? data.artists : [],
     limit: Number(data?.limit) || 20,
     count: items.length,
   };

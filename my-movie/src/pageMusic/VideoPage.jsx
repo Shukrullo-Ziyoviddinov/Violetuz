@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useWishlist } from '../context/WishlistContext';
 import { useMusicApi } from '../context/MusicApiContext';
+import { fetchClipsByIds } from '../api/clipsApi';
 import { useHomeResourceRequest, useHomeResources } from '../context/HomeResourcesContext';
 import { useVisibleScreen } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
@@ -33,7 +34,7 @@ import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../utils/useImageReady';
 import { useDominantColor } from '../hooks/useDominantColor';
 import { formatCount } from '../utils/utils';
-import { formatArtistNames } from './useArtistCycle';
+import { formatArtistNames, artistIdsOf } from './useArtistCycle';
 import { fetchChannelById } from '../api/channelsApi';
 import { useIsFollowing } from '../context/FollowingContext';
 import { useMusicMixes } from '../hooks/useMusicMixes';
@@ -95,6 +96,7 @@ const VideoPage = () => {
     getClipsByCategory,
     getConcertsByCategory,
     getArtistById,
+    ensureArtists,
     fetchClipByIdRemote,
     fetchConcertByIdRemote,
     clipsLoading,
@@ -152,7 +154,13 @@ const VideoPage = () => {
   const catalogRequested = useHomeResources()?.keys.includes('musicCatalog');
   const directFailed = concertQuery.isError && clipQuery.isError &&
     (!/404/.test(String(concertQuery.error?.message)) || !/404/.test(String(clipQuery.error?.message)));
-  useHomeResourceRequest(video?.id != null || directFailed ? VIDEO_DETAIL_RESOURCES : null);
+  useHomeResourceRequest(directFailed ? VIDEO_DETAIL_RESOURCES : null);
+  useHomeResourceRequest(video?.id != null && !clipSections?.length && !concertSections?.length ? ['musicHomeMeta'] : null);
+  useEffect(() => {
+    if (video?.artistId && ensureArtists) {
+      ensureArtists(artistIdsOf(video.artistId));
+    }
+  }, [video?.artistId, ensureArtists]);
   const videosLoading = Boolean(clipsLoading) || Boolean(concertsLoading) ||
     (needsVideoById && (concertQuery.isPending || clipQuery.isPending || (directFailed && !catalogRequested)));
   const mixShareToken = isConcertVideo ? '' : mixShareTokenRaw;
@@ -283,7 +291,7 @@ const VideoPage = () => {
       const byId = new Map((sourceCatalog || []).map((item) => [String(item.id), item]));
       const out = [];
       for (const row of pagedRecs.items) {
-        const found = byId.get(String(row.contentId ?? row.id ?? ''));
+        const found = row?.card || byId.get(String(row.contentId ?? row.id ?? ''));
         if (found) out.push(found);
       }
       return {
@@ -338,7 +346,7 @@ const VideoPage = () => {
 
   const showTrendSectionSkeleton =
     showHeroDataSkeleton ||
-    ((Boolean(video?.id != null && !catalogRequested) ||
+    ((Boolean(video?.id != null && !isRelatedServerPaged && !catalogRequested) ||
       Boolean(videosLoading) ||
       Boolean(recsLoading)) &&
       relatedList.length === 0);
@@ -513,9 +521,27 @@ const VideoPage = () => {
     return mix?.tracks || [];
   }, [isSharedMix, mixGenreParam, mixes, sharedClipOk, sharedMix]);
 
+  const mixClipIds = useMemo(() => {
+    if (!activeMixTracks.length) return [];
+    return [...new Set(
+      activeMixTracks
+        .map((row) => Number(row?.contentId))
+        .filter((n) => Number.isSafeInteger(n) && n > 0)
+    )];
+  }, [activeMixTracks]);
+
+  const mixClipsQuery = useQuery({
+    queryKey: ['video-detail-mix-clips', mixClipIds],
+    enabled: Boolean(mixClipIds.length > 0 && !(allClips && allClips.length)),
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => fetchClipsByIds(mixClipIds.slice(0, 100), { signal }),
+  });
+
+  const mixClipsSource = allClips && allClips.length ? allClips : (mixClipsQuery.data || []);
+
   const mixTracks = useMemo(() => {
     if (!activeMixTracks.length) return [];
-    const byId = new Map((allClips || []).map((clip) => [String(clip.id), clip]));
+    const byId = new Map((mixClipsSource || []).map((clip) => [String(clip.id), clip]));
     const out = [];
     for (const row of activeMixTracks) {
       const clip = byId.get(String(row.contentId));
@@ -523,34 +549,34 @@ const VideoPage = () => {
       out.push(clip);
     }
     return out;
-  }, [activeMixTracks, allClips, video?.id]);
+  }, [activeMixTracks, mixClipsSource, video?.id]);
 
   const mixPlayTracks = useMemo(() => {
     if (!activeMixTracks.length) return [];
-    const byId = new Map((allClips || []).map((clip) => [String(clip.id), clip]));
+    const byId = new Map((mixClipsSource || []).map((clip) => [String(clip.id), clip]));
     const out = [];
     for (const row of activeMixTracks) {
       const clip = byId.get(String(row.contentId));
       if (clip) out.push(clip);
     }
     return out;
-  }, [activeMixTracks, allClips]);
+  }, [activeMixTracks, mixClipsSource]);
 
   const mixLabel = useMemo(
     () =>
       mixSectionLabel({
         genre: clipMixGenre || mixGenreParam,
         tracks: activeMixTracks,
-        allMusic: allClips,
+        allMusic: mixClipsSource,
         sections: clipSections,
         t,
       }),
-    [activeMixTracks, allClips, clipMixGenre, clipSections, mixGenreParam, t]
+    [activeMixTracks, mixClipsSource, clipMixGenre, clipSections, mixGenreParam, t]
   );
 
   const mixBusy = isSharedMix
     ? shareLoading || (sharedClipOk && activeMixTracks.length > 0 && mixPlayTracks.length === 0)
-    : Boolean(mixGenreParam) && (mixesLoading || clipsLoading) && mixTracks.length === 0;
+    : Boolean(mixGenreParam) && (mixesLoading || clipsLoading || mixClipsQuery.isPending) && mixTracks.length === 0;
   const showMixColumn = isSharedMix
     ? !shareError && (shareLoading || sharedClipOk)
     : Boolean(mixGenreParam) && (mixBusy || mixTracks.length > 0);

@@ -239,7 +239,7 @@ const SimilarSongs = ({
     );
     const out = [];
     for (const row of activePaged.items) {
-      const track = byId.get(String(row.contentId ?? row.id ?? ''));
+      const track = row?.card || (row?.title != null ? row : null) || byId.get(String(row.contentId ?? row.id ?? ''));
       if (track) {
         out.push({
           ...track,
@@ -253,7 +253,7 @@ const SimilarSongs = ({
   const songs = isServerPaged ? joinedServerSongs : localSongs;
   const isLoading = isServerPaged
     ? ((!activePaged.hasLoaded && activePaged.isLoading) ||
-      (!musicSimilarMode && activePaged.items.length > 0 && musicLoading && joinedServerSongs.length === 0))
+      (!musicSimilarMode && activePaged.items.length > 0 && !activePaged.items[0]?.card && activePaged.items[0]?.title == null && musicLoading && joinedServerSongs.length === 0))
     : localLoading;
 
   const getTitleText = (song) => {

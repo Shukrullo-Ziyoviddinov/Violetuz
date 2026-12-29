@@ -2,12 +2,30 @@ const albumService = require('../services/album.service');
 const { sendSuccess } = require('../utils/response');
 
 const getAlbums = async (req, res) => {
-  const { categoryNameMusic, artistId, search } = req.query;
-  const items = await albumService.getAll({ categoryNameMusic, artistId, search });
+  const { categoryNameMusic, artistId, search, ids, view, offset, limit } = req.query;
+  const result = await albumService.getAll({
+    categoryNameMusic,
+    artistId,
+    search,
+    ids,
+    view,
+    offset,
+    limit,
+  });
 
-  sendSuccess(res, {
-    count: items.length,
-    data: items,
+  if (Array.isArray(result)) {
+    return sendSuccess(res, {
+      count: result.length,
+      data: result,
+    });
+  }
+
+  return sendSuccess(res, {
+    count: result.items.length,
+    total: result.total,
+    hasMore: result.hasMore,
+    nextOffset: result.nextOffset,
+    data: result.items,
   });
 };
 

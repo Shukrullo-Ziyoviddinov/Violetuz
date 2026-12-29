@@ -181,6 +181,7 @@ export const fetchPagedViewerDetailRecommend = async ({
 
   return {
     items: rawItems,
+    artists: Array.isArray(data?.artists) ? data.artists : [],
     hasMore: Boolean(data?.hasMore),
     nextOffset: Number(data?.nextOffset) || 0,
     total: Number.isFinite(Number(data?.total)) ? Number(data.total) : null,
