@@ -5,6 +5,7 @@ import { selectAuthReady, selectIsLoggedIn, selectProfile } from '../store/slice
 import {
   fetchViewerMusicHomeFeed,
   fetchPagedViewerMusicHomeFeed,
+  fetchPagedSearchModalMusicForYou,
 } from '../api/musicHomeFeedApi';
 import { usePagedList } from '../paged-list/usePagedList';
 import { getListenHistory, musicHistoryKeyOf } from '../utils/localStorage/guestHistory/musicGuestHistory';
@@ -199,5 +200,112 @@ export function usePagedMusicHomeFeed({
     remainingSlots,
     fetchNextPage,
     scrollKey: viewerKey,
+  };
+}
+
+/**
+ * Qidiruv modali -> Musiqa -> "Siz uchun tavsiyalar" uchun alohida yon-scroll paged hook.
+ * Alohida endpoint (/api/music-home-feed/search-for-you[/guest]) va alohida React Query keshi.
+ * Music Home keshiga aralashmaydi, allMusic ga bog'liq emas.
+ */
+export function useSearchModalMusicForYou({ enabled = true, getLimit } = {}) {
+  const authReady = useAppSelector(selectAuthReady);
+  const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const profileId = useAppSelector(selectProfile)?.id;
+  const [guestHistory, setGuestHistory] = useState(() => getListenHistory());
+  const [artistById, setArtistById] = useState(() => new Map());
+
+  useEffect(() => {
+    if (isLoggedIn) return undefined;
+    const syncHistory = () => setGuestHistory(getListenHistory());
+    syncHistory();
+    window.addEventListener(GUEST_MUSIC_HISTORY_CHANGED, syncHistory);
+    return () => window.removeEventListener(GUEST_MUSIC_HISTORY_CHANGED, syncHistory);
+  }, [isLoggedIn]);
+
+  const localHistory = isLoggedIn ? undefined : guestHistory;
+  const viewerKey = isLoggedIn
+    ? `user:${profileId || ''}`
+    : `guest:${musicHistoryKeyOf(localHistory)}`;
+  const ready = Boolean(authReady && (!isLoggedIn || Boolean(profileId)));
+
+  const readLimit = useCallback(() => {
+    const requested = Number(getLimit?.() ?? 0);
+    return requested > 0 ? Math.floor(requested) : 0;
+  }, [getLimit]);
+
+  const queryKey = useMemo(
+    () => ['search-modal-music-for-you', viewerKey],
+    [viewerKey]
+  );
+
+  const musicApi = useOptionalMusicApi();
+  const registerArtists = musicApi?.registerArtists;
+
+  const canFetch = Boolean(enabled && ready && readLimit() > 0);
+
+  const paged = usePagedList({
+    queryKey,
+    enabled: canFetch,
+    staleTime: 2 * 60_000,
+    getLimit: readLimit,
+    autoResetOn409: true,
+    fetchPage: async ({ offset, limit, version, signal }) => {
+      const res = await fetchPagedSearchModalMusicForYou({
+        isLoggedIn,
+        localHistory,
+        offset,
+        limit,
+        version,
+        signal,
+      });
+      if (Array.isArray(res?.artists) && res.artists.length) {
+        if (registerArtists) registerArtists(res.artists);
+        setArtistById((prev) => {
+          let changed = false;
+          for (const artist of res.artists) {
+            const id = artist?.id != null ? String(artist.id) : '';
+            if (id && !prev.has(id)) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) return prev;
+          const next = new Map(prev);
+          for (const artist of res.artists) {
+            const id = artist?.id != null ? String(artist.id) : '';
+            if (id) next.set(id, artist);
+          }
+          return next;
+        });
+      }
+      return res;
+    },
+  });
+
+  const items = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const row of paged.items || []) {
+      const track = row?.card;
+      if (!track || track.id == null) continue;
+      const key = String(track.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(track);
+    }
+    return out;
+  }, [paged.items]);
+
+  return {
+    items,
+    artistById,
+    hasMore: paged.hasMore,
+    isLoading: Boolean(enabled && (!ready || paged.isLoading)),
+    hasLoaded: Boolean(paged.hasLoaded && ready),
+    isFetchingNextPage: paged.isFetchingNextPage,
+    fetchNextPage: paged.fetchNextPage,
+    error: paged.error,
+    refresh: paged.refresh,
   };
 }

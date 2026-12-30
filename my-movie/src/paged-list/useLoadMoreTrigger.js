@@ -20,6 +20,7 @@ export function useLoadMoreTrigger({
   rootMargin = '160px',
   watch,
   useNearestScrollRoot = false,
+  rootRef = null,
 } = {}) {
   const onLoadMoreRef = useRef(onLoadMore);
   onLoadMoreRef.current = onLoadMore;
@@ -37,7 +38,7 @@ export function useLoadMoreTrigger({
   useEffect(() => {
     if (!node || !enabled || typeof IntersectionObserver === 'undefined') return undefined;
     let active = true;
-    const root = useNearestScrollRoot ? findNearestScrollRoot(node) : null;
+    const root = rootRef?.current || (useNearestScrollRoot ? findNearestScrollRoot(node) : null);
     const observer = new IntersectionObserver((entries) => {
       if (active && entries.some((entry) => entry.isIntersecting)) request();
     }, { root, rootMargin });
@@ -46,7 +47,7 @@ export function useLoadMoreTrigger({
       active = false;
       observer.disconnect();
     };
-  }, [node, enabled, request, rootMargin, watch, useNearestScrollRoot]);
+  }, [node, enabled, request, rootMargin, watch, useNearestScrollRoot, rootRef]);
 
   const notifyNearEnd = useCallback((limit) => {
     request(limit);

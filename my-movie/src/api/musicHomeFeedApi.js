@@ -155,3 +155,37 @@ export const fetchPagedViewerMusicHomeFeed = async ({
   });
   return normalizePagedFeed(await parseJson(res));
 };
+
+/**
+ * Qidiruv modali -> Musiqa -> "Siz uchun tavsiyalar" uchun alohida paged + hydrated endpoint.
+ * GET  /api/music-home-feed/search-for-you
+ * POST /api/music-home-feed/search-for-you/guest
+ */
+export const fetchPagedSearchModalMusicForYou = async ({
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit = 10,
+  version,
+  signal,
+} = {}) => {
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = Math.min(40, Math.max(1, Number(limit) || 10));
+  const query = toPageQuery({ offset: safeOffset, limit: safeLimit, version });
+  if (isLoggedIn) {
+    const res = await musicHomeFeedFetch(`/music-home-feed/search-for-you?${query}`, { signal });
+    return normalizePagedFeed(await parseJson(res));
+  }
+  const history = localHistory != null ? localHistory : getListenHistory();
+  const res = await musicHomeFeedFetch(`/music-home-feed/search-for-you/guest?${query}`, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      localHistory: Array.isArray(history) ? history : [],
+      offset: safeOffset,
+      limit: safeLimit,
+      ...(version ? { version } : {}),
+    }),
+  });
+  return normalizePagedFeed(await parseJson(res));
+};

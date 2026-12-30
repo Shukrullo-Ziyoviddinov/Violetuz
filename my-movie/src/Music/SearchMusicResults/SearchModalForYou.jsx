@@ -1,14 +1,16 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import ScrollTouch from '../../components/ScrollTouch/ScrollTouch';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useMusicHomeFeed } from '../../hooks/useMusicHomeFeed';
+import { useSearchModalMusicForYou } from '../../hooks/useMusicHomeFeed';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { formatArtistNames } from '../../pageMusic/useArtistCycle';
 import './SearchModalForYou.css';
 
-const PREVIEW_LIMIT = 10;
+const MAX_PAGE_LIMIT = 16;
 const MORE_PATH = '/music/more/sizga-mos-musiqalar?from=search';
 
 const titleOf = (item, contentLang) => {
@@ -21,32 +23,65 @@ const titleOf = (item, contentLang) => {
 
 /**
  * Qidiruv modalidagi “Siz uchun tavsiyalar”.
- * Ma’lumot: musiqa sahifasidagi sizga mos ro‘yxat (useMusicHomeFeed).
- * To‘liq sahifa: /music/more/sizga-mos-musiqalar — o‘sha kartochkalar.
+ * Ma’lumot: alohida server-hydrated endpoint (/api/music-home-feed/search-for-you[/guest]),
+ * yon scroll bo‘yicha offset/limit bilan yuklanadi — allMusic ga bog‘liq emas.
  */
 const SearchModalForYou = ({ onNavigateAway, enabled = true }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
-  const { allMusic, musicLoading, getArtistById } = useMusicApi();
-  const { items, isLoading } = useMusicHomeFeed({ enabled });
+  const { getArtistById } = useMusicApi();
+  const listRef = useRef(null);
+  const firstItemRef = useRef(null);
 
-  const tracks = useMemo(() => {
-    const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
-    const out = [];
-    for (const row of items) {
-      const track = byId.get(String(row.contentId));
-      if (!track) continue;
-      out.push(track);
-    }
-    return out;
-  }, [allMusic, items]);
+  const visibleCount = useVisibleCount(listRef, firstItemRef, enabled);
+  const pageSize = visibleCount > 0 ? Math.min(MAX_PAGE_LIMIT, Math.max(4, visibleCount)) : 0;
+  const getLimit = useCallback(() => pageSize, [pageSize]);
 
-  const preview = tracks.slice(0, PREVIEW_LIMIT);
-  const waiting = enabled && (isLoading || musicLoading) && preview.length === 0;
+  const {
+    items: tracks,
+    artistById,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    fetchNextPage,
+  } = useSearchModalMusicForYou({
+    enabled: Boolean(enabled && pageSize > 0),
+    getLimit,
+  });
+
+  const waiting =
+    enabled &&
+    !error &&
+    tracks.length === 0 &&
+    (pageSize === 0 || isLoading || !hasLoaded);
+  const skeletonCount = pageSize > 0 ? Math.min(6, pageSize) : 4;
+  const tailCount = !waiting && isFetchingNextPage ? Math.max(2, Math.min(4, pageSize || 3)) : 0;
+
+  const { sentinelRef } = useLoadMoreTrigger({
+    rootRef: listRef,
+    rootMargin: '0px 200px 0px 0px',
+    watch: tracks.length,
+    enabled: Boolean(
+      enabled &&
+      hasMore &&
+      !error &&
+      !isFetchingNextPage &&
+      !waiting &&
+      pageSize > 0
+    ),
+    onLoadMore: () => fetchNextPage(getLimit()),
+  });
+
+  const resolveArtist = useCallback(
+    (id) => artistById.get(String(id ?? '')) || getArtistById?.(id) || null,
+    [artistById, getArtistById]
+  );
 
   const artistOf = (item) =>
-    formatArtistNames(item?.artistId, getArtistById) || item?.artist || '';
+    formatArtistNames(item?.artistId, resolveArtist) || item?.artist || '';
 
   const goMore = () => {
     onNavigateAway?.();
@@ -59,10 +94,13 @@ const SearchModalForYou = ({ onNavigateAway, enabled = true }) => {
     navigate(`/music/${item.id}?section=sizga-mos-musiqalar`);
   };
 
-  if (!enabled || (!waiting && preview.length === 0)) return null;
+  if (!enabled || (!waiting && tracks.length === 0)) return null;
 
   return (
-    <section className="search-modal-foryou" aria-busy={waiting || undefined}>
+    <section
+      className="search-modal-foryou"
+      aria-busy={waiting || isFetchingNextPage || undefined}
+    >
       <div className="search-modal-foryou-header">
         <h2 className="search-modal-foryou-title">
           {t('music.sizUchunTavsiyalar', 'Siz uchun tavsiyalar')}
@@ -75,32 +113,48 @@ const SearchModalForYou = ({ onNavigateAway, enabled = true }) => {
         </button>
       </div>
 
-      <ScrollTouch className="search-modal-foryou-list">
+      <ScrollTouch ref={listRef} className="search-modal-foryou-list">
         {waiting
-          ? Array.from({ length: 4 }, (_, index) => (
+          ? Array.from({ length: skeletonCount }, (_, index) => (
               <div
                 key={`search-foryou-skel-${index}`}
+                ref={index === 0 ? firstItemRef : undefined}
                 className="search-modal-foryou-card search-modal-foryou-card--skeleton"
                 aria-hidden="true"
               />
             ))
-          : preview.map((item) => {
+          : tracks.map((item, index) => {
               const title = titleOf(item, contentLang);
               return (
                 <button
                   key={item.id}
+                  ref={index === 0 ? firstItemRef : undefined}
                   type="button"
                   className="search-modal-foryou-card"
                   onClick={() => openTrack(item)}
                 >
                   <span className="search-modal-foryou-cover">
-                    <img src={item.img || '/img/movie1.jpg'} alt="" />
+                    <img src={item.img || '/img/movie1.jpg'} alt="" decoding="async" />
                   </span>
                   <span className="search-modal-foryou-name">{title}</span>
                   <span className="search-modal-foryou-artist">{artistOf(item)}</span>
                 </button>
               );
             })}
+        {Array.from({ length: tailCount }, (_, index) => (
+          <div
+            key={`search-foryou-tail-${index}`}
+            className="search-modal-foryou-card search-modal-foryou-card--skeleton"
+            aria-hidden="true"
+          />
+        ))}
+        {!waiting && hasMore && !error ? (
+          <div
+            ref={sentinelRef}
+            className="search-modal-foryou-sentinel"
+            aria-hidden="true"
+          />
+        ) : null}
       </ScrollTouch>
     </section>
   );

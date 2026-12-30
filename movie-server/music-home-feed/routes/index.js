@@ -18,9 +18,15 @@ const {
   getChannelMusicFeedHandler,
   postChannelGuestMusicFeed,
 } = require('../controllers/channel.controller');
+const {
+  getSearchForYouHandler,
+  postGuestSearchForYouHandler,
+} = require('../controllers/searchForYou.controller');
 
 const router = Router();
 
+router.get('/search-for-you', requireAuth, getSearchForYouHandler);
+router.post('/search-for-you/guest', guestMusicHomeFeedRateLimit, postGuestSearchForYouHandler);
 router.get('/channel/:channelId', requireAuth, getChannelMusicFeedHandler);
 router.post('/channel/:channelId/guest', guestMusicHomeFeedRateLimit, postChannelGuestMusicFeed);
 router.post('/guest', guestMusicHomeFeedRateLimit, postGuestMusicFeed);
