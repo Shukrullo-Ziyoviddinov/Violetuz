@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
@@ -60,10 +61,13 @@ const SearchModalGenreItem = ({ genre, title, onOpen }) => {
   );
 };
 
+const GENRES_RESOURCE = ['genres'];
+
 const SearchModalGenre = ({ onGenreClick }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
+  useHomeResourceRequest(GENRES_RESOURCE);
   const { allGenres, genresLoading } = useMoviesApi();
 
   const getGenreTitle = (genre) => {

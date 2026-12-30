@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useMoviesApi } from '../../context/MoviesApiContext';
+import { useHomeResourceRequest } from '../../context/HomeResourcesContext';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useImageReady } from '../../utils/useImageReady';
 import { normalizeImagePath } from '../../utils/utils';
@@ -40,8 +41,11 @@ const GenreCard = ({ genre, title, active, onSelect }) => {
   );
 };
 
+const GENRES_RESOURCE = ['genres'];
+
 const ChanelSearchGenre = ({ channelId, selectedId, onSelect }) => {
   const { contentLang } = useContentLanguage();
+  useHomeResourceRequest(GENRES_RESOURCE);
   const { allGenres, genresLoading } = useMoviesApi();
   const { movie: channelMovies, loading: catalogLoading } = useChannelFilterCatalogs(channelId);
 
