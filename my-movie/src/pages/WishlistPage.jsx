@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { useWishlist } from '../context/WishlistContext';
 import { useContentLanguage } from '../context/ContentLanguageContext';
-import { useMoviesApi } from '../context/MoviesApiContext';
-import { useMusicApi } from '../context/MusicApiContext';
-import { useTrillerList } from '../hooks/useTrillerList';
+import { hydrateWishlistItemsRequest } from '../api/wishlistApi';
 import { getLocalizedField } from '../utils/shortsMovieUtils';
 import { resolveShortsWithMovies } from '../utils/resolveShortsWithMovies';
+import { resolveMusicShortsCatalog } from '../utils/resolveMusicShortsCatalog';
 import {
   isShortsWishlistType,
   shortsWishlistType,
@@ -107,37 +107,92 @@ const WishlistPage = () => {
   const isMobile = useIsMobileWishlist();
   const { contentLang } = useContentLanguage();
   const { wishlistItems, toggleWishlist } = useWishlist();
-  const { allMovies: apiMovies, moviesLoading, allShortsVideos, shortsLoading } = useMoviesApi();
-  const {
-    allMusic,
-    allAlbums,
-    allClips,
-    allConcerts,
-    getArtistById,
-    musicLoading,
-    albumsLoading,
-    clipsLoading,
-    concertsLoading,
-    musicShortsCatalog,
-    musicShortsLoading,
-  } = useMusicApi();
   const { mixes } = useMusicMixes();
-  const { data: allTrillers = [], isPending: trillersLoading } = useTrillerList();
+
+  const hydratePayload = useMemo(
+    () =>
+      (Array.isArray(wishlistItems) ? wishlistItems : []).map((row) => {
+        const rawType = String(row?.type || '').toLowerCase();
+        if (rawType === 'mix') {
+          const rawId = String(row?.id || '').trim();
+          const match = /^(music|klip|clip):(.+)$/i.exec(rawId);
+          const snapType = String(row?.snapshot?.contentType || '').trim().toLowerCase();
+          const contentType =
+            match?.[1]?.toLowerCase() === 'klip' ||
+            match?.[1]?.toLowerCase() === 'clip' ||
+            snapType === 'klip' ||
+            snapType === 'clip'
+              ? 'klip'
+              : 'music';
+          const genre = String(row?.snapshot?.genre || match?.[2] || rawId).trim();
+          const live = (mixes || []).find(
+            (mix) => mix.genre === genre && (mix.contentType || 'music') === contentType
+          );
+          const tracks = live?.tracks?.length ? live.tracks : row?.snapshot?.tracks || [];
+          return {
+            id: row?.id,
+            type: row?.type,
+            snapshot: { genre, contentType, tracks: tracks.slice(0, 8) },
+          };
+        }
+        return {
+          id: row?.id,
+          type: row?.type,
+        };
+      }),
+    [wishlistItems, mixes]
+  );
+  const hydrateKey = useMemo(
+    () =>
+      hydratePayload
+        .map((row) => {
+          const extra = row.snapshot?.tracks?.length
+            ? `:${row.snapshot.tracks.map((t) => t?.contentId ?? '').join('.')}`
+            : '';
+          return `${row.type}:${row.id}${extra}`;
+        })
+        .sort()
+        .join(','),
+    [hydratePayload]
+  );
+  const hydrateQuery = useQuery({
+    queryKey: ['wishlist-hydrate', hydrateKey],
+    queryFn: ({ signal }) => hydrateWishlistItemsRequest(hydratePayload, { signal }),
+    enabled: hydratePayload.length > 0,
+    staleTime: 2 * 60_000,
+    retry: 1,
+  });
+
+  const hydrated = hydrateQuery.data || {};
+  const apiMovies = useMemo(() => (Array.isArray(hydrated.movies) ? hydrated.movies : []), [hydrated.movies]);
+  const allMusic = useMemo(() => (Array.isArray(hydrated.music) ? hydrated.music : []), [hydrated.music]);
+  const allAlbums = useMemo(() => (Array.isArray(hydrated.albums) ? hydrated.albums : []), [hydrated.albums]);
+  const allClips = useMemo(() => (Array.isArray(hydrated.clips) ? hydrated.clips : []), [hydrated.clips]);
+  const allConcerts = useMemo(() => (Array.isArray(hydrated.concerts) ? hydrated.concerts : []), [hydrated.concerts]);
+  const allTrillers = useMemo(() => (Array.isArray(hydrated.trillers) ? hydrated.trillers : []), [hydrated.trillers]);
+  const allShortsVideos = useMemo(() => (Array.isArray(hydrated.movieShorts) ? hydrated.movieShorts : []), [hydrated.movieShorts]);
+  const allMusicShorts = useMemo(() => (Array.isArray(hydrated.musicShorts) ? hydrated.musicShorts : []), [hydrated.musicShorts]);
+  const hydratedArtists = useMemo(() => (Array.isArray(hydrated.artists) ? hydrated.artists : []), [hydrated.artists]);
+  const artistByIdMap = useMemo(
+    () => new Map(hydratedArtists.map((artist) => [String(artist.id), artist])),
+    [hydratedArtists]
+  );
+  const getArtistById = useCallback(
+    (artistId) => artistByIdMap.get(String(artistId || '')) || null,
+    [artistByIdMap]
+  );
+  const musicShortsCatalog = useMemo(
+    () => resolveMusicShortsCatalog(allMusicShorts, allMusic, allClips, allConcerts, hydratedArtists),
+    [allMusicShorts, allMusic, allClips, allConcerts, hydratedArtists]
+  );
+
   const [activeTab, setActiveTab] = useState('movie');
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [draftTab, setDraftTab] = useState('movie');
   const [appliedFilters, setAppliedFilters] = useState(() => createEmptyDrafts());
   const [draftFilters, setDraftFilters] = useState(() => createEmptyDrafts());
 
-  const wishlistCatalogLoading =
-    moviesLoading ||
-    musicLoading ||
-    albumsLoading ||
-    clipsLoading ||
-    concertsLoading ||
-    trillersLoading ||
-    shortsLoading ||
-    musicShortsLoading;
+  const wishlistCatalogLoading = hydratePayload.length > 0 && hydrateQuery.isPending;
 
   const normalizeType = (raw) => {
     const v = String(raw || '').toLowerCase();

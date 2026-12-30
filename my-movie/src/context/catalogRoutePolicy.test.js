@@ -50,4 +50,13 @@ test('recommended genre and trending routes stay on demand without eager full ca
   expect(trendingPolicy.onDemand).toBe(true);
   expect(trendingPolicy.pagedMoviePage).toBe(true);
   expect(trendingPolicy.trendingPage).toBe(true);
+
+  const wishlistPolicy = catalogRoutePolicy('/wishlist');
+  expect(wishlistPolicy.onDemand).toBe(true);
+  expect(wishlistPolicy.isolatedRoute).toBe(true);
+  expect(wishlistPolicy.initialKeys).toEqual([]);
+
+  const navCatPolicy = catalogRoutePolicy('/category/romantika');
+  expect(navCatPolicy.onDemand).toBe(true);
+  expect(navCatPolicy.pagedMoviePage).toBe(true);
 });

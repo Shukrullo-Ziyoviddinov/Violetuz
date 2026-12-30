@@ -27,6 +27,10 @@ const {
 } = require('../utils/searchIdentity');
 const { getContentTypes } = require('../utils/searchContentType');
 const { parseMovieSearchFacets } = require('../utils/searchFacets');
+const { parseMusicSearchFacets } = require('../utils/searchMusicFacets');
+const { parseClipSearchFacets } = require('../utils/searchClipFacets');
+const { parseConcertSearchFacets } = require('../utils/searchConcertFacets');
+const { parseAlbumSearchFacets } = require('../utils/searchAlbumFacets');
 const {
   MOVIE_SEARCH_PROJECTION,
   ACTOR_SEARCH_PROJECTION,
@@ -47,6 +51,85 @@ const IDENTITY_LIMITS = {
   people: 8,
   channels: 8,
   groups: 8,
+};
+const IDENTITY_CANDIDATE_CAP = 100;
+const parseCandidateCap = () => {
+  const raw = Number(process.env.SEARCH_CANDIDATE_CAP);
+  if (Number.isInteger(raw) && raw >= 50 && raw <= 2000) return raw;
+  return 500;
+};
+const SEARCH_CANDIDATE_CAP = parseCandidateCap();
+const SEARCH_FALLBACK_CAP = Math.min(250, SEARCH_CANDIDATE_CAP);
+
+const PREFILTER_SYNONYM_GROUPS = [
+  ['hind', 'hindi', 'hindiston', 'india', 'indian'],
+  ['korea', 'koreya', 'korean', 'koreys', 'janubiy', 'shimoliy'],
+  ['tarjima', 'uzbek', 'ozbek'],
+  ['qasoskor', 'qasoskorlar', 'vengence', 'revenge'],
+];
+
+const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** o'/g' apostrofli o'zbekcha so'zlarni MongoDB regex bilan moslash */
+const toFlexibleTokenPattern = (token) =>
+  escapeRegex(token).replace(/([og])/gi, "$1[''`ʻʼ']?");
+
+const buildSearchRegex = (query) => {
+  const normalized = normalizeText(query);
+  if (!normalized) return null;
+  const rawTokens = normalized.split(/\s+/).filter((t) => t.length >= 2).slice(0, 6);
+  if (!rawTokens.length) return null;
+
+  const patterns = new Set();
+  for (const token of rawTokens) {
+    patterns.add(token);
+    if (token.length >= 4) {
+      patterns.add(token.slice(0, 3));
+      patterns.add(token.slice(-3));
+    }
+    for (const group of PREFILTER_SYNONYM_GROUPS) {
+      if (group.some((g) => g === token || token.includes(g))) {
+        for (const alias of group) {
+          if (alias.length >= 3) patterns.add(alias);
+        }
+      }
+    }
+  }
+
+  const list = [...patterns].filter((p) => p.length >= 2).slice(0, 18);
+  if (!list.length) return null;
+  return new RegExp(list.map(toFlexibleTokenPattern).join('|'), 'i');
+};
+
+const extractActorIdVariants = (actors = []) => {
+  const seen = new Set();
+  const out = [];
+  for (const actor of Array.isArray(actors) ? actors : []) {
+    if (actor?.id == null) continue;
+    const str = String(actor.id).trim();
+    if (!str || seen.has(str)) continue;
+    seen.add(str);
+    out.push(str);
+    const num = Number(str);
+    if (Number.isSafeInteger(num) && num > 0 && String(num) === str) {
+      out.push(num);
+    }
+    if (seen.size >= 40) break;
+  }
+  return out;
+};
+
+const extractArtistIds = (artists = []) => {
+  const seen = new Set();
+  const out = [];
+  for (const artist of Array.isArray(artists) ? artists : []) {
+    const id = artist?.id != null ? String(artist.id).trim() : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= 40) break;
+  }
+  return out;
 };
 
 /** Tur filtri («kino», «musiqa», «klip») va juda qisqa so'rovda odam/kanal qo'shilmaydi. */
@@ -78,11 +161,19 @@ const toSearchGroup = (group) => ({
   avatar: group?.avatar || '',
 });
 
-const loadIdentityCollections = async () => {
+const loadIdentityCollections = async (query) => {
+  const q = normalizeIdentityQuery(query);
+  if (q.length < IDENTITY_MIN_QUERY_LENGTH) {
+    return { people: [], channels: [], groups: [] };
+  }
+  const re = new RegExp(escapeRegex(q), 'i');
+  const identityFilter = { $or: [{ usernameNormalized: re }, { username: re }] };
   const [users, channels, groups] = await Promise.all([
-    User.find({}, USER_SEARCH_PROJECTION).lean(),
-    Channel.find({}, CHANNEL_SEARCH_PROJECTION).lean(),
-    Group.find({ visibility: 'public' }, GROUP_SEARCH_PROJECTION).lean(),
+    User.find(identityFilter, USER_SEARCH_PROJECTION).limit(IDENTITY_CANDIDATE_CAP).lean(),
+    Channel.find(identityFilter, CHANNEL_SEARCH_PROJECTION).limit(IDENTITY_CANDIDATE_CAP).lean(),
+    Group.find({ visibility: 'public', ...identityFilter }, GROUP_SEARCH_PROJECTION)
+      .limit(IDENTITY_CANDIDATE_CAP)
+      .lean(),
   ]);
   return {
     people: (users || []).map(toSearchUser),
@@ -92,7 +183,7 @@ const loadIdentityCollections = async () => {
 };
 
 const attachIdentityRank = async (ranked, query) => {
-  const { people, channels, groups } = await loadIdentityCollections();
+  const { people, channels, groups } = await loadIdentityCollections(query);
   const peopleRank = rankIdentityUsernames(people, query);
   const channelsRank = rankIdentityUsernames(channels, query);
   const groupsRank = rankIdentityUsernames(groups, query);
@@ -231,40 +322,120 @@ const resolveNeededScopes = (query, section = null) => {
   };
 };
 
-const loadCollections = async (scopes = {}) => {
-  const tasks = [];
-  const keys = [];
+const queryWithBoundedFallback = async (Model, filter, projection, sort = { id: -1 }, allowFallback = true) => {
+  const primary = await Model.find(filter, projection)
+    .sort(sort)
+    .limit(SEARCH_CANDIDATE_CAP)
+    .lean();
+  if (primary.length >= 5 || !allowFallback || Object.keys(filter).length === 0) {
+    return primary;
+  }
+  const fallback = await Model.find({}, projection)
+    .sort(sort)
+    .limit(SEARCH_FALLBACK_CAP)
+    .lean();
+  if (!primary.length) return fallback;
+  const seen = new Set(primary.map((item) => String(item?.id ?? '')));
+  const merged = [...primary];
+  for (const doc of fallback) {
+    const key = String(doc?.id ?? '');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(doc);
+    if (merged.length >= SEARCH_CANDIDATE_CAP) break;
+  }
+  return merged;
+};
 
-  if (scopes.actors) {
-    keys.push('actors');
-    tasks.push(Actor.find({}, ACTOR_SEARCH_PROJECTION).lean());
+const buildMovieFilter = (re, facets, matchedActorIds) => {
+  const facetAnd = [];
+  if (facets?.countries?.length) {
+    facetAnd.push({ filterCountry: { $in: facets.countries } });
   }
-  if (scopes.movies) {
-    keys.push('movies');
-    tasks.push(Movie.find({}, MOVIE_SEARCH_PROJECTION).lean());
+  if (facets?.genres?.length) {
+    facetAnd.push({ filterGenre: { $in: facets.genres } });
   }
-  if (scopes.music) {
-    keys.push('music');
-    tasks.push(Music.find({}, MUSIC_SEARCH_PROJECTION).lean());
-  }
-  if (scopes.albums) {
-    keys.push('albums');
-    tasks.push(Album.find({}, ALBUM_SEARCH_PROJECTION).lean());
-  }
-  if (scopes.clips) {
-    keys.push('clips');
-    tasks.push(Clip.find({}, CLIP_SEARCH_PROJECTION).lean());
-  }
-  if (scopes.concerts) {
-    keys.push('concerts');
-    tasks.push(Concert.find({}, CONCERT_SEARCH_PROJECTION).lean());
-  }
-  if (scopes.musicArtists) {
-    keys.push('musicArtists');
-    tasks.push(Artist.find({}, ARTIST_SEARCH_PROJECTION).lean());
+  if (facets?.yearMode === 'exact' && facets?.yearTarget != null) {
+    facetAnd.push({ 'specs.year': facets.yearTarget });
   }
 
-  const loaded = await Promise.all(tasks);
+  const remainingRe = facets?.remainingQuery ? buildSearchRegex(facets.remainingQuery) : null;
+  if (facetAnd.length > 0) {
+    if (remainingRe || matchedActorIds.length) {
+      const textOr = [];
+      if (remainingRe) textOr.push({ 'title.uz': remainingRe }, { 'title.ru': remainingRe });
+      if (matchedActorIds.length) textOr.push({ actors: { $in: matchedActorIds } });
+      return { $and: [...facetAnd, { $or: textOr }] };
+    }
+    return facetAnd.length === 1 ? facetAnd[0] : { $and: facetAnd };
+  }
+
+  const orClauses = [];
+  if (re) {
+    orClauses.push(
+      { 'title.uz': re },
+      { 'title.ru': re },
+      { filterGenre: re },
+      { filterCountry: re }
+    );
+  }
+  if (matchedActorIds.length) {
+    orClauses.push({ actors: { $in: matchedActorIds } });
+  }
+  return orClauses.length ? { $or: orClauses } : {};
+};
+
+const buildMediaFilter = (re, facets, matchedArtistIds, extraFields = []) => {
+  const facetAnd = [];
+  if (facets?.countries?.length) {
+    facetAnd.push({ country: { $in: facets.countries } });
+  }
+  if (facets?.genres?.length) {
+    facetAnd.push({ genre: { $in: facets.genres } });
+  }
+  if (facets?.yearMode === 'exact' && facets?.yearTarget != null) {
+    facetAnd.push({ year: { $in: [facets.yearTarget, String(facets.yearTarget)] } });
+  }
+
+  const remainingRe = facets?.remainingQuery ? buildSearchRegex(facets.remainingQuery) : null;
+  if (facetAnd.length > 0) {
+    if (remainingRe || matchedArtistIds.length) {
+      const textOr = [];
+      if (remainingRe) {
+        textOr.push(
+          { title: remainingRe },
+          { 'title.uz': remainingRe },
+          { 'title.ru': remainingRe },
+          { artist: remainingRe },
+          ...extraFields.map((field) => ({ [field]: remainingRe }))
+        );
+      }
+      if (matchedArtistIds.length) textOr.push({ artistId: { $in: matchedArtistIds } });
+      return { $and: [...facetAnd, { $or: textOr }] };
+    }
+    return facetAnd.length === 1 ? facetAnd[0] : { $and: facetAnd };
+  }
+
+  const orClauses = [];
+  if (re) {
+    orClauses.push(
+      { title: re },
+      { 'title.uz': re },
+      { 'title.ru': re },
+      { artist: re },
+      { genre: re },
+      { country: re },
+      ...extraFields.map((field) => ({ [field]: re }))
+    );
+  }
+  if (matchedArtistIds.length) {
+    orClauses.push({ artistId: { $in: matchedArtistIds } });
+  }
+  return orClauses.length ? { $or: orClauses } : {};
+};
+
+const loadCollections = async (scopes = {}, query = '') => {
+  const re = buildSearchRegex(query);
   const collections = {
     actors: [],
     movies: [],
@@ -275,6 +446,94 @@ const loadCollections = async (scopes = {}) => {
     musicArtists: [],
   };
 
+  // 1-bosqich: aktyorlar va ijrochilarni oldin yuklaymiz — ularning id lari kino/musiqa pre-filteriga kiradi.
+  const entityTasks = [];
+  const entityKeys = [];
+  if (scopes.actors) {
+    entityKeys.push('actors');
+    const actorFilter = re
+      ? { $or: [{ 'name.uz': re }, { 'name.ru': re }, { 'bio.text.uz': re }, { 'bio.text.ru': re }] }
+      : {};
+    entityTasks.push(queryWithBoundedFallback(Actor, actorFilter, ACTOR_SEARCH_PROJECTION));
+  }
+  if (scopes.musicArtists) {
+    entityKeys.push('musicArtists');
+    const artistFilter = re
+      ? { $or: [{ name: re }, { 'name.uz': re }, { 'name.ru': re }] }
+      : {};
+    entityTasks.push(queryWithBoundedFallback(Artist, artistFilter, ARTIST_SEARCH_PROJECTION));
+  }
+  if (entityTasks.length) {
+    const loadedEntities = await Promise.all(entityTasks);
+    entityKeys.forEach((key, index) => {
+      collections[key] = loadedEntities[index] || [];
+    });
+  }
+
+  const matchedActorIds = extractActorIdVariants(collections.actors);
+  const matchedArtistIds = extractArtistIds(collections.musicArtists);
+
+  // 2-bosqich: katalog bo'limlarini parallel va chegaralangan (10k+ safe) pre-filter bilan yuklash.
+  const tasks = [];
+  const keys = [];
+
+  if (scopes.movies) {
+    keys.push('movies');
+    const movieFacets = query ? parseMovieSearchFacets(query) : null;
+    const isRecentYear = movieFacets?.yearMode === 'recent';
+    const movieSort = isRecentYear ? { 'specs.year': -1, id: -1 } : { id: -1 };
+    const movieFilter = isRecentYear && !movieFacets?.remainingQuery && !movieFacets?.countries?.length && !movieFacets?.genres?.length
+      ? {}
+      : buildMovieFilter(re, movieFacets, matchedActorIds);
+    const hasStrictFacet = Boolean(movieFacets?.countries?.length || movieFacets?.genres?.length || movieFacets?.yearMode === 'exact');
+    tasks.push(queryWithBoundedFallback(Movie, movieFilter, MOVIE_SEARCH_PROJECTION, movieSort, !hasStrictFacet));
+  }
+  if (scopes.music) {
+    keys.push('music');
+    const musicFacets = query ? parseMusicSearchFacets(query) : null;
+    const isRecentYear = musicFacets?.yearMode === 'recent';
+    const musicSort = isRecentYear ? { year: -1, id: -1 } : { id: -1 };
+    const musicFilter = isRecentYear && !musicFacets?.remainingQuery && !musicFacets?.countries?.length && !musicFacets?.genres?.length
+      ? {}
+      : buildMediaFilter(re, musicFacets, matchedArtistIds);
+    const hasStrictFacet = Boolean(musicFacets?.countries?.length || musicFacets?.genres?.length || musicFacets?.yearMode === 'exact');
+    tasks.push(queryWithBoundedFallback(Music, musicFilter, MUSIC_SEARCH_PROJECTION, musicSort, !hasStrictFacet));
+  }
+  if (scopes.albums) {
+    keys.push('albums');
+    const albumFacets = query ? parseAlbumSearchFacets(query) : null;
+    const isRecentYear = albumFacets?.yearMode === 'recent';
+    const albumSort = isRecentYear ? { year: -1, id: -1 } : { id: -1 };
+    const albumFilter = isRecentYear && !albumFacets?.remainingQuery && !albumFacets?.countries?.length && !albumFacets?.genres?.length
+      ? {}
+      : buildMediaFilter(re, albumFacets, matchedArtistIds, ['songs.title', 'songs.artist']);
+    const hasStrictFacet = Boolean(albumFacets?.countries?.length || albumFacets?.genres?.length || albumFacets?.yearMode === 'exact');
+    tasks.push(queryWithBoundedFallback(Album, albumFilter, ALBUM_SEARCH_PROJECTION, albumSort, !hasStrictFacet));
+  }
+  if (scopes.clips) {
+    keys.push('clips');
+    const clipFacets = query ? parseClipSearchFacets(query) : null;
+    const isRecentYear = clipFacets?.yearMode === 'recent';
+    const clipSort = isRecentYear ? { year: -1, id: -1 } : { id: -1 };
+    const clipFilter = isRecentYear && !clipFacets?.remainingQuery && !clipFacets?.countries?.length && !clipFacets?.genres?.length
+      ? {}
+      : buildMediaFilter(re, clipFacets, matchedArtistIds);
+    const hasStrictFacet = Boolean(clipFacets?.countries?.length || clipFacets?.genres?.length || clipFacets?.yearMode === 'exact');
+    tasks.push(queryWithBoundedFallback(Clip, clipFilter, CLIP_SEARCH_PROJECTION, clipSort, !hasStrictFacet));
+  }
+  if (scopes.concerts) {
+    keys.push('concerts');
+    const concertFacets = query ? parseConcertSearchFacets(query) : null;
+    const isRecentYear = concertFacets?.yearMode === 'recent';
+    const concertSort = isRecentYear ? { year: -1, id: -1 } : { id: -1 };
+    const concertFilter = isRecentYear && !concertFacets?.remainingQuery && !concertFacets?.countries?.length && !concertFacets?.genres?.length
+      ? {}
+      : buildMediaFilter(re, concertFacets, matchedArtistIds);
+    const hasStrictFacet = Boolean(concertFacets?.countries?.length || concertFacets?.genres?.length || concertFacets?.yearMode === 'exact');
+    tasks.push(queryWithBoundedFallback(Concert, concertFilter, CONCERT_SEARCH_PROJECTION, concertSort, !hasStrictFacet));
+  }
+
+  const loaded = await Promise.all(tasks);
   keys.forEach((key, index) => {
     collections[key] = loaded[index] || [];
   });
@@ -294,7 +553,7 @@ const getRankedCached = async (query, lang) => {
   if (cached) return cached;
 
   const scopes = resolveNeededScopes(query);
-  const collections = await loadCollections(scopes);
+  const collections = await loadCollections(scopes, query);
   let ranked = rankAllResults(query, collections);
   if (shouldAttachIdentity(query)) {
     ranked = await attachIdentityRank(ranked, query);
@@ -334,10 +593,10 @@ const searchChannel = async (query, _contentLang, options) => {
 
   const [movies, music, clips, concerts] = hasCatalog
     ? await Promise.all([
-      loadMovies ? Movie.find({ channelId }, MOVIE_SEARCH_PROJECTION).lean() : [],
-      loadMusic ? Music.find({ channelId }, MUSIC_SEARCH_PROJECTION).lean() : [],
-      loadClips ? Clip.find({ channelId }, CLIP_SEARCH_PROJECTION).lean() : [],
-      loadConcerts ? Concert.find({ channelId }, CONCERT_SEARCH_PROJECTION).lean() : [],
+      loadMovies ? Movie.find({ channelId }, MOVIE_SEARCH_PROJECTION).sort({ id: -1 }).limit(SEARCH_CANDIDATE_CAP).lean() : [],
+      loadMusic ? Music.find({ channelId }, MUSIC_SEARCH_PROJECTION).sort({ id: -1 }).limit(SEARCH_CANDIDATE_CAP).lean() : [],
+      loadClips ? Clip.find({ channelId }, CLIP_SEARCH_PROJECTION).sort({ id: -1 }).limit(SEARCH_CANDIDATE_CAP).lean() : [],
+      loadConcerts ? Concert.find({ channelId }, CONCERT_SEARCH_PROJECTION).sort({ id: -1 }).limit(SEARCH_CANDIDATE_CAP).lean() : [],
     ])
     : [[], [], [], []];
 

@@ -97,7 +97,7 @@ export const MoviesApiProvider = ({ children }) => {
   });
   const genresQuery = useQuery({
     queryKey: ['genres'],
-    enabled: !onDemand || pagedMoviePage || wants('movieCatalog'),
+    enabled: !onDemand || pagedMoviePage || wants('movieCatalog') || wants('genres'),
     queryFn: fetchAllGenres,
     staleTime: 5 * 60_000,
     retry: 1,

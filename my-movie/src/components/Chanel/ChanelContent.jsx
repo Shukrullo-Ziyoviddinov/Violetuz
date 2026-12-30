@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMoviesApi } from '../../context/MoviesApiContext';
-import { useMusicApi } from '../../context/MusicApiContext';
 import { useHomeResources } from '../../context/HomeResourcesContext';
 import { fetchChannelContentWindow } from '../../api/channelsApi';
 import { usePagedList } from '../../paged-list/usePagedList';
@@ -426,14 +425,19 @@ const ChanelContent = (props) => {
 
 const ChanelFilteredContent = ({ channelId, filter = 'all', genreId = null, trendIds = null, musicForYouIds = null, advancedFilter = null }) => {
   const { t } = useTranslation();
-  const requestResources = useHomeResources()?.request;
-  useEffect(() => {
-    requestResources?.(['movieCatalog', 'musicCatalog', 'shorts']);
-  }, [requestResources]);
-  const { allMovies, allShortsVideos, allGenres, moviesLoading, shortsLoading } = useMoviesApi();
-  const { allMusic, allClips, allAlbums, musicLoading, albumsLoading, clipsLoading, concertsLoading } = useMusicApi();
+  const { allShortsVideos, allGenres, shortsLoading } = useMoviesApi();
   const { data: allTrillers = [] } = useTrillerList();
   const catalogs = useChannelFilterCatalogs(channelId);
+  const needsShorts = filter === 'shorts' || filter === 'all';
+  const requestResources = useHomeResources()?.request;
+  useEffect(() => {
+    const keys = [];
+    if (genreId) keys.push('genres');
+    if (needsShorts && !advancedFilter && !genreId && !trendIds && !musicForYouIds) {
+      keys.push('shorts');
+    }
+    if (keys.length) requestResources?.(keys);
+  }, [requestResources, needsShorts, advancedFilter, genreId, trendIds, musicForYouIds]);
 
   const items = useMemo(() => {
     if (advancedFilter) {
@@ -444,11 +448,11 @@ const ChanelFilteredContent = ({ channelId, filter = 'all', genreId = null, tren
     const toMovie = (movie) => ({ kind: 'movie', key: `movie-${movie.id}`, item: movie });
     const toShort = (short) => ({ kind: 'short', key: `short-${short.id}`, item: short });
     const toKind = (kind) => (item) => ({ kind, key: `${kind}-${item.id}`, item });
-    const movies = (allMovies || []).filter((movie) => sameChannel(movie, channelId));
+    const movies = catalogs.movie;
     const movieTrailers = channelMovieTrailers(movies, channelId);
-    const music = (allMusic || []).filter((track) => sameChannel(track, channelId));
-    const clips = (allClips || []).filter((clip) => sameChannel(clip, channelId));
-    const albums = (allAlbums || []).filter((album) => sameChannel(album, channelId));
+    const music = catalogs.music;
+    const clips = catalogs.klip;
+    const albums = catalogs.album;
     const shorts = (allShortsVideos || []).filter((short) => sameChannel(short, channelId));
     const trailers = (allTrillers || []).filter((video) => sameChannel(video, channelId));
     const genre = genreId ? (allGenres || []).find((item) => item.id === genreId) : null;
@@ -487,25 +491,25 @@ const ChanelFilteredContent = ({ channelId, filter = 'all', genreId = null, tren
       ...sortByUploadedAtDesc(clips).map(toKind('klip')),
       ...shorts.map(toShort),
     ];
-  }, [allMovies, allMusic, allClips, allAlbums, allTrillers, allShortsVideos, allGenres, channelId, filter, genreId, trendIds, musicForYouIds, advancedFilter, catalogs]);
+  }, [allTrillers, allShortsVideos, allGenres, channelId, filter, genreId, trendIds, musicForYouIds, advancedFilter, catalogs]);
 
   const movieScope = advancedFilter ? advancedFilter.type === 'movie'
     : !(Array.isArray(musicForYouIds) && musicForYouIds.length)
       && (filter === 'all' || filter === 'movies' || Boolean(genreId) || (Array.isArray(trendIds) && trendIds.length > 0));
-  const moviesPending = Boolean(moviesLoading && movieScope && !items.some((entry) => entry.kind === 'movie'));
+  const moviesPending = Boolean(catalogs.loading && movieScope && !items.some((entry) => entry.kind === 'movie'));
   const trailerScope = !advancedFilter && !genreId && !(Array.isArray(trendIds) && trendIds.length)
     && !(Array.isArray(musicForYouIds) && musicForYouIds.length) && (filter === 'all' || filter === 'trailers');
-  const trailersPending = Boolean(moviesLoading && trailerScope && !items.some((entry) => entry.kind === 'trailer'));
+  const trailersPending = Boolean(catalogs.loading && trailerScope && !items.some((entry) => entry.kind === 'trailer'));
   const mediaScope = !genreId && !(Array.isArray(trendIds) && trendIds.length)
     && !(Array.isArray(musicForYouIds) && musicForYouIds.length);
-  const clipsPending = Boolean(clipsLoading && !items.some((entry) => entry.kind === 'klip')
+  const clipsPending = Boolean(catalogs.loading && !items.some((entry) => entry.kind === 'klip')
     && (advancedFilter ? advancedFilter.type === 'klip' : mediaScope && (filter === 'all' || filter === 'klip')));
-  const concertsPending = Boolean(concertsLoading && !items.some((entry) => entry.kind === 'konsert')
+  const concertsPending = Boolean(catalogs.loading && !items.some((entry) => entry.kind === 'konsert')
     && (advancedFilter ? advancedFilter.type === 'konsert' : mediaScope && (filter === 'all' || filter === 'konsert')));
-  const musicPending = Boolean(musicLoading && !items.some((entry) => entry.kind === 'music')
+  const musicPending = Boolean(catalogs.loading && !items.some((entry) => entry.kind === 'music')
     && (advancedFilter ? advancedFilter.type === 'music'
       : (mediaScope && (filter === 'all' || filter === 'music')) || (Array.isArray(musicForYouIds) && musicForYouIds.length > 0)));
-  const albumsPending = Boolean(albumsLoading && !items.some((entry) => entry.kind === 'album')
+  const albumsPending = Boolean(catalogs.loading && !items.some((entry) => entry.kind === 'album')
     && (advancedFilter ? advancedFilter.type === 'album' : mediaScope && (filter === 'all' || filter === 'album')));
   const shortsPending = Boolean(shortsLoading && !advancedFilter && mediaScope
     && (filter === 'all' || filter === 'shorts') && !items.some((entry) => entry.kind === 'short'));

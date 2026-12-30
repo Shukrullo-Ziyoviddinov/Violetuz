@@ -32,6 +32,7 @@ const MOST_WATCHED_CARD_PROJECTION = {
   ratingNetflix: 1,
   ageRestriction: 1,
   specs: 1,
+  genre: 1,
   filterGenre: 1,
   filterCountry: 1,
   movieStudios: 1,

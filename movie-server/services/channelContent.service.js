@@ -139,7 +139,95 @@ const getChannelContentWindow = async ({ channelId, kind, offset = 0, limit = 12
   };
 };
 
+const FILTER_CATALOG_CAP = 300;
+const FILTER_MOVIE_PROJECTION = {
+  _id: 0,
+  id: 1,
+  channelId: 1,
+  title: 1,
+  titleImg: 1,
+  homeImg: 1,
+  category: 1,
+  categoryName: 1,
+  rating: 1,
+  ratingImdb: 1,
+  ratingKinopoisk: 1,
+  ratingNetflix: 1,
+  ageRestriction: 1,
+  specs: 1,
+  filterGenre: 1,
+  filterCountry: 1,
+  movieStudios: 1,
+  createdAt: 1,
+  uploadedAt: 1,
+};
+const FILTER_MEDIA_PROJECTION = {
+  _id: 0,
+  id: 1,
+  channelId: 1,
+  title: 1,
+  img: 1,
+  videoImg: 1,
+  artist: 1,
+  artistId: 1,
+  genre: 1,
+  country: 1,
+  type: 1,
+  year: 1,
+  duration: 1,
+  categoryNameMusic: 1,
+  createdAt: 1,
+  uploadedAt: 1,
+};
+
+const getChannelFilterCatalog = async (channelId) => {
+  const safeChannelId = String(channelId || '').trim();
+  if (!safeChannelId) {
+    throw badRequest('Invalid channel id');
+  }
+
+  const key = `filter-catalog:${safeChannelId}`;
+  const cached = cache.get(key);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.items;
+  }
+
+  const [movies, music, clips, albums, concerts] = await Promise.all([
+    Movie.find({ channelId: safeChannelId }, FILTER_MOVIE_PROJECTION)
+      .sort({ createdAt: -1, id: 1 })
+      .limit(FILTER_CATALOG_CAP)
+      .lean(),
+    Music.find({ channelId: safeChannelId }, FILTER_MEDIA_PROJECTION)
+      .sort({ createdAt: -1, id: 1 })
+      .limit(FILTER_CATALOG_CAP)
+      .lean(),
+    Clip.find({ channelId: safeChannelId }, FILTER_MEDIA_PROJECTION)
+      .sort({ createdAt: -1, id: 1 })
+      .limit(FILTER_CATALOG_CAP)
+      .lean(),
+    Album.find({ channelId: safeChannelId }, FILTER_MEDIA_PROJECTION)
+      .sort({ createdAt: -1, id: 1 })
+      .limit(FILTER_CATALOG_CAP)
+      .lean(),
+    Concert.find({ channelId: safeChannelId }, FILTER_MEDIA_PROJECTION)
+      .sort({ createdAt: -1, id: 1 })
+      .limit(FILTER_CATALOG_CAP)
+      .lean(),
+  ]);
+
+  const result = {
+    movie: sortByUploadedAtDesc(movies),
+    music: sortByUploadedAtDesc(music),
+    klip: sortByUploadedAtDesc(clips),
+    album: sortByUploadedAtDesc(albums),
+    konsert: sortByUploadedAtDesc(concerts),
+  };
+  remember(key, result);
+  return result;
+};
+
 module.exports = {
   SUPPORTED_KINDS: Object.keys(LOADERS),
   getChannelContentWindow,
+  getChannelFilterCatalog,
 };

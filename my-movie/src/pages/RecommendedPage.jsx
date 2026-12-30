@@ -63,7 +63,7 @@ const RecommendedPage = () => {
   const studioConfig = isStudioPage
     ? getStudioById(studiosQuery.data, studioId)
     : null;
-  const { allMovies, allGenres, genresLoading, getCategoryById, moviesLoading, sections } = useMoviesApi();
+  const { allMovies, allGenres, genresLoading, categoriesLoading, getCategoryById, moviesLoading, sections } = useMoviesApi();
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const profile = useAppSelector(selectProfile);
@@ -124,15 +124,39 @@ const RecommendedPage = () => {
   const isPlainForYou = isForYouPage && !genreFromUrl;
   const genreReady = !isGenrePage || genreInitializedKey === genreFromUrl;
   const pagedCategory = categoryId === 'topRated' || isPagedMovieCategory(categoryId) ? categoryId : undefined;
-  const isPaged = isPlainForYou || isGenrePage || Boolean(pagedCategory) || isStudioPage;
-  const activeFilters = (pagedCategory || isStudioPage || isGenrePage) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
+  const sectionCategoryNames = useMemo(
+    () =>
+      (Array.isArray(sections) ? sections : [])
+        .map((section) => section?.categoryName)
+        .filter((name) => typeof name === 'string' && name.trim()),
+    [sections]
+  );
+  const recommendationCategoryKey = useMemo(
+    () =>
+      pagedCategory ? null : resolveRecommendationCategoryKey({
+        pathname: location.pathname,
+        categoryId,
+        sectionCategoryNames,
+      }),
+    [categoryId, location.pathname, sectionCategoryNames, pagedCategory]
+  );
+  // Categories bar (/category/romantika va h.k.) - DB categories.filterCategory
+  const navCategory = categoryId ? getCategoryById(categoryId) : null;
+  const isNavCategory = Boolean(navCategory);
+  const isPagedNavCategory = isNavCategory && !pagedCategory && !recommendationCategoryKey;
+  const isPaged = isPlainForYou || isGenrePage || Boolean(pagedCategory) || isStudioPage || isPagedNavCategory;
+  const activeFilters = (pagedCategory || isStudioPage || isGenrePage || isPagedNavCategory) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
     ? { ratingType: selectedRatingType, rating: selectedRating, country: selectedCountry, genres: selectedGenres, age: selectedAge }
     : undefined;
   const categoryFilters = pagedCategory ? activeFilters : undefined;
   const studioFilters = isStudioPage ? activeFilters : undefined;
   const genreFilters = isGenrePage ? activeFilters : undefined;
+  const navCategoryFilters = isPagedNavCategory
+    ? { ...(activeFilters || {}), category: navCategory.filterCategory }
+    : undefined;
   const studioFiltersKey = studioFilters ? JSON.stringify(studioFilters) : '';
   const genreFiltersKey = genreFilters ? JSON.stringify(genreFilters) : '';
+  const navCategoryFiltersKey = navCategoryFilters ? JSON.stringify(navCategoryFilters) : '';
   const isTrendingPage = location.pathname === '/recommended/hozir-trendda';
   const gridRef = useRef(null);
   const itemRef = useRef(null);
@@ -172,25 +196,66 @@ const RecommendedPage = () => {
     fetchPage: ({ offset, limit, signal }) =>
       fetchCatalogMoviesWindow({ offset, limit, filters: genreFilters, signal }),
   });
-  const pagedItems = isStudioPage ? studioPaged.items : isGenrePage ? genrePaged.items : forYouItems;
-  const pagedHasMore = isStudioPage ? studioPaged.hasMore : isGenrePage ? genrePaged.hasMore : forYouHasMore;
+  const navCategoryPaged = usePagedList({
+    queryKey: ['nav-category-movies-window', String(categoryId || ''), navCategoryFiltersKey],
+    enabled: isPagedNavCategory && screenCount > 0,
+    getLimit,
+    fetchPage: ({ offset, limit, signal }) =>
+      fetchCatalogMoviesWindow({ offset, limit, filters: navCategoryFilters, signal }),
+  });
+  const pagedItems = isStudioPage
+    ? studioPaged.items
+    : isGenrePage
+      ? genrePaged.items
+      : isPagedNavCategory
+        ? navCategoryPaged.items
+        : forYouItems;
+  const pagedHasMore = isStudioPage
+    ? studioPaged.hasMore
+    : isGenrePage
+      ? genrePaged.hasMore
+      : isPagedNavCategory
+        ? navCategoryPaged.hasMore
+        : forYouHasMore;
   const pagedLoading = isStudioPage
     ? (studiosQuery.isPending || studioPaged.isLoading || !studioPaged.hasLoaded)
     : isGenrePage
       ? (!genreReady || genrePaged.isLoading || !genrePaged.hasLoaded)
-      : forYouLoading;
-  const pagedFetching = isStudioPage ? studioPaged.isFetchingNextPage : isGenrePage ? genrePaged.isFetchingNextPage : forYouFetching;
-  const pagedError = isStudioPage ? studioPaged.error : isGenrePage ? genrePaged.error : forYouError;
-  const fetchPagedNext = isStudioPage ? studioPaged.fetchNextPage : isGenrePage ? genrePaged.fetchNextPage : fetchForYouNext;
-  const refreshPaged = isStudioPage ? studioPaged.refresh : isGenrePage ? genrePaged.refresh : refreshForYou;
+      : isPagedNavCategory
+        ? (navCategoryPaged.isLoading || !navCategoryPaged.hasLoaded)
+        : forYouLoading;
+  const pagedFetching = isStudioPage
+    ? studioPaged.isFetchingNextPage
+    : isGenrePage
+      ? genrePaged.isFetchingNextPage
+      : isPagedNavCategory
+        ? navCategoryPaged.isFetchingNextPage
+        : forYouFetching;
+  const pagedError = isStudioPage
+    ? studioPaged.error
+    : isGenrePage
+      ? genrePaged.error
+      : isPagedNavCategory
+        ? navCategoryPaged.error
+        : forYouError;
+  const fetchPagedNext = isStudioPage
+    ? studioPaged.fetchNextPage
+    : isGenrePage
+      ? genrePaged.fetchNextPage
+      : isPagedNavCategory
+        ? navCategoryPaged.fetchNextPage
+        : fetchForYouNext;
+  const refreshPaged = isStudioPage
+    ? studioPaged.refresh
+    : isGenrePage
+      ? genrePaged.refresh
+      : isPagedNavCategory
+        ? navCategoryPaged.refresh
+        : refreshForYou;
   const { movies: trendingRows, loading: trendingLoading } = useMostWatchedMovies({
     enabled: isTrendingPage,
     hydrate: true,
   });
-
-  // Categories bar (/category/romantika va h.k.) - DB categories.filterCategory
-  const navCategory = categoryId ? getCategoryById(categoryId) : null;
-  const isNavCategory = Boolean(navCategory);
 
   const trendingMovies = useMemo(() => {
     if (!isTrendingPage) return [];
@@ -241,24 +306,6 @@ const RecommendedPage = () => {
     studioId,
     trendingMovies,
   ]);
-
-  const sectionCategoryNames = useMemo(
-    () =>
-      (Array.isArray(sections) ? sections : [])
-        .map((section) => section?.categoryName)
-        .filter((name) => typeof name === 'string' && name.trim()),
-    [sections]
-  );
-
-  const recommendationCategoryKey = useMemo(
-    () =>
-      pagedCategory ? null : resolveRecommendationCategoryKey({
-        pathname: location.pathname,
-        categoryId,
-        sectionCategoryNames,
-      }),
-    [categoryId, location.pathname, sectionCategoryNames, pagedCategory]
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -373,7 +420,7 @@ const RecommendedPage = () => {
       ? trendingLoading
       : isPlainForYou
         ? false
-        : moviesLoading || recommendationsLoading;
+        : moviesLoading || recommendationsLoading || (Boolean(categoryId) && !pagedCategory && !recommendationCategoryKey && Boolean(categoriesLoading));
 
   return (
     <div className={`recommended-page${isStudioPage ? ' recommended-page--studio' : ''}`}>

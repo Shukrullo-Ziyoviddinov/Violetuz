@@ -8,6 +8,7 @@ const Concert = require('../models/Concert.model');
 const ShortVideo = require('../models/ShortVideo.model');
 const MusicShort = require('../models/MusicShort.model');
 const Triller = require('../models/Triller.model');
+const Artist = require('../models/Artist.model');
 const MusicMix = require('../music-mixes/models/MusicMix.model');
 const Post = require('../posts/Post.model');
 const { normalizeMixContentType } = require('../music-mixes/contentType');
@@ -323,6 +324,151 @@ const replaceWishlist = async (userId, itemsInput = []) => {
   return listWishlist(userId);
 };
 
+const MAX_HYDRATE_ITEMS = 200;
+
+const HYDRATE_MOVIE_PROJECTION = {
+  _id: 0,
+  id: 1,
+  title: 1,
+  titleImg: 1,
+  homeImg: 1,
+  category: 1,
+  categoryName: 1,
+  rating: 1,
+  ratingImdb: 1,
+  ratingKinopoisk: 1,
+  ratingNetflix: 1,
+  ageRestriction: 1,
+  specs: 1,
+  filterGenre: 1,
+  filterCountry: 1,
+  movieStudios: 1,
+  type: 1,
+};
+
+const toPositiveInt = (value) => {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+
+const collectArtistIdsFromDocs = (docs = []) => {
+  const ids = new Set();
+  for (const doc of docs) {
+    const raw = doc?.artistId;
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        const s = String(item || '').trim();
+        if (s) ids.add(s);
+      }
+    } else if (raw != null && String(raw).trim()) {
+      ids.add(String(raw).trim());
+    }
+  }
+  return [...ids];
+};
+
+/**
+ * 10k+-safe public wishlist hydrator: faqat foydalanuvchi saqlagan ID lar bo'yicha
+ * minimal `$in` so'rovlar bilan kartochka ma'lumotlarini qaytaradi (login va guest uchun).
+ */
+const hydrateWishlistItems = async (itemsInput = []) => {
+  const rawList = Array.isArray(itemsInput) ? itemsInput.slice(0, MAX_HYDRATE_ITEMS) : [];
+  const movieIds = new Set();
+  const musicIds = new Set();
+  const albumIds = new Set();
+  const clipIds = new Set();
+  const concertIds = new Set();
+  const trillerIds = new Set();
+  const movieShortIds = new Set();
+  const musicShortIds = new Set();
+
+  for (const entry of rawList) {
+    if (!entry || entry.id == null) continue;
+    const rawType = String(entry.type || '').trim().toLowerCase();
+    const numId = toPositiveInt(entry.id);
+
+    if (rawType === 'mix') {
+      const tracks = Array.isArray(entry.snapshot?.tracks) ? entry.snapshot.tracks.slice(0, 8) : [];
+      const snapType = String(entry.snapshot?.contentType || '').trim().toLowerCase();
+      const isKlip = snapType === 'klip' || snapType === 'clip' || /^(klip|clip):/i.test(String(entry.id));
+      for (const row of tracks) {
+        const tid = toPositiveInt(row?.contentId);
+        if (!tid) continue;
+        if (isKlip) clipIds.add(tid);
+        else musicIds.add(tid);
+      }
+      continue;
+    }
+
+    if (!numId) continue;
+    if (rawType === 'movie') movieIds.add(numId);
+    else if (rawType === 'music') musicIds.add(numId);
+    else if (rawType === 'album') albumIds.add(numId);
+    else if (rawType === 'klip' || rawType === 'clip') clipIds.add(numId);
+    else if (rawType === 'konsert' || rawType === 'concert') concertIds.add(numId);
+    else if (rawType === 'triller' || rawType === 'trailer') trillerIds.add(numId);
+    else if (rawType === 'musicshorts' || rawType === 'music-shorts' || rawType === 'musicshort') {
+      musicShortIds.add(numId);
+    } else if (rawType === 'movieshorts' || rawType === 'movie-shorts') {
+      movieShortIds.add(numId);
+    } else if (rawType === 'shorts' || rawType === 'short' || rawType === 'shortvideo') {
+      movieShortIds.add(numId);
+      musicShortIds.add(numId);
+    }
+  }
+
+  const [movies, music, albums, clips, concerts, trillers, movieShorts, musicShorts] = await Promise.all([
+    movieIds.size ? Movie.find({ id: { $in: [...movieIds] } }, HYDRATE_MOVIE_PROJECTION).lean() : [],
+    musicIds.size ? Music.find({ id: { $in: [...musicIds] } }, { _id: 0 }).lean() : [],
+    albumIds.size ? Album.find({ id: { $in: [...albumIds] } }, { _id: 0 }).lean() : [],
+    clipIds.size ? Clip.find({ id: { $in: [...clipIds] } }, { _id: 0 }).lean() : [],
+    concertIds.size ? Concert.find({ id: { $in: [...concertIds] } }, { _id: 0 }).lean() : [],
+    trillerIds.size ? Triller.find({ id: { $in: [...trillerIds] } }, { _id: 0 }).lean() : [],
+    movieShortIds.size ? ShortVideo.find({ id: { $in: [...movieShortIds] } }, { _id: 0 }).lean() : [],
+    musicShortIds.size ? MusicShort.find({ id: { $in: [...musicShortIds] } }, { _id: 0 }).lean() : [],
+  ]);
+
+  // Shortslarning ota kino/musiqa/klip/konsert va artistlarini bitta qo'shimcha `$in` bilan olish
+  const extraMovieIds = new Set();
+  const extraMusicIds = new Set();
+  const extraClipIds = new Set();
+  const extraConcertIds = new Set();
+
+  for (const s of [...movieShorts, ...musicShorts]) {
+    const mid = toPositiveInt(s?.movieId);
+    if (mid && !movieIds.has(mid)) extraMovieIds.add(mid);
+    const mediaId = toPositiveInt(s?.musicId);
+    if (mediaId) {
+      const ct = String(s?.contentType || '').toLowerCase();
+      if (ct === 'klip' && !clipIds.has(mediaId)) extraClipIds.add(mediaId);
+      else if (ct === 'konsert' && !concertIds.has(mediaId)) extraConcertIds.add(mediaId);
+      else if (!musicIds.has(mediaId)) extraMusicIds.add(mediaId);
+    }
+  }
+
+  const artistIds = collectArtistIdsFromDocs([...music, ...albums, ...clips, ...concerts, ...musicShorts]);
+
+  const [extraMovies, extraMusic, extraClips, extraConcerts, artists] = await Promise.all([
+    extraMovieIds.size ? Movie.find({ id: { $in: [...extraMovieIds] } }, HYDRATE_MOVIE_PROJECTION).lean() : [],
+    extraMusicIds.size ? Music.find({ id: { $in: [...extraMusicIds] } }, { _id: 0 }).lean() : [],
+    extraClipIds.size ? Clip.find({ id: { $in: [...extraClipIds] } }, { _id: 0 }).lean() : [],
+    extraConcertIds.size ? Concert.find({ id: { $in: [...extraConcertIds] } }, { _id: 0 }).lean() : [],
+    artistIds.length ? Artist.find({ id: { $in: artistIds } }, { _id: 0, id: 1, name: 1, img: 1, imgArtist: 1 }).lean() : [],
+  ]);
+
+  return {
+    movies: [...movies, ...extraMovies],
+    music: [...music, ...extraMusic],
+    albums,
+    clips: [...clips, ...extraClips],
+    concerts: [...concerts, ...extraConcerts],
+    trillers,
+    movieShorts,
+    musicShorts,
+    artists,
+  };
+};
+
 module.exports = {
   WISHLIST_TYPES,
   listWishlist,
@@ -330,6 +476,7 @@ module.exports = {
   removeItem,
   toggleItem,
   replaceWishlist,
+  hydrateWishlistItems,
   assertType,
   normalizeItemId,
 };

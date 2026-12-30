@@ -121,11 +121,13 @@ const attachSearchShorts = async (query, ranked, channelId = '') => {
     movieIds.length
       ? ShortVideo.find(scoped({ movieId: { $in: movieIds } }))
         .select({ id: 1, video: 1, movieId: 1, type: 1, _id: 0 })
+        .limit(DISPLAY_CAP * 2)
         .lean()
       : [],
     musicOr.length
       ? MusicShort.find({ $or: musicOr })
         .select({ id: 1, video: 1, musicId: 1, contentType: 1, type: 1, _id: 0 })
+        .limit(DISPLAY_CAP * 2)
         .lean()
       : [],
   ]);

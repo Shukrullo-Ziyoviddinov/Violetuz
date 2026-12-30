@@ -294,6 +294,28 @@ test('leaving ?genre= for /recommended/hozir-trendda clears the genre filter', a
   await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['55']));
 });
 
+test('a nav category uses server-paged catalog window without reading allMovies', async () => {
+  mockCategoryId = 'romantika';
+  mockRoute.pathname = '/category/romantika';
+  mockCatalog.allMovies = [];
+  mockCatalog.getCategoryById = (id) => (id === 'romantika' ? { id: 'romantika', filterCategory: 'romantika' } : null);
+  fetchCatalogMoviesWindow.mockResolvedValueOnce({
+    items: [{ id: 88, category: 'romantika', title: { uz: 'Rom' }, homeImg: { uz: '/88.jpg' }, rating: 8 }],
+    nextOffset: 1,
+    hasMore: false,
+    total: 1,
+  });
+  const { wrapper } = wrapperFor();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['88']));
+  expect(fetchCatalogMoviesWindow).toHaveBeenCalledWith(expect.objectContaining({
+    offset: 0,
+    limit: 8,
+    filters: expect.objectContaining({ category: 'romantika' }),
+  }));
+  mockCatalog.getCategoryById = () => null;
+});
+
 test('family recommendations do not reuse the Korean ranking for the same viewer', async () => {
   fetchCategoryRecommendationWindow.mockImplementation(async ({ category, offset }) =>
     category === 'koreaDrama'

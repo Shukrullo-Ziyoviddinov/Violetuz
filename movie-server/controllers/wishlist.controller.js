@@ -41,10 +41,16 @@ const toggleItem = asyncHandler(async (req, res) => {
   return sendSuccess(res, { data: result });
 });
 
+const hydrateWishlist = asyncHandler(async (req, res) => {
+  const data = await wishlistService.hydrateWishlistItems(req.body?.items);
+  return sendSuccess(res, { data });
+});
+
 module.exports = {
   listWishlist,
   replaceWishlist,
   addItem,
   removeItem,
   toggleItem,
+  hydrateWishlist,
 };

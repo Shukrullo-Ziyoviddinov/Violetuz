@@ -68,3 +68,28 @@ export const fetchChannelContentWindow = async ({
   }
   return page;
 };
+
+export const fetchChannelFilterCatalog = async (channelId, { signal } = {}) => {
+  const id = String(channelId || '').trim();
+  if (!id) {
+    return { movie: [], music: [], klip: [], album: [], konsert: [] };
+  }
+  const res = await fetch(
+    `${API_BASE_URL}/channels/${encodeURIComponent(id)}/filter-catalog`,
+    { signal }
+  );
+  if (!res.ok) {
+    const error = new Error(`Channel filter catalog API error: ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
+  const json = await res.json();
+  const data = json?.data || {};
+  return {
+    movie: Array.isArray(data.movie) ? data.movie : [],
+    music: Array.isArray(data.music) ? data.music : [],
+    klip: Array.isArray(data.klip) ? data.klip : [],
+    album: Array.isArray(data.album) ? data.album : [],
+    konsert: Array.isArray(data.konsert) ? data.konsert : [],
+  };
+};

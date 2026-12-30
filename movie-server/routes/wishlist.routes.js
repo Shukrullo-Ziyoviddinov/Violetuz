@@ -8,6 +8,9 @@ const { requireAuth } = require('../middleware/auth.middleware');
  */
 const router = Router();
 
+// Public read-only ID hydrator (guest va login wishlist kartochkalari uchun)
+router.post('/hydrate', wishlistController.hydrateWishlist);
+
 router.use(requireAuth);
 
 router.get('/', wishlistController.listWishlist);

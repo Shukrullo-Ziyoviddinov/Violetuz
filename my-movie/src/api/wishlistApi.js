@@ -67,3 +67,25 @@ export const toggleWishlistItemRequest = async ({ id, type = 'movie' }) => {
   });
   return parseJson(res);
 };
+
+export const hydrateWishlistItemsRequest = async (items = [], { signal } = {}) => {
+  if (!Array.isArray(items) || items.length === 0) {
+    return {
+      movies: [],
+      music: [],
+      albums: [],
+      clips: [],
+      concerts: [],
+      trillers: [],
+      movieShorts: [],
+      musicShorts: [],
+      artists: [],
+    };
+  }
+  const res = await wishlistFetch('/wishlist/hydrate', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ items }),
+  });
+  return parseJson(res);
+};

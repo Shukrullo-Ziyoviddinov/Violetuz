@@ -39,10 +39,16 @@ const getChannelContent = async (req, res) => {
   sendSuccess(res, { data });
 };
 
+const getChannelFilterCatalog = async (req, res) => {
+  const data = await channelContentService.getChannelFilterCatalog(req.params.id);
+  sendSuccess(res, { data });
+};
+
 module.exports = {
   getChannels,
   getChannelById,
   checkUsername,
   getChannelShare,
   getChannelContent,
+  getChannelFilterCatalog,
 };
