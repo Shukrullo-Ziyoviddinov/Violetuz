@@ -140,7 +140,7 @@ const SearchModalBrowseShell = ({ onNavigateAway }) => {
             <SearchModalGenre onGenreClick={close} />
             <SearchModalMovieTrending onMovieClick={close} />
             <SearchModalAnons onAnonsClick={close} />
-            <SearchModalTavsiya onMovieClick={close} />
+            <SearchModalTavsiya onMovieClick={close} enabled={!isMusic} />
           </div>
         </div>
       </div>

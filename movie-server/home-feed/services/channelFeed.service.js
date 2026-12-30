@@ -8,9 +8,11 @@
 
 'use strict';
 
+const { createHash } = require('node:crypto');
 const { sanitizeLocalHistory } = require('../../recommendation/services/guestAffinityBuilder.service');
 const { badRequest } = require('../../utils/errors');
 const { homeFeedWeights } = require('../config/homeFeedWeights');
+const { sliceFeedPage } = require('./feedPage');
 const { listWatchProgress, isWatchedProgress } = require('../repositories/watchProgress.read');
 const { listPersonalSource } = require('../sources/personal.source');
 const { listTrendingSource } = require('../sources/trending.source');
@@ -62,8 +64,8 @@ const buildLoginChannelFeed = async (allowed, userId, nowMs) => {
  * @param {unknown} localHistory
  * @param {number} nowMs
  */
-const buildGuestChannelFeed = async (allowed, localHistory, nowMs) => {
-  const parsed = sanitizeLocalHistory(localHistory, { nowMs });
+const buildGuestChannelFeed = async (allowed, localHistory, nowMs, parsedHistory) => {
+  const parsed = parsedHistory || sanitizeLocalHistory(localHistory, { nowMs });
   if (!parsed.ok) throw badRequest(parsed.error);
 
   const watchedIds = new Set();
@@ -109,15 +111,115 @@ const getChannelHomeFeed = async ({ channelId, userId, nowMs = Date.now() }) => 
 };
 
 /**
- * @param {{ channelId: string, localHistory?: unknown, nowMs?: number }} opts
+ * @param {{ channelId: string, localHistory?: unknown, nowMs?: number, parsedHistory?: { ok: boolean, events: Array<Object> } }} opts
  */
-const getChannelGuestHomeFeed = async ({ channelId, localHistory = null, nowMs = Date.now() }) => {
+const getChannelGuestHomeFeed = async ({
+  channelId,
+  localHistory = null,
+  nowMs = Date.now(),
+  parsedHistory,
+}) => {
+  const parsed = parsedHistory || sanitizeLocalHistory(localHistory, { nowMs });
+  if (!parsed.ok) throw badRequest(parsed.error);
   const allowed = await loadChannelMovieIdSet(channelId);
   if (!allowed.size) return emptyFeed('channel_guest');
-  return buildGuestChannelFeed(allowed, localHistory, nowMs);
+  return buildGuestChannelFeed(allowed, localHistory, nowMs, parsed);
+};
+
+const CHANNEL_SNAPSHOT_TTL_MS = 2 * 60 * 1000;
+const CHANNEL_SNAPSHOT_MAX = 150;
+const channelSnapshots = new Map();
+const channelSnapshotsInflight = new Map();
+
+const channelSnapshotKey = ({ channelId, userId, parsedEvents }) => {
+  if (userId != null && userId !== '') {
+    return `ch:${channelId}:user:${String(userId)}`;
+  }
+  const digest = createHash('sha256')
+    .update(JSON.stringify(Array.isArray(parsedEvents) ? parsedEvents : []))
+    .digest('hex');
+  return `ch:${channelId}:guest:${digest}`;
+};
+
+const rememberChannelSnapshot = (key, feed, nowMs) => {
+  channelSnapshots.delete(key);
+  if (channelSnapshots.size >= CHANNEL_SNAPSHOT_MAX) {
+    for (const [k, entry] of channelSnapshots.entries()) {
+      if (nowMs >= entry.expiresAt) channelSnapshots.delete(k);
+      if (channelSnapshots.size < CHANNEL_SNAPSHOT_MAX) break;
+    }
+  }
+  if (channelSnapshots.size >= CHANNEL_SNAPSHOT_MAX) {
+    const oldest = channelSnapshots.keys().next().value;
+    if (oldest !== undefined) channelSnapshots.delete(oldest);
+  }
+  channelSnapshots.set(key, { feed, expiresAt: nowMs + CHANNEL_SNAPSHOT_TTL_MS });
+};
+
+const readCachedChannelFeed = async (key, nowMs, loader) => {
+  const hit = channelSnapshots.get(key);
+  if (hit && nowMs < hit.expiresAt) return hit.feed;
+  if (channelSnapshotsInflight.has(key)) return channelSnapshotsInflight.get(key);
+  const job = Promise.resolve()
+    .then(loader)
+    .then((feed) => {
+      rememberChannelSnapshot(key, feed, nowMs);
+      return feed;
+    })
+    .finally(() => {
+      channelSnapshotsInflight.delete(key);
+    });
+  channelSnapshotsInflight.set(key, job);
+  return job;
+};
+
+const getChannelHomeFeedPage = async ({
+  channelId,
+  userId,
+  offset = 0,
+  limit = 12,
+  version,
+  nowMs = Date.now(),
+}) => {
+  const key = channelSnapshotKey({ channelId, userId });
+  const feed = await readCachedChannelFeed(key, nowMs, () =>
+    getChannelHomeFeed({ channelId, userId, nowMs })
+  );
+  const page = await sliceFeedPage(feed.movies, {
+    offset,
+    limit,
+    version,
+    includeGenres: false,
+  });
+  return { ...page, source: feed.source };
+};
+
+const getChannelGuestHomeFeedPage = async ({
+  channelId,
+  localHistory = null,
+  offset = 0,
+  limit = 12,
+  version,
+  nowMs = Date.now(),
+}) => {
+  const parsed = sanitizeLocalHistory(localHistory, { nowMs });
+  if (!parsed.ok) throw badRequest(parsed.error);
+  const key = channelSnapshotKey({ channelId, parsedEvents: parsed.events });
+  const feed = await readCachedChannelFeed(key, nowMs, () =>
+    getChannelGuestHomeFeed({ channelId, localHistory, nowMs, parsedHistory: parsed })
+  );
+  const page = await sliceFeedPage(feed.movies, {
+    offset,
+    limit,
+    version,
+    includeGenres: false,
+  });
+  return { ...page, source: feed.source };
 };
 
 module.exports = {
   getChannelHomeFeed,
   getChannelGuestHomeFeed,
+  getChannelHomeFeedPage,
+  getChannelGuestHomeFeedPage,
 };

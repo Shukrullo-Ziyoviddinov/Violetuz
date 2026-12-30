@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { findNearestScrollRoot } from './scrollRoot';
 
-export function useSectionInView(ref, inheritedVisibility, { once = false } = {}) {
+export function useSectionInView(
+  ref,
+  inheritedVisibility,
+  { once = false, rootMargin = '250px 0px', useNearestScrollRoot = false } = {}
+) {
   const [visible, setVisible] = useState(false);
   const latchedRef = useRef(false);
   if (once && (inheritedVisibility || visible)) {
@@ -19,9 +24,16 @@ export function useSectionInView(ref, inheritedVisibility, { once = false } = {}
       return;
     }
     const node = ref.current;
-    if (observation.current?.node === node) return;
+    const root = useNearestScrollRoot ? findNearestScrollRoot(node) : null;
+    if (
+      observation.current?.node === node &&
+      observation.current?.root === root &&
+      observation.current?.rootMargin === rootMargin
+    ) {
+      return;
+    }
     observation.current?.observer?.disconnect();
-    observation.current = { node };
+    observation.current = { node, root, rootMargin };
     if (!node) {
       setVisible(false);
       return;
@@ -43,7 +55,7 @@ export function useSectionInView(ref, inheritedVisibility, { once = false } = {}
         }
         setVisible(isIntersecting);
       }
-    }, { rootMargin: '250px 0px' });
+    }, { root, rootMargin });
     observation.current.observer = observer;
     observer.observe(node);
   });

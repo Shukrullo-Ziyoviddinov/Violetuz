@@ -18,9 +18,23 @@ const {
   getChannelHomeFeedHandler,
   postChannelGuestHomeFeed,
 } = require('../controllers/channel.controller');
+const {
+  getSearchTavsiyaHandler,
+  postGuestSearchTavsiyaHandler,
+  getChannelSearchTavsiyaHandler,
+  postChannelGuestSearchTavsiyaHandler,
+} = require('../controllers/searchTavsiya.controller');
 
 const router = Router();
 
+router.get('/search-tavsiya', requireAuth, getSearchTavsiyaHandler);
+router.post('/search-tavsiya/guest', guestHomeFeedRateLimit, postGuestSearchTavsiyaHandler);
+router.get('/channel/:channelId/search-tavsiya', requireAuth, getChannelSearchTavsiyaHandler);
+router.post(
+  '/channel/:channelId/search-tavsiya/guest',
+  guestHomeFeedRateLimit,
+  postChannelGuestSearchTavsiyaHandler
+);
 router.get('/channel/:channelId', requireAuth, getChannelHomeFeedHandler);
 router.post('/channel/:channelId/guest', guestHomeFeedRateLimit, postChannelGuestHomeFeed);
 router.post('/guest', guestHomeFeedRateLimit, postGuestHomeFeed);

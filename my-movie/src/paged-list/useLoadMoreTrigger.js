@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { findNearestScrollRoot } from './scrollRoot';
 
 /**
  * Karusel oxirigacha qolgan masofa bitta kartadan kam bo‘lsa signal keladi.
@@ -13,7 +14,13 @@ export const isCarouselNearEnd = (remaining, stride) => {
 /**
  * Bitta yuklash chaqiruvi. Vertikal — kesishma. Gorizontal — karusel signali.
  */
-export function useLoadMoreTrigger({ enabled = true, onLoadMore, rootMargin = '160px', watch } = {}) {
+export function useLoadMoreTrigger({
+  enabled = true,
+  onLoadMore,
+  rootMargin = '160px',
+  watch,
+  useNearestScrollRoot = false,
+} = {}) {
   const onLoadMoreRef = useRef(onLoadMore);
   onLoadMoreRef.current = onLoadMore;
   const [node, setNode] = useState(null);
@@ -30,15 +37,16 @@ export function useLoadMoreTrigger({ enabled = true, onLoadMore, rootMargin = '1
   useEffect(() => {
     if (!node || !enabled || typeof IntersectionObserver === 'undefined') return undefined;
     let active = true;
+    const root = useNearestScrollRoot ? findNearestScrollRoot(node) : null;
     const observer = new IntersectionObserver((entries) => {
       if (active && entries.some((entry) => entry.isIntersecting)) request();
-    }, { rootMargin });
+    }, { root, rootMargin });
     observer.observe(node);
     return () => {
       active = false;
       observer.disconnect();
     };
-  }, [node, enabled, request, rootMargin, watch]);
+  }, [node, enabled, request, rootMargin, watch, useNearestScrollRoot]);
 
   const notifyNearEnd = useCallback((limit) => {
     request(limit);

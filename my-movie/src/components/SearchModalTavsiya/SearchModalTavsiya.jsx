@@ -1,16 +1,36 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
-import { useMoviesApi } from '../../context/MoviesApiContext';
-import { useHomeFeed } from '../../hooks/useHomeFeed';
+import { useSearchModalTavsiya } from '../../hooks/useSearchModalTavsiya';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../../utils/useImageReady';
 import { normalizeImagePath } from '../../utils/utils';
 import './SearchModalTavsiya.css';
 
+const ROWS_PER_PAGE = 2;
+const MAX_PAGE_LIMIT = 24;
+
+export const SearchModalTavsiyaItemSkeleton = ({ itemRef }) => (
+  <div
+    ref={itemRef}
+    className="search-modal-tavsiya-item search-modal-tavsiya-item--loading"
+    aria-hidden="true"
+  >
+    <div className="search-modal-tavsiya-item-image-wrapper">
+      <SkeletonLoader
+        variant="search-modal-tavsiya-image"
+        className="search-modal-tavsiya-item-image-skeleton"
+      />
+    </div>
+  </div>
+);
+
 /** Faqat real tavsiya item — rasm/badge tayyor bo‘lguncha shu blok ichida loader */
-export const SearchModalTavsiyaItem = ({ movie, title, imgSrc, onOpen, t }) => {
+export const SearchModalTavsiyaItem = ({ movie, title, imgSrc, onOpen, t, itemRef }) => {
   const src = normalizeImagePath(imgSrc || '');
   const { showSkeleton, imgRef, onLoad, onError, failed } = useImageReady(src);
   const isSoon = movie.category === 'anonslar';
@@ -18,6 +38,7 @@ export const SearchModalTavsiyaItem = ({ movie, title, imgSrc, onOpen, t }) => {
 
   return (
     <div
+      ref={itemRef}
       className={`search-modal-tavsiya-item${showSkeleton ? ' search-modal-tavsiya-item--loading' : ''}`}
       onClick={() => !showSkeleton && onOpen?.(movie)}
       role="button"
@@ -97,22 +118,57 @@ export const SearchModalTavsiyaItem = ({ movie, title, imgSrc, onOpen, t }) => {
   );
 };
 
-const SearchModalTavsiya = ({ onMovieClick }) => {
+const SearchModalTavsiya = ({ onMovieClick, enabled = true }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
-  const { getMovieByIdLocal, moviesLoading } = useMoviesApi();
-  const { items, isLoading } = useHomeFeed();
+  const sectionRef = useRef(null);
+  const listRef = useRef(null);
+  const firstItemRef = useRef(null);
+  const visible = useSectionInView(sectionRef, enabled ? undefined : false, {
+    once: true,
+    rootMargin: '0px',
+    useNearestScrollRoot: true,
+  });
+  const columns = useVisibleCount(listRef, firstItemRef, enabled && visible);
+  const pageSize = columns > 0 ? Math.min(MAX_PAGE_LIMIT, Math.max(6, columns * ROWS_PER_PAGE)) : 0;
+  const getLimit = useCallback(() => pageSize, [pageSize]);
 
-  const recommendations = useMemo(
-    () =>
-      (items || [])
-        .map((item) => getMovieByIdLocal(item.movieId))
-        .filter(Boolean),
-    [getMovieByIdLocal, items]
-  );
+  const {
+    items: recommendations,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    fetchNextPage,
+  } = useSearchModalTavsiya({
+    enabled: Boolean(enabled && visible && pageSize > 0),
+    getLimit,
+  });
 
-  const tavsiyaLoading = (isLoading || moviesLoading) && recommendations.length === 0;
+  const waitingForList =
+    !error &&
+    recommendations.length === 0 &&
+    (!visible || columns === 0 || isLoading || !hasLoaded);
+  const skeletonCount = columns > 0 ? Math.min(12, columns * ROWS_PER_PAGE) : 6;
+  const tailCount = !waitingForList && isFetchingNextPage ? Math.max(1, columns || 3) : 0;
+
+  const { sentinelRef } = useLoadMoreTrigger({
+    rootMargin: '160px',
+    useNearestScrollRoot: true,
+    watch: recommendations.length,
+    enabled: Boolean(
+      enabled &&
+      visible &&
+      hasMore &&
+      !error &&
+      !isFetchingNextPage &&
+      !waitingForList &&
+      pageSize > 0
+    ),
+    onLoadMore: () => fetchNextPage(getLimit()),
+  });
 
   const getTitle = (m) => {
     if (m?.title && typeof m.title === 'object') {
@@ -129,21 +185,21 @@ const SearchModalTavsiya = ({ onMovieClick }) => {
   };
 
   const handleClick = (movie) => {
+    if (movie?.id == null) return;
     if (onMovieClick) onMovieClick();
     navigate(`/movie/${movie.id}`);
   };
 
   /* Fake kartalar yo‘q — faqat real tavsiyalar */
-  if (!tavsiyaLoading && recommendations.length === 0) {
+  if (!waitingForList && recommendations.length === 0) {
     return null;
   }
 
-  const waitingForList = tavsiyaLoading && recommendations.length === 0;
-
   return (
     <div
+      ref={sectionRef}
       className="search-modal-tavsiya"
-      aria-busy={waitingForList || undefined}
+      aria-busy={waitingForList || isFetchingNextPage || undefined}
     >
       {waitingForList ? (
         <SkeletonLoader
@@ -155,20 +211,36 @@ const SearchModalTavsiya = ({ onMovieClick }) => {
           {t('searchModal.tavsiyaEtamiz', 'Tavsiya etamiz')}
         </h3>
       )}
-      {recommendations.length > 0 && (
-        <div className="search-modal-tavsiya-list">
-          {recommendations.map((movie) => (
-            <SearchModalTavsiyaItem
-              key={movie.id}
-              movie={movie}
-              title={getTitle(movie)}
-              imgSrc={getImg(movie)}
-              onOpen={handleClick}
-              t={t}
-            />
-          ))}
-        </div>
-      )}
+      <div ref={listRef} className="search-modal-tavsiya-list">
+        {waitingForList
+          ? Array.from({ length: skeletonCount }, (_, index) => (
+              <SearchModalTavsiyaItemSkeleton
+                key={`tavsiya-sk-${index}`}
+                itemRef={index === 0 ? firstItemRef : undefined}
+              />
+            ))
+          : recommendations.map((movie, index) => (
+              <SearchModalTavsiyaItem
+                key={movie.id}
+                movie={movie}
+                title={getTitle(movie)}
+                imgSrc={getImg(movie)}
+                onOpen={handleClick}
+                t={t}
+                itemRef={index === 0 ? firstItemRef : undefined}
+              />
+            ))}
+        {Array.from({ length: tailCount }, (_, index) => (
+          <SearchModalTavsiyaItemSkeleton key={`tavsiya-tail-${index}`} />
+        ))}
+        {!waitingForList && hasMore && !error ? (
+          <div
+            ref={sentinelRef}
+            className="search-modal-tavsiya-sentinel"
+            aria-hidden="true"
+          />
+        ) : null}
+      </div>
     </div>
   );
 };

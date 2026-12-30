@@ -201,3 +201,88 @@ export const fetchViewerHomeFeedPage = async ({
   });
   return normalizePage(await parseJson(res), offset);
 };
+
+/**
+ * Qidiruv modali (.search-modal-tavsiya-list) uchun alohida paged + hydrated endpoint.
+ * GET  /api/home-feed/search-tavsiya
+ * POST /api/home-feed/search-tavsiya/guest
+ */
+export const fetchSearchModalTavsiyaPage = async ({
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit = 12,
+  version,
+  signal,
+} = {}) => {
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = Math.min(40, Math.max(1, Number(limit) || 12));
+  if (isLoggedIn) {
+    const params = new URLSearchParams({
+      offset: String(safeOffset),
+      limit: String(safeLimit),
+    });
+    if (version) params.set('version', version);
+    const res = await homeFeedFetch(`/home-feed/search-tavsiya?${params.toString()}`, { signal });
+    return normalizePage(await parseJson(res), safeOffset);
+  }
+
+  const history = localHistory != null ? localHistory : getMovieGuestWatchHistory();
+  const res = await homeFeedFetch('/home-feed/search-tavsiya/guest', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      localHistory: Array.isArray(history) ? history : [],
+      offset: safeOffset,
+      limit: safeLimit,
+      ...(version ? { version } : {}),
+    }),
+  });
+  return normalizePage(await parseJson(res), safeOffset);
+};
+
+/**
+ * Kanal qidiruv modali (.search-modal-tavsiya-list) uchun alohida paged + hydrated endpoint.
+ * GET  /api/home-feed/channel/:channelId/search-tavsiya
+ * POST /api/home-feed/channel/:channelId/search-tavsiya/guest
+ */
+export const fetchChannelSearchTavsiyaPage = async ({
+  channelId,
+  isLoggedIn,
+  localHistory,
+  offset = 0,
+  limit = 12,
+  version,
+  signal,
+} = {}) => {
+  const id = String(channelId || '').trim();
+  if (!id) {
+    return { movies: [], hasMore: false, nextOffset: 0, genres: [], source: 'empty' };
+  }
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = Math.min(40, Math.max(1, Number(limit) || 12));
+  const base = `${channelPath(id)}/search-tavsiya`;
+
+  if (isLoggedIn) {
+    const params = new URLSearchParams({
+      offset: String(safeOffset),
+      limit: String(safeLimit),
+    });
+    if (version) params.set('version', version);
+    const res = await homeFeedFetch(`${base}?${params.toString()}`, { signal });
+    return normalizePage(await parseJson(res), safeOffset);
+  }
+
+  const history = localHistory != null ? localHistory : getMovieGuestWatchHistory();
+  const res = await homeFeedFetch(`${base}/guest`, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      localHistory: Array.isArray(history) ? history : [],
+      offset: safeOffset,
+      limit: safeLimit,
+      ...(version ? { version } : {}),
+    }),
+  });
+  return normalizePage(await parseJson(res), safeOffset);
+};
