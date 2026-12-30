@@ -1,4 +1,5 @@
 const ChannelModel = require('../models/Channel.model');
+const MovieModel = require('../models/Movie.model');
 const { checkChannelUsernameAvailability } = require('./channelUsername');
 const { badRequest, notFound } = require('../utils/errors');
 
@@ -28,10 +29,51 @@ const stripMongoId = (doc) => {
   return { ...rest, profileBanner: toPublicProfileBanner(profileBanner) };
 };
 
+const attachBannerTitleImages = async (channels = []) => {
+  const list = Array.isArray(channels) ? channels : [];
+  const movieIdSet = new Set();
+
+  for (const channel of list) {
+    const banners = channel?.profileBanner?.banners;
+    if (!Array.isArray(banners)) continue;
+    for (const banner of banners) {
+      const id = Number(banner?.movieId);
+      if (Number.isSafeInteger(id) && id > 0) movieIdSet.add(id);
+    }
+  }
+
+  if (movieIdSet.size === 0) return list;
+
+  const docs = await MovieModel.find({ id: { $in: [...movieIdSet] } })
+    .select({ _id: 0, id: 1, titleImg: 1 })
+    .lean();
+  const titleImgById = new Map(
+    (docs || []).map((doc) => [String(doc.id), doc.titleImg ?? null])
+  );
+
+  return list.map((channel) => {
+    const banners = channel?.profileBanner?.banners;
+    if (!Array.isArray(banners) || banners.length === 0) return channel;
+    return {
+      ...channel,
+      profileBanner: {
+        banners: banners.map((banner) => {
+          const id = Number(banner?.movieId);
+          if (!Number.isSafeInteger(id) || id <= 0) return banner;
+          return {
+            ...banner,
+            titleImg: titleImgById.get(String(id)) ?? null,
+          };
+        }),
+      },
+    };
+  });
+};
+
 class ChannelService {
   async getAll() {
     const items = await ChannelModel.find({}).sort({ sortOrder: 1, name: 1, id: 1 }).lean();
-    return items.map(stripMongoId);
+    return attachBannerTitleImages(items.map(stripMongoId));
   }
 
   async getById(id) {
@@ -45,7 +87,8 @@ class ChannelService {
       throw notFound(`Channel not found: ${id}`);
     }
 
-    return stripMongoId(item);
+    const [hydrated] = await attachBannerTitleImages([stripMongoId(item)]);
+    return hydrated;
   }
 
   /** Kanal @username bandmi: users, channels, groups — bir xil Violet qoida. */

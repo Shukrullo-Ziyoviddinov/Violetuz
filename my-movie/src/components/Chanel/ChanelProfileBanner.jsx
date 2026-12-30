@@ -95,6 +95,8 @@ const ChanelProfileBanner = ({ profileBanner }) => {
   };
 
   const titleImage = (banner) => {
+    const direct = getLocalizedText(banner?.titleImg, contentLang).trim();
+    if (direct) return normalizeImagePath(direct);
     const movie = movieById.get(String(banner?.movieId ?? ''));
     const src = getLocalizedText(movie?.titleImg, contentLang).trim();
     return src ? normalizeImagePath(src) : '';
@@ -203,28 +205,41 @@ const ChanelProfileBanner = ({ profileBanner }) => {
       onTouchEnd={handleDragEnd}
     >
       <ul className="channel-profile-banner-track" ref={trackRef}>
-        {banners.map((banner, index) => (
-          <li
-            key={banner.id || index}
-            className={`channel-profile-banner-slide${banner.movieId != null && banner.movieId !== '' ? ' is-linked' : ''}`}
-            onMouseDown={() => {
-              tapBannerRef.current = banner;
-            }}
-            onTouchStart={() => {
-              tapBannerRef.current = banner;
-            }}
-            onClick={() => {
-              if (tapHandledRef.current) {
-                tapHandledRef.current = false;
-                return;
-              }
-              openMovie(banner);
-            }}
-          >
-            <BannerImages photoSrc={bannerImage(banner)} titleSrc={titleImage(banner)}
-              titlePending={Boolean(moviesLoading && banner.movieId != null && banner.movieId !== '')} />
-          </li>
-        ))}
+        {banners.map((banner, index) => {
+          const resolvedTitleSrc = titleImage(banner);
+          const hasLinkedMovie = banner.movieId != null && banner.movieId !== '';
+          const titlePending = Boolean(
+            !resolvedTitleSrc &&
+            banner.titleImg === undefined &&
+            moviesLoading &&
+            hasLinkedMovie
+          );
+          return (
+            <li
+              key={banner.id || index}
+              className={`channel-profile-banner-slide${hasLinkedMovie ? ' is-linked' : ''}`}
+              onMouseDown={() => {
+                tapBannerRef.current = banner;
+              }}
+              onTouchStart={() => {
+                tapBannerRef.current = banner;
+              }}
+              onClick={() => {
+                if (tapHandledRef.current) {
+                  tapHandledRef.current = false;
+                  return;
+                }
+                openMovie(banner);
+              }}
+            >
+              <BannerImages
+                photoSrc={bannerImage(banner)}
+                titleSrc={resolvedTitleSrc}
+                titlePending={titlePending}
+              />
+            </li>
+          );
+        })}
       </ul>
       {count > 1 ? (
         <div className="channel-profile-banner-dots">

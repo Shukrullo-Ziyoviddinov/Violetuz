@@ -43,3 +43,16 @@ test('movie metadata keeps the title skeleton visible until the title image is a
   expect(container.querySelector('.channel-profile-banner-title-skeleton')).toBeNull();
   expect(container.querySelector('img.channel-profile-banner-title')).not.toBeNull();
 });
+
+test('server-hydrated banner titleImg renders even when allMovies catalog is empty (on refresh)', () => {
+  mockMoviesLoading = true;
+  mockLoading = false;
+  const hydratedBanner = {
+    banners: [{ id: 1, img: '/banner.jpg', movieId: 1, titleImg: { uz: '/server-title.png' } }],
+  };
+  const { container } = render(<ChanelProfileBanner profileBanner={hydratedBanner} />);
+  const titleImg = container.querySelector('img.channel-profile-banner-title');
+  expect(titleImg).not.toBeNull();
+  expect(titleImg.getAttribute('src')).toContain('/server-title.png');
+  expect(container.querySelector('.channel-profile-banner-title-skeleton')).toBeNull();
+});
