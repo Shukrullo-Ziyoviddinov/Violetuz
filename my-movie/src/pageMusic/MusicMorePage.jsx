@@ -18,7 +18,7 @@ import {
   usePagedMusicCategory,
   usePagedMusicEndpoint,
 } from '../hooks/usePagedMusicSections';
-import { useRecentlyUploadedMusic } from '../hooks/useRecentlyUploadedMusic';
+import { usePagedRecentlyUploadedMusic } from '../hooks/useRecentlyUploadedMusic';
 import MusicFilter from '../Music/MusicFilter/MusicFilter';
 import SkeletonLoader from '../components/SkeletonLoader/SkeletonLoader';
 import { useImageReady } from '../utils/useImageReady';
@@ -40,6 +40,7 @@ const formatArtistNames = (artistId, getArtistById) => {
 
 const ensureArray = (arr) => (Array.isArray(arr) ? arr : []);
 const SKELETON_COUNT = 12;
+const MORE_RECENT_QUERY_KEY = ['music-more-recently-uploaded', 'paged'];
 
 const getItemDetailPath = (item) => {
   const type = item?.type || 'music';
@@ -458,9 +459,10 @@ const MusicMorePage = () => {
   } = useMusicApi();
 
   const config = SECTIONS[section] || SECTIONS.trend;
-  const { items: recentUploaded, loading: recentLoading } = useRecentlyUploadedMusic({
+  const pagedRecent = usePagedRecentlyUploadedMusic({
+    queryKey: MORE_RECENT_QUERY_KEY,
     enabled: Boolean(config.isRecentlyUploaded),
-    hydrate: true,
+    getLimit,
   });
   const {
     data: sectionData,
@@ -575,6 +577,7 @@ const MusicMorePage = () => {
   const isServerPagedActive = Boolean(
     isForYouMusicPage ||
     isPopularRanked ||
+    config.isRecentlyUploaded ||
     (isCategoryRecSection && !useCategoryFallback) ||
     Boolean(rawCatalogKind)
   );
@@ -582,9 +585,11 @@ const MusicMorePage = () => {
     ? pagedForYou
     : isPopularRanked
       ? pagedPopular
-      : isCategoryRecSection && !useCategoryFallback
-        ? pagedCategory
-        : pagedRawCatalog;
+      : config.isRecentlyUploaded
+        ? pagedRecent
+        : isCategoryRecSection && !useCategoryFallback
+          ? pagedCategory
+          : pagedRawCatalog;
 
   const catalogLoading = useMemo(() => {
     if (config.isMusicHomeFeed) {
@@ -594,7 +599,7 @@ const MusicMorePage = () => {
       return !pagedPopular.hasLoaded && (pagedPopular.isLoading || (pagedPopular.items.length > 0 && !pagedPopular.items[0]?.card && Boolean(musicLoading)));
     }
     if (config.isRecentlyUploaded) {
-      return Boolean(recentLoading) || (recentUploaded.length > 0 && !recentUploaded[0]?.card && Boolean(musicLoading));
+      return !pagedRecent.hasLoaded && pagedRecent.isLoading;
     }
     if (config.isPopularAlbums) {
       return !pagedPopular.hasLoaded && (pagedPopular.isLoading || (pagedPopular.items.length > 0 && !pagedPopular.items[0]?.card && Boolean(albumsLoading)));
@@ -639,8 +644,8 @@ const MusicMorePage = () => {
     pagedCategory.items,
     pagedRawCatalog.hasLoaded,
     pagedRawCatalog.isLoading,
-    recentLoading,
-    recentUploaded,
+    pagedRecent.hasLoaded,
+    pagedRecent.isLoading,
     musicLoading,
     albumsLoading,
     clipsLoading,
@@ -671,14 +676,7 @@ const MusicMorePage = () => {
       return out;
     }
     if (config.isRecentlyUploaded) {
-      const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
-      const out = [];
-      for (const row of recentUploaded) {
-        const track = row?.card || byId.get(String(row.id));
-        if (!track) continue;
-        out.push(track);
-      }
-      return out;
+      return pagedRecent.items;
     }
     if (config.isPopularAlbums) {
       const byId = new Map(
@@ -757,7 +755,7 @@ const MusicMorePage = () => {
     pagedPopular.items,
     pagedCategory.items,
     pagedRawCatalog.items,
-    recentUploaded,
+    pagedRecent.items,
     allMusic,
     allAlbums,
     allClips,
@@ -808,7 +806,7 @@ const MusicMorePage = () => {
     watch: isServerPagedActive
       ? `${visibleItems.length}:${activePaged.items.length}:${isFetchingNext}`
       : visibleItems.length,
-    enabled: !showPageSkeleton && hasMore && !isFetchingNext,
+    enabled: !showPageSkeleton && hasMore && !isFetchingNext && !(isServerPagedActive && activePaged.error),
     onLoadMore: () => {
       const step = Math.max(1, screenCountRef.current || SKELETON_COUNT);
       if (isServerPagedActive) {

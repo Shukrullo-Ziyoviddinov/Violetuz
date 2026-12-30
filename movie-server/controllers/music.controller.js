@@ -53,9 +53,29 @@ const getMusicByArtist = async (req, res) => {
 };
 
 const { hydrateMusicWindowRows } = require('../utils/hydrateMusicWindow');
+const {
+  hasPaginationParams,
+  readPaginationParams,
+  paginateArray,
+} = require('../utils/paginateFeed');
 
 const getRecentlyUploaded = async (req, res) => {
   const items = await musicService.getRecentlyUploaded();
+  if (hasPaginationParams(req.query)) {
+    const { offset, limit, version } = readPaginationParams(req.query, {}, 10);
+    const page = paginateArray(items, { offset, limit, version });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'music');
+    return sendSuccess(res, {
+      limit: 20,
+      count: hydrated.items.length,
+      total: page.total,
+      hasMore: page.hasMore,
+      nextOffset: page.nextOffset,
+      version: page.version,
+      items: hydrated.items,
+      artists: hydrated.artists,
+    });
+  }
   if (req.query?.hydrate === '1' || req.query?.hydrate === 'true') {
     const hydrated = await hydrateMusicWindowRows(items, 'music');
     return sendSuccess(res, {

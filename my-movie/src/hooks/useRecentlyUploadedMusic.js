@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
-import { fetchRecentlyUploadedMusic } from '../api/musicApi';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  fetchRecentlyUploadedMusic,
+  fetchPagedRecentlyUploadedMusic,
+} from '../api/musicApi';
 import { useOptionalMusicApi } from '../context/MusicApiContext';
+import { usePagedList } from '../paged-list/usePagedList';
 
 /**
  * Saytga eng oxirgi yuklangan qo‘shiqlar (limit 20).
@@ -47,4 +51,90 @@ export function useRecentlyUploadedMusic({ enabled = true, hydrate = false } = {
   }, [enabled, hydrate, registerArtists]);
 
   return { items, loading };
+}
+
+const DEFAULT_RECENT_PAGED_KEY = ['music-recently-uploaded', 'paged'];
+
+/**
+ * "Yangi yuklanganlar" uchun server offset/limit + hydrated paged hook.
+ * SearchModal (yon scroll) va MusicMorePage (vertikal scroll) alohida queryKey bilan ishlatadi.
+ */
+export function usePagedRecentlyUploadedMusic({
+  queryKey = DEFAULT_RECENT_PAGED_KEY,
+  enabled = true,
+  getLimit,
+} = {}) {
+  const musicApi = useOptionalMusicApi();
+  const registerArtists = musicApi?.registerArtists;
+  const [artistById, setArtistById] = useState(() => new Map());
+
+  const readLimit = useCallback(() => {
+    const requested = Number(getLimit?.() ?? 0);
+    return requested > 0 ? Math.floor(requested) : 0;
+  }, [getLimit]);
+
+  const canFetch = Boolean(enabled && readLimit() > 0);
+
+  const paged = usePagedList({
+    queryKey,
+    enabled: canFetch,
+    staleTime: 2 * 60_000,
+    getLimit: readLimit,
+    autoResetOn409: true,
+    fetchPage: async ({ offset, limit, version, signal }) => {
+      const res = await fetchPagedRecentlyUploadedMusic({
+        offset,
+        limit,
+        version,
+        signal,
+      });
+      if (Array.isArray(res?.artists) && res.artists.length) {
+        if (registerArtists) registerArtists(res.artists);
+        setArtistById((prev) => {
+          let changed = false;
+          for (const artist of res.artists) {
+            const id = artist?.id != null ? String(artist.id) : '';
+            if (id && !prev.has(id)) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) return prev;
+          const next = new Map(prev);
+          for (const artist of res.artists) {
+            const id = artist?.id != null ? String(artist.id) : '';
+            if (id) next.set(id, artist);
+          }
+          return next;
+        });
+      }
+      return res;
+    },
+  });
+
+  const items = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const row of paged.items || []) {
+      const track = row?.card;
+      if (!track || track.id == null) continue;
+      const key = String(track.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(track);
+    }
+    return out;
+  }, [paged.items]);
+
+  return {
+    items,
+    artistById,
+    hasMore: paged.hasMore,
+    isLoading: Boolean(enabled && paged.isLoading),
+    hasLoaded: paged.hasLoaded,
+    isFetchingNextPage: paged.isFetchingNextPage,
+    fetchNextPage: paged.fetchNextPage,
+    error: paged.error,
+    refresh: paged.refresh,
+  };
 }

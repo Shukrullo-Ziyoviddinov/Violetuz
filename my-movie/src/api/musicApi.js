@@ -74,6 +74,33 @@ export const fetchRecentlyUploadedMusic = async ({ hydrate = false, signal } = {
   };
 };
 
+export const fetchPagedRecentlyUploadedMusic = async ({
+  offset = 0,
+  limit = 10,
+  version,
+  signal,
+} = {}) => {
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = Math.min(40, Math.max(1, Number(limit) || 10));
+  const query = new URLSearchParams({
+    offset: String(safeOffset),
+    limit: String(safeLimit),
+  });
+  if (version) query.set('version', String(version));
+  const data = await fetchJson(`${API_BASE_URL}/music/recently-uploaded?${query.toString()}`, signal);
+  const items = Array.isArray(data?.items) ? data.items : [];
+  return {
+    items,
+    artists: Array.isArray(data?.artists) ? data.artists : [],
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number.isFinite(Number(data?.nextOffset))
+      ? Math.max(0, Number(data.nextOffset))
+      : safeOffset + items.length,
+    total: Number.isFinite(Number(data?.total)) ? Number(data.total) : items.length,
+    version: data?.version || null,
+  };
+};
+
 export const fetchMusicSections = async () => {
   const data = await fetchJson(`${API_BASE_URL}/music-sections`);
   return normalizeMusicSectionsPayload(data);

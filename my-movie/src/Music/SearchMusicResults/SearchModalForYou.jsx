@@ -62,7 +62,7 @@ const SearchModalForYou = ({ onNavigateAway, enabled = true }) => {
 
   const { sentinelRef } = useLoadMoreTrigger({
     rootRef: listRef,
-    rootMargin: '0px 200px 0px 0px',
+    rootMargin: '0px 32px 0px 0px',
     watch: tracks.length,
     enabled: Boolean(
       enabled &&
