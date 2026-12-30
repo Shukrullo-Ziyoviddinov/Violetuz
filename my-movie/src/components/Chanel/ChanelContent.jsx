@@ -24,6 +24,7 @@ import { movieMatchesGenre } from './channelGenre';
 import './ChanelContent.css';
 import useChannelFilterCatalogs from './useChannelFilterCatalogs';
 import { filterChannelItems } from './channelFilterLogic';
+import { usePagedChannelSearchMusicForYou } from '../../hooks/useChannelMusicHomeFeed';
 
 const sameChannel = (item, channelId) => String(item?.channelId || '') === String(channelId || '');
 
@@ -285,6 +286,83 @@ const ChannelKindGrid = ({ channelId, kind, gridClassName }) => {
   );
 };
 
+const ChannelMusicForYouGrid = ({ channelId }) => {
+  const { t } = useTranslation();
+  const gridRef = useRef(null);
+  const itemRef = useRef(null);
+  const requested = useRef(0);
+  const columns = useVisibleCount(gridRef, itemRef, channelId);
+  const pageSize = columns > 0 ? Math.min(24, Math.max(6, columns * 3)) : 0;
+  const getLimit = useCallback(() => pageSize, [pageSize]);
+
+  const {
+    items,
+    hasLoaded,
+    hasMore,
+    isLoading,
+    isFetchingNextPage,
+    fetchNextPage,
+    error,
+    refresh,
+  } = usePagedChannelSearchMusicForYou({
+    channelId,
+    scope: 'grid',
+    enabled: Boolean(channelId && pageSize > 0),
+    getLimit,
+  });
+
+  const waiting = !error && items.length === 0 && (pageSize === 0 || isLoading || !hasLoaded);
+  const loadingCount = waiting ? (pageSize || 6) : isFetchingNextPage ? Math.max(2, columns || 4) : 0;
+  const canLoad = Boolean(channelId && hasMore && !waiting && !error && !isFetchingNextPage && pageSize > 0);
+
+  const { sentinelRef } = useLoadMoreTrigger({
+    enabled: canLoad,
+    rootMargin: '200px',
+    watch: items.length,
+    onLoadMore: () => {
+      const next = getLimit();
+      if (!(next > 0)) return;
+      requested.current = next;
+      fetchNextPage(next);
+    },
+  });
+
+  return (
+    <>
+      <div
+        className="chanel-music-grid"
+        ref={gridRef}
+        aria-busy={waiting || isFetchingNextPage || undefined}
+      >
+        {items.map((item, index) => (
+          <div key={`music-foryou-${item.id}`} ref={index === 0 ? itemRef : undefined}>
+            <ChanelMusicCard item={item} layout="grid" wishlistType="music" />
+          </div>
+        ))}
+        {Array.from({ length: loadingCount }, (_, index) => (
+          <div key={`music-foryou-sk-${index}`} ref={waiting && index === 0 ? itemRef : undefined}>
+            <ChanelMusicCardSkeleton layout="grid" />
+          </div>
+        ))}
+        {hasMore && !error && !waiting ? (
+          <div
+            ref={sentinelRef}
+            aria-hidden="true"
+            style={{ gridColumn: '1 / -1', height: 1 }}
+          />
+        ) : null}
+      </div>
+      {error ? (
+        <div role="alert" style={{ padding: '12px 0' }}>
+          <button type="button" onClick={refresh} disabled={isLoading || isFetchingNextPage}>
+            {t('trailerFeed.refresh', 'Yangilash')}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 const LazyChannelWeeklySection = ({ children }) => {
   const sectionRef = useRef(null);
   const visible = useSectionInView(sectionRef);
@@ -418,6 +496,16 @@ const ChanelContent = (props) => {
     !(Array.isArray(musicForYouIds) && musicForYouIds.length > 0)
   ) {
     return <ChannelKindGrid channelId={channelId} kind="shorts" gridClassName="chanel-content-shorts" />;
+  }
+
+  if (
+    !genreId &&
+    !advancedFilter &&
+    !(Array.isArray(trendIds) && trendIds.length > 0) &&
+    Array.isArray(musicForYouIds) &&
+    musicForYouIds.length > 0
+  ) {
+    return <ChannelMusicForYouGrid channelId={channelId} />;
   }
 
   return <ChanelFilteredContent {...props} />;

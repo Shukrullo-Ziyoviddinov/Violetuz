@@ -13,15 +13,26 @@
 
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
+const { badRequest } = require('../../utils/errors');
 const {
   readPaginationParams,
   paginateArray,
 } = require('../../utils/paginateFeed');
 const { getLoginMusicFeed } = require('../services/loginFeed.service');
 const { buildGuestMusicFeed } = require('../services/guestFeed.service');
+const {
+  getChannelMusicFeedPage,
+  getChannelGuestMusicFeedPage,
+} = require('../services/channelFeed.service');
 const { hydrateMusicWindowRows } = require('../../utils/hydrateMusicWindow');
 
 const DEFAULT_LIMIT = 10;
+
+const readChannelId = (params) => {
+  const channelId = String(params?.channelId || '').trim();
+  if (!channelId) throw badRequest('channelId majburiy');
+  return channelId;
+};
 
 const getSearchForYouHandler = asyncHandler(async (req, res) => {
   const { offset, limit, version } = readPaginationParams(req.query, {}, DEFAULT_LIMIT);
@@ -55,7 +66,33 @@ const postGuestSearchForYouHandler = asyncHandler(async (req, res) => {
   });
 });
 
+const getChannelSearchForYouHandler = asyncHandler(async (req, res) => {
+  const { offset, limit, version } = readPaginationParams(req.query, {}, DEFAULT_LIMIT);
+  const data = await getChannelMusicFeedPage({
+    channelId: readChannelId(req.params),
+    userId: req.authUser._id,
+    offset,
+    limit,
+    version,
+  });
+  return sendSuccess(res, { data });
+});
+
+const postChannelGuestSearchForYouHandler = asyncHandler(async (req, res) => {
+  const { offset, limit, version } = readPaginationParams(req.query, req.body, DEFAULT_LIMIT);
+  const data = await getChannelGuestMusicFeedPage({
+    channelId: readChannelId(req.params),
+    localHistory: req.body?.localHistory,
+    offset,
+    limit,
+    version,
+  });
+  return sendSuccess(res, { data });
+});
+
 module.exports = {
   getSearchForYouHandler,
   postGuestSearchForYouHandler,
+  getChannelSearchForYouHandler,
+  postChannelGuestSearchForYouHandler,
 };

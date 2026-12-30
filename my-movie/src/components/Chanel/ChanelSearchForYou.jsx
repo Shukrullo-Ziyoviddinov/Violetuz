@@ -1,17 +1,16 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useMusicApi } from '../../context/MusicApiContext';
-import { useChannelMusicHomeFeed } from '../../hooks/useChannelMusicHomeFeed';
+import { usePagedChannelSearchMusicForYou } from '../../hooks/useChannelMusicHomeFeed';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import { formatArtistNames } from '../../pageMusic/useArtistCycle';
 import '../../Music/SearchMusicResults/SearchModalForYou.css';
 
-const PREVIEW_LIMIT = 10;
-
-const sameChannel = (track, channelId) =>
-  !track?.channelId || String(track.channelId) === String(channelId || '');
+const MAX_PAGE_LIMIT = 16;
 
 const titleOf = (item, contentLang) => {
   if (!item?.title) return '';
@@ -26,40 +25,59 @@ const ChanelSearchForYou = ({ channelId, onShowAll, onOpen }) => {
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
   const { getArtistById } = useMusicApi();
-  const { hydratedItems, artists, isLoading } = useChannelMusicHomeFeed({
+  const listRef = useRef(null);
+  const firstItemRef = useRef(null);
+  const hasChannel = Boolean(String(channelId || '').trim());
+
+  const visibleCount = useVisibleCount(listRef, firstItemRef, hasChannel);
+  const pageSize = visibleCount > 0 ? Math.min(MAX_PAGE_LIMIT, Math.max(4, visibleCount)) : 0;
+  const getLimit = useCallback(() => pageSize, [pageSize]);
+
+  const {
+    items: tracks,
+    artistById,
+    hasMore,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    fetchNextPage,
+  } = usePagedChannelSearchMusicForYou({
     channelId,
-    enabled: Boolean(channelId),
-    hydrate: true,
+    scope: 'modal',
+    enabled: Boolean(hasChannel && pageSize > 0),
+    getLimit,
   });
 
-  const artistById = useMemo(
-    () => new Map((artists || []).map((artist) => [String(artist?.id ?? ''), artist])),
-    [artists]
-  );
+  const waiting =
+    hasChannel &&
+    !error &&
+    tracks.length === 0 &&
+    (pageSize === 0 || isLoading || !hasLoaded);
+  const skeletonCount = pageSize > 0 ? Math.min(6, pageSize) : 4;
+  const tailCount = !waiting && isFetchingNextPage ? Math.max(2, Math.min(4, pageSize || 3)) : 0;
+
+  const { sentinelRef } = useLoadMoreTrigger({
+    rootRef: listRef,
+    rootMargin: '0px 32px 0px 0px',
+    watch: tracks.length,
+    enabled: Boolean(
+      hasChannel &&
+      hasMore &&
+      !error &&
+      !isFetchingNextPage &&
+      !waiting &&
+      pageSize > 0
+    ),
+    onLoadMore: () => fetchNextPage(getLimit()),
+  });
 
   const resolveArtist = useCallback(
     (id) => artistById.get(String(id ?? '')) || getArtistById?.(id) || null,
     [artistById, getArtistById]
   );
 
-  const tracks = useMemo(() => {
-    const out = [];
-    const seen = new Set();
-    for (const row of hydratedItems || []) {
-      const track = row?.card;
-      if (!track || track.id == null) continue;
-      if (!sameChannel(track, channelId)) continue;
-      const key = String(track.id);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(track);
-    }
-    return out;
-  }, [channelId, hydratedItems]);
-
-  const preview = tracks.slice(0, PREVIEW_LIMIT);
-  const waiting = isLoading && preview.length === 0;
-  if (!waiting && preview.length === 0) return null;
+  if (!hasChannel || (!waiting && tracks.length === 0)) return null;
 
   const artistOf = (item) =>
     formatArtistNames(item?.artistId, resolveArtist) || item?.artist || '';
@@ -75,7 +93,10 @@ const ChanelSearchForYou = ({ channelId, onShowAll, onOpen }) => {
   };
 
   return (
-    <section className="search-modal-foryou" aria-busy={waiting || undefined}>
+    <section
+      className="search-modal-foryou"
+      aria-busy={waiting || isFetchingNextPage || undefined}
+    >
       <div className="search-modal-foryou-header">
         <h2 className="search-modal-foryou-title">
           {t('music.sizUchunTavsiyalar', 'Siz uchun tavsiyalar')}
@@ -90,29 +111,45 @@ const ChanelSearchForYou = ({ channelId, onShowAll, onOpen }) => {
         ) : null}
       </div>
 
-      <ScrollTouch className="search-modal-foryou-list">
+      <ScrollTouch ref={listRef} className="search-modal-foryou-list">
         {waiting
-          ? Array.from({ length: 4 }, (_, index) => (
+          ? Array.from({ length: skeletonCount }, (_, index) => (
             <div
               key={`channel-foryou-skel-${index}`}
+              ref={index === 0 ? firstItemRef : undefined}
               className="search-modal-foryou-card search-modal-foryou-card--skeleton"
               aria-hidden="true"
             />
           ))
-          : preview.map((item) => (
+          : tracks.map((item, index) => (
             <button
               key={item.id}
+              ref={index === 0 ? firstItemRef : undefined}
               type="button"
               className="search-modal-foryou-card"
               onClick={() => openTrack(item)}
             >
               <span className="search-modal-foryou-cover">
-                <img src={item.img || '/img/movie1.jpg'} alt="" />
+                <img src={item.img || '/img/movie1.jpg'} alt="" decoding="async" />
               </span>
               <span className="search-modal-foryou-name">{titleOf(item, contentLang)}</span>
               <span className="search-modal-foryou-artist">{artistOf(item)}</span>
             </button>
           ))}
+        {Array.from({ length: tailCount }, (_, index) => (
+          <div
+            key={`channel-foryou-tail-${index}`}
+            className="search-modal-foryou-card search-modal-foryou-card--skeleton"
+            aria-hidden="true"
+          />
+        ))}
+        {!waiting && hasMore && !error ? (
+          <div
+            ref={sentinelRef}
+            className="search-modal-foryou-sentinel"
+            aria-hidden="true"
+          />
+        ) : null}
       </ScrollTouch>
     </section>
   );
