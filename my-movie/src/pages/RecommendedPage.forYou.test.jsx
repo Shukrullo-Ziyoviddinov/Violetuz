@@ -316,6 +316,37 @@ test('a nav category uses server-paged catalog window without reading allMovies'
   mockCatalog.getCategoryById = () => null;
 });
 
+test('anonslar category loads server-paged full cards via categoryKey without using filter metadata', async () => {
+  mockCategoryId = 'anonslar';
+  mockRoute.pathname = '/category/anonslar';
+  mockVisibleMissing = 1;
+  mockCatalog.allMovies = [];
+  fetchCatalogMoviesWindow
+    .mockResolvedValueOnce({
+      items: [{ id: 101, category: 'anonslar', title: { uz: 'Anons 1' }, homeImg: { uz: '/101.jpg' }, ageRestriction: 12 }],
+      nextOffset: 1,
+      hasMore: true,
+      total: 2,
+    })
+    .mockResolvedValueOnce({
+      items: [{ id: 102, category: 'anonslar', title: { uz: 'Anons 2' }, homeImg: { uz: '/102.jpg' }, ageRestriction: 16 }],
+      nextOffset: 2,
+      hasMore: false,
+      total: 2,
+    });
+  const { wrapper } = wrapperFor();
+  render(<RecommendedPage />, { wrapper });
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['101']));
+  expect(fetchCatalogMoviesWindow).toHaveBeenCalledWith(expect.objectContaining({
+    offset: 0,
+    limit: 8,
+    filters: expect.objectContaining({ categoryKey: 'anonslar' }),
+  }));
+
+  act(() => mockTrigger.onLoadMore());
+  await waitFor(() => expect(screen.getAllByTestId('card').map((node) => node.textContent)).toEqual(['101', '102']));
+});
+
 test('family recommendations do not reuse the Korean ranking for the same viewer', async () => {
   fetchCategoryRecommendationWindow.mockImplementation(async ({ category, offset }) =>
     category === 'koreaDrama'

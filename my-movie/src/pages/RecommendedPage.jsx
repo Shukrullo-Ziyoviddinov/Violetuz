@@ -140,23 +140,26 @@ const RecommendedPage = () => {
       }),
     [categoryId, location.pathname, sectionCategoryNames, pagedCategory]
   );
-  // Categories bar (/category/romantika va h.k.) - DB categories.filterCategory
+  // Categories bar (/category/romantika va h.k.) hamda custom kategoriyalar (/category/anonslar)
   const navCategory = categoryId ? getCategoryById(categoryId) : null;
   const isNavCategory = Boolean(navCategory);
-  const isPagedNavCategory = isNavCategory && !pagedCategory && !recommendationCategoryKey;
-  const isPaged = isPlainForYou || isGenrePage || Boolean(pagedCategory) || isStudioPage || isPagedNavCategory;
-  const activeFilters = (pagedCategory || isStudioPage || isGenrePage || isPagedNavCategory) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
+  const isPagedCustomCategory = Boolean(categoryId) && !pagedCategory && !recommendationCategoryKey;
+  const customCategoryReady = !isPagedCustomCategory || isNavCategory || !categoriesLoading;
+  const isPaged = isPlainForYou || isGenrePage || Boolean(pagedCategory) || isStudioPage || isPagedCustomCategory;
+  const activeFilters = (pagedCategory || isStudioPage || isGenrePage || isPagedCustomCategory) && (selectedRating !== null || selectedCountry !== null || selectedGenres.length || selectedAge !== null)
     ? { ratingType: selectedRatingType, rating: selectedRating, country: selectedCountry, genres: selectedGenres, age: selectedAge }
     : undefined;
   const categoryFilters = pagedCategory ? activeFilters : undefined;
   const studioFilters = isStudioPage ? activeFilters : undefined;
   const genreFilters = isGenrePage ? activeFilters : undefined;
-  const navCategoryFilters = isPagedNavCategory
-    ? { ...(activeFilters || {}), category: navCategory.filterCategory }
+  const customCategoryFilters = isPagedCustomCategory
+    ? (isNavCategory
+        ? { ...(activeFilters || {}), category: navCategory.filterCategory }
+        : { ...(activeFilters || {}), categoryKey: categoryId })
     : undefined;
   const studioFiltersKey = studioFilters ? JSON.stringify(studioFilters) : '';
   const genreFiltersKey = genreFilters ? JSON.stringify(genreFilters) : '';
-  const navCategoryFiltersKey = navCategoryFilters ? JSON.stringify(navCategoryFilters) : '';
+  const customCategoryFiltersKey = customCategoryFilters ? JSON.stringify(customCategoryFilters) : '';
   const isTrendingPage = location.pathname === '/recommended/hozir-trendda';
   const gridRef = useRef(null);
   const itemRef = useRef(null);
@@ -196,61 +199,61 @@ const RecommendedPage = () => {
     fetchPage: ({ offset, limit, signal }) =>
       fetchCatalogMoviesWindow({ offset, limit, filters: genreFilters, signal }),
   });
-  const navCategoryPaged = usePagedList({
-    queryKey: ['nav-category-movies-window', String(categoryId || ''), navCategoryFiltersKey],
-    enabled: isPagedNavCategory && screenCount > 0,
+  const customCategoryPaged = usePagedList({
+    queryKey: ['custom-category-movies-window', String(categoryId || ''), customCategoryFiltersKey],
+    enabled: isPagedCustomCategory && customCategoryReady && screenCount > 0,
     getLimit,
     fetchPage: ({ offset, limit, signal }) =>
-      fetchCatalogMoviesWindow({ offset, limit, filters: navCategoryFilters, signal }),
+      fetchCatalogMoviesWindow({ offset, limit, filters: customCategoryFilters, signal }),
   });
   const pagedItems = isStudioPage
     ? studioPaged.items
     : isGenrePage
       ? genrePaged.items
-      : isPagedNavCategory
-        ? navCategoryPaged.items
+      : isPagedCustomCategory
+        ? customCategoryPaged.items
         : forYouItems;
   const pagedHasMore = isStudioPage
     ? studioPaged.hasMore
     : isGenrePage
       ? genrePaged.hasMore
-      : isPagedNavCategory
-        ? navCategoryPaged.hasMore
+      : isPagedCustomCategory
+        ? customCategoryPaged.hasMore
         : forYouHasMore;
   const pagedLoading = isStudioPage
     ? (studiosQuery.isPending || studioPaged.isLoading || !studioPaged.hasLoaded)
     : isGenrePage
       ? (!genreReady || genrePaged.isLoading || !genrePaged.hasLoaded)
-      : isPagedNavCategory
-        ? (navCategoryPaged.isLoading || !navCategoryPaged.hasLoaded)
+      : isPagedCustomCategory
+        ? (!customCategoryReady || customCategoryPaged.isLoading || !customCategoryPaged.hasLoaded)
         : forYouLoading;
   const pagedFetching = isStudioPage
     ? studioPaged.isFetchingNextPage
     : isGenrePage
       ? genrePaged.isFetchingNextPage
-      : isPagedNavCategory
-        ? navCategoryPaged.isFetchingNextPage
+      : isPagedCustomCategory
+        ? customCategoryPaged.isFetchingNextPage
         : forYouFetching;
   const pagedError = isStudioPage
     ? studioPaged.error
     : isGenrePage
       ? genrePaged.error
-      : isPagedNavCategory
-        ? navCategoryPaged.error
+      : isPagedCustomCategory
+        ? customCategoryPaged.error
         : forYouError;
   const fetchPagedNext = isStudioPage
     ? studioPaged.fetchNextPage
     : isGenrePage
       ? genrePaged.fetchNextPage
-      : isPagedNavCategory
-        ? navCategoryPaged.fetchNextPage
+      : isPagedCustomCategory
+        ? customCategoryPaged.fetchNextPage
         : fetchForYouNext;
   const refreshPaged = isStudioPage
     ? studioPaged.refresh
     : isGenrePage
       ? genrePaged.refresh
-      : isPagedNavCategory
-        ? navCategoryPaged.refresh
+      : isPagedCustomCategory
+        ? customCategoryPaged.refresh
         : refreshForYou;
   const { movies: trendingRows, loading: trendingLoading } = useMostWatchedMovies({
     enabled: isTrendingPage,

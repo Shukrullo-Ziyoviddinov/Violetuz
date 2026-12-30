@@ -251,6 +251,7 @@ movieSchema.statics.getNextId = async function getNextId() {
 };
 
 movieSchema.index({ categoryName: 1, id: 1 });
+movieSchema.index({ category: 1, id: 1 });
 movieSchema.index({ actors: 1, id: 1 });
 movieSchema.index({ actors: 1, ratingImdb: -1, id: 1 });
 movieSchema.index({ filterGenre: 1, id: 1 });

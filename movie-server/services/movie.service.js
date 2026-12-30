@@ -101,6 +101,17 @@ class MovieService {
         query.category = cats.length === 1 ? cats[0] : { $in: cats };
       }
     }
+    if (filters.categoryKey != null && String(filters.categoryKey).trim() !== '') {
+      const key = String(filters.categoryKey).trim();
+      const keyClause = {
+        $or: [
+          { category: key },
+          { categoryName: key },
+          { typeCategory: key },
+        ],
+      };
+      query.$and = [...(query.$and || []), keyClause];
+    }
     if (filters.rating != null && filters.rating !== '') {
       const ratingType = ALLOWED_RATING_TYPES.has(filters.ratingType)
         ? filters.ratingType
@@ -110,6 +121,8 @@ class MovieService {
           const prevCategory = query.category;
           delete query.category;
           query.$and = [...(query.$and || []), { category: prevCategory }, { category: { $ne: 'anonslar' } }];
+        } else if (query.$and) {
+          query.$and = [...query.$and, { category: { $ne: 'anonslar' } }];
         } else {
           query.category = { $ne: 'anonslar' };
         }
