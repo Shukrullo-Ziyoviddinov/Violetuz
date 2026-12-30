@@ -269,6 +269,44 @@ export const fetchChannelWeeklyTopMovies = async (channelId) => {
   };
 };
 
+export const fetchPagedChannelWeeklyTopMovies = async ({
+  channelId,
+  offset = 0,
+  limit = 6,
+  version,
+  signal,
+} = {}) => {
+  const channel = String(channelId || '').trim();
+  if (!channel) {
+    return { items: [], hasMore: false, nextOffset: 0, total: 0, version: null, source: 'empty' };
+  }
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = Math.min(20, Math.max(1, Number(limit) || 6));
+  const query = new URLSearchParams({
+    offset: String(safeOffset),
+    limit: String(safeLimit),
+  });
+  if (version) query.set('version', String(version));
+
+  const res = await recommendationsFetch(
+    `/recommendations/weekly-top/channel/${encodeURIComponent(channel)}?${query.toString()}`,
+    signal ? { signal } : {}
+  );
+  const data = await parseJson(res);
+  const movies = Array.isArray(data?.movies) ? data.movies : [];
+
+  return {
+    items: movies,
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number.isFinite(Number(data?.nextOffset))
+      ? Math.max(0, Number(data.nextOffset))
+      : safeOffset + movies.length,
+    total: Number.isFinite(Number(data?.total)) ? Number(data.total) : movies.length,
+    version: data?.version || null,
+    source: data?.source || (movies.length ? 'channel_weekly_top_movies' : 'empty'),
+  };
+};
+
 export const fetchWeeklyTopMovies = async ({ limit, signal } = {}) => {
   const query = new URLSearchParams();
   if (limit) query.set('limit', String(limit));

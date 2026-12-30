@@ -21,6 +21,7 @@ const CHANNEL_TOP_LIMIT = 10;
 const MOST_WATCHED_CARD_PROJECTION = {
   _id: 0,
   id: 1,
+  channelId: 1,
   title: 1,
   titleImg: 1,
   homeImg: 1,

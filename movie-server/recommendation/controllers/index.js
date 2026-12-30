@@ -65,9 +65,31 @@ const getWeeklyTopMovies = asyncHandler(async (req, res) => {
  * Umumiy haftalik tartib. Ro‘yxatdan oldin faqat shu kanal kinolari qoladi.
  */
 const getChannelWeeklyTopMoviesHandler = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getChannelWeeklyTopMovies({
     channelId: req.params.channelId,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query, {}, 6);
+    const page = paginateArray(result.movies, {
+      offset,
+      limit,
+      version,
+      getKey: (row) => row?.movieId ?? row?.id,
+    });
+    const hydrated = await hydrateMostWatchedMovies(page.items);
+    return sendSuccess(res, {
+      data: {
+        ...result,
+        movies: hydrated,
+        hasMore: page.hasMore,
+        nextOffset: page.nextOffset,
+        total: page.total,
+        version: page.version,
+      },
+    });
+  }
 
   return sendSuccess(res, { data: result });
 });

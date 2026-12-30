@@ -439,7 +439,7 @@ const ChannelTrendGrid = ({ channelId }) => {
 
 const LazyChannelWeeklySection = ({ children }) => {
   const sectionRef = useRef(null);
-  const visible = useSectionInView(sectionRef);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
   return <div ref={sectionRef}>{visible ? children : null}</div>;
 };
 

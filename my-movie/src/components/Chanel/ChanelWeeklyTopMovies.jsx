@@ -1,69 +1,128 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
-import { useMoviesApi } from '../../context/MoviesApiContext';
-import { useHomeResources } from '../../context/HomeResourcesContext';
-import { useChannelWeeklyTopMovies } from '../../hooks/useChannelWeeklyTopMovies';
+import { usePagedChannelWeeklyTopMovies } from '../../hooks/useChannelWeeklyTopMovies';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
+import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import ChanelContentCard from './ChanelContentCard';
 import './ChanelWeeklyTopMovies.css';
 
 /**
  * Kanal sahifasidagi haftaning top filmlari.
- * Tartib serverdan. Bo‘sh bo‘lsa blok chiqmaydi.
- * Raqam rasm emas.
+ * Alohida server-hydrated endpoint (/api/recommendations/weekly-top/channel/:channelId?offset=&limit=)
+ * orqali yon scroll bilan yuklanadi — allMovies chaqirilmaydi.
  */
 const ChanelWeeklyTopMovies = ({ channelId }) => {
   const { t } = useTranslation();
-  const { movies, loading } = useChannelWeeklyTopMovies(channelId);
-  const { allMovies, moviesLoading } = useMoviesApi();
-  const requestResources = useHomeResources()?.request;
+  const channel = String(channelId || '').trim();
+  const sectionRef = useRef(null);
+  const firstCardRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
+  const visibleCount = useVisibleCount(sectionRef, firstCardRef, channel);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current, []);
 
-  useEffect(() => {
-    if (movies.length > 0) requestResources?.(['movieCatalog']);
-  }, [movies.length, requestResources]);
+  const {
+    items,
+    hasMore,
+    remainingSlots,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    fetchNextPage,
+  } = usePagedChannelWeeklyTopMovies({
+    channelId: channel,
+    enabled: Boolean(channel && visible),
+    getLimit,
+  });
 
-  const cards = useMemo(() => {
-    const byId = new Map((allMovies || []).map((movie) => [String(movie.id), movie]));
-    const out = [];
-    for (const row of movies) {
-      const movie = byId.get(String(row.movieId));
-      if (!movie) continue;
-      if (String(movie.channelId || '') !== String(channelId || '')) continue;
-      out.push({
-        movie,
-        rank: Number(row.rank) || out.length + 1,
-      });
-    }
-    return out;
-  }, [allMovies, movies, channelId]);
+  const waiting =
+    !error &&
+    items.length === 0 &&
+    (!visible || (!hasLoaded && isLoading));
 
-  const waiting = loading || (movies.length > 0 && moviesLoading && cards.length === 0);
+  const onLoadMore = useCallback(
+    (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || 6);
+      fetchNextPage(step);
+    },
+    [fetchNextPage]
+  );
 
-  if (!waiting && cards.length === 0) return null;
+  const { notifyNearEnd } = useLoadMoreTrigger({
+    enabled: Boolean(!waiting && !error && hasMore && !isFetchingNextPage),
+    onLoadMore,
+  });
+
+  if (!channel) return null;
+  if (!waiting && items.length === 0) return null;
+
+  const pendingSlots =
+    !waiting && !error && hasMore
+      ? Math.min(Math.max(0, remainingSlots), Math.max(1, visibleCount || 6))
+      : 0;
 
   return (
-    <div className="chanel-content-row">
+    <div ref={sectionRef} className="chanel-content-row" aria-busy={waiting || undefined}>
       <h2 className="chanel-content-title">
         {t('movies.haftaningTopFilmlari', 'Haftaning top 10 filmlari')}
       </h2>
-      <HorizontalScroll>
+      <HorizontalScroll
+        key={channel}
+        pendingSlots={pendingSlots}
+        onVisibleSlots={notifyNearEnd}
+      >
         {waiting
-          ? Array.from({ length: 6 }, (_, index) => (
+          ? Array.from({ length: 6 }, (_, index) => {
+              const skel = (
+                <ChanelContentCard
+                  key={`channel-weekly-skel-${index}`}
+                  kind="movie"
+                  item={{ id: `sk-${index}` }}
+                  layout="row"
+                  forceSkeleton
+                />
+              );
+              if (index === 0) {
+                return (
+                  <div key={`channel-weekly-skel-wrap-${index}`} ref={firstCardRef} style={{ flexShrink: 0 }}>
+                    {skel}
+                  </div>
+                );
+              }
+              return skel;
+            })
+          : items.map((movie, index) => {
+              const rank = Number(movie?.rank) || index + 1;
+              const card = (
+                <ChanelContentCard
+                  key={`channel-weekly-${movie.id}`}
+                  kind="movie"
+                  item={movie}
+                  layout="row"
+                  rank={rank}
+                />
+              );
+              if (index === 0) {
+                return (
+                  <div key={`channel-weekly-wrap-${movie.id}`} ref={firstCardRef} style={{ flexShrink: 0 }}>
+                    {card}
+                  </div>
+                );
+              }
+              return card;
+            })}
+        {pendingSlots > 0 &&
+          Array.from({ length: pendingSlots }, (_, index) => (
             <ChanelContentCard
-              key={`channel-weekly-skel-${index}`}
+              key={`channel-weekly-pending-${index}`}
               kind="movie"
-              item={{ id: `sk-${index}` }}
+              item={{ id: `pending-${index}` }}
               layout="row"
               forceSkeleton
-            />
-          ))
-          : cards.map((entry) => (
-            <ChanelContentCard
-              key={`channel-weekly-${entry.movie.id}`}
-              kind="movie"
-              item={entry.movie}
-              layout="row"
-              rank={entry.rank}
             />
           ))}
       </HorizontalScroll>
