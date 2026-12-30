@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
@@ -16,14 +16,18 @@ const padRank = (n) => String(n).padStart(2, '0');
 
 /**
  * Qidiruv modalidagi “Hozir trendda”.
- * Ma’lumot: oxirgi 7 kun, eng ko‘p tinglangan 20 ta. Bu yerda birinchi 6 tasi.
+ * Ma’lumot: oxirgi 7 kun, eng ko‘p tinglangan 20 ta (server-hydrated offset=0, limit=6).
  */
-const SearchModalTrending = ({ onNavigateAway }) => {
+const SearchModalTrending = ({ onNavigateAway, enabled = true }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
-  const { allMusic, musicLoading, getArtistById } = useMusicApi();
-  const { items, loading } = useMostListenedMusic();
+  const { getArtistById } = useMusicApi();
+  const { items, artists, loading } = useMostListenedMusic({
+    enabled,
+    hydrate: true,
+    limit: PREVIEW_LIMIT,
+  });
   const {
     currentMusic,
     isPlaying,
@@ -36,20 +40,32 @@ const SearchModalTrending = ({ onNavigateAway }) => {
   const [moreAnchorRect, setMoreAnchorRect] = useState(null);
   const [moreMusic, setMoreMusic] = useState(null);
 
+  const artistById = useMemo(
+    () => new Map((artists || []).map((artist) => [String(artist?.id ?? ''), artist])),
+    [artists]
+  );
+
+  const resolveArtist = useCallback(
+    (id) => artistById.get(String(id ?? '')) || getArtistById?.(id) || null,
+    [artistById, getArtistById]
+  );
+
   const ranked = useMemo(() => {
-    const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
     const out = [];
-    for (const row of items) {
-      const track = byId.get(String(row.contentId));
-      if (!track) continue;
+    const seen = new Set();
+    for (const row of items || []) {
+      const track = row?.card;
+      if (!track || track.id == null) continue;
+      const key = String(track.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push(track);
     }
     return out;
-  }, [allMusic, items]);
+  }, [items]);
 
   const preview = ranked.slice(0, PREVIEW_LIMIT);
-  const waiting =
-    loading || (items.length > 0 && musicLoading && preview.length === 0);
+  const waiting = enabled && loading && preview.length === 0;
 
   const getTitle = (item) => {
     if (typeof getPlayerTitle === 'function') {
@@ -64,7 +80,7 @@ const SearchModalTrending = ({ onNavigateAway }) => {
   };
 
   const getArtistName = (item) =>
-    formatArtistNames(item?.artistId, getArtistById) || item?.artist || '';
+    formatArtistNames(item?.artistId, resolveArtist) || item?.artist || '';
 
   const goMore = () => {
     onNavigateAway?.();
@@ -100,7 +116,7 @@ const SearchModalTrending = ({ onNavigateAway }) => {
     setMoreAnchorRect(null);
   };
 
-  if (!waiting && preview.length === 0) return null;
+  if (!enabled || (!waiting && preview.length === 0)) return null;
 
   return (
     <section className="search-modal-trending" aria-busy={waiting || undefined}>

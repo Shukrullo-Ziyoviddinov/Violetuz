@@ -124,7 +124,7 @@ const SearchModalBrowseShell = ({ onNavigateAway }) => {
             aria-labelledby="search-browse-tab-music"
             aria-hidden={activeTab !== 'music'}
           >
-            <SearchModalTrending onNavigateAway={close} />
+            <SearchModalTrending onNavigateAway={close} enabled={isMusic} />
             <SearchModalForYou onNavigateAway={close} enabled={isMusic} />
             {isMusic ? <SearchModalPopularArtists onNavigateAway={close} /> : null}
             {isMusic ? <SearchModalRecentlyUploaded onNavigateAway={close} /> : null}
