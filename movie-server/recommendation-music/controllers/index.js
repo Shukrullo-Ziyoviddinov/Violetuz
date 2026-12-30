@@ -83,9 +83,24 @@ const getWeeklyTopMusic = asyncHandler(async (req, res) => {
  * Umumiy haftalik tartib. Ro‘yxatdan oldin faqat shu kanal qo‘shiqlari qoladi.
  */
 const getChannelWeeklyTopMusicHandler = asyncHandler(async (req, res) => {
+  const hasOffset = req.query?.offset !== undefined;
   const result = await getChannelWeeklyTopMusic({
     channelId: req.params.channelId,
   });
+
+  if (hasOffset) {
+    const { offset, limit, version } = readPaginationParams(req.query, {}, 6);
+    const page = paginateArray(result.items, { offset, limit, version });
+    const hydrated = await hydrateMusicWindowRows(page.items, 'music');
+    return sendSuccess(res, {
+      data: {
+        ...result,
+        ...page,
+        items: hydrated.items,
+        artists: hydrated.artists,
+      },
+    });
+  }
 
   return sendSuccess(res, { data: result });
 });

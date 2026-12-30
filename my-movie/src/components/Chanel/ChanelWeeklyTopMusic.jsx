@@ -1,46 +1,88 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMusicApi } from '../../context/MusicApiContext';
-import { useHomeResources } from '../../context/HomeResourcesContext';
-import { useChannelWeeklyTopMusic } from '../../hooks/useChannelWeeklyTopMusic';
+import { usePagedMusicEndpoint } from '../../hooks/usePagedMusicSections';
+import { useSectionInView } from '../../paged-list/useSectionInView';
+import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import TopMusicChart from '../../Music/TopMusicChart/TopMusicChart';
 import './ChanelWeeklyTopMusic.css';
 
 /**
  * Kanal sahifasidagi haftaning top musiqalari.
- * Kartochka musiqa sahifasidagi chart. Raqam rasm emas.
- * Bo‘sh bo‘lsa blok chiqmaydi.
+ * Alohida server-hydrated endpoint (/api/music-recommendations/weekly-top/channel/:channelId?offset=&limit=)
+ * orqali yon scroll bilan yuklanadi — allMusic chaqirilmaydi.
  */
 const ChanelWeeklyTopMusic = ({ channelId }) => {
   const { t } = useTranslation();
-  const { items, loading } = useChannelWeeklyTopMusic(channelId);
-  const { allMusic, musicLoading } = useMusicApi();
-  const requestResources = useHomeResources()?.request;
+  const channel = String(channelId || '').trim();
+  const sectionRef = useRef(null);
+  const containerRef = useRef(null);
+  const firstCardRef = useRef(null);
+  const visible = useSectionInView(sectionRef, undefined, { once: true });
+  const visibleCount = useVisibleCount(containerRef, firstCardRef, channel);
+  const visibleRef = useRef(0);
+  visibleRef.current = visibleCount;
+  const getLimit = useCallback(() => visibleRef.current, []);
 
-  useEffect(() => {
-    if (items.length > 0) requestResources?.(['music']);
-  }, [items.length, requestResources]);
+  const queryKey = useMemo(
+    () => ['channel-weekly-top-music', channel],
+    [channel]
+  );
+  const endpoint = channel
+    ? `weekly-top/channel/${encodeURIComponent(channel)}`
+    : '';
 
-  const channelItems = useMemo(() => {
-    const byId = new Map((allMusic || []).map((track) => [String(track.id), track]));
-    return items.filter((row) => {
-      const track = byId.get(String(row.contentId));
-      if (!track) return false;
-      return String(track.channelId || '') === String(channelId || '');
-    });
-  }, [allMusic, items, channelId]);
+  const {
+    items,
+    hasMore,
+    remainingSlots,
+    hasLoaded,
+    isLoading,
+    isFetchingNextPage,
+    error,
+    fetchNextPage,
+  } = usePagedMusicEndpoint({
+    queryKey,
+    endpoint,
+    enabled: Boolean(channel && visible),
+    getLimit,
+  });
 
-  const waiting = loading || (items.length > 0 && musicLoading && channelItems.length === 0);
+  const onLoadMore = useCallback(
+    (limit) => {
+      const step = Math.max(1, Number(limit) || visibleRef.current || 6);
+      fetchNextPage(step);
+    },
+    [fetchNextPage]
+  );
+
+  if (!channel) return null;
+
+  const waiting =
+    !error &&
+    items.length === 0 &&
+    (!visible || (!hasLoaded && isLoading));
 
   return (
-    <TopMusicChart
-      items={waiting ? items : channelItems}
-      loading={waiting}
-      title={t('music.haftaningTopMusiqalari', 'Haftaning top 10 musiqalari')}
-      showTextRank
-      className="chanel-weekly-top-music"
-      skeletonKey="channel-weekly-top-music"
-    />
+    <div ref={sectionRef}>
+      <TopMusicChart
+        key={channel}
+        items={items}
+        loading={waiting}
+        title={t('music.haftaningTopMusiqalari', 'Haftaning top 10 musiqalari')}
+        showTextRank
+        className="chanel-weekly-top-music"
+        skeletonKey="channel-weekly-top-music"
+        serverPaging={{
+          containerRef,
+          firstCardRef,
+          visibleCount,
+          remainingSlots,
+          hasMore,
+          isFetchingNextPage,
+          onLoadMore,
+        }}
+      />
+    </div>
   );
 };
 
