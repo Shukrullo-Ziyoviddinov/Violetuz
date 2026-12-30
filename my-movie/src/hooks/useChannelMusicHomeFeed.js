@@ -11,10 +11,12 @@ import { GUEST_MUSIC_HISTORY_CHANGED } from '../utils/localStorage/guestHistory/
  *
  * @param {{ channelId?: string, enabled?: boolean }} [opts]
  */
-export function useChannelMusicHomeFeed({ channelId = '', enabled = true } = {}) {
+export function useChannelMusicHomeFeed({ channelId = '', enabled = true, hydrate = false } = {}) {
   const authReady = useAppSelector(selectAuthReady);
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
   const [items, setItems] = useState([]);
+  const [hydratedItems, setHydratedItems] = useState([]);
+  const [artists, setArtists] = useState([]);
   const [isLoading, setIsLoading] = useState(enabled);
   const [guestHistoryEpoch, setGuestHistoryEpoch] = useState(0);
   const channel = String(channelId || '').trim();
@@ -30,12 +32,16 @@ export function useChannelMusicHomeFeed({ channelId = '', enabled = true } = {})
 
     if (!enabled || !channel) {
       setItems([]);
+      setHydratedItems([]);
+      setArtists([]);
       setIsLoading(false);
       return undefined;
     }
 
     if (!authReady) {
       setItems([]);
+      setHydratedItems([]);
+      setArtists([]);
       setIsLoading(true);
       return undefined;
     }
@@ -43,13 +49,19 @@ export function useChannelMusicHomeFeed({ channelId = '', enabled = true } = {})
     setIsLoading(true);
     const localHistory = isLoggedIn ? undefined : getListenHistory();
 
-    fetchChannelViewerMusicHomeFeed({ channelId: channel, isLoggedIn, localHistory })
+    fetchChannelViewerMusicHomeFeed({ channelId: channel, isLoggedIn, localHistory, hydrate })
       .then((result) => {
         if (cancelled) return;
         setItems(Array.isArray(result.tracks) ? result.tracks : []);
+        setHydratedItems(Array.isArray(result.items) ? result.items : []);
+        setArtists(Array.isArray(result.artists) ? result.artists : []);
       })
       .catch(() => {
-        if (!cancelled) setItems([]);
+        if (!cancelled) {
+          setItems([]);
+          setHydratedItems([]);
+          setArtists([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -58,7 +70,7 @@ export function useChannelMusicHomeFeed({ channelId = '', enabled = true } = {})
     return () => {
       cancelled = true;
     };
-  }, [authReady, channel, enabled, isLoggedIn, guestHistoryEpoch]);
+  }, [authReady, channel, enabled, hydrate, isLoggedIn, guestHistoryEpoch]);
 
-  return { items, isLoading };
+  return { items, hydratedItems, artists, isLoading };
 }

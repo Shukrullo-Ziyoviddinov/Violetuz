@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
-import { useMoviesApi } from '../../context/MoviesApiContext';
 import { useMostWatchedMovies } from '../../hooks/useMostWatchedMovies';
 import ViewCount from '../ViewCount/ViewCount';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
@@ -107,21 +106,19 @@ const ChanelSearchTrend = ({ channelId, onShowAll }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
-  const { getMovieByIdLocal, moviesLoading } = useMoviesApi();
   const { movies: rows, loading } = useMostWatchedMovies({
     enabled: Boolean(channelId),
     channelId,
     limit: CHANNEL_TREND_LIMIT,
+    hydrate: true,
   });
 
   const ranked = useMemo(() => (
-    (rows || [])
-      .map((row) => getMovieByIdLocal(row.movieId))
-      .filter((movie) => movie && String(movie.channelId || '') === String(channelId || ''))
-  ), [channelId, getMovieByIdLocal, rows]);
+    (rows || []).filter((movie) => movie && movie.id != null && movie.title)
+  ), [rows]);
 
   const preview = ranked.slice(0, PREVIEW_LIMIT);
-  const waiting = (loading || moviesLoading) && preview.length === 0;
+  const waiting = loading && preview.length === 0;
 
   const openMovie = (movie) => {
     if (movie?.id == null) return;

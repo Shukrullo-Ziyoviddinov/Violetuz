@@ -61,33 +61,48 @@ const channelPath = (channelId) => {
   return `/music-home-feed/channel/${encodeURIComponent(id)}`;
 };
 
-export const fetchChannelLoginMusicHomeFeed = async (channelId) => {
-  const res = await musicHomeFeedFetch(channelPath(channelId));
+export const fetchChannelLoginMusicHomeFeed = async (channelId, { hydrate = false } = {}) => {
+  const suffix = hydrate ? '?hydrate=1' : '';
+  const res = await musicHomeFeedFetch(`${channelPath(channelId)}${suffix}`);
   const data = await parseJson(res);
   return {
     tracks: Array.isArray(data?.tracks) ? data.tracks : [],
+    items: Array.isArray(data?.items) ? data.items : [],
+    artists: Array.isArray(data?.artists) ? data.artists : [],
     source: data?.source || 'channel',
   };
 };
 
-export const fetchChannelGuestMusicHomeFeed = async (channelId, localHistory = []) => {
+export const fetchChannelGuestMusicHomeFeed = async (
+  channelId,
+  localHistory = [],
+  { hydrate = false } = {}
+) => {
   const res = await musicHomeFeedFetch(`${channelPath(channelId)}/guest`, {
     method: 'POST',
     body: JSON.stringify({
       localHistory: Array.isArray(localHistory) ? localHistory : [],
+      ...(hydrate ? { hydrate: true } : {}),
     }),
   });
   const data = await parseJson(res);
   return {
     tracks: Array.isArray(data?.tracks) ? data.tracks : [],
+    items: Array.isArray(data?.items) ? data.items : [],
+    artists: Array.isArray(data?.artists) ? data.artists : [],
     source: data?.source || 'channel_guest',
   };
 };
 
-export const fetchChannelViewerMusicHomeFeed = async ({ channelId, isLoggedIn, localHistory } = {}) => {
-  if (isLoggedIn) return fetchChannelLoginMusicHomeFeed(channelId);
+export const fetchChannelViewerMusicHomeFeed = async ({
+  channelId,
+  isLoggedIn,
+  localHistory,
+  hydrate = false,
+} = {}) => {
+  if (isLoggedIn) return fetchChannelLoginMusicHomeFeed(channelId, { hydrate });
   const history = localHistory != null ? localHistory : getListenHistory();
-  return fetchChannelGuestMusicHomeFeed(channelId, history);
+  return fetchChannelGuestMusicHomeFeed(channelId, history, { hydrate });
 };
 
 export const fetchViewerMusicHomeFeed = async ({ isLoggedIn, localHistory } = {}) => {

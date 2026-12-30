@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useContentLanguage } from '../../context/ContentLanguageContext';
@@ -7,12 +7,12 @@ import { useSectionInView } from '../../paged-list/useSectionInView';
 import { useVisibleCount } from '../../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../../paged-list/useLoadMoreTrigger';
 import SkeletonLoader from '../SkeletonLoader/SkeletonLoader';
-import { useImageReady } from '../../utils/useImageReady';
 import { normalizeImagePath } from '../../utils/utils';
 import './SearchModalTavsiya.css';
 
 const ROWS_PER_PAGE = 2;
 const MAX_PAGE_LIMIT = 24;
+const LOADED_TAVSIYA_IMGS = new Set();
 
 export const SearchModalTavsiyaItemSkeleton = ({ itemRef }) => (
   <div
@@ -29,12 +29,63 @@ export const SearchModalTavsiyaItemSkeleton = ({ itemRef }) => (
   </div>
 );
 
-/** Faqat real tavsiya item — rasm/badge tayyor bo‘lguncha shu blok ichida loader */
+/** Faqat real tavsiya item — rasm tayyor bo‘lguncha skeleton, 1 marta auto-retry va 0ms kesh */
 export const SearchModalTavsiyaItem = ({ movie, title, imgSrc, onOpen, t, itemRef }) => {
   const src = normalizeImagePath(imgSrc || '');
-  const { showSkeleton, imgRef, onLoad, onError, failed } = useImageReady(src);
+  const [loaded, setLoaded] = useState(() => Boolean(src && LOADED_TAVSIYA_IMGS.has(src)));
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const isSoon = movie.category === 'anonslar';
   const showAge = movie.ageRestriction != null;
+
+  useEffect(() => {
+    setAttempt(0);
+    if (!src) {
+      setLoaded(false);
+      setFailed(true);
+      return;
+    }
+    if (LOADED_TAVSIYA_IMGS.has(src)) {
+      setLoaded(true);
+      setFailed(false);
+      return;
+    }
+    setLoaded(false);
+    setFailed(false);
+  }, [src]);
+
+  const imgRef = useCallback(
+    (el) => {
+      if (!el || !src) return;
+      if (el.complete && el.naturalWidth > 0) {
+        LOADED_TAVSIYA_IMGS.add(src);
+        setLoaded(true);
+        setFailed(false);
+      }
+    },
+    [src]
+  );
+
+  const handleLoad = useCallback(() => {
+    if (src) LOADED_TAVSIYA_IMGS.add(src);
+    setLoaded(true);
+    setFailed(false);
+  }, [src]);
+
+  const handleError = useCallback(() => {
+    if (attempt < 1 && src) {
+      setAttempt((n) => n + 1);
+      return;
+    }
+    setFailed(true);
+    setLoaded(true);
+  }, [attempt, src]);
+
+  const renderSrc =
+    attempt > 0 && src
+      ? `${src}${src.includes('?') ? '&' : '?'}r=${attempt}`
+      : src;
+  const showSkeleton = Boolean(src) && !loaded && !failed;
 
   return (
     <div
@@ -56,16 +107,17 @@ export const SearchModalTavsiyaItem = ({ movie, title, imgSrc, onOpen, t, itemRe
             className="search-modal-tavsiya-item-image-skeleton"
           />
         )}
-        {!failed && src && (
+        {!failed && renderSrc && (
           <img
             ref={imgRef}
-            src={src}
+            src={renderSrc}
             alt={title}
+            decoding="async"
             className={`search-modal-tavsiya-item-image${
               showSkeleton ? ' search-modal-tavsiya-item-image--loading' : ''
             }`}
-            onLoad={onLoad}
-            onError={onError}
+            onLoad={handleLoad}
+            onError={handleError}
           />
         )}
 
@@ -127,7 +179,7 @@ const SearchModalTavsiya = ({ onMovieClick, enabled = true }) => {
   const firstItemRef = useRef(null);
   const visible = useSectionInView(sectionRef, enabled ? undefined : false, {
     once: true,
-    rootMargin: '0px',
+    rootMargin: '220px 0px',
     useNearestScrollRoot: true,
   });
   const columns = useVisibleCount(listRef, firstItemRef, enabled && visible);
@@ -155,7 +207,7 @@ const SearchModalTavsiya = ({ onMovieClick, enabled = true }) => {
   const tailCount = !waitingForList && isFetchingNextPage ? Math.max(1, columns || 3) : 0;
 
   const { sentinelRef } = useLoadMoreTrigger({
-    rootMargin: '160px',
+    rootMargin: '280px',
     useNearestScrollRoot: true,
     watch: recommendations.length,
     enabled: Boolean(

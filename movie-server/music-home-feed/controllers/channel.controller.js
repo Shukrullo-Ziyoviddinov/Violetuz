@@ -11,6 +11,7 @@
 const asyncHandler = require('../../middleware/asyncHandler');
 const { sendSuccess } = require('../../utils/response');
 const { badRequest } = require('../../utils/errors');
+const { hydrateMusicWindowRows } = require('../../utils/hydrateMusicWindow');
 const {
   getChannelMusicFeed,
   getChannelGuestMusicFeed,
@@ -22,11 +23,27 @@ const readChannelId = (params) => {
   return channelId;
 };
 
+const wantsHydrate = (req) => {
+  const q = req.query?.hydrate;
+  const b = req.body?.hydrate;
+  return q === '1' || q === 'true' || b === true || b === 1 || b === '1';
+};
+
 const getChannelMusicFeedHandler = asyncHandler(async (req, res) => {
   const result = await getChannelMusicFeed({
     channelId: readChannelId(req.params),
     userId: req.authUser._id,
   });
+  if (wantsHydrate(req)) {
+    const hydrated = await hydrateMusicWindowRows(result.tracks, 'music');
+    return sendSuccess(res, {
+      data: {
+        ...result,
+        items: hydrated.items,
+        artists: hydrated.artists,
+      },
+    });
+  }
   return sendSuccess(res, { data: result });
 });
 
@@ -35,6 +52,16 @@ const postChannelGuestMusicFeed = asyncHandler(async (req, res) => {
     channelId: readChannelId(req.params),
     localHistory: req.body?.localHistory,
   });
+  if (wantsHydrate(req)) {
+    const hydrated = await hydrateMusicWindowRows(result.tracks, 'music');
+    return sendSuccess(res, {
+      data: {
+        ...result,
+        items: hydrated.items,
+        artists: hydrated.artists,
+      },
+    });
+  }
   return sendSuccess(res, { data: result });
 });
 

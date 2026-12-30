@@ -4,10 +4,9 @@ import { useContentLanguage } from '../../context/ContentLanguageContext';
 import { useImageReady } from '../../utils/useImageReady';
 import { normalizeImagePath } from '../../utils/utils';
 import { channelMovieGenres } from './channelGenre';
+import useChannelFilterCatalogs from './useChannelFilterCatalogs';
 import HorizontalScroll from '../HorizontalScroll/HorizontalScroll';
 import './ChanelSearchGenre.css';
-
-const sameChannel = (item, channelId) => String(item?.channelId || '') === String(channelId || '');
 
 const genreTitle = (genre, lang) => {
   const title = genre?.title;
@@ -43,14 +42,15 @@ const GenreCard = ({ genre, title, active, onSelect }) => {
 
 const ChanelSearchGenre = ({ channelId, selectedId, onSelect }) => {
   const { contentLang } = useContentLanguage();
-  const { allGenres, allMovies, genresLoading } = useMoviesApi();
+  const { allGenres, genresLoading } = useMoviesApi();
+  const { movie: channelMovies, loading: catalogLoading } = useChannelFilterCatalogs(channelId);
 
-  const genres = useMemo(() => {
-    const movies = (allMovies || []).filter((movie) => sameChannel(movie, channelId));
-    return channelMovieGenres(allGenres, movies);
-  }, [allGenres, allMovies, channelId]);
+  const genres = useMemo(
+    () => channelMovieGenres(allGenres, channelMovies),
+    [allGenres, channelMovies]
+  );
 
-  if (!genresLoading && genres.length === 0) return null;
+  if (!genresLoading && !catalogLoading && genres.length === 0) return null;
 
   return (
     <div className="chanel-search-genre">

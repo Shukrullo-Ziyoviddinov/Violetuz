@@ -26,7 +26,7 @@ const ChanelSearchTavsiya = ({ channelId, onOpen }) => {
   const hasChannel = Boolean(String(channelId || '').trim());
   const visible = useSectionInView(sectionRef, hasChannel ? undefined : false, {
     once: true,
-    rootMargin: '0px',
+    rootMargin: '220px 0px',
     useNearestScrollRoot: true,
   });
   const columns = useVisibleCount(listRef, firstItemRef, hasChannel && visible);
@@ -56,7 +56,7 @@ const ChanelSearchTavsiya = ({ channelId, onOpen }) => {
   const tailCount = !waiting && isFetchingNextPage ? Math.max(1, columns || 3) : 0;
 
   const { sentinelRef } = useLoadMoreTrigger({
-    rootMargin: '160px',
+    rootMargin: '280px',
     useNearestScrollRoot: true,
     watch: recommendations.length,
     enabled: Boolean(

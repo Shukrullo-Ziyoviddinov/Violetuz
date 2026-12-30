@@ -10,8 +10,10 @@ const CARD_SELECT = Object.freeze({
   music: Object.freeze({
     _id: 0,
     id: 1,
+    channelId: 1,
     title: 1,
     img: 1,
+    artist: 1,
     artistId: 1,
     audio: 1,
     durationSec: 1,

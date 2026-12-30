@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import ScrollTouch from '../ScrollTouch/ScrollTouch';
@@ -11,7 +11,7 @@ import '../../Music/SearchMusicResults/SearchModalForYou.css';
 const PREVIEW_LIMIT = 10;
 
 const sameChannel = (track, channelId) =>
-  String(track?.channelId || '') === String(channelId || '');
+  !track?.channelId || String(track.channelId) === String(channelId || '');
 
 const titleOf = (item, contentLang) => {
   if (!item?.title) return '';
@@ -25,32 +25,44 @@ const ChanelSearchForYou = ({ channelId, onShowAll, onOpen }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contentLang } = useContentLanguage();
-  const { allMusic, musicLoading, getArtistById } = useMusicApi();
-  const { items, isLoading } = useChannelMusicHomeFeed({
+  const { getArtistById } = useMusicApi();
+  const { hydratedItems, artists, isLoading } = useChannelMusicHomeFeed({
     channelId,
     enabled: Boolean(channelId),
+    hydrate: true,
   });
 
+  const artistById = useMemo(
+    () => new Map((artists || []).map((artist) => [String(artist?.id ?? ''), artist])),
+    [artists]
+  );
+
+  const resolveArtist = useCallback(
+    (id) => artistById.get(String(id ?? '')) || getArtistById?.(id) || null,
+    [artistById, getArtistById]
+  );
+
   const tracks = useMemo(() => {
-    const byId = new Map(
-      (allMusic || [])
-        .filter((track) => sameChannel(track, channelId))
-        .map((track) => [String(track.id), track])
-    );
     const out = [];
-    for (const row of items) {
-      const track = byId.get(String(row.contentId));
-      if (track) out.push(track);
+    const seen = new Set();
+    for (const row of hydratedItems || []) {
+      const track = row?.card;
+      if (!track || track.id == null) continue;
+      if (!sameChannel(track, channelId)) continue;
+      const key = String(track.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(track);
     }
     return out;
-  }, [allMusic, channelId, items]);
+  }, [channelId, hydratedItems]);
 
   const preview = tracks.slice(0, PREVIEW_LIMIT);
-  const waiting = (isLoading || musicLoading) && preview.length === 0;
+  const waiting = isLoading && preview.length === 0;
   if (!waiting && preview.length === 0) return null;
 
   const artistOf = (item) =>
-    formatArtistNames(item?.artistId, getArtistById) || item?.artist || '';
+    formatArtistNames(item?.artistId, resolveArtist) || item?.artist || '';
 
   const showAll = () => {
     onShowAll?.(tracks.map((track) => track.id));
