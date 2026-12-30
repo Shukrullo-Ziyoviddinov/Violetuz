@@ -26,7 +26,12 @@ const {
 } = require('../services/monthlyTopMoviesRead.service');
 const {
   getMostWatchedMoviesFromWatchEvents,
+  hydrateMostWatchedMovies,
 } = require('../services/mostWatchedMoviesRead.service');
+const {
+  readPaginationParams,
+  paginateArray,
+} = require('../../utils/paginateFeed');
 
 /**
  * GET /api/recommendations/config/progress
@@ -85,6 +90,33 @@ const getMonthlyTopMovies = asyncHandler(async (req, res) => {
  */
 const getMostWatchedMovies = asyncHandler(async (req, res) => {
   const channelId = String(req.query?.channelId || '').trim();
+  const hasOffset = req.query?.offset !== undefined;
+  if (hasOffset) {
+    const result = await getMostWatchedMoviesFromWatchEvents({
+      limit: req.query?.totalLimit,
+      ...(channelId ? { channelId } : {}),
+      hydrate: false,
+    });
+    const { offset, limit, version } = readPaginationParams(req.query, {}, 10);
+    const page = paginateArray(result.movies, {
+      offset,
+      limit,
+      version,
+      getKey: (row) => row?.movieId ?? row?.id,
+    });
+    const hydrated = await hydrateMostWatchedMovies(page.items);
+    return sendSuccess(res, {
+      data: {
+        ...result,
+        movies: hydrated,
+        hasMore: page.hasMore,
+        nextOffset: page.nextOffset,
+        total: page.total,
+        version: page.version,
+      },
+    });
+  }
+
   const hydrate = req.query?.hydrate === '1' || req.query?.hydrate === 'true';
   const result = await getMostWatchedMoviesFromWatchEvents({
     limit: req.query?.limit,

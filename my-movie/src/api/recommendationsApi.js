@@ -347,6 +347,44 @@ export const fetchMostWatchedMovies = async ({ limit, channelId, hydrate = false
   };
 };
 
+export const fetchPagedMostWatchedMovies = async ({
+  offset = 0,
+  limit = 10,
+  totalLimit,
+  channelId = '',
+  version,
+  signal,
+} = {}) => {
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = Math.min(40, Math.max(1, Number(limit) || 10));
+  const query = new URLSearchParams({
+    offset: String(safeOffset),
+    limit: String(safeLimit),
+  });
+  if (totalLimit) query.set('totalLimit', String(totalLimit));
+  const channel = String(channelId || '').trim();
+  if (channel) query.set('channelId', channel);
+  if (version) query.set('version', String(version));
+
+  const res = await recommendationsFetch(
+    `/recommendations/most-watched?${query.toString()}`,
+    signal ? { signal } : {}
+  );
+  const data = await parseJson(res);
+  const movies = Array.isArray(data?.movies) ? data.movies : [];
+
+  return {
+    items: movies,
+    hasMore: Boolean(data?.hasMore),
+    nextOffset: Number.isFinite(Number(data?.nextOffset))
+      ? Math.max(0, Number(data.nextOffset))
+      : safeOffset + movies.length,
+    total: Number.isFinite(Number(data?.total)) ? Number(data.total) : movies.length,
+    version: data?.version || null,
+    source: data?.source || (movies.length ? 'most_watched_movies' : 'empty'),
+  };
+};
+
 export const fetchProgressConfig = async () => {
   const res = await recommendationsFetch('/recommendations/config/progress');
   const data = await parseJson(res);
