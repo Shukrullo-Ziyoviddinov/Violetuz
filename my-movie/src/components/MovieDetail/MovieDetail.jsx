@@ -827,8 +827,8 @@ const MovieDetailContent = ({ id }) => {
             image: artist.img || artist.imgArtist || '/img/movie1.jpg',
             name: { uz: artist.name, ru: artist.name },
             info: {
-              uz: artist.description || '',
-              ru: artist.description || '',
+              uz: '',
+              ru: '',
             },
             route: `/music/artist/${artist.id}`,
             rawId: castId,

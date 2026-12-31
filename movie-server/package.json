@@ -14,7 +14,6 @@
     "seed:concerts": "node seeds/seedConcerts.js",
     "seed:actors": "node seeds/seedActors.js",
     "seed:actor-page-labels": "node seeds/seedActorPageLabels.js",
-    "seed:artist-music-stories": "node seeds/seedArtistMusicStories.js",
     "seed:banners": "node seeds/seedBanners.js",
     "seed:genres": "node seeds/seedGenres.js",
     "seed:categories": "node seeds/seedCategories.js",

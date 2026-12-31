@@ -704,12 +704,12 @@ const MusicMorePage = () => {
     }
     if (rawCatalogKind) {
       if (rawCatalogKind === 'artists') {
-        return (pagedRawCatalog.items || []).map((a) => ({ ...a, title: a.name, artist: a.description }));
+        return (pagedRawCatalog.items || []).map((a) => ({ ...a, title: a.name }));
       }
       return pagedRawCatalog.items || [];
     }
     if (config.isAllArtists) {
-      return allArtists.map((a) => ({ ...a, title: a.name, artist: a.description }));
+      return allArtists.map((a) => ({ ...a, title: a.name }));
     }
     if (categoryNameMusic === '__all__') return allMusic;
     if (categoryNameMusic === '__all_albums__') return allAlbums;

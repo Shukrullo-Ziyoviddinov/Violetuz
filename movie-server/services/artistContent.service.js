@@ -6,7 +6,6 @@ const Clip = require('../models/Clip.model');
 const MusicShort = require('../models/MusicShort.model');
 const Concert = require('../models/Concert.model');
 const Movie = require('../models/Movie.model');
-const ArtistMusicStory = require('../models/ArtistMusicStory.model');
 const { badRequest } = require('../utils/errors');
 
 const CACHE_TTL_MS = 2 * 60 * 1000;
@@ -39,8 +38,6 @@ const LOADERS = {
       })
       .sort({ id: 1 })
       .lean(),
-  stories: async (artistId) =>
-    ArtistMusicStory.find({ artistId }).select({ _id: 0 }).sort({ id: 1 }).lean(),
 };
 
 const remember = (key, value) => {

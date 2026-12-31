@@ -13,7 +13,6 @@ module.exports = {
   MUSIC_ALBUM_JSON: path.join(ROOT, 'data', 'musicAlbom.json'),
   KLIPS_JSON: path.join(ROOT, 'data', 'klips.json'),
   KONSERT_JSON: path.join(ROOT, 'data', 'konsert.json'),
-  ARTIST_MUSIC_STORIES_JSON: path.join(ROOT, 'data', 'artistMusicStories.json'),
   BANNERS_JSON: path.join(ROOT, 'data', 'banners.json'),
   GENRES_JSON: path.join(ROOT, 'data', 'genres.json'),
   CATEGORIES_JSON: path.join(ROOT, 'data', 'categories.json'),

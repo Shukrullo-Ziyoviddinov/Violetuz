@@ -51,7 +51,6 @@ test('music home requests lightweight metadata and scoped video banners on deman
     expect(urls.some((url) => /\/music(?:\?|$)/.test(url))).toBe(false);
     expect(urls.some((url) => /\/movies(?:\?|$)/.test(url))).toBe(false);
     expect(urls.some((url) => /\/actors(?:\?|$)/.test(url))).toBe(false);
-    expect(urls.some((url) => url.includes('/artist-music-stories'))).toBe(false);
     expect(urls.some((url) => url.includes('/video-banners/type/music'))).toBe(false);
   } finally {
     view.unmount();

@@ -35,7 +35,6 @@ jest.mock('../context/ContentLanguageContext', () => ({
 }));
 
 jest.mock('../Music/FollowingButton/FollowingButton', () => () => null);
-jest.mock('../Music/ArtistMusicStory/ArtistMusicStory', () => () => null);
 
 test('ArtistDetail renders loading state without crashing', () => {
   global.ResizeObserver = class {
@@ -52,6 +51,12 @@ test('ArtistDetail renders loading state without crashing', () => {
       </QueryClientProvider>
     );
     expect(view.container.querySelector('.artist-detail')).toBeTruthy();
+    expect(view.container.querySelector('.artist-detail-bio-gallery')).toBeNull();
+    expect(view.container.querySelector('.artist-detail-bio-section')).toBeNull();
+    expect(view.container.querySelector('.artist-detail-gallery-section')).toBeNull();
+    expect(view.container.querySelector('.artist-music-story-item')).toBeNull();
+    expect(view.container.querySelector('.artist-detail-description')).toBeNull();
+    expect(view.container.querySelector('.artist-detail-info')).toBeNull();
   } finally {
     client.clear();
     global.fetch = originalFetch;

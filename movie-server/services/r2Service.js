@@ -94,7 +94,6 @@ const R2_FOLDERS = Object.freeze({
   /** Optional typed prefixes (future); catalog admin uses img|video|music above */
   actors: 'actors',
   ads: 'ads',
-  artistMusicStories: 'artistMusicStories',
   artists: 'artists',
   banners: 'banners',
   genres: 'genres',

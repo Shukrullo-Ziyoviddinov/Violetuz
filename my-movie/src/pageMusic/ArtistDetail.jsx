@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -14,10 +14,7 @@ import { useVisibleCount } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
 import HorizontalScroll from '../components/HorizontalScroll/HorizontalScroll';
-import ImgModal from '../components/ImgModal/ImgModal';
 import ScrollTouch from '../components/ScrollTouch/ScrollTouch';
-import MoreText from '../components/MoreText/MoreText';
-import ArtistMusicStory from '../Music/ArtistMusicStory/ArtistMusicStory';
 import ArtistDetailElementFilter, { FILTER_ALL, FILTER_MUSIC, FILTER_ALBUM, FILTER_KLIP, FILTER_SHORTS, FILTER_KONSERT, FILTER_MOVIES } from '../Music/ArtistDetailElementFilter/ArtistDetailElementFilter';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 import { useMusicApi } from '../context/MusicApiContext';
@@ -38,10 +35,7 @@ const getShortTitle = (item, lang) => item?.title?.[lang] || item?.title?.uz || 
 const getShortVideo = (item, lang) => item?.video?.[lang] || item?.video?.uz || '';
 const getShortThumbImg = (item, lang) => item?.thumbImg?.[lang] || item?.thumbImg?.uz || item?.thumbImg?.ru || '';
 
-const ARTIST_INFO_SKELETON_COUNT = 4;
 const ARTIST_STAT_SKELETON_COUNT = 6;
-const ARTIST_BIO_LINE_SKELETON_COUNT = 5;
-const ARTIST_BIOIMG_SKELETON_COUNT = 3;
 const ARTIST_TRACK_SKELETON_COLUMNS = 3;
 const ARTIST_TRACKS_PER_COLUMN = 4;
 const ARTIST_ALBUM_SKELETON_COUNT = 6;
@@ -529,15 +523,6 @@ const ArtistDetail = () => {
     staleTime: 5 * 60_000,
     retry: 1,
   });
-  const artistStoriesQuery = useQuery({
-    queryKey: ['artist-stories', String(id || '')],
-    queryFn: ({ signal }) =>
-      fetchArtistContentWindow({ artistId: id, kind: 'stories', offset: 0, limit: 24, signal })
-        .then((page) => page.items),
-    enabled: Boolean(id),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
   const artistSummaryQuery = useQuery({
     queryKey: ['artist-summary', String(id || '')],
     queryFn: ({ signal }) => fetchArtistContentSummary(id, signal),
@@ -551,10 +536,6 @@ const ArtistDetail = () => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [playingTrackColor, setPlayingTrackColor] = useState(null);
   const [artistHeaderColor, setArtistHeaderColor] = useState(null);
-  const [imgModalOpen, setImgModalOpen] = useState(false);
-  const [imgModalIndex, setImgModalIndex] = useState(0);
-  const bioSectionRef = useRef(null);
-  const [bioLineClamp, setBioLineClamp] = useState(3);
 
   const artist = artistDetailQuery.data ?? getArtistById(id) ?? null;
   const artistsLoading = artistDetailQuery.isPending && !artist;
@@ -570,38 +551,6 @@ const ArtistDetail = () => {
   const showImgSkeleton = showHeroDataSkeleton || (Boolean(artist) && artistImg.showSkeleton);
   const showCaptionSkeleton = showHeroDataSkeleton;
   const showStatsSkeleton = showHeroDataSkeleton;
-
-  useLayoutEffect(() => {
-    const el = bioSectionRef.current;
-    if (!el || !getBio(artist?.bio).text) return;
-    const bio = getBio(artist?.bio);
-    const hasBioImg = Array.isArray(bio.bioImg) ? bio.bioImg.length > 0 : !!bio.bioImg;
-
-    const update = () => {
-      const moreTextEl = el.querySelector('.more-text, .artist-detail-bio-text');
-      const lineHeightPx = 16 * 1.6; // 1rem * line-height 1.6
-      const reservedByHeight = hasBioImg ? 100 : 40; // "Yana" tugmasi + bioImg qatori
-
-      let lines = 6; // fallback
-
-      if (moreTextEl && moreTextEl.clientHeight > 0) {
-        const availableH = Math.max(0, moreTextEl.clientHeight - reservedByHeight);
-        lines = Math.floor(availableH / lineHeightPx);
-      }
-      const clamp = Math.max(3, Math.min(11, lines));
-      setBioLineClamp(clamp);
-    };
-    update();
-    requestAnimationFrame(update); // .more-text render bo‘lgach qayta hisoblash
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    const onResize = () => update();
-    window.addEventListener('resize', onResize);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', onResize);
-    };
-  }, [artist?.bio]);
 
   const tracksSection = useArtistLazySection({
     artistId: id,
@@ -794,10 +743,6 @@ const ArtistDetail = () => {
   });
 
   const artistTracks = tracksSection.items;
-  const artistStories = artistStoriesQuery.data || [];
-  const showStoriesSkeleton =
-    showHeroDataSkeleton ||
-    (Boolean(artistStoriesQuery.isPending) && artistStories.length === 0);
   const artistAlbums = albumsSection.items;
   const artistClips = clipsSection.items;
   const artistShorts = shortsSection.items;
@@ -863,12 +808,6 @@ const ArtistDetail = () => {
     return typeof item?.title === 'string' ? item.title : (item?.title?.uz || item?.title?.ru || item?.title?.en || '');
   };
 
-  const getBio = (bio) => {
-    if (!bio) return { text: '', bioImg: null };
-    if (typeof bio === 'string') return { text: bio, bioImg: null };
-    return { text: bio.text || bio.uz || bio.ru || '', bioImg: bio.bioImg || null };
-  };
-
   const getMovieTitle = (movie) => {
     if (!movie?.title) return '';
     if (typeof movie.title === 'string') return movie.title;
@@ -924,92 +863,17 @@ const ArtistDetail = () => {
             )}
             <div className="artist-detail-caption">
               {showCaptionSkeleton ? (
-                <>
-                  <h1
-                    className="artist-detail-name artist-detail-name--skeleton"
-                    aria-hidden="true"
-                  >
-                    <SkeletonLoader variant="artist-detail-name" />
-                  </h1>
-                  <p
-                    className="artist-detail-description artist-detail-description--skeleton"
-                    aria-hidden="true"
-                  >
-                    <SkeletonLoader variant="artist-detail-description" />
-                  </p>
-                  <div className="artist-detail-info artist-detail-info--skeleton" aria-hidden="true">
-                    {Array.from({ length: ARTIST_INFO_SKELETON_COUNT }, (_, i) => (
-                      <div
-                        key={`artist-info-skel-${i}`}
-                        className="artist-detail-info-item artist-detail-info-item--skeleton"
-                      >
-                        <SkeletonLoader variant="artist-detail-info-item" />
-                      </div>
-                    ))}
-                  </div>
-                </>
+                <h1
+                  className="artist-detail-name artist-detail-name--skeleton"
+                  aria-hidden="true"
+                >
+                  <SkeletonLoader variant="artist-detail-name" />
+                </h1>
               ) : (
-                <>
-                  <h1 className="artist-detail-name">
-                    {artist.name}
-                    <img src="/img/galichka.png" alt="" className="artist-detail-name-verified" aria-hidden />
-                  </h1>
-                  {artist.description && (
-                    <p className="artist-detail-description">{artist.description}</p>
-                  )}
-                  {(artist.birthDate || artist.country || artist.city || (artist.genres?.length > 0)) && (
-                    <ScrollTouch className="artist-detail-info">
-                      {artist.birthDate && (
-                        <div className="artist-detail-info-item">
-                          <span className="artist-detail-info-icon" aria-hidden>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                              <line x1="16" y1="2" x2="16" y2="6" />
-                              <line x1="8" y1="2" x2="8" y2="6" />
-                              <line x1="3" y1="10" x2="21" y2="10" />
-                            </svg>
-                          </span>
-                          <span className="artist-detail-info-value">{new Date(artist.birthDate).toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-                        </div>
-                      )}
-                      {artist.country && (
-                        <div className="artist-detail-info-item">
-                          <span className="artist-detail-info-icon" aria-hidden>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <circle cx="12" cy="12" r="10" />
-                              <line x1="2" y1="12" x2="22" y2="12" />
-                              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                            </svg>
-                          </span>
-                          <span className="artist-detail-info-value">{artist.country}</span>
-                        </div>
-                      )}
-                      {artist.city && (
-                        <div className="artist-detail-info-item">
-                          <span className="artist-detail-info-icon" aria-hidden>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                              <circle cx="12" cy="10" r="3" />
-                            </svg>
-                          </span>
-                          <span className="artist-detail-info-value">{artist.city}</span>
-                        </div>
-                      )}
-                      {artist.genres?.length > 0 && (
-                        <div className="artist-detail-info-item">
-                          <span className="artist-detail-info-icon" aria-hidden>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M9 18V5l12-2v13" />
-                              <circle cx="6" cy="18" r="3" />
-                              <circle cx="18" cy="16" r="3" />
-                            </svg>
-                          </span>
-                          <span className="artist-detail-info-value">{artist.genres.join(', ')}</span>
-                        </div>
-                      )}
-                    </ScrollTouch>
-                  )}
-                </>
+                <h1 className="artist-detail-name">
+                  {artist.name}
+                  <img src="/img/galichka.png" alt="" className="artist-detail-name-verified" aria-hidden />
+                </h1>
               )}
             </div>
           </div>
@@ -1085,112 +949,11 @@ const ArtistDetail = () => {
               </>
             )}
           </div>
-          {(showStoriesSkeleton || artistStories.length > 0) && (
-            <ArtistMusicStory
-              stories={artistStories}
-              forceSkeleton={showStoriesSkeleton}
-            />
-          )}
           </>
           )}
         </div>
-        {showHeroDataSkeleton && (
-          <div
-            className="artist-detail-bio-gallery"
-            aria-busy="true"
-            aria-hidden="true"
-          >
-            <div className="artist-detail-bio-section artist-detail-bio-section--skeleton">
-              <h3 className="artist-detail-bio-title artist-detail-bio-title--skeleton">
-                <SkeletonLoader variant="artist-detail-bio-title" />
-              </h3>
-              <div className="more-text artist-detail-bio-text artist-detail-bio-text--skeleton">
-                <div className="more-text-content more-text-content--skeleton">
-                  {Array.from({ length: ARTIST_BIO_LINE_SKELETON_COUNT }, (_, i) => (
-                    <SkeletonLoader
-                      key={`artist-bio-line-skel-${i}`}
-                      variant="artist-detail-bio-line"
-                      className={
-                        i === ARTIST_BIO_LINE_SKELETON_COUNT - 1
-                          ? 'artist-detail-bio-line-skeleton--short'
-                          : undefined
-                      }
-                    />
-                  ))}
-                </div>
-                <div className="more-text-bioimg-row more-text-bioimg-row--skeleton">
-                  {Array.from({ length: ARTIST_BIOIMG_SKELETON_COUNT }, (_, i) => (
-                    <span
-                      key={`artist-bioimg-skel-${i}`}
-                      className="more-text-bioimg more-text-bioimg--skeleton"
-                    >
-                      <SkeletonLoader variant="artist-detail-bioimg" />
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="artist-detail-gallery-section artist-detail-gallery-section--skeleton">
-              <h3 className="artist-detail-gallery-title artist-detail-gallery-title--skeleton">
-                <SkeletonLoader variant="artist-detail-gallery-title" />
-              </h3>
-              <div className="artist-detail-gallery-grid">
-                <div className="artist-detail-gallery-cell artist-detail-gallery-cell--tall artist-detail-gallery-cell--skeleton">
-                  <SkeletonLoader variant="artist-detail-gallery-cell" />
-                </div>
-                {Array.from({ length: 4 }, (_, i) => (
-                  <div
-                    key={`artist-gallery-cell-skel-${i}`}
-                    className="artist-detail-gallery-cell artist-detail-gallery-cell--skeleton"
-                  >
-                    <SkeletonLoader variant="artist-detail-gallery-cell" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
         {(artist || showFilterSkeleton || showTracksSkeleton || showAlbumsSkeleton || showClipsSkeleton || showShortsSkeleton || showConcertsSkeleton || showMoviesSkeleton) && (
         <>
-        {artist && (getBio(artist.bio).text || artist.photoGallery?.length > 0) && (
-          <div className={`artist-detail-bio-gallery${getBio(artist.bio).text && artist.photoGallery?.length ? '' : ' artist-detail-bio-gallery--single'}`}>
-            {getBio(artist.bio).text && (
-              <div ref={bioSectionRef} className="artist-detail-bio-section">
-                <h3 className="artist-detail-bio-title">Biography</h3>
-                <MoreText text={getBio(artist.bio).text} bioImg={getBio(artist.bio).bioImg} lineClamp={bioLineClamp} modalTitle="Biography" className="artist-detail-bio-text" />
-              </div>
-            )}
-            {artist.photoGallery?.length > 0 && (
-              <div className="artist-detail-gallery-section">
-                <h3 className="artist-detail-gallery-title">Photo & Gallery</h3>
-                <div className="artist-detail-gallery-grid">
-                  <div className="artist-detail-gallery-cell artist-detail-gallery-cell--tall" onClick={() => { setImgModalIndex(0); setImgModalOpen(true); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && (setImgModalIndex(0), setImgModalOpen(true))}>
-                    <img src={artist.photoGallery[0] || '/img/movie1.jpg'} alt="" />
-                  </div>
-                  <div className="artist-detail-gallery-cell" onClick={() => { setImgModalIndex(1); setImgModalOpen(true); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && (setImgModalIndex(1), setImgModalOpen(true))}>
-                    <img src={artist.photoGallery[1] || '/img/movie1.jpg'} alt="" />
-                  </div>
-                  <div className="artist-detail-gallery-cell" onClick={() => { setImgModalIndex(2); setImgModalOpen(true); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && (setImgModalIndex(2), setImgModalOpen(true))}>
-                    <img src={artist.photoGallery[2] || '/img/movie1.jpg'} alt="" />
-                  </div>
-                  <div className="artist-detail-gallery-cell" onClick={() => { setImgModalIndex(3); setImgModalOpen(true); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && (setImgModalIndex(3), setImgModalOpen(true))}>
-                    <img src={artist.photoGallery[3] || '/img/movie1.jpg'} alt="" />
-                  </div>
-                  <div className="artist-detail-gallery-cell" onClick={() => { setImgModalIndex(4); setImgModalOpen(true); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && (setImgModalIndex(4), setImgModalOpen(true))}>
-                    <img src={artist.photoGallery[4] || '/img/movie1.jpg'} alt="" />
-                  </div>
-                </div>
-                <ImgModal
-                  isOpen={imgModalOpen}
-                  onClose={() => setImgModalOpen(false)}
-                  images={artist.photoGallery}
-                  currentIndex={imgModalIndex}
-                  onIndexChange={setImgModalIndex}
-                />
-              </div>
-            )}
-          </div>
-        )}
         {(showFilterSkeleton || hasAnyCatalogContent) && (
           <ArtistDetailElementFilter
             forceSkeleton={showFilterSkeleton}

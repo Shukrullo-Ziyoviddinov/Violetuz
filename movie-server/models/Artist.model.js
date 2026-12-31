@@ -1,13 +1,5 @@
 const mongoose = require('mongoose');
 
-const artistBioSchema = new mongoose.Schema(
-  {
-    text: { type: String, default: '' },
-    bioImg: { type: [String], default: [] },
-  },
-  { _id: false }
-);
-
 const artistSchema = new mongoose.Schema(
   {
     id: {
@@ -32,41 +24,9 @@ const artistSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    description: {
-      type: String,
-      trim: true,
-      default: '',
-    },
     subscribers: {
       type: Number,
       default: 0,
-    },
-    birthDate: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    country: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    city: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    genres: {
-      type: [String],
-      default: [],
-    },
-    bio: {
-      type: artistBioSchema,
-      default: () => ({ text: '', bioImg: [] }),
-    },
-    photoGallery: {
-      type: [String],
-      default: [],
     },
   },
   {

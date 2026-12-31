@@ -1180,28 +1180,9 @@
   border-radius: 10px;
 }
 
-.skeleton-loader--artist-detail-description {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 6px;
-}
-
-.skeleton-loader--artist-detail-info-item {
-  display: block;
-  width: 7.5rem;
-  height: calc(0.95rem * 1.3);
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
 @media (max-width: 768px) {
   .skeleton-loader--artist-detail-img {
     height: 170px;
-  }
-
-  .skeleton-loader--artist-detail-info-item {
-    width: 6rem;
   }
 }
 
@@ -1221,44 +1202,6 @@
   width: calc(1rem * 2 + 0.875rem * 7);
   height: calc(0.5rem * 2 + 0.875rem * 1.2);
   border-radius: 24px;
-}
-
-.skeleton-loader--artist-music-story-item {
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.skeleton-loader--artist-detail-bio-title {
-  width: calc(1.25rem * 7);
-  height: calc(1.25rem * 1.2);
-  border-radius: 6px;
-}
-
-.skeleton-loader--artist-detail-bio-line {
-  width: 100%;
-  height: calc(1rem * 1.6);
-  border-radius: 4px;
-}
-
-.skeleton-loader--artist-detail-bioimg {
-  width: 72px;
-  height: 72px;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
-.skeleton-loader--artist-detail-gallery-title {
-  width: calc(1.25rem * 10);
-  height: calc(1.25rem * 1.2);
-  border-radius: 6px;
-}
-
-.skeleton-loader--artist-detail-gallery-cell {
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
 }
 
 .skeleton-loader--artist-detail-filter-btn {
