@@ -96,51 +96,8 @@
   height: 0;
 }
 
-.global-modal-gallery-section {
-  margin-bottom: 1.25rem;
-}
-
-.global-modal-gallery-section:last-child {
-  margin-bottom: 0;
-}
-
 /*
-  Sahifadagi `.actors-page-media-row--split .actors-page-photo-gallery-grid` bilan bir xil:
-  hero | mid | o‘ng ustun (2 kichik + keng).
-*/
-.global-modal-gallery-section .actors-page-photo-gallery-grid.global-modal-split-photo-gallery-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.65fr) minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
-  width: 100%;
-  min-width: 0;
-  height: clamp(240px, 40vw, 360px);
-  max-height: clamp(240px, 40vw, 360px);
-  min-height: 0;
-  border-radius: 10px;
-  overflow: hidden;
-  align-content: stretch;
-  box-sizing: border-box;
-}
-
-.global-modal-gallery-section .global-modal-split-photo-gallery-grid .actors-page-pg-cell img {
-  width: 100%;
-  height: 100%;
-  min-height: 100%;
-  object-fit: cover;
-  object-position: center;
-}
-
-@media (max-width: 520px) {
-  .global-modal-gallery-section .actors-page-photo-gallery-grid.global-modal-split-photo-gallery-grid {
-    height: clamp(200px, 52vw, 280px);
-    max-height: clamp(200px, 52vw, 280px);
-  }
-}
-
-/*
- * Mobil (≤500px, JS): MoreModal bilan bir xil — o‘ngdan suriladigan panel, body scroll qulflash.
+ * Mobil (≤500px, JS): o‘ngdan suriladigan panel, body scroll qulflash.
  */
 .global-modal-overlay--mobile {
   padding: 0;

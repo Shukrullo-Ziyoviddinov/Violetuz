@@ -23,7 +23,6 @@ const ACTOR_SEARCH_PROJECTION = {
   id: 1,
   name: 1,
   image: 1,
-  'bio.text': 1,
 };
 
 const ARTIST_SEARCH_PROJECTION = {

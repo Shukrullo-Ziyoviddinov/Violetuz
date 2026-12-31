@@ -276,13 +276,7 @@ const movieMatchScore = (movie, q, queryWords, facets) => {
 const actorMatchScore = (actor, q, queryWords) => {
   const nameUz = getActorName(actor, 'uz');
   const nameRu = getActorName(actor, 'ru');
-  let score = Math.max(nameMatchScore(q, queryWords, nameUz), nameMatchScore(q, queryWords, nameRu));
-  if (score >= MIN_SCORE) return score;
-  if (queryWords.length > 1) {
-    const bioUz = actor?.bio?.text?.uz || '';
-    const bioRu = actor?.bio?.text?.ru || '';
-    score = Math.max(blobMatchScore(q, queryWords, bioUz), blobMatchScore(q, queryWords, bioRu));
-  }
+  const score = Math.max(nameMatchScore(q, queryWords, nameUz), nameMatchScore(q, queryWords, nameRu));
   return score >= MIN_SCORE ? score : 0;
 };
 

@@ -33,14 +33,6 @@ const awardItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const bioSchema = new mongoose.Schema(
-  {
-    text: { type: localizedStringSchema, default: () => ({}) },
-    bioImg: { type: [String], default: [] },
-  },
-  { _id: false }
-);
-
 const actorSchema = new mongoose.Schema(
   {
     id: {
@@ -78,14 +70,6 @@ const actorSchema = new mongoose.Schema(
     genres: {
       uz: { type: [String], default: [] },
       ru: { type: [String], default: [] },
-    },
-    bio: {
-      type: bioSchema,
-      default: () => ({}),
-    },
-    photoGallery: {
-      type: [String],
-      default: [],
     },
     videoDraphy: {
       type: [videoDraphyItemSchema],

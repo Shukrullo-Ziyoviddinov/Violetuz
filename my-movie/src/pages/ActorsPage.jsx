@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -10,11 +10,8 @@ import { useVisibleCount } from '../paged-list/useVisibleCount';
 import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import { useContentLanguage } from '../context/ContentLanguageContext';
 import Movies from '../components/Movies/Movies';
-import MoreText from '../components/MoreText/MoreText';
 import ScrollTouch from '../components/ScrollTouch/ScrollTouch';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
-import ImgModal from '../components/ImgModal/ImgModal';
-import GlobalModal from '../components/GlobalModal/GlobalModal';
 import VideoModal from '../components/VideoModal/VideoModal';
 import ShowMoreButton, { getDisplayItems } from '../components/ShowMoreButton/ShowMoreButton';
 import ActorAwardsSection, {
@@ -173,107 +170,10 @@ const ActorsPageProfileSkeleton = () => (
           />
         </span>
       </div>
-
-      <div className="actors-page-bio actors-page-bio--skeleton" aria-hidden="true">
-        <div className="actors-page-bio-inner">
-          <div className="actors-page-bio-text">
-            <div
-              className="actors-page-section-heading actors-page-bio-text-title actors-page-bio-text-title--skeleton"
-            >
-              <SkeletonLoader
-                variant="actors-page-bio-title"
-                className="actors-page-bio-text-title-skeleton"
-              />
-            </div>
-            <div className="actors-page-bio-text-body--skeleton">
-              <SkeletonLoader
-                variant="actors-page-bio-line"
-                className="actors-page-bio-line-skeleton"
-              />
-              <SkeletonLoader
-                variant="actors-page-bio-line"
-                className="actors-page-bio-line-skeleton actors-page-bio-line-skeleton--short"
-              />
-              <SkeletonLoader
-                variant="actors-page-bio-line"
-                className="actors-page-bio-line-skeleton"
-              />
-            </div>
-          </div>
-          <div className="actors-page-bio-images">
-            <div className="actors-page-bio-grid">
-              {Array.from({ length: 6 }, (_, i) => (
-                <div
-                  key={`bio-grid-sk-${i}`}
-                  className="actors-page-bio-grid-item actors-page-bio-grid-item--skeleton"
-                >
-                  <SkeletonLoader
-                    variant="actors-page-bio-grid-item"
-                    className="actors-page-bio-grid-item-skeleton"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
 
       <div className="actors-page-media-wrap actors-page-media-wrap--skeleton" aria-hidden="true">
-        <div className="actors-page-media-row actors-page-media-row--split">
-          <div className="actors-page-photo-gallery-block actors-page-photo-gallery-block--skeleton">
-            <div className="actors-page-photo-gallery-head">
-              <div className="actors-page-media-heading actors-page-section-heading actors-page-media-heading--skeleton">
-                <SkeletonLoader
-                  variant="actors-page-media-heading"
-                  className="actors-page-media-heading-skeleton"
-                />
-              </div>
-            </div>
-            <div className="actors-page-photo-gallery-grid">
-              <div className="actors-page-pg-cell actors-page-pg-cell--hero actors-page-pg-cell--skeleton">
-                <SkeletonLoader
-                  variant="actors-page-pg-cell"
-                  className="actors-page-pg-cell-skeleton"
-                />
-              </div>
-              <div className="actors-page-pg-cell actors-page-pg-cell--mid-top actors-page-pg-cell--skeleton">
-                <SkeletonLoader
-                  variant="actors-page-pg-cell"
-                  className="actors-page-pg-cell-skeleton"
-                />
-              </div>
-              <div className="actors-page-pg-cell actors-page-pg-cell--mid-bottom actors-page-pg-cell--skeleton">
-                <SkeletonLoader
-                  variant="actors-page-pg-cell"
-                  className="actors-page-pg-cell-skeleton"
-                />
-              </div>
-              <div className="actors-page-pg-cell actors-page-pg-cell--right actors-page-pg-cell--skeleton-wrap">
-                <div className="actors-page-pg-right-top">
-                  <div className="actors-page-pg-cell actors-page-pg-cell--small actors-page-pg-cell--skeleton">
-                    <SkeletonLoader
-                      variant="actors-page-pg-cell"
-                      className="actors-page-pg-cell-skeleton"
-                    />
-                  </div>
-                  <div className="actors-page-pg-cell actors-page-pg-cell--small actors-page-pg-cell--skeleton">
-                    <SkeletonLoader
-                      variant="actors-page-pg-cell"
-                      className="actors-page-pg-cell-skeleton"
-                    />
-                  </div>
-                </div>
-                <div className="actors-page-pg-cell actors-page-pg-cell--wide actors-page-pg-cell--skeleton">
-                  <SkeletonLoader
-                    variant="actors-page-pg-cell"
-                    className="actors-page-pg-cell-skeleton"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
+        <div className="actors-page-media-row">
           <div className="actors-page-video-draphy-block actors-page-video-draphy-block--skeleton">
             <div className="actors-page-video-draphy-head">
               <div className="actors-page-media-heading actors-page-section-heading actors-page-media-heading--skeleton actors-page-video-draphy-heading--skeleton">
@@ -334,128 +234,6 @@ const ActorsPageProfileSkeleton = () => (
         />
       </div>
   </div>
-);
-
-const ActorsPagePgCell = ({
-  src,
-  index,
-  className = '',
-  onOpen,
-}) => {
-  const { showSkeleton, imgRef, onLoad, onError } = useImageReady(src || '');
-
-  return (
-    <div
-      className={`actors-page-pg-cell ${className}${
-        showSkeleton ? ' actors-page-pg-cell--loading' : ''
-      }`.trim()}
-      role="button"
-      tabIndex={0}
-      aria-busy={showSkeleton || undefined}
-      onClick={() => !showSkeleton && onOpen?.(index)}
-      onKeyDown={(e) => {
-        if (showSkeleton) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen?.(index);
-        }
-      }}
-    >
-      {showSkeleton && (
-        <SkeletonLoader
-          variant="actors-page-pg-cell"
-          className="actors-page-pg-cell-skeleton"
-        />
-      )}
-      {src ? (
-        <img
-          ref={imgRef}
-          src={src}
-          alt=""
-          className={showSkeleton ? 'actors-page-pg-cell-img--loading' : undefined}
-          onLoad={onLoad}
-          onError={onError}
-        />
-      ) : null}
-    </div>
-  );
-};
-
-const ActorsPageBioGridItem = ({ src, alt, index, onOpen }) => {
-  const { showSkeleton, imgRef, onLoad, onError } = useImageReady(src || '');
-
-  return (
-    <div
-      className={`actors-page-bio-grid-item${
-        showSkeleton ? ' actors-page-bio-grid-item--loading' : ''
-      }`}
-      role="button"
-      tabIndex={0}
-      aria-busy={showSkeleton || undefined}
-      onClick={() => !showSkeleton && onOpen?.(index)}
-      onKeyDown={(e) => {
-        if (showSkeleton) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen?.(index);
-        }
-      }}
-    >
-      {showSkeleton && (
-        <SkeletonLoader
-          variant="actors-page-bio-grid-item"
-          className="actors-page-bio-grid-item-skeleton"
-        />
-      )}
-      {src ? (
-        <img
-          ref={imgRef}
-          src={src}
-          alt={alt}
-          className={showSkeleton ? 'actors-page-bio-grid-img--loading' : undefined}
-          onLoad={onLoad}
-          onError={onError}
-        />
-      ) : null}
-    </div>
-  );
-};
-
-const SectionIconBio = () => (
-  <svg
-    className="actors-page-section-heading-svg"
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-  </svg>
-);
-
-const SectionIconGallery = () => (
-  <svg
-    className="actors-page-section-heading-svg"
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-    <circle cx="8.5" cy="8.5" r="1.5" />
-    <polyline points="21 15 16 10 5 21" />
-  </svg>
 );
 
 const SectionIconVideo = () => (
@@ -700,7 +478,6 @@ const ActorsPage = () => {
   const { i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
   const { getActorById, actorPageSectionLabels } = useActorsApi();
-  const bioSectionRef = useRef(null);
   const similarSectionRef = useRef(null);
   const topRatedSectionRef = useRef(null);
   const moviesSectionRef = useRef(null);
@@ -711,12 +488,6 @@ const ActorsPage = () => {
     () => Math.min(40, Math.max(1, moviesColCount)),
     [moviesColCount]
   );
-  const [bioLineClamp, setBioLineClamp] = useState(5);
-  const [bioImgModalOpen, setBioImgModalOpen] = useState(false);
-  const [bioImgModalIndex, setBioImgModalIndex] = useState(0);
-  const [galleryModalOpen, setGalleryModalOpen] = useState(false);
-  const [galleryModalIndex, setGalleryModalIndex] = useState(0);
-  const [globalGalleryModalOpen, setGlobalGalleryModalOpen] = useState(false);
   const [videoModal, setVideoModal] = useState(null);
   const [selectedRatingType, setSelectedRatingType] = useState('rating');
   const [selectedRating, setSelectedRating] = useState(null);
@@ -796,40 +567,8 @@ const ActorsPage = () => {
   const handleActorSubscribeChange = useCallback((isSubscribed) => {
     setDisplaySubscribers((actor?.subscribers ?? 0) + (isSubscribed ? 1 : 0));
   }, [actor?.id, actor?.subscribers]);
-  const bioText = actor?.bio?.text?.[contentLang] || actor?.bio?.text?.uz || actor?.bio?.text?.ru || '';
-
-  useLayoutEffect(() => {
-    const el = bioSectionRef.current;
-    if (!el) return;
-    const moreTextEl = el.querySelector('.more-text');
-    if (!moreTextEl) return;
-
-    const lineHeightPx = 16 * 1.7;
-    const reservedByHeight = 40;
-
-    const update = () => {
-      if (moreTextEl.clientHeight > 0) {
-        const availableH = Math.max(0, moreTextEl.clientHeight - reservedByHeight);
-        const lines = Math.floor(availableH / lineHeightPx);
-        const clamp = Math.max(3, Math.min(11, lines));
-        setBioLineClamp(clamp);
-      }
-    };
-    update();
-    requestAnimationFrame(update);
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    window.addEventListener('resize', update);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, [actor?.id, bioText]);
 
   useEffect(() => {
-    setBioImgModalOpen(false);
-    setGalleryModalOpen(false);
-    setGlobalGalleryModalOpen(false);
     setVideoModal(null);
     setSelectedRatingType('rating');
     setSelectedRating(null);
@@ -861,15 +600,7 @@ const ActorsPage = () => {
     return list;
   }, [actorMovies, selectedRating, selectedRatingType, selectedCountry, selectedGenres, selectedAge]);
 
-  const photoGallery = actor?.photoGallery || [];
   const videoDraphy = actor?.videoDraphy || [];
-
-  const galleryCells = useMemo(() => {
-    const pg = [...(actor?.photoGallery || [])];
-    if (pg.length === 0) return [];
-    while (pg.length < 6) pg.push(pg[pg.length - 1]);
-    return pg.slice(0, 6);
-  }, [actor?.photoGallery]);
 
   const videoModalPlaylist = useMemo(
     () =>
@@ -883,10 +614,7 @@ const ActorsPage = () => {
     [actor?.videoDraphy, contentLang]
   );
 
-  const showMediaRow = galleryCells.length > 0 || videoDraphy.length > 0;
-  const mediaRowSplit = galleryCells.length > 0 && videoDraphy.length > 0;
-  /* Sahifada 6 tagacha slot; split + kamida 6 ta rasm bo‘lsa Ko‘proq (ma’lumotda aynan 6 ta bo‘lsa ham) */
-  const showGalleryMoreButton = mediaRowSplit && photoGallery.length >= 6;
+  const showMediaRow = videoDraphy.length > 0;
 
   const VIDEO_DRAPHY_SPLIT_MAX = 3;
   const videoDraphyTruncated = videoDraphy.length > VIDEO_DRAPHY_SPLIT_MAX;
@@ -896,7 +624,7 @@ const ActorsPage = () => {
   }, [videoDraphy, videoDraphyTruncated]);
 
   const showVideoDraphyMoreButton = videoDraphyTruncated;
-  const videoDraphyOpenInModal = mediaRowSplit || videoDraphyTruncated;
+  const videoDraphyOpenInModal = true;
 
   if (!actor) {
     if (actorsLoading) {
@@ -916,7 +644,6 @@ const ActorsPage = () => {
   const actorCountry = actor.country?.[contentLang] || actor.country?.uz || actor.country?.ru || '';
   const actorCity = actor.city?.[contentLang] || actor.city?.uz || actor.city?.ru || '';
   const actorGenres = actor.genres?.[contentLang] || actor.genres?.uz || actor.genres?.ru || [];
-  const bioImg = actor.bio?.bioImg || [];
 
   return (
     <div className="actors-page">
@@ -1012,139 +739,11 @@ const ActorsPage = () => {
               onSubscribeChange={handleActorSubscribeChange}
             />
           </div>
-
-        {(bioText || bioImg?.length > 0) && (
-          <div className="actors-page-bio">
-            <div className="actors-page-bio-inner">
-              {bioText && (
-                <div ref={bioSectionRef} className="actors-page-bio-text">
-                  <h3 className="actors-page-section-heading actors-page-bio-text-title">
-                    <span className="actors-page-section-heading-icon" aria-hidden>
-                      <SectionIconBio />
-                    </span>
-                    <span className="actors-page-section-heading-text">
-                      {i18n.language === 'uz' ? 'Biografiya' : 'Биография'}
-                    </span>
-                  </h3>
-                  <MoreText
-                    text={bioText}
-                    bioImg={[]}
-                    lineClamp={bioLineClamp}
-                    moreLabel={i18n.language === 'uz' ? 'Yana' : 'Ещё'}
-                    modalTitle={actorName}
-                    className="actors-page-moretext"
-                  />
-                </div>
-              )}
-              {bioImg?.length > 0 && (
-                <div className="actors-page-bio-images">
-                  <div className="actors-page-bio-grid">
-                    {bioImg.slice(0, 6).map((src, idx) => (
-                      <ActorsPageBioGridItem
-                        key={`${src}-${idx}`}
-                        src={src}
-                        alt={`${actorName} ${idx + 1}`}
-                        index={idx}
-                        onOpen={(i) => {
-                          setBioImgModalIndex(i);
-                          setBioImgModalOpen(true);
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       {showMediaRow && (
         <div className="actors-page-media-wrap">
-          <div
-            className={`actors-page-media-row${mediaRowSplit ? ' actors-page-media-row--split' : ''}`}
-          >
-            {galleryCells.length > 0 && (
-              <div className="actors-page-photo-gallery-block">
-                <div className="actors-page-photo-gallery-head">
-                  <h3 className="actors-page-media-heading actors-page-section-heading">
-                    <span className="actors-page-section-heading-icon" aria-hidden>
-                      <SectionIconGallery />
-                    </span>
-                    <span className="actors-page-section-heading-text">
-                      {i18n.language === 'uz' ? 'Foto galereya' : 'Фотогалерея'}
-                    </span>
-                  </h3>
-                  {showGalleryMoreButton && (
-                    <ShowMoreButton
-                      className="actors-page-photo-gallery-more-btn"
-                      onClick={() => setGlobalGalleryModalOpen(true)}
-                    />
-                  )}
-                </div>
-                <div className="actors-page-photo-gallery-grid">
-                <ActorsPagePgCell
-                  className="actors-page-pg-cell--hero"
-                  src={galleryCells[0]}
-                  index={0}
-                  onOpen={(i) => {
-                    setGalleryModalIndex(i);
-                    setGalleryModalOpen(true);
-                  }}
-                />
-                <ActorsPagePgCell
-                  className="actors-page-pg-cell--mid-top"
-                  src={galleryCells[1]}
-                  index={1}
-                  onOpen={(i) => {
-                    setGalleryModalIndex(i);
-                    setGalleryModalOpen(true);
-                  }}
-                />
-                <ActorsPagePgCell
-                  className="actors-page-pg-cell--mid-bottom"
-                  src={galleryCells[2]}
-                  index={2}
-                  onOpen={(i) => {
-                    setGalleryModalIndex(i);
-                    setGalleryModalOpen(true);
-                  }}
-                />
-                <div className="actors-page-pg-cell actors-page-pg-cell--right">
-                  <div className="actors-page-pg-right-top">
-                    <ActorsPagePgCell
-                      className="actors-page-pg-cell--small"
-                      src={galleryCells[3]}
-                      index={3}
-                      onOpen={(i) => {
-                        setGalleryModalIndex(i);
-                        setGalleryModalOpen(true);
-                      }}
-                    />
-                    <ActorsPagePgCell
-                      className="actors-page-pg-cell--small"
-                      src={galleryCells[4]}
-                      index={4}
-                      onOpen={(i) => {
-                        setGalleryModalIndex(i);
-                        setGalleryModalOpen(true);
-                      }}
-                    />
-                  </div>
-                  <ActorsPagePgCell
-                    className="actors-page-pg-cell--wide"
-                    src={galleryCells[5]}
-                    index={5}
-                    onOpen={(i) => {
-                      setGalleryModalIndex(i);
-                      setGalleryModalOpen(true);
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
+          <div className="actors-page-media-row">
             {videoDraphy.length > 0 && (
               <div className="actors-page-video-draphy-block">
                 <div className="actors-page-video-draphy-head">
@@ -1246,31 +845,6 @@ const ActorsPage = () => {
         )}
       </div>
 
-      <ImgModal
-        isOpen={bioImgModalOpen}
-        onClose={() => setBioImgModalOpen(false)}
-        images={bioImg}
-        currentIndex={bioImgModalIndex}
-        onIndexChange={setBioImgModalIndex}
-      />
-      <GlobalModal
-        isOpen={globalGalleryModalOpen}
-        onClose={() => setGlobalGalleryModalOpen(false)}
-        title={i18n.language === 'uz' ? 'Foto galereya' : 'Фотогалерея'}
-        images={photoGallery}
-        onImageClick={(index) => {
-          setGlobalGalleryModalOpen(false);
-          setGalleryModalIndex(index);
-          setGalleryModalOpen(true);
-        }}
-      />
-      <ImgModal
-        isOpen={galleryModalOpen}
-        onClose={() => setGalleryModalOpen(false)}
-        images={photoGallery}
-        currentIndex={galleryModalIndex}
-        onIndexChange={setGalleryModalIndex}
-      />
       <VideoModal
         isOpen={!!videoModal}
         onClose={() => setVideoModal(null)}

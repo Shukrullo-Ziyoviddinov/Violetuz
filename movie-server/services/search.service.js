@@ -452,7 +452,7 @@ const loadCollections = async (scopes = {}, query = '') => {
   if (scopes.actors) {
     entityKeys.push('actors');
     const actorFilter = re
-      ? { $or: [{ 'name.uz': re }, { 'name.ru': re }, { 'bio.text.uz': re }, { 'bio.text.ru': re }] }
+      ? { $or: [{ 'name.uz': re }, { 'name.ru': re }] }
       : {};
     entityTasks.push(queryWithBoundedFallback(Actor, actorFilter, ACTOR_SEARCH_PROJECTION));
   }

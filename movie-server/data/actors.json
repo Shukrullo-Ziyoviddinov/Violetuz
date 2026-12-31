@@ -26,34 +26,6 @@
         "Триллер"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Leonardo Wilhelm DiCaprio 1974-yil 11-noyabrda Los Angelesda tug'ilgan. Amerikalik aktyor va produser. Inception, Titanic, The Revenant, The Wolf of Wall Street kabi filmlarda rol o'ynagan. Dunyoning eng mashhur va eng yuqori haq to'lanadigan aktyorlaridan biri. 2016-yilda «The Revenant» filmidagi roli uchun Oscar mukofotiga sazovor bo'lgan. U bolaligida reklama va seriallarda suratga tushgan, 1990-yillarning boshlarida «Gilbert Grape», «Basketball Diaries» filmlari bilan shuhrat qozongan. 1997-yilda James Cameronning «Titanic» filmi unga xalqaro yulduz maqomini berdi va butun dunyo bo'ylab millionlab muxlislarni jalb qildi. Keyinchalik Christopher Nolan bilan «Inception», Martin Scorsese bilan «The Departed», «The Wolf of Wall Street» kabi muvaffaqiyatli filmlarda ishladi. Leonardo ekologik muammolar bo'yicha faol va o'zining fondi orqali atrof-muhitni muhofaza qilishga hissa qo'shadi.",
-        "ru": "Леонардо Вильгельм ДиКаприо родился 11 ноября 1974 года в Лос-Анджелесе. Американский актёр и продюсер. Снимался в фильмах Начало, Титаник, Выживший, Волк с Уолл-стрит. Один из самых известных и высокооплачиваемых актёров мира. В 2016 году получил премию «Оскар» за роль в фильме «Выживший». Начал карьеру в детстве с рекламы и сериалов, в начале 1990-х прославился фильмами «Что гложет Гилберта Грейпа», «Дневники баскетболиста». В 1997 году фильм Джеймса Кэмерона «Титаник» принёс ему международную звезду и миллионы поклонников по всему миру. Впоследствии работал с Кристофером Ноланом в «Начале», с Мартином Скорсезе в «Отступниках» и «Волке с Уолл-стрит». Леонардо активно занимается экологическими вопросами и через свой фонд вносит вклад в охрану окружающей среды."
-      },
-      "bioImg": [
-        "/img/leanordo.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/leanordo.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg",
-      "/img/leanordo.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11001,
@@ -170,28 +142,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Tobias Vincent Maguire 1975-yil 27-iyunda Santa Monikada tug'ilgan. Amerikalik aktyor va produser. Spider-Man trilogiyasida Peter Parker rolini ijro etgan. Shuningdek, The Great Gatsby, Seabiscuit, Pleasantville kabi filmlarda ham suratga tushgan. U 1990-yillarning oxirida va 2000-yillarning boshida katta muvaffaqiyatga erishdi. Sam Raimi rejissorligidagi Spider-Man (2002), Spider-Man 2 (2004), Spider-Man 3 (2007) filmlari unga butun dunyo bo'ylab shuhrat keltirdi. Keyinchalik Baz Luhrmannning The Great Gatsby (2013) filmida Nick Carraway rolini o'ynadi. Tobey shuningdek, film produseri sifatida ham faoliyat olib boradi va Red Wagon Entertainment kompaniyasiga asos solgan.",
-        "ru": "Тобайас Винсент Магуайр родился 27 июня 1975 года в Санта-Монике. Американский актёр и продюсер. Исполнил роль Питера Паркера в трилогии Человек-паук. Также снимался в Великий Гэтсби, Жеребец, Плезантвилл. Добился большого успеха в конце 1990-х и начале 2000-х. Фильмы Сэма Рэйми Человек-паук (2002), Человек-паук 2 (2004), Человек-паук 3 (2007) принесли ему мировую известность. Позже сыграл Ника Кэррауэя в фильме Баз Лурманна Великий Гэтсби (2013). Тоби также активен как продюсер и основал компанию Red Wagon Entertainment."
-      },
-      "bioImg": [
-        "/img/toby.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/toby.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11006,
@@ -270,28 +220,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Katrina Kaif 1983-yil 16-iyulda Gonkongda tug'ilgan. Hindiston-Britaniya aktrisasi. Bollywoodning eng mashhur aktrisalaridan biri. Tiger Zinda Hai, Dhoom 3, Ek Tha Tiger, Bharat kabi filmlarda rol o'ynagan. U bolaligini Buyuk Britaniya, Yevropa va Hindiston bo'ylab o'tkazgan. 2003-yilda Boom filmi bilan Bollywoodda debyut qilgan. Keyin Race, Namastey London, Welcome kabi muvaffaqiyatli filmlarda suratga tushdi. Salman Khan bilan birga Tiger Zinda Hai va Ek Tha Tiger filmlarida rol o'ynab, katta muxlislar bazasiga ega bo'ldi. Katrina ko'plab reklama va brendlar bilan hamkorlik qiladi, jumladan Lakmé va Slice. U hind va ingliz tillarida gaplashadi.",
-        "ru": "Катрина Кайф родилась 16 июля 1983 года в Гонконге. Индийско-британская актриса. Одна из самых популярных актрис Болливуда. Снималась в Тигр жив, Dhoom 3, Один был тигр, Бхарат. Детство провела в Великобритании, Европе и Индии. Дебютировала в Болливуде в 2003 году с фильмом Boom. Затем снялась в успешных картинах Race, С добрым утром, Лондон, Добро пожаловать. Сыграв с Салманом Ханом в фильмах Тигр жив и Один был тигр, приобрела огромную армию поклонников. Катрина сотрудничает с множеством брендов, включая Lakmé и Slice. Владеет хинди и английским."
-      },
-      "bioImg": [
-        "/img/katrinas.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/katrinas.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11008,
@@ -370,28 +298,6 @@
         "Триллер"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Leonardo Wilhelm DiCaprio 1974-yil 11-noyabrda Los Angelesda tug'ilgan. Amerikalik aktyor va produser. Inception, Titanic, The Revenant, The Wolf of Wall Street kabi filmlarda rol o'ynagan. Dunyoning eng mashhur va eng yuqori haq to'lanadigan aktyorlaridan biri. 2016-yilda «The Revenant» filmidagi roli uchun Oscar mukofotiga sazovor bo'lgan.",
-        "ru": "Леонардо Вильгельм ДиКаприо родился 11 ноября 1974 года в Лос-Анджелесе. Американский актёр и продюсер. Снимался в фильмах Начало, Титаник, Выживший, Волк с Уолл-стрит. Один из самых известных и высокооплачиваемых актёров мира. В 2016 году получил премию «Оскар» за роль в фильме «Выживший»."
-      },
-      "bioImg": [
-        "/img/leanordo.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/leanordo.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11010,
@@ -470,28 +376,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Tobias Vincent Maguire 1975-yil 27-iyunda Santa Monikada tug'ilgan. Amerikalik aktyor. Spider-Man trilogiyasida Peter Parker rolini ijro etgan. The Great Gatsby, Seabiscuit filmlarida ham suratga tushgan. Sam Raimi rejissorligidagi Spider-Man filmlari unga butun dunyo bo'ylab shuhrat keltirdi.",
-        "ru": "Тобайас Винсент Магуайр родился 27 июня 1975 года в Санта-Монике. Американский актёр. Исполнил роль Питера Паркера в трилогии Человек-паук. Снимался в Великий Гэтсби и Жеребец. Фильмы Человек-паук Сэма Рэйми принесли ему мировую известность."
-      },
-      "bioImg": [
-        "/img/toby.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/toby.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11012,
@@ -562,28 +446,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Katrina Kaif 1983-yil 16-iyulda Gonkongda tug'ilgan. Hindiston-Britaniya aktrisasi. Bollywoodning eng mashhur aktrisalaridan biri. Tiger Zinda Hai, Dhoom 3, Ek Tha Tiger, Bharat kabi filmlarda rol o'ynagan. U bolaligini Buyuk Britaniya, Yevropa va Hindiston bo'ylab o'tkazgan. 2003-yilda Boom filmi bilan Bollywoodda debyut qilgan. Keyin Race, Namastey London, Welcome kabi muvaffaqiyatli filmlarda suratga tushdi. Salman Khan bilan birga Tiger Zinda Hai va Ek Tha Tiger filmlarida rol o'ynab, katta muxlislar bazasiga ega bo'ldi. Katrina ko'plab reklama va brendlar bilan hamkorlik qiladi, jumladan Lakmé va Slice. U hind va ingliz tillarida gaplashadi.",
-        "ru": "Катрина Кайф родилась 16 июля 1983 года в Гонконге. Индийско-британская актриса. Одна из самых популярных актрис Болливуда. Снималась в Тигр жив, Dhoom 3, Один был тигр, Бхарат. Детство провела в Великобритании, Европе и Индии. Дебютировала в Болливуде в 2003 году с фильмом Boom. Затем снялась в успешных картинах Race, С добрым утром, Лондон, Добро пожаловать. Сыграв с Салманом Ханом в фильмах Тигр жив и Один был тигр, приобрела огромную армию поклонников. Катрина сотрудничает с множеством брендов, включая Lakmé и Slice. Владеет хинди и английским."
-      },
-      "bioImg": [
-        "/img/katrinas.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/katrinas.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11014,
@@ -654,28 +516,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Katrina Kaif 1983-yil 16-iyulda Gonkongda tug'ilgan. Hindiston-Britaniya aktrisasi. Bollywoodning eng mashhur aktrisalaridan biri. Tiger Zinda Hai, Dhoom 3, Ek Tha Tiger, Bharat kabi filmlarda rol o'ynagan. U bolaligini Buyuk Britaniya, Yevropa va Hindiston bo'ylab o'tkazgan. 2003-yilda Boom filmi bilan Bollywoodda debyut qilgan. Keyin Race, Namastey London, Welcome kabi muvaffaqiyatli filmlarda suratga tushdi. Salman Khan bilan birga Tiger Zinda Hai va Ek Tha Tiger filmlarida rol o'ynab, katta muxlislar bazasiga ega bo'ldi. Katrina ko'plab reklama va brendlar bilan hamkorlik qiladi, jumladan Lakmé va Slice. U hind va ingliz tillarida gaplashadi.",
-        "ru": "Катрина Кайф родилась 16 июля 1983 года в Гонконге. Индийско-британская актриса. Одна из самых популярных актрис Болливуда. Снималась в Тигр жив, Dhoom 3, Один был тигр, Бхарат. Детство провела в Великобритании, Европе и Индии. Дебютировала в Болливуде в 2003 году с фильмом Boom. Затем снялась в успешных картинах Race, С добрым утром, Лондон, Добро пожаловать. Сыграв с Салманом Ханом в фильмах Тигр жив и Один был тигр, приобрела огромную армию поклонников. Катрина сотрудничает с множеством брендов, включая Lakmé и Slice. Владеет хинди и английским."
-      },
-      "bioImg": [
-        "/img/katrinas.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/katrinas.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11016,
@@ -754,28 +594,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Katrina Kaif 1983-yil 16-iyulda Gonkongda tug'ilgan. Hindiston-Britaniya aktrisasi. Bollywoodning eng mashhur aktrisalaridan biri. Tiger Zinda Hai, Dhoom 3, Ek Tha Tiger, Bharat kabi filmlarda rol o'ynagan. U bolaligini Buyuk Britaniya, Yevropa va Hindiston bo'ylab o'tkazgan. 2003-yilda Boom filmi bilan Bollywoodda debyut qilgan. Keyin Race, Namastey London, Welcome kabi muvaffaqiyatli filmlarda suratga tushdi. Salman Khan bilan birga Tiger Zinda Hai va Ek Tha Tiger filmlarida rol o'ynab, katta muxlislar bazasiga ega bo'ldi. Katrina ko'plab reklama va brendlar bilan hamkorlik qiladi, jumladan Lakmé va Slice. U hind va ingliz tillarida gaplashadi.",
-        "ru": "Катрина Кайф родилась 16 июля 1983 года в Гонконге. Индийско-британская актриса. Одна из самых популярных актрис Болливуда. Снималась в Тигр жив, Dhoom 3, Один был тигр, Бхарат. Детство провела в Великобритании, Европе и Индии. Дебютировала в Болливуде в 2003 году с фильмом Boom. Затем снялась в успешных картинах Race, С добрым утром, Лондон, Добро пожаловать. Сыграв с Салманом Ханом в фильмах Тигр жив и Один был тигр, приобрела огромную армию поклонников. Катрина сотрудничает с множеством брендов, включая Lakmé и Slice. Владеет хинди и английским."
-      },
-      "bioImg": [
-        "/img/katrinas.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/katrinas.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11018,
@@ -846,28 +664,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Katrina Kaif 1983-yil 16-iyulda Gonkongda tug'ilgan. Hindiston-Britaniya aktrisasi. Bollywoodning eng mashhur aktrisalaridan biri. Tiger Zinda Hai, Dhoom 3, Ek Tha Tiger, Bharat kabi filmlarda rol o'ynagan. U bolaligini Buyuk Britaniya, Yevropa va Hindiston bo'ylab o'tkazgan. 2003-yilda Boom filmi bilan Bollywoodda debyut qilgan. Keyin Race, Namastey London, Welcome kabi muvaffaqiyatli filmlarda suratga tushdi. Salman Khan bilan birga Tiger Zinda Hai va Ek Tha Tiger filmlarida rol o'ynab, katta muxlislar bazasiga ega bo'ldi. Katrina ko'plab reklama va brendlar bilan hamkorlik qiladi, jumladan Lakmé va Slice. U hind va ingliz tillarida gaplashadi.",
-        "ru": "Катрина Кайф родилась 16 июля 1983 года в Гонконге. Индийско-британская актриса. Одна из самых популярных актрис Болливуда. Снималась в Тигр жив, Dhoom 3, Один был тигр, Бхарат. Детство провела в Великобритании, Европе и Индии. Дебютировала в Болливуде в 2003 году с фильмом Boom. Затем снялась в успешных картинах Race, С добрым утром, Лондон, Добро пожаловать. Сыграв с Салманом Ханом в фильмах Тигр жив и Один был тигр, приобрела огромную армию поклонников. Катрина сотрудничает с множеством брендов, включая Lakmé и Slice. Владеет хинди и английским."
-      },
-      "bioImg": [
-        "/img/katrinas.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/katrinas.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11020,
@@ -938,28 +734,6 @@
         "Драма"
       ]
     },
-    "bio": {
-      "text": {
-        "uz": "Katrina Kaif 1983-yil 16-iyulda Gonkongda tug'ilgan. Hindiston-Britaniya aktrisasi. Bollywoodning eng mashhur aktrisalaridan biri. Tiger Zinda Hai, Dhoom 3, Ek Tha Tiger, Bharat kabi filmlarda rol o'ynagan. U bolaligini Buyuk Britaniya, Yevropa va Hindiston bo'ylab o'tkazgan. 2003-yilda Boom filmi bilan Bollywoodda debyut qilgan. Keyin Race, Namastey London, Welcome kabi muvaffaqiyatli filmlarda suratga tushdi. Salman Khan bilan birga Tiger Zinda Hai va Ek Tha Tiger filmlarida rol o'ynab, katta muxlislar bazasiga ega bo'ldi. Katrina ko'plab reklama va brendlar bilan hamkorlik qiladi, jumladan Lakmé va Slice. U hind va ingliz tillarida gaplashadi.",
-        "ru": "Катрина Кайф родилась 16 июля 1983 года в Гонконге. Индийско-британская актриса. Одна из самых популярных актрис Болливуда. Снималась в Тигр жив, Dhoom 3, Один был тигр, Бхарат. Детство провела в Великобритании, Европе и Индии. Дебютировала в Болливуде в 2003 году с фильмом Boom. Затем снялась в успешных картинах Race, С добрым утром, Лондон, Добро пожаловать. Сыграв с Салманом Ханом в фильмах Тигр жив и Один был тигр, приобрела огромную армию поклонников. Катрина сотрудничает с множеством брендов, включая Lakmé и Slice. Владеет хинди и английским."
-      },
-      "bioImg": [
-        "/img/katrinas.jpg",
-        "/img/movie1.jpg",
-        "/img/movie2.jpg",
-        "/img/movie-4.5-1.avif",
-        "/img/nasheedsimg1.jpg",
-        "/img/nasheedsimg2.jpg"
-      ]
-    },
-    "photoGallery": [
-      "/img/katrinas.jpg",
-      "/img/movie1.jpg",
-      "/img/movie2.jpg",
-      "/img/movie-4.5-1.avif",
-      "/img/nasheedsimg1.jpg",
-      "/img/nasheedsimg2.jpg"
-    ],
     "videoDraphy": [
       {
         "id": 11022,

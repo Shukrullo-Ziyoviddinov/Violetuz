@@ -3,27 +3,7 @@ import { createPortal } from 'react-dom';
 import { useModalHardwareBack } from '../../useModalHardwareBack';
 import './GlobalModal.css';
 
-const CHUNK = 6;
-
-/** MoreModal bilan bir xil — mobil panel animatsiyasi */
 const MOBILE_BREAKPOINT = 500;
-
-export function chunkImagesForGallery(items, size = CHUNK) {
-  if (!items?.length) return [];
-  const out = [];
-  for (let i = 0; i < items.length; i += size) {
-    out.push(items.slice(i, i + size));
-  }
-  return out;
-}
-
-/** Sahifadagi grid bilan bir xil: 6 tagacha, kam bo‘lsa oxirgisini takrorlaymiz */
-function padChunkToSix(chunk) {
-  if (!chunk?.length) return [];
-  const out = [...chunk];
-  while (out.length < 6) out.push(out[out.length - 1]);
-  return out.slice(0, 6);
-}
 
 const CloseIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -37,91 +17,10 @@ function isMobileViewport() {
   return window.innerWidth <= MOBILE_BREAKPOINT;
 }
 
-/**
- * `.actors-page-media-row--split .actors-page-photo-gallery-grid` bilan bir xil joylashuv
- */
-function ActorsSplitGalleryGrid({ urlsSix, startIndex, onImageClick }) {
-  const [c0, c1, c2, c3, c4, c5] = urlsSix;
-
-  const open = (i) => onImageClick?.(startIndex + i);
-
-  const keyDown = (e, i) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      open(i);
-    }
-  };
-
-  return (
-    <div className="actors-page-photo-gallery-grid global-modal-split-photo-gallery-grid">
-      <div
-        className="actors-page-pg-cell actors-page-pg-cell--hero"
-        role="button"
-        tabIndex={0}
-        onClick={() => open(0)}
-        onKeyDown={(e) => keyDown(e, 0)}
-      >
-        <img src={c0} alt="" loading="lazy" draggable={false} />
-      </div>
-      <div
-        className="actors-page-pg-cell actors-page-pg-cell--mid-top"
-        role="button"
-        tabIndex={0}
-        onClick={() => open(1)}
-        onKeyDown={(e) => keyDown(e, 1)}
-      >
-        <img src={c1} alt="" loading="lazy" draggable={false} />
-      </div>
-      <div
-        className="actors-page-pg-cell actors-page-pg-cell--mid-bottom"
-        role="button"
-        tabIndex={0}
-        onClick={() => open(2)}
-        onKeyDown={(e) => keyDown(e, 2)}
-      >
-        <img src={c2} alt="" loading="lazy" draggable={false} />
-      </div>
-      <div className="actors-page-pg-cell actors-page-pg-cell--right">
-        <div className="actors-page-pg-right-top">
-          <div
-            className="actors-page-pg-cell actors-page-pg-cell--small"
-            role="button"
-            tabIndex={0}
-            onClick={() => open(3)}
-            onKeyDown={(e) => keyDown(e, 3)}
-          >
-            <img src={c3} alt="" loading="lazy" draggable={false} />
-          </div>
-          <div
-            className="actors-page-pg-cell actors-page-pg-cell--small"
-            role="button"
-            tabIndex={0}
-            onClick={() => open(4)}
-            onKeyDown={(e) => keyDown(e, 4)}
-          >
-            <img src={c4} alt="" loading="lazy" draggable={false} />
-          </div>
-        </div>
-        <div
-          className="actors-page-pg-cell actors-page-pg-cell--wide"
-          role="button"
-          tabIndex={0}
-          onClick={() => open(5)}
-          onKeyDown={(e) => keyDown(e, 5)}
-        >
-          <img src={c5} alt="" loading="lazy" draggable={false} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const GlobalModal = ({
   isOpen,
   onClose,
   title = '',
-  images = [],
-  onImageClick,
   children,
 }) => {
   const overlayRef = useRef(null);
@@ -240,45 +139,14 @@ const GlobalModal = ({
     );
   };
 
-  if (!isOpen) return null;
-
-  if (children != null) {
-    const dialog = (
-      <div
-        className="global-modal-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title || 'Modal'}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="global-modal-header">
-          {title ? <h2 className="global-modal-title">{title}</h2> : <span className="global-modal-title" />}
-          <button
-            type="button"
-            className="global-modal-close"
-            onClick={handleClose}
-            aria-label="Yopish"
-          >
-            <CloseIcon />
-          </button>
-        </header>
-        <div className="global-modal-body global-modal-body--custom">{children}</div>
-      </div>
-    );
-
-    return createPortal(wrapOverlay(dialog), document.body);
-  }
-
-  if (!images.length) return null;
-
-  const sections = chunkImagesForGallery(images, CHUNK);
+  if (!isOpen || children == null) return null;
 
   const dialog = (
     <div
       className="global-modal-dialog"
       role="dialog"
       aria-modal="true"
-      aria-label={title || 'Gallery'}
+      aria-label={title || 'Modal'}
       onClick={(e) => e.stopPropagation()}
     >
       <header className="global-modal-header">
@@ -292,21 +160,7 @@ const GlobalModal = ({
           <CloseIcon />
         </button>
       </header>
-      <div className="global-modal-body">
-        {sections.map((chunk, sectionIdx) => {
-          const padded = padChunkToSix(chunk);
-          const startIndex = sectionIdx * CHUNK;
-          return (
-            <section key={sectionIdx} className="global-modal-gallery-section">
-              <ActorsSplitGalleryGrid
-                urlsSix={padded}
-                startIndex={startIndex}
-                onImageClick={onImageClick}
-              />
-            </section>
-          );
-        })}
-      </div>
+      <div className="global-modal-body global-modal-body--custom">{children}</div>
     </div>
   );
 
