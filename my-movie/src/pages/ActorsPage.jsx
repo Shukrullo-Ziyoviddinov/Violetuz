@@ -288,7 +288,7 @@ const ActorsPage = () => {
           style={
             actor.backgroundImg
               ? {
-                  backgroundImage: `linear-gradient(to top, rgba(10, 10, 14, 0.96) 0%, rgba(10, 10, 14, 0.62) 48%, rgba(0, 0, 0, 0.12) 100%), url(${actor.backgroundImg})`,
+                  backgroundImage: `url(${actor.backgroundImg})`,
                 }
               : undefined
           }

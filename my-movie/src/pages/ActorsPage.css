@@ -31,9 +31,26 @@
 }
 
 .actors-page-profile--has-bg {
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.actors-page-profile--has-bg:not(.actors-page-profile--skeleton)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    #000000 0%,
+    #000000 20%,
+    rgba(0, 0, 0, 0.88) 42%,
+    rgba(0, 0, 0, 0.55) 64%,
+    rgba(0, 0, 0, 0.18) 84%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
 }
 
 .actors-page-hero-row {
@@ -104,29 +121,29 @@
 }
 
 .actors-page-stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15rem;
-  line-height: 1.15;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.35rem;
+  line-height: 1.2;
 }
 
 .actors-page-stat-num {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: #ffffff;
 }
 
 .actors-page-stat-label {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .actors-page-stat-divider {
   width: 1px;
-  height: 26px;
-  background: rgba(255, 255, 255, 0.18);
+  height: 16px;
+  background: rgba(255, 255, 255, 0.22);
   flex-shrink: 0;
 }
 
@@ -241,13 +258,13 @@
 .actors-page-subscribers-count--skeleton,
 .actors-page-movies-title--skeleton {
   display: block;
-  width: 3.8rem;
-  height: 2.1rem;
+  width: 5.5rem;
+  height: 1.2rem;
   overflow: hidden;
 }
 
 .actors-page-movies-title--skeleton {
-  width: 3.2rem;
+  width: 4.5rem;
 }
 
 .actors-page-subscribers-count-skeleton,
