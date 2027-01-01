@@ -17,7 +17,7 @@ export const normalizeActorPageLabelsPayload = (payload) => {
   return list.filter(isActorPageLabelLike);
 };
 
-/** Array → { awards: {uz,ru}, ... } — eski frontend formatiga mos */
+/** Array → { similarActors: {uz,ru}, topRatedKinolar: {uz,ru}, ... } — eski frontend formatiga mos */
 export const toActorPageSectionLabelsMap = (list = []) => {
   const map = {};
   for (const item of Array.isArray(list) ? list : []) {

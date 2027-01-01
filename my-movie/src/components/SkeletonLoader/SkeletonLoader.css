@@ -272,30 +272,6 @@
   border-radius: 6px;
 }
 
-.skeleton-loader--actor-award-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-}
-
-.skeleton-loader--actor-award-title {
-  width: calc(0.88rem * 7);
-  height: calc(0.88rem * 1.35);
-  border-radius: 4px;
-}
-
-.skeleton-loader--actor-award-category {
-  width: calc(0.88rem * 5.5);
-  height: calc(0.88rem * 1.35);
-  border-radius: 4px;
-}
-
-.skeleton-loader--actor-award-work {
-  width: min(100%, 12rem);
-  height: calc(0.82rem * 1.4);
-  border-radius: 4px;
-}
-
 .skeleton-loader--actor-similar-img {
   width: 44px;
   height: 44px;

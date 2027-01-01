@@ -8,18 +8,6 @@ const localizedStringSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const awardItemSchema = new mongoose.Schema(
-  {
-    id: { type: String, trim: true, default: '' },
-    title: { type: String, trim: true, default: '' },
-    category: { type: String, trim: true, default: '' },
-    work: { type: String, trim: true, default: '' },
-    year: { type: Number, default: null },
-    image: { type: String, trim: true, default: '' },
-  },
-  { _id: false }
-);
-
 const actorSchema = new mongoose.Schema(
   {
     id: {
@@ -46,10 +34,6 @@ const actorSchema = new mongoose.Schema(
       required: true,
       trim: true,
       index: true,
-    },
-    awards: {
-      type: [awardItemSchema],
-      default: [],
     },
     subscribers: {
       type: Number,

@@ -11,9 +11,6 @@ import { useLoadMoreTrigger } from '../paged-list/useLoadMoreTrigger';
 import { useContentLanguage } from '../context/ContentLanguageContext';
 import Movies from '../components/Movies/Movies';
 import FollowingButton from '../Music/FollowingButton/FollowingButton';
-import ActorAwardsSection, {
-  ActorAwardsSectionSkeleton,
-} from '../components/ActorAwardsSection/ActorAwardsSection';
 import SimilarActors, { SimilarActorsSkeleton } from '../components/SimilarActors/SimilarActors';
 import ActorTopRatedKinolar, {
   ActorTopRatedKinolarSkeleton,
@@ -86,7 +83,6 @@ const ActorsPageProfileSkeleton = () => (
     </div>
 
       <div className="actors-page-extras-wrap actors-page-extras-wrap--skeleton" aria-hidden="true">
-        <ActorAwardsSectionSkeleton />
         <SimilarActorsSkeleton />
         <ActorTopRatedKinolarSkeleton />
       </div>
@@ -143,7 +139,7 @@ const ActorsPage = () => {
   const navigate = useNavigate();
   const { i18n } = useTranslation();
   const { contentLang } = useContentLanguage();
-  const { getActorById, actorPageSectionLabels } = useActorsApi();
+  const { getActorById } = useActorsApi();
   const similarSectionRef = useRef(null);
   const topRatedSectionRef = useRef(null);
   const moviesSectionRef = useRef(null);
@@ -376,14 +372,6 @@ const ActorsPage = () => {
 
       {actor && (
         <div className="actors-page-extras-wrap">
-          <ActorAwardsSection
-            awards={actor.awards}
-            title={
-              actorPageSectionLabels?.awards?.[contentLang] ||
-              actorPageSectionLabels?.awards?.uz ||
-              ''
-            }
-          />
           {(similarSection.showSkeleton || similarSection.items.length > 0) && (
             <SimilarActors
               sectionRef={similarSectionRef}
