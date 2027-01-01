@@ -378,8 +378,8 @@
   .actors-page-mobile-top-actions {
     position: absolute;
     top: max(0.75rem, env(safe-area-inset-top, 0px));
-    left: 0.75rem;
-    right: 0.75rem;
+    left: 1rem;
+    right: 1rem;
     z-index: 2;
     display: flex;
     align-items: center;
@@ -403,6 +403,14 @@
     cursor: pointer;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .actors-page-mobile-action-btn:first-child {
+    justify-content: flex-start;
+  }
+
+  .actors-page-mobile-action-btn:last-child {
+    justify-content: flex-end;
   }
 
   .actors-page-mobile-action-btn i {
