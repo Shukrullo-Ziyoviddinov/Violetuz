@@ -293,6 +293,23 @@ const ActorsPage = () => {
               : undefined
           }
         >
+          <div className="actors-page-mobile-top-actions">
+            <button
+              type="button"
+              className="actors-page-mobile-action-btn"
+              onClick={() => navigate(-1)}
+              aria-label={i18n.language === 'uz' ? 'Orqaga' : 'Назад'}
+            >
+              <i className="fa-solid fa-angle-left" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="actors-page-mobile-action-btn"
+              aria-label={i18n.language === 'uz' ? 'Menyu' : 'Меню'}
+            >
+              <i className="fa-solid fa-ellipsis-vertical" aria-hidden="true" />
+            </button>
+          </div>
           <div className="actors-page-hero-row">
             <div
               className={`actors-page-image${
