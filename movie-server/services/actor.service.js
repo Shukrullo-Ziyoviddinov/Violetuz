@@ -1,47 +1,5 @@
 const ActorModel = require('../models/Actor.model');
 const { badRequest, notFound } = require('../utils/errors');
-const r2Service = require('./r2Service');
-const { extractAndUploadThumb } = require('../utils/shortThumbExtractor');
-
-const warmingActorThumbs = new Set();
-
-const warmActorVideoDraphyThumbs = (actor) => {
-  if (!actor || !r2Service.isR2Configured()) return;
-  const list = Array.isArray(actor.videoDraphy) ? actor.videoDraphy : [];
-  const needsWarm = list.some((item) => item?.src && !item?.thumbImg);
-  if (!needsWarm) return;
-
-  const key = String(actor.id);
-  if (warmingActorThumbs.has(key)) return;
-  warmingActorThumbs.add(key);
-
-  setImmediate(async () => {
-    try {
-      const updated = [...list];
-      let changed = false;
-      for (let i = 0; i < updated.length; i += 1) {
-        const item = updated[i];
-        if (!item?.src || item.thumbImg) continue;
-        try {
-          const thumbImg = await extractAndUploadThumb(item.src);
-          if (thumbImg) {
-            updated[i] = { ...item, thumbImg };
-            changed = true;
-          }
-        } catch {
-          /* ignore single item failure so others can proceed */
-        }
-      }
-      if (changed) {
-        await ActorModel.updateOne({ id: actor.id }, { $set: { videoDraphy: updated } });
-      }
-    } catch {
-      /* noop */
-    } finally {
-      warmingActorThumbs.delete(key);
-    }
-  });
-};
 
 const stripMongoId = (doc) => {
   if (!doc) return doc;
@@ -87,9 +45,7 @@ class ActorService {
       throw notFound(`Actor not found: ${id}`);
     }
 
-    const stripped = stripMongoId(actor);
-    warmActorVideoDraphyThumbs(stripped);
-    return stripped;
+    return stripMongoId(actor);
   }
 
   async getByIds(ids = []) {
@@ -119,9 +75,7 @@ class ActorService {
 
     const actor = new ActorModel(rest);
     await actor.save();
-    const stripped = stripMongoId(actor);
-    warmActorVideoDraphyThumbs(stripped);
-    return stripped;
+    return stripMongoId(actor);
   }
 }
 

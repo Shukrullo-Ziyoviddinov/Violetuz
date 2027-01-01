@@ -38,6 +38,7 @@ const Navbar = () => {
   const isVideoDetailPage = /^\/music\/video\/[^/]+$/.test(location.pathname);
   const isMusicAlbumDetailPage = /^\/music\/album\/[^/]+$/.test(location.pathname);
   const isStudioPage = location.pathname.startsWith('/studio/');
+  const isActorPage = /^\/actor\/[^/]+$/.test(location.pathname);
   const hideTopNavbarOnMobile =
     isMovieDetailPage ||
     isMusicDetailPage ||
@@ -46,7 +47,8 @@ const Navbar = () => {
     isPublicProfilePage ||
     isMessagesPage ||
     isChatPage ||
-    isStudioPage;
+    isStudioPage ||
+    isActorPage;
   const [searchQuery, setSearchQuery] = useState('');
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
@@ -265,7 +267,7 @@ const Navbar = () => {
 
   return (
     <>
-    <nav className={`navbar${isProfilePage ? ' navbar--profile-page' : ''}${isFeedPage ? ' navbar--feed-page' : ''}${isChannelProfile ? ' navbar--channel-profile' : ''}${hideTopNavbarOnMobile ? ' navbar--hide-mobile-top' : ''}`}>
+    <nav className={`navbar${isProfilePage ? ' navbar--profile-page' : ''}${isFeedPage ? ' navbar--feed-page' : ''}${isChannelProfile ? ' navbar--channel-profile' : ''}${isActorPage ? ' navbar--actor-page' : ''}${hideTopNavbarOnMobile ? ' navbar--hide-mobile-top' : ''}`}>
       <div className="navbar-container">
         {isChannelProfile ? <div id="navbar-channel-identity" className="navbar-channel-identity" /> : null}
         <div className="navbar-left">

@@ -689,6 +689,10 @@
     display: none !important;
   }
 
+  .navbar.navbar--actor-page {
+    display: none !important;
+  }
+
 }
 
 .navbar-mobile-search-trigger {

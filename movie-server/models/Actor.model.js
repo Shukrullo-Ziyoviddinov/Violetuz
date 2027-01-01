@@ -8,19 +8,6 @@ const localizedStringSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const videoDraphyItemSchema = new mongoose.Schema(
-  {
-    id: { type: Number, default: null },
-    src: { type: String, trim: true, default: '' },
-    thumbImg: { type: String, trim: true, default: '' },
-    duration: { type: Number, default: null },
-    title: { type: localizedStringSchema, default: () => ({}) },
-    like: { type: String, trim: true, default: '' },
-    dislike: { type: String, trim: true, default: '' },
-  },
-  { _id: false }
-);
-
 const awardItemSchema = new mongoose.Schema(
   {
     id: { type: String, trim: true, default: '' },
@@ -53,27 +40,6 @@ const actorSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
-    },
-    birthDate: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    country: {
-      type: localizedStringSchema,
-      default: () => ({}),
-    },
-    city: {
-      type: localizedStringSchema,
-      default: () => ({}),
-    },
-    genres: {
-      uz: { type: [String], default: [] },
-      ru: { type: [String], default: [] },
-    },
-    videoDraphy: {
-      type: [videoDraphyItemSchema],
-      default: [],
     },
     actorsGenre: {
       type: String,

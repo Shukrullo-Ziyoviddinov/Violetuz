@@ -237,75 +237,33 @@
 }
 
 .skeleton-loader--actors-page-image {
-  width: 210px;
-  height: 210px;
-  border-radius: 12px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
 }
 
 .skeleton-loader--actors-page-name {
-  width: min(14rem, 72%);
-  height: calc(2rem * 1.2);
+  width: min(16rem, 72%);
+  height: calc(2.6rem * 1.15);
   border-radius: 8px;
 }
 
-.skeleton-loader--actors-page-meta-item {
-  width: calc(16px + 0.4rem + 0.9rem * 7);
-  height: calc(max(16px, 0.9rem * 1.2));
-  border-radius: 4px;
-}
-
-.skeleton-loader--actors-page-meta-genres-label {
-  width: calc(0.9rem * 5.5);
-  height: calc(0.9rem * 1.2);
-  border-radius: 4px;
-}
-
-.skeleton-loader--actors-page-meta-genre-pill {
-  width: calc(0.6rem * 2 + 0.7rem * 4.5);
-  height: calc(0.3rem * 2 + 0.7rem * 1.2);
-  border-radius: 15px;
-}
-
 .skeleton-loader--actors-page-subscribers-count {
-  width: calc(0.9rem * 8);
-  height: calc(0.9rem * 1.2);
-  border-radius: 4px;
+  width: 3.8rem;
+  height: 2.1rem;
+  border-radius: 6px;
 }
 
 .skeleton-loader--actors-page-movies-title {
-  width: calc(0.9rem * 6);
-  height: calc(0.9rem * 1.2);
-  border-radius: 4px;
+  width: 3.2rem;
+  height: 2.1rem;
+  border-radius: 6px;
 }
 
 .skeleton-loader--actors-page-following-btn {
   width: calc(1rem * 2 + 0.875rem * 7);
   height: calc(0.5rem * 2 + 0.875rem * 1.2);
   border-radius: 24px;
-}
-
-.skeleton-loader--actors-page-video-draphy-heading {
-  width: calc(20px + 0.45rem + 1.1rem * 9);
-  height: calc(max(20px, 1.1rem * 1.2));
-  border-radius: 6px;
-}
-
-.skeleton-loader--actors-page-video-draphy-thumb {
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
-}
-
-.skeleton-loader--actors-page-video-draphy-title {
-  width: min(100%, 9.5rem);
-  height: calc(0.95rem * 1.35);
-  border-radius: 4px;
-}
-
-.skeleton-loader--actors-page-video-draphy-duration {
-  width: calc(0.8rem * 4.5);
-  height: calc(0.8rem * 1.2);
-  border-radius: 4px;
 }
 
 .skeleton-loader--actor-extra-block-title {
