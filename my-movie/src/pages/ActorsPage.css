@@ -392,11 +392,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.2rem;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border: none;
     background: transparent;
     color: #ffffff;
-    font-size: 34px;
+    font-size: 20px;
     line-height: 1;
     cursor: pointer;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
@@ -404,7 +406,7 @@
   }
 
   .actors-page-mobile-action-btn i {
-    font-size: 34px;
+    font-size: 20px;
     line-height: 1;
     display: block;
   }
